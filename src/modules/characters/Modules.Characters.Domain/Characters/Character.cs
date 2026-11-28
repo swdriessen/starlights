@@ -42,6 +42,9 @@ public sealed class Character : AggregateRoot<CharacterId>
     /// <summary>Gets validated initialization state, when loaded for a Ruleset-based build.</summary>
     public CharacterBuild? Build { get; private set; }
 
+    /// <summary>Gets the saved stage and optional personal details, or null for a legacy row.</summary>
+    public CharacterNavigation? Navigation { get; private set; }
+
     /// <summary>Creates a valid incomplete Character without starting legacy background processing.</summary>
     public static Character Create(Guid ownerId, string? name, CharacterBuild build)
     {
@@ -58,14 +61,16 @@ public sealed class Character : AggregateRoot<CharacterId>
     }
 
     /// <summary>Reconstitutes authoritative state without initialization or new domain events.</summary>
-    public static Character Reconstitute(CharacterId id, Guid ownerId, string name, CharacterBuild build)
+    public static Character Reconstitute(CharacterId id, Guid ownerId, string name, CharacterBuild build,
+        CharacterNavigation? navigation = null)
     {
         var character = Create(ownerId, name, build);
         return new Character(id, character.Name)
         {
             OwnerId = ownerId,
             RulesetId = build.RulesetId,
-            Build = build
+            Build = build,
+            Navigation = navigation?.Validate()
         };
     }
 
@@ -74,6 +79,14 @@ public sealed class Character : AggregateRoot<CharacterId>
     /// <summary>Records a validated Choice through the selected Ruleset's policy.</summary>
     public void RecordChoice(ICharacterBuildRules rules, string selectionId, IReadOnlyList<string> answers)
         => ReplaceBuild(rules, () => rules.RecordChoice(Build!.Composition, selectionId, answers));
+
+    /// <summary>Records optional candidate Source restrictions through the pinned Ruleset.</summary>
+    public void SetSourceRestrictions(ICharacterBuildRules rules, IReadOnlyList<string> sourceIds)
+        => ReplaceBuild(rules, () => rules.SetSourceRestrictions(Build!.Composition, sourceIds));
+
+    /// <summary>Records or clears one offered Character Option override through the pinned Ruleset.</summary>
+    public void SetCharacterOptionOverride(ICharacterBuildRules rules, string offerId, bool? enabled)
+        => ReplaceBuild(rules, () => rules.SetCharacterOptionOverride(Build!.Composition, offerId, enabled));
 
     /// <summary>Assigns validated ability inputs without exposing mutable Ruleset parts.</summary>
     public void AssignAbilityScores(ICharacterBuildRules rules, IReadOnlyDictionary<string, int> inputs)
@@ -90,6 +103,39 @@ public sealed class Character : AggregateRoot<CharacterId>
     /// <summary>Allocates owned armor and a weapon using the Ruleset's equipment rules.</summary>
     public void Equip(ICharacterBuildRules rules, string? armorId, string? weaponId)
         => ReplaceBuild(rules, () => rules.Equip(Build!.Composition, armorId, weaponId));
+
+    /// <summary>Initializes the legacy navigation sentinel without changing accepted composition.</summary>
+    public void EnsureNavigation(string firstStageId)
+    {
+        if (Navigation is null)
+        {
+            Navigation = CharacterNavigation.Initial(firstStageId);
+        }
+    }
+
+    /// <summary>Records a Ruleset-validated stage position.</summary>
+    public void SetLastStage(string stageId)
+    {
+        if (Navigation is null || string.IsNullOrWhiteSpace(stageId))
+        {
+            throw new ArgumentException("A valid navigation state and stage are required.", nameof(stageId));
+        }
+
+        Navigation = (Navigation with { LastStageId = stageId }).Validate();
+    }
+
+    /// <summary>Records bounded optional personal details without changing build completion.</summary>
+    public void SetDetails(CharacterDetails details)
+    {
+        ArgumentNullException.ThrowIfNull(details);
+        if (Navigation is null)
+        {
+            throw new InvalidOperationException("Character navigation must be initialized before editing details.");
+        }
+
+        details.Validate();
+        Navigation = (Navigation with { Details = details }).Validate();
+    }
 
     /// <summary>Names an initialized Character without affecting its identity.</summary>
     public void Rename(string name)

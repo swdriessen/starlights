@@ -51,8 +51,7 @@ public sealed class CharacterBrowserFixtureTests(TestContext testContext)
     [TestMethod]
     public async Task FixtureAccountInitialization_ReusesIdentityWithoutChangingPasswordOrSecurityStamp()
     {
-        var directory = Path.Combine(AppContext.BaseDirectory, ".agent-work", $"fixture-account-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(directory);
+        var directory = CharacterTestStorage.CreateDirectory("fixture-account");
         try
         {
             await using var factory = new CharacterApplicationFactory(directory);

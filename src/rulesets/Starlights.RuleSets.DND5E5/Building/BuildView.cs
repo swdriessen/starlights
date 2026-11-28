@@ -1,3 +1,4 @@
+using Starlights.Modules.Characters.Domain.Building;
 using Starlights.RuleSets.DND5E5.Content;
 
 namespace Starlights.RuleSets.DND5E5.Building;
@@ -7,4 +8,10 @@ namespace Starlights.RuleSets.DND5E5.Building;
 /// </summary>
 public sealed record BuildView(IReadOnlyList<Selection> Selections, IReadOnlyList<AbilityResult> Abilities,
     IReadOnlyList<Statistic> Statistics, IReadOnlyList<Attack> Attacks, IReadOnlyList<SheetEntry> Entries,
-    bool BuildComplete, bool SheetReady, IReadOnlyList<int> AbilityInputOptions, int? PointsSpent);
+    bool BuildComplete, bool SheetReady, IReadOnlyList<int> AbilityInputOptions, int? PointsSpent,
+    IReadOnlyList<SourceView> Sources, IReadOnlyList<CharacterOptionGroupView> CharacterOptionGroups,
+    IReadOnlyList<RecordedAnswer> RetainedAnswers, IReadOnlyList<EligibilityReason> CompletionIssues,
+    IReadOnlyList<EligibilityReason> ReadinessIssues, IReadOnlyList<BuildStage> Stages)
+{
+    internal IReadOnlyList<(string Path, ContentElement Element)> Occurrences { get; init; } = [];
+}

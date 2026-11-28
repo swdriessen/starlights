@@ -19,6 +19,12 @@ internal sealed class CharacterBuildStore(
         AllowDuplicateProperties = false,
         RespectRequiredConstructorParameters = true
     };
+    private static readonly JsonSerializerOptions NavigationJsonOptions = new()
+    {
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        AllowDuplicateProperties = false,
+        RespectRequiredConstructorParameters = true
+    };
 
     public async Task CreateAsync(Character character, CancellationToken cancellationToken)
     {
@@ -35,7 +41,9 @@ internal sealed class CharacterBuildStore(
             PackId = build.Content.PackId,
             PackVersion = build.Content.PackVersion,
             CharacterElementId = build.Content.CharacterElementId,
-            Composition = JsonSerializer.Serialize(build.Composition, ruleset.CompositionType, JsonOptions)
+            Composition = JsonSerializer.Serialize(build.Composition, ruleset.CompositionType, JsonOptions),
+            NavigationJson = character.Navigation is null
+                ? null : JsonSerializer.Serialize(character.Navigation, NavigationJsonOptions)
         });
         await context.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Committed Character {CharacterId} with Ruleset {RulesetId}", character.Id, build.RulesetId);
@@ -46,21 +54,37 @@ internal sealed class CharacterBuildStore(
         using var activity = CharactersInstrumentation.StartActivity("Character.Persistence.Reconstitute");
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
         var id = new CharacterId(characterId);
-        var root = await context.Set<Character>().AsNoTracking()
-            .SingleOrDefaultAsync(character => character.Id == id && character.OwnerId == ownerId, cancellationToken);
-        if (root is null || root.RulesetId is null)
+        var state = await CharacterReconstitution.ReadOwnedAsync(context, characterId, ownerId, cancellationToken);
+        if (state is null)
+        {
             return null;
-        var state = await context.Set<CharacterBuildRecord>().AsNoTracking()
-            .SingleOrDefaultAsync(record => record.CharacterId == id, cancellationToken)
-            ?? throw new InvalidOperationException("Saved Character initialization state is missing.");
-        var ruleset = rulesets.GetRequired(root.RulesetId);
-        if (root.RulesetId != ruleset.Id)
-            throw new InvalidOperationException("Saved Character Ruleset is not canonical.");
-        var composition = JsonSerializer.Deserialize(state.Composition, ruleset.CompositionType, JsonOptions) as ICharacterComposition
-            ?? throw new InvalidOperationException("Saved Character composition is invalid.");
-        var binding = new CharacterContentBinding(state.PackId, state.PackVersion, state.CharacterElementId);
-        var restored = Character.Reconstitute(root.Id, root.OwnerId, root.Name, new(ruleset, binding, composition));
-        logger.LogInformation("Reconstituted Character {CharacterId} with Ruleset {RulesetId}", root.Id, ruleset.Id);
+        }
+
+        var rulesetId = CharacterReconstitution.ReadRulesetId(state);
+        CharacterReconstitution.ReadName(state);
+        if (rulesetId is null)
+        {
+            return null;
+        }
+
+        if (!state.HasBuildRecord)
+        {
+            throw new InvalidCharacterStateException("Saved Character initialization state is missing.");
+        }
+
+        if (!rulesets.Contains(rulesetId))
+        {
+            throw new UnsupportedCharacterBuildException("The saved Character's Ruleset policy is unavailable.");
+        }
+
+        var ruleset = rulesets.GetRequired(rulesetId);
+        if (rulesetId != ruleset.Id)
+        {
+            throw new InvalidCharacterStateException("Saved Character Ruleset is not canonical.");
+        }
+
+        var restored = CharacterReconstitution.Reconstitute(state, id, ownerId, ruleset);
+        logger.LogInformation("Reconstituted Character {CharacterId} with Ruleset {RulesetId}", characterId, ruleset.Id);
         return restored;
     }
 

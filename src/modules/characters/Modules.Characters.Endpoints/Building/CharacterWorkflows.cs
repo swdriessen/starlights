@@ -64,6 +64,13 @@ internal sealed class CharacterWorkflows(
         var composition = mechanics.Supports(option.Content)
             ? mechanics.Required(option.Content).Initialize(option.Content) : ruleset.Initialize(option.Content);
         var character = Character.Create(OwnerId, request.Name, new(ruleset, option.Content, composition));
+        if (mechanics.Supports(option.Content))
+        {
+            var firstStage = mechanics.View(mechanics.Required(ruleset.Id, option.Content), composition).Stages.FirstOrDefault()
+                ?? throw new CharacterBuildUnsupportedException();
+            character.EnsureNavigation(firstStage.Id);
+        }
+
         await builds.CreateAsync(character, cancellationToken);
         logger.LogInformation("Created Character {CharacterId} with Ruleset {RulesetId}", character.Id, ruleset.Id);
         return character.Id;
@@ -95,20 +102,38 @@ internal sealed class CharacterWorkflows(
         using var activity = CharactersInstrumentation.StartActivity("Character.Reopen");
         if (!await ownership.IsOwnerAsync(characterId, OwnerId, cancellationToken))
             return null;
-        if (!await builds.IsInitializedAsync(characterId, cancellationToken))
+        var character = await builds.GetAsync(characterId, OwnerId, cancellationToken);
+        if (character is null)
         {
             var legacy = await persistence.GetRepository<ICharactersRepository>().GetCharacterAsync(characterId)
                 ?? throw new InvalidOperationException("The authorized legacy Character is unavailable.");
             return new() { Character = LegacySummary(legacy) };
         }
-        var character = await builds.GetAsync(characterId, OwnerId, cancellationToken)
-            ?? throw new InvalidOperationException("The authorized Character is unavailable.");
         var build = character.Build ?? throw new InvalidOperationException("Saved Character initialization is missing.");
-        _ = catalog.GetRequired(build.RulesetId, build.Content);
+        if (!catalog.AvailableOptions.Any(option => option.RulesetId == build.RulesetId && option.Content == build.Content))
+            throw new CharacterContentUnavailableException();
+        if (!mechanics.Supports(build.Content))
+        {
+            return new()
+            {
+                Character = new()
+                {
+                    CharacterId = character.Id,
+                    Name = character.Name,
+                    RulesetId = build.RulesetId,
+                    Status = "incomplete",
+                    Content = Content(build.Content),
+                    BuildSupported = false
+                }
+            };
+        }
+
+        var supportedRules = mechanics.ValidatePinnedState(build.RulesetId, build.Content, build.Composition);
+        var complete = mechanics.View(supportedRules, build.Composition).BuildComplete;
         return new() { Character = new()
         {
             CharacterId = character.Id, Name = character.Name, RulesetId = build.RulesetId,
-            Status = "incomplete", Content = Content(build.Content), BuildSupported = mechanics.Supports(build.Content)
+            Status = complete ? "complete" : "incomplete", Content = Content(build.Content), BuildSupported = true
         } };
     }
 

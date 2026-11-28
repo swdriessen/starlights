@@ -8,13 +8,14 @@ namespace Starlights.RuleSets.Core.Content;
 public sealed class ContentElementDocument
 {
     internal ContentElementDocument(string id, string name, string type, string rulesetId, string? description,
-        JsonElement rawElement)
+        string? sourceId, JsonElement rawElement)
     {
         Id = id;
         Name = name;
         Type = type;
         RulesetId = rulesetId;
         Description = description;
+        SourceId = sourceId;
         RawElement = rawElement;
     }
 
@@ -42,6 +43,11 @@ public sealed class ContentElementDocument
     /// Gets the optional common description.
     /// </summary>
     public string? Description { get; }
+
+    /// <summary>
+    /// Gets the exact declared publication Source identifier, when present.
+    /// </summary>
+    public string? SourceId { get; }
 
     /// <summary>
     /// Gets the cloned original Element JSON, including unevaluated declarations.

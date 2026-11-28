@@ -16,15 +16,25 @@ public sealed record BuildFacts
     [JsonConstructor]
     public BuildFacts(IReadOnlyDictionary<string, IReadOnlyList<string>> choices,
         IReadOnlyDictionary<string, int> inputs, IReadOnlyList<EquipmentReceipt> receipts,
-        string? armorId, string? weaponId, AbilityGeneration? abilityGeneration = null)
+        string? armorId, string? weaponId, AbilityGeneration? abilityGeneration = null,
+        IReadOnlyDictionary<string, bool>? optionOverrides = null, IReadOnlyList<string>? sourceIds = null)
     {
-        Choices = new ReadOnlyDictionary<string, IReadOnlyList<string>>(choices.ToDictionary(
-            pair => pair.Key, pair => (IReadOnlyList<string>)Array.AsReadOnly(pair.Value.ToArray()), StringComparer.Ordinal));
-        Inputs = new ReadOnlyDictionary<string, int>(inputs.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal));
-        Receipts = Array.AsReadOnly(receipts.ToArray());
+        // Preserve malformed nulls from rehydration so the Ruleset validator can classify them before use.
+        Choices = choices is null ? null! : new ReadOnlyDictionary<string, IReadOnlyList<string>>(choices.ToDictionary(
+            pair => pair.Key,
+            pair => pair.Value is null ? null! : (IReadOnlyList<string>)Array.AsReadOnly(pair.Value.ToArray()),
+            StringComparer.Ordinal));
+        Inputs = inputs is null ? null! : new ReadOnlyDictionary<string, int>(
+            inputs.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal));
+        Receipts = receipts is null ? null! : Array.AsReadOnly(receipts.ToArray());
         ArmorId = armorId;
         WeaponId = weaponId;
         AbilityGeneration = abilityGeneration ?? AbilityGeneration.Default;
+        OptionOverrides = optionOverrides is ExplicitNullOptionOverrides
+            ? null!
+            : new ReadOnlyDictionary<string, bool>((optionOverrides ?? new Dictionary<string, bool>())
+                .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal));
+        SourceIds = sourceIds is null ? null : Array.AsReadOnly(sourceIds.ToArray());
     }
 
     /// <summary>
@@ -71,6 +81,22 @@ public sealed record BuildFacts
     /// Gets the generation method and original application dice; absent legacy state means standard array.
     /// </summary>
     public AbilityGeneration AbilityGeneration
+    {
+        get;
+    }
+
+    /// <summary>
+    /// Gets explicit player overrides keyed by offered Character Option identity.
+    /// </summary>
+    public IReadOnlyDictionary<string, bool> OptionOverrides
+    {
+        get;
+    }
+
+    /// <summary>
+    /// Gets selected optional Sources; null is reserved for compatible legacy state.
+    /// </summary>
+    public IReadOnlyList<string>? SourceIds
     {
         get;
     }

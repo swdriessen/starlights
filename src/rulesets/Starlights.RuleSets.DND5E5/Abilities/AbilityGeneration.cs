@@ -15,8 +15,12 @@ public sealed record AbilityGeneration
     [JsonConstructor]
     public AbilityGeneration(string method, IReadOnlyList<AbilityRoll> rolls)
     {
+        ArgumentNullException.ThrowIfNull(rolls);
+
         if (method is not ("standard-array" or "point-buy" or "application-rolls" or "physical-dice")
-            || rolls.Count is not (0 or 6) || method == "application-rolls" && rolls.Count != 6)
+            || rolls.Count is not (0 or 6)
+            || rolls.Any(roll => roll is null)
+            || method == "application-rolls" && rolls.Count != 6)
         {
             throw new ArgumentException("The ability generation method or retained results are invalid.");
         }

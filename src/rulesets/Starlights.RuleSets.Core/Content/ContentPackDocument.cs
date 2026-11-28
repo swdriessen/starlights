@@ -9,17 +9,19 @@ public sealed class ContentPackDocument
 {
     private static readonly HashSet<string> RootFields = new(StringComparer.Ordinal)
     {
-        "format", "id", "version", "name", "licence", "attribution", "elements"
+        "format", "id", "version", "name", "licence", "attribution", "sources", "elements"
     };
 
     private static readonly HashSet<string> ElementFields = new(StringComparer.Ordinal)
     {
-        "id", "name", "type", "ruleset", "description", "rules", "ability", "properties", "sheet"
+        "id", "name", "type", "ruleset", "description", "rules", "ability", "properties", "sheet",
+        "source", "requirement", "characterOptions", "optionDefault"
     };
 
     internal ContentPackDocument(string format, string id, string version, SemanticVersion semanticVersion,
         string name, string licence, string attribution, string rulesetId,
-        ContentElementIndex<ContentElementDocument> elements, JsonElement rawPack)
+        IReadOnlyList<SourceDocument> sources, ContentElementIndex<ContentElementDocument> elements,
+        string rawPackSha256, JsonElement rawPack)
     {
         Format = format;
         Id = id;
@@ -29,7 +31,9 @@ public sealed class ContentPackDocument
         Licence = licence;
         Attribution = attribution;
         RulesetId = rulesetId;
+        Sources = sources;
         Elements = elements;
+        RawPackSha256 = rawPackSha256;
         RawPack = rawPack;
     }
 
@@ -74,9 +78,19 @@ public sealed class ContentPackDocument
     public string RulesetId { get; }
 
     /// <summary>
+    /// Gets the Sources declared in the pack, in declaration order.
+    /// </summary>
+    public IReadOnlyList<SourceDocument> Sources { get; }
+
+    /// <summary>
     /// Gets the Elements indexed by exact ordinal stable identifier.
     /// </summary>
     public ContentElementIndex<ContentElementDocument> Elements { get; }
+
+    /// <summary>
+    /// Gets the SHA-256 digest of stream bytes, or UTF-8 bytes for a string input.
+    /// </summary>
+    public string RawPackSha256 { get; }
 
     /// <summary>
     /// Gets the cloned original pack JSON, preserving declarations and unknown catalog fields.

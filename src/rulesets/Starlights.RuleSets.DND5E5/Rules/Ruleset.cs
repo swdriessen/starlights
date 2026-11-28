@@ -1,13 +1,16 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.RuleSets.DND5E5.Building;
 
 namespace Starlights.RuleSets.DND5E5.Rules;
 
 /// <summary>
-/// Owns the minimal DND5E5 initialization contract independently of HTTP and persistence.
+/// Owns DND5E5 initialization, structural validation, and persisted composition decoding.
 /// </summary>
-public sealed class Ruleset : ICharacterRuleset
+public sealed class Ruleset : ICharacterRuleset, IPersistedCharacterCompositionDecoder
 {
+    private static readonly JsonSerializerOptions PersistedCompositionOptions = CreatePersistedCompositionOptions();
 
     /// <inheritdoc />
     public string Id => "DND5E5";
@@ -27,7 +30,28 @@ public sealed class Ruleset : ICharacterRuleset
     {
         if (composition is not CharacterComposition { Build.Stage: "awaiting-choices" })
         {
-            throw new InvalidOperationException("DND5E5 requires exactly one supported D&D build part.");
+            throw new InvalidSavedBuildCompositionException("The saved D&D build composition is invalid.");
         }
+    }
+
+    /// <inheritdoc />
+    public ICharacterComposition DeserializePersistedComposition(string json)
+    {
+        var composition = JsonSerializer.Deserialize<CharacterComposition>(json, PersistedCompositionOptions);
+        return composition ?? throw new JsonException("Saved Character composition is invalid.");
+    }
+
+    private static JsonSerializerOptions CreatePersistedCompositionOptions()
+    {
+        var options = new JsonSerializerOptions
+        {
+            UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+            AllowDuplicateProperties = false,
+            RespectRequiredConstructorParameters = true
+        };
+        options.Converters.Add(new BuildPartJsonConverter());
+        options.Converters.Add(new BuildFactsAbilityGenerationJsonConverter());
+        options.Converters.Add(new OptionOverridesJsonConverter());
+        return options;
     }
 }

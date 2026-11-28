@@ -1220,6 +1220,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{characterId}/navigation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Persist the owner's last-used Ruleset build stage. */
+        post: operations["SaveCharacterNavigation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{characterId}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Persist optional personal Character details. */
+        post: operations["SaveCharacterDetails"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{characterId}/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Persist optional filtering over authorized content Sources. */
+        post: operations["SetCharacterSources"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{characterId}/character-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set or clear an explicitly offered Character Option. */
+        post: operations["SetCharacterOption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{characterId}/ability-generation": {
         parameters: {
             query?: never;
@@ -1392,6 +1460,7 @@ export interface components {
             isFallback: boolean;
             issue: null | string;
             sources: string[];
+            issues: components["schemas"]["CharacterReasonResponse"][];
         };
         CharacterAbilityRollResponse: {
             dice: (number | string)[];
@@ -1404,6 +1473,11 @@ export interface components {
             toHit: number | string;
             damage: string;
             mastery: null | string;
+        };
+        CharacterBuildContentResponse: {
+            packId: string;
+            packVersion: string;
+            characterElementId: string;
         };
         CharacterBuildResponse: {
             /** Format: uuid */
@@ -1428,6 +1502,28 @@ export interface components {
             abilityGeneration: components["schemas"]["CharacterAbilityGenerationResponse"];
             /** Format: int64 */
             acceptedRevision?: null | number | string;
+            content: components["schemas"]["CharacterBuildContentResponse"];
+            navigation: components["schemas"]["CharacterNavigationResponse"];
+            stages: components["schemas"]["CharacterBuildStageResponse"][];
+            sources: components["schemas"]["CharacterSourceResponse"][];
+            characterOptionGroups: components["schemas"]["CharacterOptionGroupResponse"][];
+            retainedAnswers: components["schemas"]["CharacterRecordedAnswerResponse"][];
+            completionIssues: components["schemas"]["CharacterReasonResponse"][];
+            readinessIssues: components["schemas"]["CharacterReasonResponse"][];
+        };
+        CharacterBuildSectionResponse: {
+            id: string;
+            kind: string;
+            decisionIds: string[];
+            abilityIds: string[];
+            offerIds: string[];
+        };
+        CharacterBuildStageResponse: {
+            id: string;
+            label: string;
+            state: string;
+            reasons: components["schemas"]["CharacterReasonResponse"][];
+            sections: components["schemas"]["CharacterBuildSectionResponse"][];
         };
         CharacterClassDataModel: {
             /** Format: uuid */
@@ -1439,6 +1535,15 @@ export interface components {
             level?: number | string;
             isPrimary?: boolean;
         };
+        CharacterConflictProblem: {
+            type: string;
+            title: string;
+            /** Format: int32 */
+            status: number;
+            detail: string;
+            code: string;
+            traceId?: string;
+        };
         CharacterContentResponse: {
             packId: string;
             packVersion: string;
@@ -1449,6 +1554,12 @@ export interface components {
             id?: string;
             name?: string;
             shortDescription?: null | string;
+        };
+        CharacterDecisionSummaryResponse: {
+            id: string;
+            name: string;
+            /** Format: int32 */
+            count: number | string;
         };
         CharacterDetailsDataModel: {
             /** Format: uuid */
@@ -1463,15 +1574,59 @@ export interface components {
             content?: null | components["schemas"]["CharacterContentResponse"];
             buildSupported?: boolean;
         };
+        CharacterDetailsResponse: {
+            concept: null | string;
+            appearance: null | string;
+            personality: null | string;
+            backstory: null | string;
+        };
+        CharacterEligibilityResponse: {
+            state: string;
+            reasons: components["schemas"]["CharacterReasonResponse"][];
+        };
         CharacterEquipmentClaimResponse: {
             selectionId: string;
             name: string;
             claimed: boolean;
         };
+        CharacterMechanicSummaryResponse: {
+            id: string;
+            kind: string;
+            summary: string;
+        };
+        CharacterNavigationResponse: {
+            lastStageId: string;
+            lastStageStatus: string;
+            details: components["schemas"]["CharacterDetailsResponse"];
+        };
+        CharacterOptionGroupResponse: {
+            id: string;
+            name: string;
+            offers: components["schemas"]["CharacterOptionOfferResponse"][];
+        };
+        CharacterOptionOfferResponse: {
+            id: string;
+            targetElementId: string;
+            name: string;
+            description: null | string;
+            sourceId: string;
+            offerDefault: null | boolean;
+            elementDefault: null | boolean;
+            override: null | boolean;
+            effectiveEnabled: boolean;
+            defaultSource: string;
+            originId: string;
+            decisions: components["schemas"]["CharacterDecisionSummaryResponse"][];
+            mechanics: components["schemas"]["CharacterMechanicSummaryResponse"][];
+        };
         CharacterOptionResponse: {
             id: string;
             name: string;
             description: null | string;
+            sourceId: string;
+            eligibility: components["schemas"]["CharacterEligibilityResponse"];
+            decisions: components["schemas"]["CharacterDecisionSummaryResponse"][];
+            mechanics: components["schemas"]["CharacterMechanicSummaryResponse"][];
         };
         CharacterOwnedItemResponse: {
             id: string;
@@ -1485,6 +1640,23 @@ export interface components {
             url: string;
             description?: null | string;
         };
+        CharacterReasonResponse: {
+            code: string;
+            message: string;
+            subject: components["schemas"]["CharacterReasonSubjectResponse"];
+            dependencies: components["schemas"]["CharacterReasonSubjectResponse"][];
+        };
+        CharacterReasonSubjectResponse: {
+            kind: string;
+            id: string;
+            originId: null | string;
+        };
+        CharacterRecordedAnswerResponse: {
+            decisionId: string;
+            answerId: string;
+            state: string;
+            reasons: components["schemas"]["CharacterReasonResponse"][];
+        };
         CharacterSelectionResponse: {
             id: string;
             name: string;
@@ -1492,6 +1664,16 @@ export interface components {
             count: number | string;
             answers: string[];
             options: components["schemas"]["CharacterOptionResponse"][];
+            originId: string;
+            stageId: string;
+            required: boolean;
+            /** Format: int32 */
+            recordedCount: number | string;
+            /** Format: int32 */
+            remainingCount: number | string;
+            /** Format: int32 */
+            excessCount: number | string;
+            recordedAnswers: components["schemas"]["CharacterRecordedAnswerResponse"][];
         };
         CharacterSheetEntryResponse: {
             name: string;
@@ -1507,12 +1689,18 @@ export interface components {
             /** Format: int32 */
             gold: number | string;
         };
+        CharacterSourceResponse: {
+            id: string;
+            name: string;
+            selected: boolean;
+        };
         CharacterStatisticResponse: {
             id: string;
             name: string;
             /** Format: int32 */
             value: null | number | string;
             sources: string[];
+            issues: components["schemas"]["CharacterReasonResponse"][];
         };
         ClaimCharacterEquipmentRequest: {
             /** Format: int64 */
@@ -2108,6 +2296,23 @@ export interface components {
             packName: string;
             content: components["schemas"]["CharacterContentResponse"];
         };
+        SaveCharacterDetailsRequest: {
+            /** Format: int64 */
+            expectedRevision: number | string;
+            /** Format: uuid */
+            operationId: string;
+            concept: null | string;
+            appearance: null | string;
+            personality: null | string;
+            backstory: null | string;
+        };
+        SaveCharacterNavigationRequest: {
+            /** Format: int64 */
+            expectedRevision: number | string;
+            /** Format: uuid */
+            operationId: string;
+            lastStageId: string;
+        };
         SavingThrowDataModel: {
             /** Format: uuid */
             savingThrowId?: string;
@@ -2141,6 +2346,21 @@ export interface components {
             /** Format: uuid */
             userId: string;
             username: string;
+        };
+        SetCharacterOptionRequest: {
+            /** Format: int64 */
+            expectedRevision: number | string;
+            /** Format: uuid */
+            operationId: string;
+            offerId: string;
+            override: null | boolean;
+        };
+        SetCharacterSourcesRequest: {
+            /** Format: int64 */
+            expectedRevision: number | string;
+            /** Format: uuid */
+            operationId: string;
+            sourceIds: string[];
         };
         SignInRequest: {
             username: string;
@@ -3042,6 +3262,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
         };
     };
     StarlightsModulesCharactersEndpointsCharactersDeleteCharacterDeleteCharacterEndpoint: {
@@ -3183,7 +3412,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
                 };
             };
         };
@@ -4866,6 +5095,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
         };
     };
     RecordCharacterChoice: {
@@ -4921,7 +5159,239 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+        };
+    };
+    SaveCharacterNavigation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                characterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveCharacterNavigationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterBuildResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+        };
+    };
+    SaveCharacterDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                characterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveCharacterDetailsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterBuildResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+        };
+    };
+    SetCharacterSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                characterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCharacterSourcesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterBuildResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+        };
+    };
+    SetCharacterOption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                characterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCharacterOptionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterBuildResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
                 };
             };
         };
@@ -4979,7 +5449,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
                 };
             };
         };
@@ -5037,7 +5507,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
                 };
             };
         };
@@ -5095,7 +5565,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
                 };
             };
         };
@@ -5153,7 +5623,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
                 };
             };
         };

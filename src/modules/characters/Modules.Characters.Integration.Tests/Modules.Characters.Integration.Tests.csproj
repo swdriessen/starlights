@@ -1,5 +1,10 @@
 <Project Sdk="MSTest.Sdk">
   <ItemGroup>
+    <EmbeddedResource Include="..\Modules.Characters.Tests\Fixtures\f04-synthetic.json"
+                      Link="Fixtures\f04-synthetic.json"
+                      LogicalName="Starlights.Modules.Characters.Integration.Tests.Fixtures.f04-synthetic.json" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
   </ItemGroup>

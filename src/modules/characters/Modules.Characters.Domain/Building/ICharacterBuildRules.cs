@@ -9,6 +9,13 @@ public interface ICharacterBuildRules : ICharacterRuleset
     CharacterContentBinding Content { get; }
     /// <summary>Validates and records a Selection answer.</summary>
     ICharacterComposition RecordChoice(ICharacterComposition composition, string selectionId, IReadOnlyList<string> answers);
+
+    /// <summary>Validates and records optional candidate Source restrictions.</summary>
+    ICharacterComposition SetSourceRestrictions(ICharacterComposition composition, IReadOnlyList<string> sourceIds);
+
+    /// <summary>Validates and records or clears one offered Character Option override.</summary>
+    ICharacterComposition SetCharacterOptionOverride(ICharacterComposition composition, string offerId, bool? enabled);
+
     /// <summary>Validates and assigns ability inputs.</summary>
     ICharacterComposition AssignAbilities(ICharacterComposition composition, IReadOnlyDictionary<string, int> inputs);
     /// <summary>Acquires a selected starting package independently of its Choice.</summary>

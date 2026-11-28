@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.OpenApi;
 using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter;
 using Starlights.Modules.Characters.Endpoints.Characters.GetCharacterDetails;
@@ -16,6 +18,20 @@ public static class CharacterEndpoints
     /// <summary>Registers feature handlers and explicit invalid-request error handling.</summary>
     public static void AddCharacterWorkflows(this IServiceCollection services)
     {
+        services.Configure<OpenApiOptions>("v1", options =>
+            options.AddDocumentTransformer((document, _, _) =>
+            {
+                var schemas = document.Components?.Schemas;
+                if (schemas is not null
+                    && schemas.TryGetValue(nameof(CharacterConflictProblem), out var schema)
+                    && schema is OpenApiSchema conflictSchema)
+                {
+                    RewriteScalarProperty(conflictSchema, "status", JsonSchemaType.Integer, "int32");
+                    RewriteScalarProperty(conflictSchema, "traceId", JsonSchemaType.String, null);
+                }
+
+                return Task.CompletedTask;
+            }));
         services.AddScoped<ICharacterWorkflows, CharacterWorkflows>();
         services.AddSingleton<CharacterMechanics>();
         services.AddScoped<ICharacterBuildWorkflows, CharacterBuildWorkflows>();
@@ -24,6 +40,20 @@ public static class CharacterEndpoints
         services.AddHostedService<CharacterCalculationRecovery>();
         services.AddSignalR();
         services.AddExceptionHandler<CharacterRequestExceptionHandler>();
+    }
+
+    private static void RewriteScalarProperty(OpenApiSchema parent, string name, JsonSchemaType type, string? format)
+    {
+        if (parent.Properties is { } properties
+            && properties.TryGetValue(name, out var property)
+            && property is OpenApiSchema schema)
+        {
+            schema.Type = type;
+            schema.Format = format;
+            schema.AnyOf?.Clear();
+            schema.OneOf?.Clear();
+            schema.AllOf?.Clear();
+        }
     }
 
     /// <summary>Maps authenticated create, collection, reopen and supported-option APIs.</summary>
@@ -51,7 +81,8 @@ public static class CharacterEndpoints
             Guid characterId, ICharacterWorkflows workflows, CancellationToken cancellationToken) =>
             await workflows.GetAsync(characterId, cancellationToken) is { } character
                 ? TypedResults.Ok(character) : TypedResults.NotFound())
-            .WithName("GetCharacter").WithSummary("Reopen an owned Character without reinitializing its saved state.").Produces(401);
+            .WithName("GetCharacter").WithSummary("Reopen an owned Character without reinitializing its saved state.")
+            .Produces(401).Produces<CharacterConflictProblem>(409, contentType: "application/problem+json");
 
         group.MapGet("/rulesets", (ICharacterWorkflows workflows) => TypedResults.Ok(workflows.Options))
             .WithName("GetCharacterRulesets").WithSummary("List supported content-defined Character creation options.").Produces(401);

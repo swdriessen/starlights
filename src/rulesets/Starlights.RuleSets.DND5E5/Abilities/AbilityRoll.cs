@@ -14,6 +14,8 @@ public sealed record AbilityRoll
     [JsonConstructor]
     public AbilityRoll(IReadOnlyList<int> dice)
     {
+        ArgumentNullException.ThrowIfNull(dice);
+
         if (dice.Count != 4 || dice.Any(die => die is < 1 or > 6))
         {
             throw new ArgumentException("A generated result requires four six-sided dice.", nameof(dice));

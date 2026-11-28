@@ -16,7 +16,7 @@ partial class CharactersContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261126222703_AddCharacterBuildOperations";
+    public override string LastMigrationId => "20261128150000_AddCharacterNavigation";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -49,6 +49,10 @@ partial class CharactersContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(200)
                     .HasColumnType("nvarchar(200)")
                     .HasColumnName("failure");
+
+                b.Property<string>("NavigationJson")
+                    .HasColumnType("nvarchar(max)")
+                    .HasColumnName("navigation_json");
 
                 b.Property<Guid?>("OperationId")
                     .HasColumnType("uniqueidentifier")

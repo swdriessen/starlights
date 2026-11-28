@@ -5,7 +5,7 @@ public sealed class CharacterRulesets
 {
     private readonly Dictionary<string, ICharacterRuleset> _rulesets = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Rejects duplicate identifiers and invalid composition contracts.</summary>
+    /// <summary>Rejects duplicate identifiers, invalid composition contracts, and missing persisted decoders.</summary>
     public CharacterRulesets(IEnumerable<ICharacterRuleset> rulesets)
     {
         foreach (var ruleset in rulesets)
@@ -14,6 +14,12 @@ public sealed class CharacterRulesets
                 || !typeof(ICharacterComposition).IsAssignableFrom(ruleset.CompositionType)
                 || !_rulesets.TryAdd(ruleset.Id, ruleset))
                 throw new InvalidOperationException("Ruleset registration is invalid or ambiguous.");
+
+            if (ruleset is not IPersistedCharacterCompositionDecoder)
+            {
+                throw new InvalidOperationException(
+                    "Registered Rulesets must provide a persisted Character composition decoder.");
+            }
         }
     }
 

@@ -9,13 +9,11 @@ import AboutPage from "./pages/about/Index.tsx";
 import { LandingPage2 } from "./pages/landing/Index.tsx";
 // import "./styles/typography.css";
 import App from "./App.tsx";
-import { CharacterWorkspace } from "./features/characters/character-workspace.tsx";
-import { CharacterDetailsPage } from "./pages/characters/builder/index.tsx";
+import { characterRoutes } from "./features/characters/character-routes";
 import { DevelopmentPage } from "./pages/development/Index.tsx";
 import { LibraryDevelopmentPage } from "./pages/development/library-page.tsx";
 import BuilderAppLayout2 from "./pages/layouts/builder-app-layout-2.tsx";
 import BuilderAppLayout from "./pages/layouts/builder-app-layout.tsx";
-import CharactersLayout from "./pages/layouts/builder-layout.tsx";
 import { AuthGate } from "./features/identity/auth-gate.tsx";
 
 const queryClient = new QueryClient({
@@ -50,20 +48,7 @@ const router = createBrowserRouter([{ element: <AuthGate />, hydrateFallbackElem
       { path: "lib", element: <LibraryDevelopmentPage /> },
     ],
   },
-  {
-    path: "/characters",
-    element: <CharacterWorkspace />,
-    children: [
-      { index: true, lazy: async () => ({ Component: (await import("./features/characters/character-collection-page")).CharacterCollectionPage }) },
-      { path: ":id", lazy: async () => ({ Component: (await import("./features/characters/character-overview-page")).CharacterOverviewPage }) },
-      { path: "create", lazy: async () => ({ Component: (await import("./features/characters/create-character-page")).CreateCharacterPage }) },
-    ],
-  },
-  {
-    path: "/characters/:id/builder",
-    element: <CharactersLayout />,
-    children: [{ index: true, element: <CharacterDetailsPage /> }],
-  },
+  ...characterRoutes,
 ]}]);
 
 createRoot(document.getElementById("root")!).render(

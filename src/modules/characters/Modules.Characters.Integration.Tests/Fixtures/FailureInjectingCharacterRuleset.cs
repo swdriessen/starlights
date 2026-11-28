@@ -1,0 +1,64 @@
+using Starlights.Modules.Characters.Domain.Building;
+using Starlights.RuleSets.DND5E5.Rules;
+
+namespace Starlights.Modules.Characters.Integration.Tests.Fixtures;
+
+internal sealed class FailureInjectingCharacterRuleset : ICharacterRuleset, IPersistedCharacterCompositionDecoder
+{
+    private readonly Ruleset _inner = new();
+    private int _validationFailureKind;
+    private int _decoderFailureKind;
+    private int _persistedDecodeCount;
+
+    public string Id => _inner.Id;
+
+    public Type CompositionType => _inner.CompositionType;
+
+    public int PersistedDecodeCount => Volatile.Read(ref _persistedDecodeCount);
+
+    public ICharacterComposition Initialize(CharacterContentBinding content)
+        => _inner.Initialize(content);
+
+    public void ThrowArgumentException() => Volatile.Write(ref _validationFailureKind, 1);
+
+    public void ThrowInvalidOperationException() => Volatile.Write(ref _validationFailureKind, 2);
+
+    public void ThrowDecoderArgumentException() => Volatile.Write(ref _decoderFailureKind, 1);
+
+    public void ThrowDecoderInvalidOperationException() => Volatile.Write(ref _decoderFailureKind, 2);
+
+    public void ReturnNullFromDecoder() => Volatile.Write(ref _decoderFailureKind, 3);
+
+    public void ReturnIncompatibleCompositionFromDecoder() => Volatile.Write(ref _decoderFailureKind, 4);
+
+    public ICharacterComposition DeserializePersistedComposition(string json)
+    {
+        Interlocked.Increment(ref _persistedDecodeCount);
+        switch (Volatile.Read(ref _decoderFailureKind))
+        {
+            case 1:
+                throw new ArgumentException("Injected test decoder argument failure.");
+            case 2:
+                throw new InvalidOperationException("Injected test decoder failure.");
+            case 3:
+                return null!;
+            case 4:
+                return new Starlights.RuleSets.TEST.TestCharacterComposition("initialized-by-test");
+            default:
+                return _inner.DeserializePersistedComposition(json);
+        }
+    }
+
+    public void Validate(ICharacterComposition composition)
+    {
+        switch (Volatile.Read(ref _validationFailureKind))
+        {
+            case 1:
+                throw new ArgumentException("Injected test Ruleset argument failure.");
+            case 2:
+                throw new InvalidOperationException("Injected test Ruleset validation failure.");
+        }
+
+        _inner.Validate(composition);
+    }
+}

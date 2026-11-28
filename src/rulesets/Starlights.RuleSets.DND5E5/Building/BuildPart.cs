@@ -7,7 +7,7 @@ public sealed record BuildPart
 {
 
     /// <summary>
-    /// Creates supported initial state; later slices introduce actual decisions.
+    /// Creates the supported initial stage.
     /// </summary>
     public BuildPart(string stage)
     {

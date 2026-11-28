@@ -1,9 +1,10 @@
-import { ApiError, type components } from "@starlights/api-client";
+import type { components } from "@starlights/api-client";
 import { generatedApi } from "@/lib/api-client";
 import { characterKey } from "./characters-api";
-import { readInteger, readRevision } from "./reliable-edit-state";
+import { classifyApiFailure, readInteger, readRevision, type ClassifiedEditFailure } from "./reliable-edit-state";
 
 type ApiCharacterBuild = components["schemas"]["CharacterBuildResponse"];
+export type CharacterConflictProblem = components["schemas"]["CharacterConflictProblem"];
 export type CharacterBuild = ReturnType<typeof result>;
 export type AbilityMethod = "standard-array" | "point-buy" | "application-rolls" | "physical-dice";
 export type CharacterEdit =
@@ -12,14 +13,42 @@ export type CharacterEdit =
   | { kind: "abilities"; inputs: Record<string, number> }
   | { kind: "ability-generation"; method: AbilityMethod; reroll: boolean; confirmReplacement: boolean }
   | { kind: "claim"; selectionId: string }
-  | { kind: "equipment"; armorId: string | null; weaponId: string | null };
+  | { kind: "equipment"; armorId: string | null; weaponId: string | null }
+  | { kind: "navigation"; lastStageId: string }
+  | { kind: "details"; concept: string | null; appearance: string | null; personality: string | null; backstory: string | null }
+  | { kind: "sources"; sourceIds: string[] }
+  | { kind: "character-option"; offerId: string; override: boolean | null };
 
 export const characterBuildKey = (id: string) => [...characterKey(id), "build"] as const;
 
+export class CharacterBuildApiError extends Error {
+  readonly status: number;
+  readonly contentType: string | null;
+  readonly problem: unknown;
+  readonly failure: ClassifiedEditFailure;
+
+  constructor(response: Response, problem: unknown) {
+    super(`HTTP ${response.status} ${response.statusText}`);
+    this.name = "CharacterBuildApiError";
+    this.status = response.status;
+    this.contentType = response.headers.get("content-type");
+    this.problem = problem;
+    this.failure = classifyApiFailure(this.status, this.contentType, problem);
+  }
+}
+
 function result(data: ApiCharacterBuild | undefined, response: Response, error: unknown) {
-  if (!response.ok) throw new ApiError(response.status, response.statusText, JSON.stringify(error ?? null));
+  if (!response.ok) throw new CharacterBuildApiError(response, error);
   if (!data || !data.status
-    || !data.selections || !data.abilities || !data.equipmentClaims || !data.ownedItems || !data.abilityInputOptions || !data.abilityGeneration)
+    || !Array.isArray(data.selections) || !Array.isArray(data.abilities)
+    || !Array.isArray(data.equipmentClaims) || !Array.isArray(data.ownedItems)
+    || !Array.isArray(data.abilityInputOptions) || !Array.isArray(data.stages)
+    || !Array.isArray(data.sources) || !Array.isArray(data.characterOptionGroups)
+    || !Array.isArray(data.retainedAnswers) || !Array.isArray(data.completionIssues)
+    || !Array.isArray(data.readinessIssues) || !data.content || !data.navigation
+    || !data.navigation.details || !data.abilityGeneration
+    || !data.selections.every((selection) => selection && Array.isArray(selection.answers) && Array.isArray(selection.options))
+    || !data.characterOptionGroups.every((group) => group && Array.isArray(group.offers)))
     throw new Error("The Character build response is incomplete or has an invalid revision.");
   if (!["pending", "ready", "failed"].includes(data.status)
     || (data.status === "failed" && !data.failure)
@@ -103,6 +132,31 @@ export async function submitCharacterEdit(id: string, edit: { operationId: strin
     case "equipment": {
       const { data, response, error } = await generatedApi.POST("/api/characters/{characterId}/equipment", {
         params, body: { ...common, armorId: action.armorId, weaponId: action.weaponId },
+      });
+      return result(data, response, error);
+    }
+    case "navigation": {
+      const { data, response, error } = await generatedApi.POST("/api/characters/{characterId}/navigation", {
+        params, body: { ...common, lastStageId: action.lastStageId },
+      });
+      return result(data, response, error);
+    }
+    case "details": {
+      const { data, response, error } = await generatedApi.POST("/api/characters/{characterId}/details", {
+        params, body: { ...common, concept: action.concept, appearance: action.appearance,
+          personality: action.personality, backstory: action.backstory },
+      });
+      return result(data, response, error);
+    }
+    case "sources": {
+      const { data, response, error } = await generatedApi.POST("/api/characters/{characterId}/sources", {
+        params, body: { ...common, sourceIds: action.sourceIds },
+      });
+      return result(data, response, error);
+    }
+    case "character-option": {
+      const { data, response, error } = await generatedApi.POST("/api/characters/{characterId}/character-options", {
+        params, body: { ...common, offerId: action.offerId, override: action.override },
       });
       return result(data, response, error);
     }

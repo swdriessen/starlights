@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -8,6 +9,7 @@ using Starlights.Modules.Characters.Data.EntityFramework;
 using Starlights.Modules.Characters.Data.EntityFramework.Building;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
+using Starlights.RuleSets.DND5E5.Abilities;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Rules;
 using Starlights.RuleSets.TEST;
@@ -26,8 +28,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
     [TestInitialize]
     public async Task Initialize()
     {
-        _directory = Path.Combine(Directory.GetCurrentDirectory(), ".agent-work", $"CharacterPersistence.{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_directory);
+        _directory = CharacterTestStorage.CreateDirectory("CharacterPersistence");
         _options = new DbContextOptionsBuilder<CharactersContext>()
             .UseSqlite($"Data Source={Path.Combine(_directory, "characters.db")};Pooling=False")
             .AddInterceptors(_failure).Options;
@@ -75,6 +76,72 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         }
         (await store.ListAsync(Guid.NewGuid(), 0, CancellationToken.None)).Should().BeEmpty();
         (await store.ListAsync(owner, 0, CancellationToken.None)).Should().HaveCount(modules.Length);
+    }
+
+    [TestMethod]
+    public async Task CharacterBuildStore_PreservesCurrentApplicationRollWriterShapeAndReconstitutesIt()
+    {
+        var ruleset = new Ruleset();
+        var registry = new CharacterRulesets([ruleset]);
+        var content = new CharacterContentBinding("srd-5.2.1", "0.2.0", "srd521:character:default");
+        var initialized = (CharacterComposition)ruleset.Initialize(content);
+        var rolls = new[]
+        {
+            new AbilityRoll([6, 5, 4, 3]),
+            new AbilityRoll([4, 4, 3, 2]),
+            new AbilityRoll([6, 6, 2, 1]),
+            new AbilityRoll([5, 4, 4, 1]),
+            new AbilityRoll([3, 3, 2, 1]),
+            new AbilityRoll([6, 5, 5, 2])
+        };
+        var generation = new AbilityGeneration("application-rolls", rolls);
+        var facts = new BuildFacts(initialized.Facts!.Choices, initialized.Facts.Inputs,
+            initialized.Facts.Receipts, initialized.Facts.ArmorId, initialized.Facts.WeaponId,
+            generation, initialized.Facts.OptionOverrides, initialized.Facts.SourceIds);
+        var character = Character.Create(Guid.NewGuid(), "Application rolls",
+            new(ruleset, content, new CharacterComposition(initialized.Build, facts)));
+
+        await Store(registry).CreateAsync(character, testContext.CancellationToken);
+
+        string persistedComposition;
+        await using (var context = new CharactersContext(_options))
+        {
+            persistedComposition = (await context.Set<CharacterBuildRecord>().SingleAsync(
+                record => record.CharacterId == character.Id, testContext.CancellationToken)).Composition;
+        }
+
+        using (var json = JsonDocument.Parse(persistedComposition))
+        {
+            var root = json.RootElement;
+            root.GetProperty("Build").GetProperty("Stage").GetString().Should().Be("awaiting-choices");
+            root.TryGetProperty("build", out _).Should().BeFalse();
+            var persistedGeneration = root.GetProperty("Facts").GetProperty("AbilityGeneration");
+            persistedGeneration.GetProperty("Method").GetString().Should().Be("application-rolls");
+            persistedGeneration.TryGetProperty("method", out _).Should().BeFalse();
+            var persistedRolls = persistedGeneration.GetProperty("Rolls").EnumerateArray().ToArray();
+            persistedRolls.Should().HaveCount(rolls.Length);
+            for (var index = 0; index < rolls.Length; index++)
+            {
+                persistedRolls[index].GetProperty("Dice").EnumerateArray().Select(die => die.GetInt32())
+                    .Should().Equal(rolls[index].Dice);
+                persistedRolls[index].GetProperty("Total").GetInt32().Should().Be(rolls[index].Total);
+            }
+        }
+
+        var loaded = await Store(registry).GetAsync(character.Id, character.OwnerId, testContext.CancellationToken);
+        var restoredGeneration = ((CharacterComposition)loaded!.Build!.Composition).Facts!.AbilityGeneration;
+        restoredGeneration.Method.Should().Be(generation.Method);
+        restoredGeneration.Rolls.Should().HaveCount(rolls.Length);
+        for (var index = 0; index < rolls.Length; index++)
+        {
+            restoredGeneration.Rolls[index].Dice.Should().Equal(rolls[index].Dice);
+            restoredGeneration.Rolls[index].Total.Should().Be(rolls[index].Total);
+        }
+
+        await using var unchanged = new CharactersContext(_options);
+        (await unchanged.Set<CharacterBuildRecord>().SingleAsync(
+            record => record.CharacterId == character.Id, testContext.CancellationToken)).Composition
+            .Should().Be(persistedComposition);
     }
 
     [TestMethod]
@@ -128,6 +195,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         var content = new CharacterContentBinding("srd-5.2.1", "0.2.0", "srd521:character:default");
         var owner = Guid.NewGuid();
         var root = Character.Create(owner, "Before", new(ruleset, content, ruleset.Initialize(content)));
+        root.EnsureNavigation("concept");
         await Store(registry).CreateAsync(root, testContext.CancellationToken);
         root.Rename("Unsaved");
         var edits = new CharacterEditStore(new PooledDbContextFactory<CharactersContext>(_options), registry, NullLogger<CharacterEditStore>.Instance);

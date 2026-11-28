@@ -17,20 +17,43 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
         AllowDuplicateProperties = false,
         RespectRequiredConstructorParameters = true
     };
+
     public async Task<CharacterEditState?> ReadAsync(Guid characterId, Guid ownerId, CancellationToken cancellationToken)
     {
-        // Read the root and state in one database query to avoid a mixed-revision snapshot.
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
         var id = new CharacterId(characterId);
-        var state = await context.Set<CharacterBuildRecord>().AsNoTracking().Include(record => record.Character)
-            .SingleOrDefaultAsync(record => record.CharacterId == id && record.Character.OwnerId == ownerId, cancellationToken);
-        if (state is null) return null;
-        var ruleset = rulesets.GetRequired(state.Character.RulesetId!);
-        var composition = JsonSerializer.Deserialize(state.Composition, ruleset.CompositionType, JsonOptions) as ICharacterComposition
-            ?? throw new InvalidOperationException("The persisted Character composition is unavailable.");
-        var character = Character.Reconstitute(id, ownerId, state.Character.Name,
-            new(ruleset, new(state.PackId, state.PackVersion, state.CharacterElementId), composition));
-        return new(character, state.Revision, state.Status, state.OperationId, state.Failure, state.Sheet, state.SheetRevision);
+        var state = await CharacterReconstitution.ReadOwnedAsync(context, characterId, ownerId, cancellationToken);
+        if (state is null)
+        {
+            return null;
+        }
+
+        var rulesetId = CharacterReconstitution.ReadRulesetId(state);
+        CharacterReconstitution.ReadName(state);
+        if (rulesetId is null)
+        {
+            throw new UnsupportedCharacterBuildException("Legacy Characters do not support build operations.");
+        }
+
+        if (!state.HasBuildRecord)
+        {
+            throw new InvalidCharacterStateException("Saved Character initialization state is missing.");
+        }
+
+        if (!rulesets.Contains(rulesetId))
+        {
+            throw new UnsupportedCharacterBuildException("The saved Character's Ruleset policy is unavailable.");
+        }
+
+        var ruleset = rulesets.GetRequired(rulesetId);
+        if (rulesetId != ruleset.Id)
+        {
+            throw new InvalidCharacterStateException("Saved Character Ruleset is not canonical.");
+        }
+
+        var character = CharacterReconstitution.Reconstitute(state, id, ownerId, ruleset);
+        return new(character, state.ReadRevision(), state.ReadStatus(), state.ReadOperationId(),
+            state.ReadFailure(), state.ReadSheet(), state.ReadSheetRevision());
     }
 
     public async Task<CharacterAcceptedOperation?> FindOperationAsync(Guid characterId, Guid ownerId, Guid operationId, CancellationToken cancellationToken)
@@ -54,6 +77,9 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
         var build = character.Build!;
         rulesets.GetRequired(build.RulesetId).Validate(build.Composition);
         state.Composition = JsonSerializer.Serialize(build.Composition, build.Composition.GetType());
+        state.NavigationJson = character.Navigation is null
+            ? throw new InvalidOperationException("Accepted Character edits require initialized navigation.")
+            : JsonSerializer.Serialize(character.Navigation, JsonOptions);
         context.Entry(state.Character).Property(root => root.Name).CurrentValue = character.Name;
         state.Revision = checked(expectedRevision + 1);
         state.Status = "pending";

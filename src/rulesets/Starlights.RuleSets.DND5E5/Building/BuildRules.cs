@@ -2,6 +2,7 @@ using Starlights.Modules.Characters.Domain.Building;
 using Starlights.RuleSets.DND5E5.Abilities;
 using Starlights.RuleSets.DND5E5.Content;
 using Starlights.RuleSets.DND5E5.Rules;
+using Starlights.RuleSets.Core.Content;
 
 namespace Starlights.RuleSets.DND5E5.Building;
 
@@ -13,6 +14,12 @@ namespace Starlights.RuleSets.DND5E5.Building;
 public sealed class BuildRules(ContentPack pack, CharacterContentBinding content) : ICharacterAbilityGenerationRules
 {
     private readonly ContentPack _pack = ValidatePack(pack, content);
+
+    private readonly record struct AnswerIdentity(string DecisionId, string AnswerId);
+
+    private sealed record QualificationRun(
+        IReadOnlyDictionary<string, IReadOnlyList<string>> Choices,
+        IReadOnlySet<AnswerIdentity> Cycles);
 
     /// <summary>
     /// Reads the pinned, validated definition for a retained possession.
@@ -37,18 +44,31 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     /// <inheritdoc />
     public ICharacterComposition Initialize(CharacterContentBinding content)
     {
-        return InitializeAbilityAssignments(Compose(BuildFacts.Empty));
+        var defaults = new BuildFacts(BuildFacts.Empty.Choices, BuildFacts.Empty.Inputs, BuildFacts.Empty.Receipts,
+            null, null, sourceIds: _pack.Sources.Keys.Order(StringComparer.Ordinal).ToArray());
+        return InitializeAbilityAssignments(Compose(defaults));
     }
 
     /// <inheritdoc />
     public void Validate(ICharacterComposition composition)
     {
-        new Ruleset().Validate(composition);
-        var facts = Facts(composition);
-        if (facts.Receipts.Select(receipt => receipt.SelectionId).Distinct(StringComparer.Ordinal).Count() != facts.Receipts.Count
-            || facts.Receipts.SelectMany(receipt => receipt.Items).Any(item => item.Quantity < 1 || !_pack.Elements.ContainsKey(item.ElementId)))
+        if (composition is not CharacterComposition { Build.Stage: "awaiting-choices", Facts: { } })
         {
-            throw new InvalidOperationException("Invalid D&D possessions.");
+            throw new InvalidSavedBuildCompositionException("The saved D&D build composition is invalid.");
+        }
+
+        var facts = Facts(composition);
+        new Ruleset().Validate(composition);
+        var sourceIds = ResolveSourceIds(facts);
+        var ownedItems = facts.Receipts.SelectMany(receipt => receipt.Items).ToArray();
+        if (facts.Receipts.Select(receipt => receipt.SelectionId).Distinct(StringComparer.Ordinal).Count() != facts.Receipts.Count
+            || ownedItems.Select(item => item.Id).Distinct(StringComparer.Ordinal).Count() != ownedItems.Length
+            || ownedItems.Any(item => !_pack.Elements.ContainsKey(item.ElementId))
+            || sourceIds.Distinct(StringComparer.Ordinal).Count() != sourceIds.Length
+            || sourceIds.Any(sourceId => !_pack.Sources.ContainsKey(sourceId))
+            || facts.OptionOverrides.Keys.Any(offerId => !RootOffers().Any(offer => offer.Offer.Id == offerId)))
+        {
+            throw new InvalidSavedBuildCompositionException("The saved D&D build composition is invalid.");
         }
     }
 
@@ -59,19 +79,85 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var current = View(composition);
         var selection = current.Selections.SingleOrDefault(candidate => candidate.Id == selectionId)
             ?? throw new ArgumentException("The Selection is unavailable.");
-        // Qualification for replacement excludes this decision's old answers, not another granting origin.
+        // A replacement discards old answers not included in the requested answer set.
         var without = facts.Choices.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
         without.Remove(selectionId);
-        var replacement = Compose(new(without, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId, facts.AbilityGeneration));
-        var options = View(replacement).Selections.Single(candidate => candidate.Id == selectionId).Options;
         if (answers.Count > selection.Count || answers.Distinct(StringComparer.Ordinal).Count() != answers.Count
-            || answers.Any(answer => !options.Any(option => option.Id == answer)))
+            || answers.Any(answer => !_pack.Elements.TryGetValue(answer, out var option)
+                || !ContentPack.Matches(selection.SelectionRule!, option)))
         {
             throw new ArgumentException("The Selection answers are invalid.");
         }
 
+        var priorAnswers = facts.Choices.GetValueOrDefault(selectionId) ?? [];
+        var retainedPrior = priorAnswers.Where(answer => answers.Contains(answer, StringComparer.Ordinal)).ToArray();
+        foreach (var answer in answers)
+        {
+            var candidateChoices = without.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+            var contextAnswers = retainedPrior.Where(existing => existing != answer).ToArray();
+            if (contextAnswers.Length > 0)
+            {
+                candidateChoices[selectionId] = Array.AsReadOnly(contextAnswers);
+            }
+
+            var candidateFacts = WithFacts(facts, choices: candidateChoices);
+            var candidateComposition = Compose(candidateFacts);
+            var decisionPreviewFacts = WithoutDecisionAnswers(candidateFacts, selectionId);
+            var decisionPreview = EvaluateSnapshot(Compose(decisionPreviewFacts), decisionPreviewFacts);
+            var ruleEligibility = EvaluateRequirement(selection.RuleRequirement, decisionPreview, decisionPreviewFacts,
+                new("selection", selectionId, selection.OriginId));
+            var answerPreview = EvaluateSnapshot(candidateComposition, candidateFacts);
+            var candidate = _pack.Elements[answer];
+            var eligibility = EvaluateCandidate(candidate, selection, answerPreview, candidateFacts,
+                ruleEligibility, includeAlreadyApplied: true);
+            if (eligibility.State != EligibilityState.Eligible)
+            {
+                throw new ArgumentException("The Selection answers are invalid.");
+            }
+        }
+
         without[selectionId] = answers;
-        return Compose(new(without, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId, facts.AbilityGeneration));
+        return Compose(new(without, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
+            facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts)));
+    }
+
+    /// <inheritdoc />
+    public ICharacterComposition SetSourceRestrictions(ICharacterComposition composition, IReadOnlyList<string> sourceIds)
+    {
+        ArgumentNullException.ThrowIfNull(sourceIds);
+        if (sourceIds.Distinct(StringComparer.Ordinal).Count() != sourceIds.Count
+            || sourceIds.Any(sourceId => !_pack.Sources.ContainsKey(sourceId)))
+        {
+            throw new ArgumentException("Source restrictions must contain distinct Sources in the pinned content.", nameof(sourceIds));
+        }
+
+        var facts = Facts(composition);
+        return Compose(new(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
+            facts.AbilityGeneration, facts.OptionOverrides, sourceIds.Order(StringComparer.Ordinal).ToArray()));
+    }
+
+    /// <inheritdoc />
+    public ICharacterComposition SetCharacterOptionOverride(ICharacterComposition composition, string offerId, bool? enabled)
+    {
+        var offer = RootOffers().SingleOrDefault(candidate => candidate.Offer.Id == offerId);
+        if (offer.Offer is null)
+        {
+            throw new ArgumentException("The Character Option is not offered by the pinned Character Element.", nameof(offerId));
+        }
+
+        var facts = Facts(composition);
+        var overrides = facts.OptionOverrides.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+        if (enabled is null)
+        {
+            overrides.Remove(offerId);
+        }
+        else
+        {
+            overrides[offerId] = enabled.Value;
+        }
+
+        return Compose(new(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
+            facts.AbilityGeneration, overrides, ResolveSourceIds(facts)));
     }
 
     /// <inheritdoc />
@@ -85,7 +171,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             throw new ArgumentException(issue);
         }
 
-        return Compose(new(facts.Choices, inputs, facts.Receipts, facts.ArmorId, facts.WeaponId, facts.AbilityGeneration));
+        return Compose(new(facts.Choices, inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
+            facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts)));
     }
 
     /// <inheritdoc />
@@ -105,7 +192,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
         var rolls = method == "application-rolls" && (reroll || facts.AbilityGeneration.Rolls.Count == 0)
             ? AbilityGeneration.Roll() : facts.AbilityGeneration.Rolls;
-        return InitializeAbilityAssignments(Compose(new(facts.Choices, new Dictionary<string, int>(), facts.Receipts, facts.ArmorId, facts.WeaponId, new(method, rolls))));
+        return InitializeAbilityAssignments(Compose(new(facts.Choices, new Dictionary<string, int>(), facts.Receipts,
+            facts.ArmorId, facts.WeaponId, new(method, rolls), facts.OptionOverrides, ResolveSourceIds(facts))));
     }
 
     private ICharacterComposition InitializeAbilityAssignments(ICharacterComposition composition)
@@ -187,7 +275,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var package = option.Property<PackageProperty>() ?? throw new ArgumentException("The selected package is unavailable.");
         var items = ResolvePackageItems(selectionId, view, package);
         var receipt = new EquipmentReceipt(selectionId, option.Id, package.Gold, items);
-        return Compose(new(facts.Choices, facts.Inputs, [.. facts.Receipts, receipt], facts.ArmorId, facts.WeaponId, facts.AbilityGeneration));
+        return Compose(new(facts.Choices, facts.Inputs, [.. facts.Receipts, receipt], facts.ArmorId, facts.WeaponId,
+            facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts)));
     }
 
     private static OwnedItem[] ResolvePackageItems(string selectionId, BuildView view, PackageProperty package)
@@ -220,17 +309,748 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             throw new ArgumentException("Equipment must refer to owned items with the appropriate equipment property.");
         }
 
-        return Compose(new(facts.Choices, facts.Inputs, facts.Receipts, armorId, weaponId, facts.AbilityGeneration));
+        return Compose(new(facts.Choices, facts.Inputs, facts.Receipts, armorId, weaponId, facts.AbilityGeneration,
+            facts.OptionOverrides, ResolveSourceIds(facts)));
     }
 
     /// <summary>
-    /// Independently derives the current decisions, numeric values and source evidence.
+    /// Evaluates accepted intent, independent candidate previews, retained answers and Ruleset-owned stages.
     /// </summary>
     public BuildView View(ICharacterComposition composition)
     {
-        var facts = Facts(composition);
+        var storedFacts = Facts(composition);
+        var facts = WithFacts(storedFacts, sourceIds: ResolveSourceIds(storedFacts));
+        var cycleAnswers = new HashSet<AnswerIdentity>();
+        var noChoices = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        var activeChoices = facts.Choices;
+        var answerCount = facts.Choices.Values.Sum(answers => (long)answers.Count);
+        for (var resolution = 0L; resolution <= answerCount; resolution++)
+        {
+            var fromRecorded = SolveQualifications(facts, facts.Choices, cycleAnswers);
+            var fromIndependent = SolveQualifications(facts, noChoices, cycleAnswers);
+            var newlyCyclic = fromRecorded.Cycles.Concat(fromIndependent.Cycles)
+                .Concat(SymmetricDifference(ChoiceIdentities(fromRecorded.Choices), ChoiceIdentities(fromIndependent.Choices)))
+                .Where(answer => !cycleAnswers.Contains(answer))
+                .ToHashSet();
+            if (newlyCyclic.Count == 0)
+            {
+                activeChoices = fromRecorded.Choices;
+                break;
+            }
+
+            cycleAnswers.UnionWith(newlyCyclic);
+            activeChoices = WithoutAnswers(fromRecorded.Choices, cycleAnswers);
+        }
+
+        activeChoices = WithoutAnswers(activeChoices, cycleAnswers);
+        var activeFacts = WithFacts(facts, choices: activeChoices);
+        BuildView evaluation = EvaluateSnapshot(Compose(activeFacts), activeFacts);
+        var projectedSelections = new List<Selection>();
+        foreach (var selection in evaluation.Selections)
+        {
+            var originalAnswers = facts.Choices.GetValueOrDefault(selection.Id) ?? [];
+            var decisionPreviewFacts = WithoutDecisionAnswers(activeFacts, selection.Id);
+            var decisionPreview = EvaluateSnapshot(Compose(decisionPreviewFacts), decisionPreviewFacts);
+            var ruleEligibility = EvaluateRequirement(selection.RuleRequirement, decisionPreview, decisionPreviewFacts,
+                new("selection", selection.Id, selection.OriginId));
+            if (ruleEligibility.State != EligibilityState.Eligible)
+            {
+                continue;
+            }
+
+            var replacingSelection = selection.Answers.Count >= selection.Count;
+            var previewFacts = replacingSelection ? decisionPreviewFacts : activeFacts;
+            var preview = replacingSelection
+                ? decisionPreview
+                : EvaluateSnapshot(Compose(previewFacts), previewFacts);
+            var candidates = _pack.Elements.Values
+                .Where(candidate => ContentPack.Matches(selection.SelectionRule!, candidate)
+                    && candidate.SourceId is not null
+                    && ResolveSourceIds(facts).Contains(candidate.SourceId, StringComparer.Ordinal))
+                .Select(candidate => new CandidateEvaluation(candidate,
+                    EvaluateCandidate(candidate, selection, preview, previewFacts, ruleEligibility, includeAlreadyApplied: true)))
+                .ToArray();
+
+            var statuses = ProjectAnswerStatuses(selection, originalAnswers, ruleEligibility, activeFacts, cycleAnswers);
+            var selectable = candidates.Where(candidate => candidate.Eligibility.State == EligibilityState.Eligible)
+                .Select(candidate => candidate.Element).ToArray();
+            projectedSelections.Add(selection with
+            {
+                Answers = Array.AsReadOnly(originalAnswers.ToArray()),
+                Options = Array.AsReadOnly(selectable),
+                IsPackage = selectable.Any(option => option.Property<PackageProperty>() is not null),
+                RecordedAnswers = statuses,
+                CandidateEvaluations = Array.AsReadOnly(candidates)
+            });
+        }
+
+        var retainedAnswers = ProjectRetainedAnswers(facts, projectedSelections, cycleAnswers);
+        var completionIssues = CompletionIssues(projectedSelections, evaluation.Abilities);
+        var readinessIssues = ReadinessIssues(evaluation);
+        var sources = _pack.Sources.Values.OrderBy(source => source.Id, StringComparer.Ordinal)
+            .Select(source => new SourceView(source.Id, source.Name,
+                ResolveSourceIds(facts).Contains(source.Id, StringComparer.Ordinal))).ToArray();
+        var optionGroups = ProjectCharacterOptions(facts, projectedSelections);
+        var stages = ProjectStages(projectedSelections, evaluation.Abilities, completionIssues, readinessIssues);
+        var unmappedRequired = stages.SelectMany(stage => stage.Reasons)
+            .Where(reason => reason.Code == "stage.mapping-unavailable").ToArray();
+        completionIssues = Array.AsReadOnly(completionIssues.Concat(unmappedRequired).ToArray());
+        var isComplete = completionIssues.All(issue => issue.Code != "decision.missing"
+            && issue.Code != "decision.invalid" && issue.Code != "decision.excess"
+            && issue.Code != "input.missing" && issue.Code != "input.invalid");
+
+        return evaluation with
+        {
+            Selections = Array.AsReadOnly(projectedSelections.ToArray()),
+            BuildComplete = isComplete,
+            SheetReady = readinessIssues.Count == 0,
+            Sources = Array.AsReadOnly(sources),
+            CharacterOptionGroups = optionGroups,
+            RetainedAnswers = retainedAnswers,
+            CompletionIssues = completionIssues,
+            ReadinessIssues = readinessIssues,
+            Stages = stages
+        };
+    }
+
+    private BuildView EvaluateSnapshot(ICharacterComposition composition, BuildFacts facts)
+    {
+        var baseline = EvaluateCore(composition, facts);
+        var disabledRules = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (path, element) in baseline.Occurrences)
+        {
+            foreach (var rule in element.Rules.Where(rule => rule.Kind == "grant" && rule.Requirement is not null))
+            {
+                var rulePath = $"{path}/{rule.Id}";
+                var preview = EvaluateCore(composition, facts, new HashSet<string>([rulePath], StringComparer.Ordinal));
+                var result = EvaluateRequirement(rule.Requirement, preview, facts,
+                    new("occurrence", element.Id, path));
+                if (result.State != EligibilityState.Eligible)
+                {
+                    disabledRules.Add(rulePath);
+                }
+            }
+        }
+
+        return disabledRules.Count == 0 ? baseline : EvaluateCore(composition, facts, disabledRules);
+    }
+
+    private QualificationRun SolveQualifications(BuildFacts facts,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> initialChoices,
+        IReadOnlySet<AnswerIdentity> cycleAnswers)
+    {
+        var choices = WithoutAnswers(initialChoices, cycleAnswers);
+        var answerCount = facts.Choices.Values.Sum(answers => (long)answers.Count);
+        var history = new List<IReadOnlyDictionary<string, IReadOnlyList<string>>>();
+
+        for (var pass = 0L; pass <= answerCount; pass++)
+        {
+            history.Add(choices);
+            var activeFacts = WithFacts(facts, choices: choices);
+            var evaluation = EvaluateSnapshot(Compose(activeFacts), activeFacts);
+            var nextChoices = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+            foreach (var selection in evaluation.Selections)
+            {
+                var storedAnswers = facts.Choices.GetValueOrDefault(selection.Id) ?? [];
+                if (storedAnswers.Count > selection.Count)
+                {
+                    continue;
+                }
+
+                var decisionPreviewFacts = WithoutDecisionAnswers(activeFacts, selection.Id);
+                var decisionPreview = EvaluateSnapshot(Compose(decisionPreviewFacts), decisionPreviewFacts);
+                var ruleEligibility = EvaluateRequirement(selection.RuleRequirement, decisionPreview, decisionPreviewFacts,
+                    new("selection", selection.Id, selection.OriginId));
+                if (ruleEligibility.State != EligibilityState.Eligible)
+                {
+                    continue;
+                }
+
+                var accepted = new List<string>();
+                foreach (var answerId in storedAnswers)
+                {
+                    if (cycleAnswers.Contains(new(selection.Id, answerId)))
+                    {
+                        continue;
+                    }
+
+                    var option = _pack.Elements.GetValueOrDefault(answerId);
+                    if (option is null || !ContentPack.Matches(selection.SelectionRule!, option)
+                        || accepted.Contains(answerId, StringComparer.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    var answerPreviewFacts = WithoutAnswer(activeFacts, selection.Id, answerId);
+                    var answerPreview = EvaluateSnapshot(Compose(answerPreviewFacts), answerPreviewFacts);
+                    var candidateEligibility = EvaluateCandidate(option, selection, answerPreview, answerPreviewFacts,
+                        ruleEligibility, includeAlreadyApplied: true);
+                    if (candidateEligibility.State == EligibilityState.Eligible)
+                    {
+                        accepted.Add(answerId);
+                    }
+                }
+
+                if (accepted.Count > 0)
+                {
+                    nextChoices[selection.Id] = Array.AsReadOnly(accepted.ToArray());
+                }
+            }
+
+            if (ChoicesEqual(choices, nextChoices))
+            {
+                return new(nextChoices, new HashSet<AnswerIdentity>());
+            }
+
+            var repeatedAt = history.FindIndex(previous => ChoicesEqual(previous, nextChoices));
+            if (repeatedAt >= 0)
+            {
+                var cycleStates = history.Skip(repeatedAt).Append(nextChoices);
+                return new(nextChoices, ChangingAnswers(cycleStates));
+            }
+
+            choices = nextChoices;
+        }
+
+        var unresolved = ChangingAnswers(history.Append(choices));
+        return new(choices, unresolved);
+    }
+
+    private static HashSet<AnswerIdentity> ChangingAnswers(
+        IEnumerable<IReadOnlyDictionary<string, IReadOnlyList<string>>> states)
+    {
+        var snapshots = states.ToArray();
+        if (snapshots.Length < 2)
+        {
+            return [];
+        }
+
+        var identities = snapshots.Select(ChoiceIdentities).ToArray();
+        return identities.SelectMany(state => state).Distinct()
+            .Where(answer => identities.Any(state => state.Contains(answer))
+                && identities.Any(state => !state.Contains(answer)))
+            .ToHashSet();
+    }
+
+    private static HashSet<AnswerIdentity> ChoiceIdentities(
+        IReadOnlyDictionary<string, IReadOnlyList<string>> choices)
+    {
+        return choices.SelectMany(pair => pair.Value.Select(answer => new AnswerIdentity(pair.Key, answer))).ToHashSet();
+    }
+
+    private static HashSet<AnswerIdentity> SymmetricDifference(
+        IReadOnlySet<AnswerIdentity> left, IReadOnlySet<AnswerIdentity> right)
+    {
+        var result = left.ToHashSet();
+        result.SymmetricExceptWith(right);
+        return result;
+    }
+
+    private static IReadOnlyDictionary<string, IReadOnlyList<string>> WithoutAnswers(
+        IReadOnlyDictionary<string, IReadOnlyList<string>> choices,
+        IReadOnlySet<AnswerIdentity> excluded)
+    {
+        var result = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        foreach (var (decisionId, answers) in choices)
+        {
+            var retained = answers.Where(answer => !excluded.Contains(new(decisionId, answer))).ToArray();
+            if (retained.Length > 0)
+            {
+                result[decisionId] = Array.AsReadOnly(retained);
+            }
+        }
+
+        return result;
+    }
+
+    private EligibilityReason QualificationCycleReason(string decisionId, string answerId, string? originId,
+        IReadOnlySet<AnswerIdentity> cycleAnswers)
+    {
+        var dependencies = cycleAnswers.OrderBy(answer => answer.DecisionId, StringComparer.Ordinal)
+            .ThenBy(answer => answer.AnswerId, StringComparer.Ordinal)
+            .Select(answer => new DiagnosticSubject("element", answer.AnswerId, answer.DecisionId))
+            .ToArray();
+        return Reason("requirement.cycle",
+            "The recorded answer depends on a circular Selection qualification.",
+            new("element", answerId, originId),
+            dependencies.Length > 0 ? dependencies : [new("element", answerId, decisionId)]);
+    }
+
+    private EligibilityResult EvaluateCandidate(ContentElement candidate, Selection selection, BuildView preview,
+        BuildFacts facts, EligibilityResult ruleEligibility, bool includeAlreadyApplied)
+    {
+        if (ruleEligibility.State != EligibilityState.Eligible)
+        {
+            return ruleEligibility;
+        }
+
+        var sourceIds = ResolveSourceIds(facts);
+        if (candidate.SourceId is null || !sourceIds.Contains(candidate.SourceId, StringComparer.Ordinal))
+        {
+            var sourceId = candidate.SourceId ?? "unknown";
+            return Result(EligibilityState.Unmet, Reason("candidate.source-excluded",
+                "The candidate's Source is not selected for optional choices.",
+                new("source", sourceId, null)));
+        }
+
+        if (includeAlreadyApplied && preview.Occurrences.Any(occurrence => occurrence.Element.Id == candidate.Id))
+        {
+            var applied = preview.Occurrences.First(occurrence => occurrence.Element.Id == candidate.Id);
+            return Result(EligibilityState.Unmet, Reason("candidate.already-applied",
+                "The candidate is already applied through another origin.",
+                new("element", candidate.Id, applied.Path)));
+        }
+
+        return EvaluateRequirement(candidate.Requirement, preview, facts,
+            new("element", candidate.Id, null));
+    }
+
+    private EligibilityResult EvaluateRequirement(RequirementDeclaration? requirement, BuildView view,
+        BuildFacts facts, DiagnosticSubject subject)
+    {
+        switch (requirement)
+        {
+            case null:
+                return EligibilityResult.Eligible;
+            case AbilityInputRequirement ability:
+                if (!facts.Inputs.TryGetValue(ability.AbilityPrefix, out var input))
+                {
+                    return Result(EligibilityState.Unresolved, Reason("requirement.input-missing",
+                        "The required explicit ability input has not been assigned.",
+                        new("ability-input", ability.AbilityPrefix, null)));
+                }
+
+                return input >= ability.AtLeast
+                    ? EligibilityResult.Eligible
+                    : Result(EligibilityState.Unmet, Reason("requirement.unmet",
+                        $"The required ability input is at least {ability.AtLeast}.", subject,
+                        [new("ability-input", ability.AbilityPrefix, null)]));
+            case StatisticValueRequirement statistic:
+                var result = view.Statistics.SingleOrDefault(value => value.Id == statistic.StatisticId);
+                if (result?.Value is null)
+                {
+                    var cycle = result?.CalculationIssues.FirstOrDefault(issue => issue.Code == "calculation.cycle");
+                    var dependencies = cycle?.Dependencies ?? [new("statistic", statistic.StatisticId, null)];
+                    var code = cycle is null ? "requirement.dependency-unresolved" : "requirement.cycle";
+                    return Result(EligibilityState.Unresolved, Reason(code,
+                        "A required statistic dependency is unresolved.", subject, dependencies));
+                }
+
+                return result.Value.Value >= statistic.AtLeast
+                    ? EligibilityResult.Eligible
+                    : Result(EligibilityState.Unmet, Reason("requirement.unmet",
+                        $"The required statistic is at least {statistic.AtLeast}.", subject,
+                        [new("statistic", statistic.StatisticId, null)]));
+            default:
+                throw new InvalidOperationException("The typed Requirement is not supported by this Ruleset.");
+        }
+    }
+
+    private IReadOnlyList<RecordedAnswer> ProjectAnswerStatuses(Selection selection,
+        IReadOnlyList<string> answers, EligibilityResult decisionEligibility, BuildFacts activeFacts,
+        IReadOnlySet<AnswerIdentity> cycleAnswers)
+    {
+        var result = new List<RecordedAnswer>(answers.Count);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        if (answers.Count > selection.Count)
+        {
+            return Array.AsReadOnly(answers.Select(answerId => new RecordedAnswer(selection.Id, answerId,
+                AnswerState.Invalid,
+                [Reason("answer.excess", "This retained answer belongs to an over-capacity Selection.",
+                    new("element", answerId, selection.OriginId))])).ToArray());
+        }
+
+        for (var index = 0; index < answers.Count; index++)
+        {
+            var answerId = answers[index];
+            var subject = new DiagnosticSubject("element", answerId, selection.OriginId);
+            if (cycleAnswers.Contains(new(selection.Id, answerId)))
+            {
+                result.Add(new(selection.Id, answerId, AnswerState.Invalid,
+                    [QualificationCycleReason(selection.Id, answerId, selection.OriginId, cycleAnswers)]));
+                continue;
+            }
+
+            if (decisionEligibility.State != EligibilityState.Eligible)
+            {
+                result.Add(new(selection.Id, answerId, AnswerState.Invalid, decisionEligibility.Reasons));
+                continue;
+            }
+
+            if (!seen.Add(answerId))
+            {
+                result.Add(new(selection.Id, answerId, AnswerState.Invalid,
+                    [Reason("answer.not-offered", "Duplicate answers are not offered by this Selection.", subject)]));
+                continue;
+            }
+
+            var definition = _pack.Elements.GetValueOrDefault(answerId);
+            if (definition is not null && ContentPack.Matches(selection.SelectionRule!, definition))
+            {
+                var answerPreviewFacts = WithoutAnswer(activeFacts, selection.Id, answerId);
+                var answerPreview = EvaluateSnapshot(Compose(answerPreviewFacts), answerPreviewFacts);
+                var eligibility = EvaluateCandidate(definition, selection, answerPreview, answerPreviewFacts,
+                    decisionEligibility, includeAlreadyApplied: true);
+                result.Add(eligibility.State == EligibilityState.Eligible
+                    ? new(selection.Id, answerId, AnswerState.Active, [])
+                    : new(selection.Id, answerId, AnswerState.Invalid, eligibility.Reasons));
+            }
+            else
+            {
+                result.Add(new(selection.Id, answerId, AnswerState.Invalid,
+                    [Reason("answer.not-offered", "The retained answer is not offered by this Selection.", subject)]));
+            }
+        }
+
+        return Array.AsReadOnly(result.ToArray());
+    }
+
+    private IReadOnlyList<RecordedAnswer> ProjectRetainedAnswers(BuildFacts facts,
+        IReadOnlyList<Selection> selections, IReadOnlySet<AnswerIdentity> cycleAnswers)
+    {
+        var available = selections.ToDictionary(selection => selection.Id, StringComparer.Ordinal);
+        var result = new List<RecordedAnswer>();
+        foreach (var (decisionId, answers) in facts.Choices)
+        {
+            if (available.TryGetValue(decisionId, out var selection))
+            {
+                result.AddRange(selection.AnswerStatuses);
+                continue;
+            }
+
+            foreach (var answerId in answers)
+            {
+                if (cycleAnswers.Contains(new(decisionId, answerId)))
+                {
+                    result.Add(new(decisionId, answerId, AnswerState.Invalid,
+                        [QualificationCycleReason(decisionId, answerId, null, cycleAnswers)]));
+                }
+                else
+                {
+                    result.Add(new(decisionId, answerId, AnswerState.Dormant,
+                        [Reason("decision.unavailable", "The answer's original decision is not currently offered.",
+                            new("selection", decisionId, null))]));
+                }
+            }
+        }
+
+        return Array.AsReadOnly(result.ToArray());
+    }
+
+    private static IReadOnlyList<EligibilityReason> CompletionIssues(IReadOnlyList<Selection> selections,
+        IReadOnlyList<AbilityResult> abilities)
+    {
+        var issues = new List<EligibilityReason>();
+        foreach (var selection in selections)
+        {
+            var subject = new DiagnosticSubject("selection", selection.Id, selection.OriginId);
+            if (selection.ExcessCount > 0)
+            {
+                issues.Add(Reason("decision.excess", "The Selection has more recorded answers than allowed.", subject));
+            }
+
+            foreach (var answer in selection.AnswerStatuses.Where(answer => answer.State == AnswerState.Invalid))
+            {
+                issues.Add(Reason("decision.invalid", "A retained answer is not currently valid.", subject,
+                    [new("element", answer.AnswerId, selection.OriginId)]));
+            }
+
+            if (selection.RemainingCount > 0)
+            {
+                issues.Add(Reason("decision.missing", "The required Selection is incomplete.", subject));
+            }
+        }
+
+        foreach (var ability in abilities)
+        {
+            if (ability.Input is null)
+            {
+                issues.Add(Reason("input.missing", "The required ability input has not been assigned.",
+                    new("ability-input", ability.Id, null)));
+            }
+            else if (ability.Issue is not null)
+            {
+                issues.Add(Reason("input.invalid", "The recorded ability input is invalid.",
+                    new("ability-input", ability.Id, null)));
+            }
+        }
+
+        return Array.AsReadOnly(issues.ToArray());
+    }
+
+    private static IReadOnlyList<EligibilityReason> ReadinessIssues(BuildView evaluation)
+    {
+        var issues = evaluation.Statistics.SelectMany(statistic => statistic.CalculationIssues)
+            .Concat(evaluation.Abilities.SelectMany(ability => ability.CalculationIssues))
+            .ToList();
+        if (!evaluation.SheetReady && issues.Count == 0)
+        {
+            issues.Add(Reason("calculation.unresolved", "A required sheet presentation value is unresolved.",
+                new("occurrence", "sheet-presentation", null)));
+        }
+
+        var distinct = issues.Distinct().ToArray();
+        return Array.AsReadOnly(distinct);
+    }
+
+    private IReadOnlyList<CharacterOptionGroupView> ProjectCharacterOptions(BuildFacts facts,
+        IReadOnlyList<Selection> selections)
+    {
+        var root = _pack.Elements[Content.CharacterElementId];
+        return Array.AsReadOnly(root.CharacterOptions.Select(group =>
+        {
+            var offers = group.Offers.Select(offer =>
+            {
+                var target = _pack.Elements[offer.TargetElementId];
+                var overrideValue = facts.OptionOverrides.GetValueOrDefault(offer.Id);
+                var hasOverride = facts.OptionOverrides.ContainsKey(offer.Id);
+                var source = hasOverride ? "override"
+                    : offer.DefaultEnabled.HasValue ? "offer"
+                    : target.OptionDefault.HasValue ? "element"
+                    : "implicit";
+                var enabled = hasOverride ? overrideValue
+                    : offer.DefaultEnabled ?? target.OptionDefault ?? false;
+                var origin = $"{Content.CharacterElementId}/option/{offer.Id}";
+                var descendants = selections.Where(selection => selection.Id.StartsWith(origin + "/", StringComparison.Ordinal))
+                    .ToArray();
+                var mechanics = target.Rules.Select(rule => new MechanicSummary(rule.Id, rule.Kind,
+                    rule.Kind switch
+                    {
+                        "grant" => $"Grant {rule.Target}.",
+                        "selection" => $"Selection of {rule.Count} matching Element(s).",
+                        "statistic" => $"A statistic Rule targets {rule.Target}.",
+                        _ => "Validated Rule."
+                    })).ToArray();
+                return new CharacterOptionOfferView(offer.Id, offer.TargetElementId, target.Name, target.Description,
+                    target.SourceId ?? string.Empty, offer.DefaultEnabled, target.OptionDefault,
+                    hasOverride ? overrideValue : null, enabled, source, origin,
+                    Array.AsReadOnly(descendants.Select(selection => new DecisionSummary(selection.Id, selection.Name, selection.Count)).ToArray()),
+                    Array.AsReadOnly(mechanics));
+            }).ToArray();
+            return new CharacterOptionGroupView(group.Id, group.Name, Array.AsReadOnly(offers));
+        }).ToArray());
+    }
+
+    private IReadOnlyList<BuildStage> ProjectStages(IReadOnlyList<Selection> selections,
+        IReadOnlyList<AbilityResult> abilities, IReadOnlyList<EligibilityReason> completionIssues,
+        IReadOnlyList<EligibilityReason> readinessIssues)
+    {
+        var stageIds = new[] { "concept", "origin", "class", "abilities", "equipment", "review" };
+        var labels = new[] { "Concept", "Origin", "Class", "Abilities", "Equipment", "Review" };
+        var sectionIds = new[]
+        {
+            new[] { ("concept.details", "details") },
+            new[] { ("origin.decisions", "selections") },
+            new[] { ("class.decisions", "selections"), ("class.options", "character-options") },
+            new[] { ("abilities.inputs", "abilities") },
+            new[] { ("equipment.decisions", "selections"), ("equipment.inventory", "equipment") },
+            new[] { ("review.summary", "review") }
+        };
+        var stageDecisions = stageIds.ToDictionary(id => id, _ => new List<string>(), StringComparer.Ordinal);
+        var stageAbilities = stageIds.ToDictionary(id => id, _ => new List<string>(), StringComparer.Ordinal);
+        var stageOffers = stageIds.ToDictionary(id => id, _ => new List<string>(), StringComparer.Ordinal);
+        stageOffers["class"].AddRange(RootOffers().Select(value => value.Offer.Id));
+        var mappingReasons = new List<EligibilityReason>();
+        foreach (var selection in selections)
+        {
+            var stageId = StageForDecision(selection.Id);
+            if (stageId is null)
+            {
+                mappingReasons.Add(Reason("stage.mapping-unavailable",
+                    "A required active decision has no Ruleset stage mapping.",
+                    new("selection", selection.Id, selection.OriginId)));
+                continue;
+            }
+
+            stageDecisions[stageId].Add(selection.Id);
+            if (selection.Id.Contains("/option/", StringComparison.Ordinal))
+            {
+                var parts = selection.Id.Split("/option/", StringSplitOptions.None);
+                if (parts.Length == 2 && parts[1].Split('/')[0] is { Length: > 0 } offerId)
+                {
+                    stageOffers[stageId].Add(offerId);
+                }
+            }
+        }
+
+        foreach (var ability in abilities)
+        {
+            stageAbilities["abilities"].Add(ability.Id);
+        }
+
+        var allStageIssues = completionIssues.ToLookup(issue => issue.Subject.Kind == "selection"
+            ? StageForDecision(issue.Subject.Id) ?? "review"
+            : issue.Subject.Kind == "ability-input" ? "abilities" : "review", StringComparer.Ordinal);
+        return Array.AsReadOnly(stageIds.Select((stageId, index) =>
+        {
+            var sections = sectionIds[index].Select(section => new BuildSection(section.Item1,
+                section.Item2,
+                section.Item2 == "selections" ? Array.AsReadOnly(stageDecisions[stageId].ToArray()) : [],
+                section.Item2 == "abilities" ? Array.AsReadOnly(stageAbilities[stageId].ToArray()) : [],
+                section.Item2 == "character-options" ? Array.AsReadOnly(stageOffers[stageId].Distinct(StringComparer.Ordinal).ToArray()) : [])).ToArray();
+            var stageIssues = allStageIssues[stageId].ToList();
+            if (stageId == "review")
+            {
+                stageIssues.AddRange(completionIssues);
+                stageIssues.AddRange(mappingReasons);
+                stageIssues.AddRange(readinessIssues);
+            }
+
+            var status = stageId == "review" && (mappingReasons.Count > 0 || readinessIssues.Count > 0)
+                ? "unavailable"
+                : stageIssues.Count > 0 ? "incomplete" : "complete";
+            return new BuildStage(stageId, labels[index], status,
+                Array.AsReadOnly(stageIssues.Distinct().ToArray()), Array.AsReadOnly(sections));
+        }).ToArray());
+    }
+
+    private string? StageForDecision(string id)
+    {
+        var root = Content.CharacterElementId;
+        if (id.StartsWith(root + "/option/", StringComparison.Ordinal))
+        {
+            return "class";
+        }
+
+        var equipmentPaths = new[]
+        {
+            $"{root}/class/srd521:class:fighter/equipment",
+            $"{root}/background/srd521:background:soldier/equipment"
+        };
+        if (equipmentPaths.Any(path => id.StartsWith(path, StringComparison.Ordinal)))
+        {
+            return "equipment";
+        }
+
+        var originPrefixes = new[] { "species", "background", "common", "languages", "origin", "browse" };
+        if (originPrefixes.Any(prefix => id.StartsWith(root + "/" + prefix, StringComparison.Ordinal)))
+        {
+            return "origin";
+        }
+
+        if (id.StartsWith(root + "/class", StringComparison.Ordinal)
+            || id.StartsWith(root + "/independent", StringComparison.Ordinal))
+        {
+            return "class";
+        }
+
+        return null;
+    }
+
+    private IEnumerable<(CharacterOptionGroupDefinition Group, CharacterOptionOfferDefinition Offer)> RootOffers()
+    {
+        return _pack.Elements[Content.CharacterElementId].CharacterOptions
+            .SelectMany(group => group.Offers.Select(offer => (group, offer)));
+    }
+
+    private bool IsOfferEnabled(CharacterOptionOfferDefinition offer, BuildFacts facts)
+    {
+        if (facts.OptionOverrides.TryGetValue(offer.Id, out var overrideValue))
+        {
+            return overrideValue;
+        }
+
+        var target = _pack.Elements[offer.TargetElementId];
+        return offer.DefaultEnabled ?? target.OptionDefault ?? false;
+    }
+
+    private static bool RuleInputRequirementIsSatisfied(RequirementDeclaration? requirement, BuildFacts facts)
+    {
+        return requirement switch
+        {
+            null => true,
+            AbilityInputRequirement ability => facts.Inputs.TryGetValue(ability.AbilityPrefix, out var value)
+                && value >= ability.AtLeast,
+            _ => true
+        };
+    }
+
+    private string[] ResolveSourceIds(BuildFacts facts)
+    {
+        if (facts.SourceIds is null)
+        {
+            if (content.PackId == "srd-5.2.1" && content.PackVersion == "0.2.0"
+                && content.CharacterElementId == "srd521:character:default")
+            {
+                return ["source:srd-5.2.1"];
+            }
+
+            throw new InvalidSavedBuildCompositionException("The saved D&D build is missing explicit Source restrictions.");
+        }
+
+        if (facts.SourceIds.Any(string.IsNullOrWhiteSpace))
+        {
+            throw new InvalidSavedBuildCompositionException("The saved D&D build composition is invalid.");
+        }
+
+        return facts.SourceIds.Order(StringComparer.Ordinal).ToArray();
+    }
+
+    private static BuildFacts WithFacts(BuildFacts facts,
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? choices = null,
+        IReadOnlyDictionary<string, int>? inputs = null,
+        IReadOnlyList<EquipmentReceipt>? receipts = null,
+        string? armorId = null, string? weaponId = null, AbilityGeneration? abilityGeneration = null,
+        IReadOnlyDictionary<string, bool>? optionOverrides = null, IReadOnlyList<string>? sourceIds = null)
+    {
+        return new(choices ?? facts.Choices, inputs ?? facts.Inputs, receipts ?? facts.Receipts,
+            armorId ?? facts.ArmorId, weaponId ?? facts.WeaponId, abilityGeneration ?? facts.AbilityGeneration,
+            optionOverrides ?? facts.OptionOverrides, sourceIds ?? facts.SourceIds);
+    }
+
+    private static BuildFacts WithoutDecisionAnswers(BuildFacts facts, string decisionId)
+    {
+        var choices = facts.Choices.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+        choices.Remove(decisionId);
+        return WithFacts(facts, choices: choices);
+    }
+
+    private static BuildFacts WithoutAnswer(BuildFacts facts, string decisionId, string answerId)
+    {
+        var choices = facts.Choices.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+        if (choices.TryGetValue(decisionId, out var answers))
+        {
+            var answerIndex = Array.IndexOf(answers.ToArray(), answerId);
+            if (answerIndex >= 0)
+            {
+                var withoutAnswer = answers.Where((_, index) => index != answerIndex).ToArray();
+                if (withoutAnswer.Length == 0)
+                {
+                    choices.Remove(decisionId);
+                }
+                else
+                {
+                    choices[decisionId] = Array.AsReadOnly(withoutAnswer);
+                }
+            }
+        }
+
+        return WithFacts(facts, choices: choices);
+    }
+
+    private static bool ChoicesEqual(IReadOnlyDictionary<string, IReadOnlyList<string>> left,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> right)
+    {
+        return left.Count == right.Count && left.All(pair => right.TryGetValue(pair.Key, out var value)
+            && pair.Value.SequenceEqual(value, StringComparer.Ordinal));
+    }
+
+    private static EligibilityResult Result(EligibilityState state, params EligibilityReason[] reasons)
+    {
+        return new(state, Array.AsReadOnly(reasons));
+    }
+
+    private static EligibilityReason Reason(string code, string message, DiagnosticSubject subject,
+        IReadOnlyList<DiagnosticSubject>? dependencies = null)
+    {
+        return new(code, message, subject, dependencies ?? []);
+    }
+
+    private BuildView EvaluateCore(ICharacterComposition composition, BuildFacts facts,
+        IReadOnlySet<string>? disabledRules = null)
+    {
         var occurrences = new List<(string Path, ContentElement Element, string? Decision)>();
-        var decisions = new List<(string Id, ContentElement Element, ContentRule Rule)>();
+        var decisions = new List<(string Id, ContentElement Element, ContentRule Rule, string OriginId)>();
         var excluded = new HashSet<string>(StringComparer.Ordinal);
         void Apply(string id, string path, int depth, string? decision = null)
         {
@@ -249,17 +1069,19 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             foreach (var rule in element.Rules)
             {
                 var origin = $"{path}/{rule.Id}";
-                if (rule.Kind == "grant")
+                if (rule.Kind == "grant" && disabledRules?.Contains(origin) != true
+                    && RuleInputRequirementIsSatisfied(rule.Requirement, facts))
                 {
                     Apply(rule.Target!, origin, depth + 1);
                 }
 
                 if (rule.Kind == "selection")
                 {
-                    decisions.Add((origin, element, rule));
+                    decisions.Add((origin, element, rule, path));
                     if (facts.Choices.TryGetValue(origin, out var answers))
                     {
-                        foreach (var answer in answers.Where(answer => _pack.Elements.TryGetValue(answer, out var candidate) && ContentPack.Matches(rule, candidate)))
+                        foreach (var answer in (answers.Count <= rule.Count ? answers : [])
+                            .Where(answer => _pack.Elements.TryGetValue(answer, out var candidate) && ContentPack.Matches(rule, candidate)))
                         {
                             Apply(answer, $"{origin}/{answer}", depth + 1, origin);
                         }
@@ -268,6 +1090,14 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             }
         }
         Apply(Content.CharacterElementId, Content.CharacterElementId, 0);
+        foreach (var offer in RootOffers())
+        {
+            if (IsOfferEnabled(offer.Offer, facts))
+            {
+                var origin = $"{Content.CharacterElementId}/option/{offer.Offer.Id}";
+                Apply(offer.Offer.TargetElementId, origin, 1);
+            }
+        }
         foreach (var occurrence in occurrences.Where(occurrence => occurrence.Decision is not null))
         {
             if (occurrences.Any(other => other.Element.Id == occurrence.Element.Id && other.Path != occurrence.Path))
@@ -282,14 +1112,20 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             decisions.Clear();
             Apply(Content.CharacterElementId, Content.CharacterElementId, 0);
         }
+        var selectedSources = ResolveSourceIds(facts).ToHashSet(StringComparer.Ordinal);
         var selections = decisions.Select(decision =>
         {
             var answers = facts.Choices.GetValueOrDefault(decision.Id) ?? [];
             var options = _pack.Elements.Values.Where(candidate => ContentPack.Matches(decision.Rule, candidate)
+                && candidate.SourceId is not null && selectedSources.Contains(candidate.SourceId)
                 && !occurrences.Any(occurrence => occurrence.Element.Id == candidate.Id
                     && !occurrence.Path.StartsWith(decision.Id + "/", StringComparison.Ordinal))).ToArray();
             return new Selection(decision.Id, $"{decision.Element.Name}: {decision.Rule.Id.Replace('-', ' ')}",
-                decision.Rule.Count, answers, Array.AsReadOnly(options), options.Any(option => option.Property<PackageProperty>() is not null));
+                decision.Rule.Count, answers, Array.AsReadOnly(options), options.Any(option => option.Property<PackageProperty>() is not null),
+                decision.OriginId)
+            {
+                Declaration = decision.Rule
+            };
         }).ToArray();
         var contributions = new Dictionary<string, List<(string Value, string Source)>>(StringComparer.Ordinal);
         void Add(string target, string value, string source)
@@ -338,6 +1174,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var evaluated = new Dictionary<string, int?>(StringComparer.Ordinal);
         var ordinaryScores = new Dictionary<string, int?>(StringComparer.Ordinal);
         var visiting = new HashSet<string>(StringComparer.Ordinal);
+        var evaluationStack = new List<string>();
+        var cycleStatistics = new HashSet<string>(StringComparer.Ordinal);
         int? Calculate(string id)
         {
             if (evaluated.TryGetValue(id, out var value))
@@ -345,11 +1183,24 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 return value;
             }
 
-            if (!contributions.TryGetValue(id, out var sources) || !visiting.Add(id))
+            if (!contributions.TryGetValue(id, out var sources))
             {
                 return null;
             }
 
+            if (!visiting.Add(id))
+            {
+                var cycleStart = evaluationStack.IndexOf(id);
+                foreach (var cycleId in evaluationStack.Skip(Math.Max(0, cycleStart)))
+                {
+                    cycleStatistics.Add(cycleId);
+                }
+
+                cycleStatistics.Add(id);
+                return null;
+            }
+
+            evaluationStack.Add(id);
             int? total = 0;
             foreach (var source in sources)
             {
@@ -357,6 +1208,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             }
 
             visiting.Remove(id);
+            evaluationStack.RemoveAt(evaluationStack.Count - 1);
             if (abilityLimits.TryGetValue(id, out var maximum))
             {
                 ordinaryScores[id] = total;
@@ -365,17 +1217,40 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             evaluated[id] = total;
             return total;
         }
-        var statistics = contributions.Select(pair => new Statistic(pair.Key, pair.Key.Replace('.', ' ').Replace('-', ' '),
-            Calculate(pair.Key), Array.AsReadOnly(pair.Value.Select(value => value.Source)
-                .Concat(abilityLimits.TryGetValue(pair.Key, out var maximum) ? [$"DND5E5/maximum/{maximum}"] : Array.Empty<string>()).ToArray()))).ToArray();
+        var statistics = contributions.Select(pair =>
+        {
+            var value = Calculate(pair.Key);
+            var issues = new List<EligibilityReason>();
+            if (value is null)
+            {
+                var dependencies = cycleStatistics.Contains(pair.Key)
+                    ? cycleStatistics.Order(StringComparer.Ordinal)
+                        .Select(id => new DiagnosticSubject("statistic", id, null)).ToArray()
+                    : pair.Value.SelectMany(source => NumericExpression.References(source.Value))
+                        .Where(reference => Calculate(reference) is null)
+                        .Distinct(StringComparer.Ordinal)
+                        .Select(id => new DiagnosticSubject("statistic", id, null)).ToArray();
+                issues.Add(Reason(cycleStatistics.Contains(pair.Key) ? "calculation.cycle" : "calculation.unresolved",
+                    "The statistic could not be calculated from the current independent inputs.",
+                    new("statistic", pair.Key, null), dependencies));
+            }
+
+            return new Statistic(pair.Key, pair.Key.Replace('.', ' ').Replace('-', ' '), value,
+                Array.AsReadOnly(pair.Value.Select(value => value.Source)
+                    .Concat(abilityLimits.TryGetValue(pair.Key, out var maximum) ? [$"DND5E5/maximum/{maximum}"] : Array.Empty<string>()).ToArray()),
+                Array.AsReadOnly(issues.ToArray()));
+        }).ToArray();
         var abilities = abilityDefinitions.Select(occurrence =>
         {
             var ability = occurrence.Element.Property<AbilityProperty>()!;
+            var scoreStatistic = statistics.Single(statistic => statistic.Id == $"{ability.Prefix}.score");
+            var modifierStatistic = statistics.Single(statistic => statistic.Id == $"{ability.Prefix}.modifier");
             return new AbilityResult(ability.Prefix, occurrence.Element.Name, facts.Inputs.TryGetValue(ability.Prefix, out var input) ? input : null,
                 Calculate($"{ability.Prefix}.score"), Calculate($"{ability.Prefix}.modifier"),
                 ordinaryScores.GetValueOrDefault($"{ability.Prefix}.score"), ability.Maximum, !facts.Inputs.ContainsKey(ability.Prefix),
                 inputIssue ?? (facts.Inputs.ContainsKey(ability.Prefix) ? null : "Required ability assignment is missing; fallback is not an answer."),
-                statistics.Single(statistic => statistic.Id == $"{ability.Prefix}.score").Sources);
+                scoreStatistic.Sources,
+                Array.AsReadOnly(scoreStatistic.CalculationIssues.Concat(modifierStatistic.CalculationIssues).Distinct().ToArray()));
         }).ToArray();
         var attacks = new List<Attack>();
         var weaponItem = facts.Receipts.SelectMany(receipt => receipt.Items).SingleOrDefault(item => item.Id == facts.WeaponId);
@@ -438,7 +1313,11 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var pointsSpent = facts.AbilityGeneration.Method == "point-buy" && inputIssue is null
             ? facts.Inputs.Values.Sum(AbilityGeneration.PointCost) : (int?)null;
         return new(Array.AsReadOnly(selections), Array.AsReadOnly(abilities), Array.AsReadOnly(statistics),
-            attacks.AsReadOnly(), Array.AsReadOnly(entries), complete, ready, inputOptions, pointsSpent);
+            attacks.AsReadOnly(), Array.AsReadOnly(entries), complete, ready, inputOptions, pointsSpent,
+            [], [], [], [], [], [])
+        {
+            Occurrences = Array.AsReadOnly(occurrences.Select(occurrence => (occurrence.Path, occurrence.Element)).ToArray())
+        };
     }
 
     /// <summary>
@@ -446,8 +1325,41 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     /// </summary>
     public static BuildFacts Facts(ICharacterComposition composition)
     {
-        return composition is CharacterComposition { Facts: { } facts } ? facts
-                : throw new InvalidOperationException("This pinned Character does not support reference mechanics.");
+        if (composition is not CharacterComposition { Facts: { } facts })
+        {
+            throw new InvalidOperationException("This pinned Character does not support reference mechanics.");
+        }
+
+        return ValidatePersistedFacts(facts);
+    }
+
+    private static BuildFacts ValidatePersistedFacts(BuildFacts facts)
+    {
+        if (facts.Choices is null
+            || facts.Choices.Any(pair => string.IsNullOrWhiteSpace(pair.Key)
+                || pair.Value is null || pair.Value.Any(string.IsNullOrWhiteSpace))
+            || facts.Inputs is null
+            || facts.Inputs.Keys.Any(string.IsNullOrWhiteSpace)
+            || facts.Receipts is null
+            || facts.Receipts.Any(receipt => receipt is null
+                || string.IsNullOrWhiteSpace(receipt.SelectionId)
+                || string.IsNullOrWhiteSpace(receipt.OptionId)
+                || receipt.Gold < 0
+                || receipt.Items is null
+                || receipt.Items.Any(item => item is null || string.IsNullOrWhiteSpace(item.Id)
+                    || string.IsNullOrWhiteSpace(item.ElementId) || item.Quantity < 1))
+            || facts.SourceIds?.Any(string.IsNullOrWhiteSpace) == true
+            || facts.OptionOverrides is null
+            || facts.OptionOverrides.Keys.Any(string.IsNullOrWhiteSpace)
+            || facts.ArmorId is not null && string.IsNullOrWhiteSpace(facts.ArmorId)
+            || facts.WeaponId is not null && string.IsNullOrWhiteSpace(facts.WeaponId)
+            || facts.AbilityGeneration is null
+            || facts.AbilityGeneration.Rolls is null)
+        {
+            throw new InvalidSavedBuildCompositionException("The saved D&D build composition is invalid.");
+        }
+
+        return facts;
     }
 
     private static ContentPack ValidatePack(ContentPack pack, CharacterContentBinding content)

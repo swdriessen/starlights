@@ -1,23 +1,72 @@
-import { ApiError } from "@starlights/api-client";
-import { useCallback, useEffect, useReducer, useState } from "react";
-import { editReducer, type EditState, type RevisionSnapshot } from "./reliable-edit-state";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { CharacterBuildApiError } from "./character-build-api";
+import {
+  classifyApiFailure,
+  editReducer,
+  readProblemDetail,
+  type AuthoritativeReadConflict,
+  type EditFailureKind,
+  type EditState,
+  type RevisionSnapshot,
+} from "./reliable-edit-state";
+
+function failureMessage(kind: EditFailureKind, detail: string | null): string {
+  switch (kind) {
+    case "revision-conflict":
+      return "This edit conflicts with a newer saved revision. Your input is preserved. Reload the latest revision, compare your changes, then explicitly reapply or discard them.";
+    case "content-unavailable":
+      return "The exact pinned content is unavailable. Your input is preserved; writes and reapplication are paused. No newer content was selected.";
+    case "build-unsupported":
+      return "This exact Character binding cannot support the build. Your input is preserved; writes and reapplication are paused.";
+    case "saved-state-invalid":
+      return "The saved Character state is invalid. Your input is preserved; writes and reapplication are paused. No saved state was repaired or replaced.";
+    case "unknown-conflict":
+      return "The server returned an unrecognized conflict. Your input is preserved; writes, retry, and reapplication are paused.";
+    case "invalid-input":
+      return detail ?? "The server rejected this input. Your draft is preserved and can be corrected before you choose whether to reapply it.";
+    case "unauthorized":
+      return "Your session cannot save this edit. Your input is preserved; sign in again before continuing.";
+    case "not-found":
+      return "This Character is unavailable to the current account. Your input is preserved; no saved-content details are disclosed.";
+    case "server-error":
+      return "The save outcome could not be confirmed. The server may have accepted this operation; retry is available only as an explicit action with the same operation ID.";
+    case "request-rejected":
+      return "The server rejected this edit. Your input is preserved; no other Character state was changed.";
+    case "unconfirmed":
+      return "The save outcome could not be confirmed. The server may have accepted this operation; retry is available only as an explicit action with the same operation ID.";
+  }
+}
 
 export function useReliableEdits<S extends RevisionSnapshot, T>(
   snapshot: S,
   submit: (edit: { expectedRevision: number; operationId: string; action: T }) => Promise<S & { acceptedRevision?: number | null }>,
   refresh: () => Promise<S>,
   onAccepted: () => void,
+  readConflict: AuthoritativeReadConflict | null = null,
 ) {
   const [state, dispatch] = useReducer(editReducer<S, T>, { saved: snapshot, drafts: [], active: null } satisfies EditState<S, T>);
   const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [readGate, setReadGate] = useState<{ conflict: AuthoritativeReadConflict; recovered: boolean } | null>(
+    () => readConflict ? { conflict: readConflict, recovered: false } : null,
+  );
+  const readConflictRef = useRef(readConflict);
+  readConflictRef.current = readConflict;
 
   useEffect(() => { dispatch({ type: "snapshot", snapshot }); }, [snapshot]);
 
   useEffect(() => {
-    if (state.active || state.drafts.length === 0) return;
+    const conflict = readConflictRef.current;
+    if (!conflict) return;
+    setReadGate((current) => current
+      && current.conflict.source === conflict.source && current.conflict.kind === conflict.kind
+      ? current : { conflict, recovered: false });
+  }, [readConflict?.source, readConflict?.kind]);
+
+  useEffect(() => {
+    if (readGate || readConflict || state.active || state.drafts.length === 0) return;
     const timer = setTimeout(() => dispatch({ type: "start" }), 500);
     return () => clearTimeout(timer);
-  }, [state.active, state.drafts]);
+  }, [readGate, readConflict, state.active, state.drafts]);
 
   useEffect(() => {
     const edit = state.active;
@@ -29,24 +78,15 @@ export function useReliableEdits<S extends RevisionSnapshot, T>(
       onAccepted();
     }, (error: unknown) => {
       if (disposed) return;
-      const rejected = error instanceof ApiError && error.status >= 400 && error.status < 500;
-      const conflict = error instanceof ApiError && error.status === 409;
-      let detail: string | null = null;
-      if (rejected && !conflict) {
-        try {
-          const problem: unknown = JSON.parse(error.body);
-          if (problem && typeof problem === "object" && "detail" in problem && typeof problem.detail === "string")
-            detail = problem.detail;
-        } catch (parseError) {
-          if (!(parseError instanceof SyntaxError)) throw parseError;
-        }
-      }
+      const failure = error instanceof CharacterBuildApiError
+        ? error.failure : classifyApiFailure(null, null, null);
+      const detail = error instanceof CharacterBuildApiError && failure.kind === "invalid-input"
+        ? readProblemDetail(error.problem) : null;
       dispatch({
         type: "failed", operationId: edit.operationId,
-        phase: conflict ? "conflict" : rejected ? "rejected" : "unconfirmed",
-        message: conflict ? "A newer saved revision conflicts with this edit. Your input has not been discarded."
-          : rejected ? detail ?? "The server rejected this edit. Check your input before reapplying it. Saved facts were not overwritten."
-          : "Saving could not be confirmed. The server may already have accepted this operation; retrying will use the same operation identifier.",
+        phase: failure.phase,
+        failure: failure.kind,
+        message: failureMessage(failure.kind, detail),
       });
     });
     return () => { disposed = true; };
@@ -57,6 +97,7 @@ export function useReliableEdits<S extends RevisionSnapshot, T>(
       const latest = await refresh();
       dispatch({ type: "snapshot", snapshot: latest });
       setRefreshError(null);
+      setReadGate((current) => current ? { ...current, recovered: true } : current);
       return latest;
     } catch (error) {
       setRefreshError("The latest saved revision could not be loaded. Your input is still here.");
@@ -65,20 +106,20 @@ export function useReliableEdits<S extends RevisionSnapshot, T>(
   }, [refresh]);
 
   const retry = useCallback(async () => {
+    if (readGate || readConflict) return;
     await reload();
     dispatch({ type: "retry" });
-  }, [reload]);
+  }, [readGate, readConflict, reload]);
 
   const reapply = useCallback(async () => {
+    if (readGate || readConflict) return;
     await reload();
     dispatch({ type: "reapply", operationId: crypto.randomUUID() });
-  }, [reload]);
+  }, [readGate, readConflict, reload]);
 
-  useEffect(() => {
-    const reconnect = () => { void retry().catch(() => { /* reload exposes the failure in the editor. */ }); };
-    window.addEventListener("online", reconnect);
-    return () => window.removeEventListener("online", reconnect);
-  }, [retry]);
+  const resumeQueuedEdits = useCallback(() => {
+    setReadGate((current) => current?.recovered ? null : current);
+  }, []);
 
   useEffect(() => {
     if (!state.active && state.drafts.length === 0) return;
@@ -88,7 +129,8 @@ export function useReliableEdits<S extends RevisionSnapshot, T>(
   }, [state.active, state.drafts.length]);
 
   return {
-    state, refreshError, reload, retry, reapply,
+    state, refreshError, reload, retry, reapply, readGate,
+    writesPaused: Boolean(readGate || readConflict), resumeQueuedEdits,
     edit: (key: string, action: T) => dispatch({ type: "edit", key, action, operationId: crypto.randomUUID() }),
     discard: () => dispatch({ type: "discard" }),
   };

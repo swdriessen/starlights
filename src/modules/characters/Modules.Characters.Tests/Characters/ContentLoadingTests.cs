@@ -285,13 +285,14 @@ public sealed class ContentLoadingTests
         using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
             "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json")!;
         using var reader = new StreamReader(stream);
-        var unsupportedDeclaration = reader.ReadToEnd().Replace(
-            "\"kind\":\"armor\"", "\"kind\":\"unsupported\"", StringComparison.Ordinal);
+        var unsupportedDeclaration = reader.ReadToEnd()
+            .Replace("\"id\": \"srd-5.2.1\"", "\"id\": \"test:reference-probe\"", StringComparison.Ordinal)
+            .Replace("\"kind\":\"armor\"", "\"kind\":\"unsupported\"", StringComparison.Ordinal);
 
         catalog.AddPack(unsupportedDeclaration);
 
         catalog.Options.Should().ContainSingle();
-        var binding = new CharacterContentBinding("srd-5.2.1", "0.2.0", "srd521:character:default");
+        var binding = new CharacterContentBinding("test:reference-probe", "0.2.0", "srd521:character:default");
         var document = catalog.GetContentPackDocument(binding);
         var interpret = () => interpreter.Interpret(document);
         interpret.Should().Throw<InvalidOperationException>()

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
@@ -14,6 +15,7 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 public sealed class ReferenceBuildTests
 {
     private static readonly CharacterContentBinding Content = new("srd-5.2.1", "0.2.0", "srd521:character:default");
+    private static readonly CharacterContentBinding ProbeContent = new("test:reference-probe", "0.2.0", "srd521:character:default");
 
     [TestMethod]
     public void RejectedNamedOperations_LeaveTheAggregateUnchanged_AndFactsCannotBeMutated()
@@ -40,8 +42,8 @@ public sealed class ReferenceBuildTests
     public void Calculation_ReadsAuthoredContent_NotReferenceConstants()
     {
         var json = Json().Replace("\"value\":30", "\"value\":35", StringComparison.Ordinal);
-        var rules = new BuildRules(LoadContentPack(json), Content);
-        var character = Character.Create(Guid.NewGuid(), "Changed content", new(rules, Content, rules.Initialize(Content)));
+        var rules = new BuildRules(LoadContentPack(Probe(json)), ProbeContent);
+        var character = Character.Create(Guid.NewGuid(), "Changed content", new(rules, ProbeContent, rules.Initialize(ProbeContent)));
         character.RecordChoice(rules, Content.CharacterElementId + "/species", ["srd521:species:human"]);
         rules.View(character.Build!.Composition).Statistics.Single(statistic => statistic.Id == "speed").Value.Should().Be(35);
     }
@@ -115,7 +117,7 @@ public sealed class ReferenceBuildTests
             Json().Replace("Gain Heroic Inspiration after a Long Rest.", "::: sidebar Unsupported", StringComparison.Ordinal)
         })
         {
-            var parse = () => LoadContentPack(json);
+            var parse = () => LoadContentPack(Probe(json));
             parse.Should().Throw<InvalidOperationException>();
         }
     }
@@ -168,7 +170,7 @@ public sealed class ReferenceBuildTests
         };
         json.Should().NotBe(original);
         var interpreter = new ContentPackInterpreter();
-        var document = new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(json);
+        var document = new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(Probe(json));
 
         var interpret = () => interpreter.Interpret(document);
 
@@ -294,8 +296,11 @@ public sealed class ReferenceBuildTests
     public void AbilityFallback_IdentifiesAbsentDefaultsZeroAndInvalidRecordedInputs()
     {
         var json = Json().Replace("\"prefix\":\"strength\"", "\"prefix\":\"strength\",\"defaultInput\":8", StringComparison.Ordinal);
-        var rules = new BuildRules(LoadContentPack(json), Content);
-        var view = rules.View(new CharacterComposition(new("awaiting-choices"), BuildFacts.Empty));
+        var rules = new BuildRules(LoadContentPack(Probe(json)), ProbeContent);
+        var empty = BuildFacts.Empty;
+        var viewFacts = new BuildFacts(empty.Choices, empty.Inputs, empty.Receipts, empty.ArmorId, empty.WeaponId,
+            sourceIds: ["source:test"]);
+        var view = rules.View(new CharacterComposition(new("awaiting-choices"), viewFacts));
         var strength = view.Abilities.Single(ability => ability.Id == "strength");
         strength.Input.Should().BeNull();
         strength.Score.Should().Be(8);
@@ -307,7 +312,7 @@ public sealed class ReferenceBuildTests
         view.BuildComplete.Should().BeFalse();
         view.SheetReady.Should().BeTrue();
         var invalidFacts = new BuildFacts(new Dictionary<string, IReadOnlyList<string>>(),
-            new Dictionary<string, int> { ["strength"] = 0 }, [], null, null);
+            new Dictionary<string, int> { ["strength"] = 0 }, [], null, null, sourceIds: ["source:test"]);
         var invalid = rules.View(new CharacterComposition(new("awaiting-choices"), invalidFacts)).Abilities.Single(ability => ability.Id == "strength");
         invalid.Input.Should().Be(0);
         invalid.IsFallback.Should().BeFalse();
@@ -330,8 +335,9 @@ public sealed class ReferenceBuildTests
         strength.Score.Should().Be(20);
         strength.Modifier.Should().Be(5);
         var limitedJson = Json().Replace("\"prefix\":\"strength\"", "\"prefix\":\"strength\",\"maximum\":19", StringComparison.Ordinal);
-        var limitedRules = new BuildRules(LoadContentPack(limitedJson), Content);
-        var limitedView = limitedRules.View(character.Build.Composition);
+        var limitedRules = new BuildRules(LoadContentPack(Probe(limitedJson)), ProbeContent);
+        var probeComposition = limitedRules.SetSourceRestrictions(character.Build.Composition, ["source:test"]);
+        var limitedView = limitedRules.View(probeComposition);
         var limited = limitedView.Abilities.Single(ability => ability.Id == "strength");
         limited.Input.Should().Be(18);
         limited.OrdinaryScore.Should().Be(20);
@@ -368,5 +374,18 @@ public sealed class ReferenceBuildTests
         var registry = new RulesetContentRegistry([interpreter]);
         var document = new ContentPackReader(registry).Read(json);
         return interpreter.Interpret(document);
+    }
+
+    private static string Probe(string json)
+    {
+        var pack = JsonNode.Parse(json)!.AsObject();
+        pack["id"] = "test:reference-probe";
+        pack["sources"] = new JsonArray(new JsonObject { ["id"] = "source:test", ["name"] = "Test Source" });
+        foreach (var element in pack["elements"]!.AsArray())
+        {
+            element!["source"] = "source:test";
+        }
+
+        return pack.ToJsonString();
     }
 }

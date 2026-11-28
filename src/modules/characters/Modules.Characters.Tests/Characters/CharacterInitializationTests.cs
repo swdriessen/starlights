@@ -56,11 +56,29 @@ public sealed class CharacterInitializationTests
         var composition = new CharacterComposition(new BuildPart("awaiting-choices"));
         var character = Character.Create(Guid.NewGuid(), "Mira", new(ruleset, Content, composition));
         var incompatible = () => new CharacterBuild(ruleset, Content, new TestCharacterComposition("initialized-by-test"));
-        incompatible.Should().Throw<InvalidOperationException>();
+        incompatible.Should().Throw<InvalidSavedBuildCompositionException>();
         var missing = () => new CharacterComposition(null!);
         missing.Should().Throw<ArgumentException>();
         character.Build!.Composition.Should().BeSameAs(composition);
         character.Components.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void CharacterBuild_PropagatesUnexpectedRulesetFailuresUnclassified()
+    {
+        var argumentFailure = new ArgumentException("unexpected test Ruleset failure");
+        var argumentRuleset = new ThrowingRuleset(argumentFailure);
+        var constructWithArgumentFailure = () => new CharacterBuild(argumentRuleset, Content,
+            new TestCharacterComposition("initialized-by-test"));
+        constructWithArgumentFailure.Should().Throw<ArgumentException>()
+            .Which.Should().BeSameAs(argumentFailure);
+
+        var operationFailure = new InvalidOperationException("unexpected test Ruleset failure");
+        var operationRuleset = new ThrowingRuleset(operationFailure);
+        var constructWithOperationFailure = () => new CharacterBuild(operationRuleset, Content,
+            new TestCharacterComposition("initialized-by-test"));
+        constructWithOperationFailure.Should().Throw<InvalidOperationException>()
+            .Which.Should().BeSameAs(operationFailure);
     }
 
     [TestMethod]
@@ -97,6 +115,10 @@ public sealed class CharacterInitializationTests
         duplicate.Should().Throw<InvalidOperationException>();
         var casing = () => new CharacterRulesets([new TestRuleset(), new LowercaseTestRuleset()]);
         casing.Should().Throw<InvalidOperationException>();
+
+        var noDecoder = () => new CharacterRulesets([new MissingDecoderRuleset()]);
+        noDecoder.Should().Throw<InvalidOperationException>()
+            .WithMessage("*persisted Character composition decoder*");
     }
 
     [TestMethod]
@@ -164,12 +186,37 @@ public sealed class CharacterInitializationTests
         invalid.Should().Throw<ArgumentException>();
     }
 
-    private sealed class LowercaseTestRuleset : ICharacterRuleset
+    private sealed class LowercaseTestRuleset : ICharacterRuleset, IPersistedCharacterCompositionDecoder
     {
         public string Id => "test";
         public Type CompositionType => typeof(TestCharacterComposition);
         public ICharacterComposition Initialize(CharacterContentBinding content) => new TestCharacterComposition("initialized-by-test");
         public void Validate(ICharacterComposition composition) => throw new NotSupportedException();
+        public ICharacterComposition DeserializePersistedComposition(string json)
+            => new TestRuleset().DeserializePersistedComposition(json);
+    }
+
+    private sealed class ThrowingRuleset(Exception failure)
+        : ICharacterRuleset, IPersistedCharacterCompositionDecoder
+    {
+        public string Id => "THROW";
+        public Type CompositionType => typeof(TestCharacterComposition);
+        public ICharacterComposition Initialize(CharacterContentBinding content)
+            => new TestCharacterComposition("initialized-by-test");
+        public void Validate(ICharacterComposition composition) => throw failure;
+        public ICharacterComposition DeserializePersistedComposition(string json)
+            => new TestRuleset().DeserializePersistedComposition(json);
+    }
+
+    private sealed class MissingDecoderRuleset : ICharacterRuleset
+    {
+        public string Id => "MISSING";
+        public Type CompositionType => typeof(TestCharacterComposition);
+        public ICharacterComposition Initialize(CharacterContentBinding content)
+            => new TestCharacterComposition("initialized-by-test");
+        public void Validate(ICharacterComposition composition)
+        {
+        }
     }
 
     private static string ReferencePackJson()

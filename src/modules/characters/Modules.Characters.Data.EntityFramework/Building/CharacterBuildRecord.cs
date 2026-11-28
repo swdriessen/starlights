@@ -10,6 +10,7 @@ internal sealed class CharacterBuildRecord
     public required string PackVersion { get; set; }
     public required string CharacterElementId { get; set; }
     public required string Composition { get; set; }
+    public string? NavigationJson { get; set; }
     public long Revision { get; set; }
     public string Status { get; set; } = "ready";
     public Guid? OperationId { get; set; }

@@ -5,6 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Fixtures\f04-synthetic.json" />
     <ProjectReference Include="..\..\..\rulesets\Starlights.RuleSets.Core\Starlights.RuleSets.Core.csproj" />
     <ProjectReference Include="..\..\..\rulesets\Starlights.RuleSets.DND5E5\Starlights.RuleSets.DND5E5.csproj" />
     <ProjectReference Include="..\..\..\rulesets\Starlights.RuleSets.TEST\Starlights.RuleSets.TEST.csproj" />

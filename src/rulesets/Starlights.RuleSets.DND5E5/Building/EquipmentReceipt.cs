@@ -14,7 +14,8 @@ public sealed record EquipmentReceipt
         SelectionId = selectionId;
         OptionId = optionId;
         Gold = gold;
-        Items = Array.AsReadOnly(items.ToArray());
+        // Preserve a malformed rehydrated member for the composition validator instead of dereferencing it here.
+        Items = items is null ? null! : Array.AsReadOnly(items.ToArray());
     }
 
     /// <summary>

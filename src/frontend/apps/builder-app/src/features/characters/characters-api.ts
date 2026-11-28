@@ -1,10 +1,25 @@
 import { ApiError, type components } from "@starlights/api-client";
 import { generatedApi } from "@/lib/api-client";
+import { classifyApiFailure, type ClassifiedEditFailure } from "./reliable-edit-state";
 
 export type CharacterSummary = components["schemas"]["CharacterDetailsDataModel"];
 export type RulesetOption = components["schemas"]["RulesetOptionResponse"];
 export const charactersKey = ["saved-characters"] as const;
 export const characterKey = (id: string) => [...charactersKey, id] as const;
+
+export class CharacterDetailsApiError extends ApiError {
+  readonly contentType: string | null;
+  readonly problem: unknown;
+  readonly failure: ClassifiedEditFailure;
+
+  constructor(response: Response, problem: unknown) {
+    super(response.status, response.statusText, JSON.stringify(problem ?? null));
+    this.name = "CharacterDetailsApiError";
+    this.contentType = response.headers.get("content-type");
+    this.problem = problem;
+    this.failure = classifyApiFailure(response.status, this.contentType, problem);
+  }
+}
 
 export async function listCharacters(offset: number, signal: AbortSignal) {
   const { data, error, response } = await generatedApi.GET("/api/characters", { params: { query: { offset } }, signal });
@@ -18,7 +33,7 @@ export async function listCharacters(offset: number, signal: AbortSignal) {
 
 export async function getCharacter(id: string, signal: AbortSignal) {
   const { data, error, response } = await generatedApi.GET("/api/characters/{characterId}", { params: { path: { characterId: id } }, signal });
-  checkResponse(response, error);
+  if (!response.ok) throw new CharacterDetailsApiError(response, error);
   if (!data?.character || (data.character.rulesetId && !data.character.content))
     throw new Error("The saved Character response is incomplete.");
   return data.character;

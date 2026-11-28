@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -11,7 +12,10 @@ using Starlights.Modules.Characters.Data.EntityFramework;
 using Starlights.Modules.Characters.Data;
 using Starlights.Modules.Characters.Data.EntityFramework.Building;
 using Starlights.Modules.Characters.Domain.Building;
+using Starlights.Modules.Characters.Domain.Appearances;
+using Starlights.Modules.Characters.Domain.Classes;
 using Starlights.Modules.Characters.Domain.Characters;
+using Starlights.Modules.Characters.Domain.Progression;
 using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter;
 using Starlights.Modules.Characters.Endpoints.Characters.GetCharacterDetails;
@@ -30,17 +34,17 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     private const string Password = "Character-fixture-only-42!";
     private string _directory = null!;
     private CharacterApplicationFactory _factory = null!;
+    private Guid _ownerId;
 
     [TestInitialize]
     public async Task Initialize()
     {
-        _directory = Path.Combine(Directory.GetCurrentDirectory(), ".agent-work", $"CharacterEndpoints.{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_directory);
+        _directory = CharacterTestStorage.CreateDirectory("CharacterEndpoints");
         _factory = new(_directory);
         await _factory.InitializeAsync(testContext.CancellationToken);
         using var scope = _factory.Services.CreateScope();
         var accounts = scope.ServiceProvider.GetRequiredService<IAccountAdministration>();
-        await accounts.CreateAsync("owner", Password, testContext.CancellationToken);
+        _ownerId = await accounts.CreateAsync("owner", Password, testContext.CancellationToken);
         await accounts.CreateAsync("other", Password, testContext.CancellationToken);
     }
 
@@ -227,7 +231,16 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
             await context.SaveChangesAsync(testContext.CancellationToken);
         }
         using var response = await browser.GetAsync($"/api/characters/{id}", testContext.CancellationToken);
-        response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        var problem = await response.Content.ReadFromJsonAsync<CharacterConflictProblem>(testContext.CancellationToken);
+        problem.Should().NotBeNull();
+        problem!.Code.Should().Be(failure switch
+        {
+            "missing-content" => "character.content-unavailable",
+            "missing-ruleset" => "character.build-unsupported",
+            _ => "character.saved-state-invalid"
+        });
         (await response.Content.ReadAsStringAsync(testContext.CancellationToken)).Should().NotContain("Private Character");
         await using var unchanged = await factory.CreateDbContextAsync(testContext.CancellationToken);
         var persisted = await unchanged.Set<Character>().SingleAsync(testContext.CancellationToken);
@@ -282,11 +295,135 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         await _factory.DisposeAsync();
         _factory = new(_directory, testRuleset: true);
         await _factory.InitializeAsync(testContext.CancellationToken);
-        using var browser = await SignIn("owner");
+        var browser = await SignIn("owner");
         var id = await Create(browser, new() { RulesetId = "test", Name = "Synthetic" });
-        var details = await browser.GetFromJsonAsync<GetCharacterDetailsResponse>($"/api/characters/{id}", testContext.CancellationToken);
-        details!.Character.RulesetId.Should().Be("TEST");
-        details.Character.Content.Should().Be(new CharacterContentResponse("test-initialization", "1.0.0", "test:character:default"));
+        var details = await browser.GetFromJsonAsync<GetCharacterDetailsResponse>(
+            $"/api/characters/{id}", testContext.CancellationToken);
+        details!.Character.Status.Should().Be("incomplete");
+        details.Character.RulesetId.Should().Be("TEST");
+        details.Character.Content.Should().Be(new CharacterContentResponse(
+            "test-initialization", "0.1.0", "test:character:default"));
+        details.Character.BuildSupported.Should().BeFalse();
+
+        using var build = await browser.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
+        build.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var problem = await build.Content.ReadFromJsonAsync<CharacterConflictProblem>(testContext.CancellationToken);
+        problem!.Code.Should().Be("character.build-unsupported");
+        var other = await SignIn("other");
+        using var hidden = await other.GetAsync($"/api/characters/{id}", testContext.CancellationToken);
+        hidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        async Task<string> StoredComposition()
+        {
+            var contexts = _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
+            await using var context = await contexts.CreateDbContextAsync(testContext.CancellationToken);
+            return (await context.Set<CharacterBuildRecord>().SingleAsync(
+                record => record.CharacterId == new CharacterId(id), testContext.CancellationToken)).Composition;
+        }
+
+        var storedComposition = await StoredComposition();
+        using (var json = JsonDocument.Parse(storedComposition))
+        {
+            json.RootElement.GetProperty("Marker").GetString().Should().Be("initialized-by-test");
+        }
+
+        browser.Dispose();
+        other.Dispose();
+        await _factory.DisposeAsync();
+        _factory = new(_directory, testRuleset: true);
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var reopened = await SignIn("owner");
+        using var reopenedDetails = await reopened.GetAsync($"/api/characters/{id}", testContext.CancellationToken);
+        reopenedDetails.StatusCode.Should().Be(HttpStatusCode.OK);
+        var reopenedCharacter = await reopenedDetails.Content.ReadFromJsonAsync<GetCharacterDetailsResponse>(
+            testContext.CancellationToken);
+        reopenedCharacter!.Character.RulesetId.Should().Be("TEST");
+        reopenedCharacter.Character.Content.Should().Be(new CharacterContentResponse(
+            "test-initialization", "0.1.0", "test:character:default"));
+        reopenedCharacter.Character.BuildSupported.Should().BeFalse();
+        using var reopenedBuild = await reopened.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
+        reopenedBuild.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        using var reopenedOther = await SignIn("other");
+        using var reopenedHidden = await reopenedOther.GetAsync($"/api/characters/{id}", testContext.CancellationToken);
+        reopenedHidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await StoredComposition()).Should().Be(storedComposition);
+    }
+
+    [TestMethod]
+    public async Task LegacyCharacterDetails_RemainAvailableOnlyToTheirOwner()
+    {
+        var legacy = await PersistLegacyCharacter("Legacy Character");
+
+        using var owner = await SignIn("owner");
+        using var response = await owner.GetAsync($"/api/characters/{legacy.Id.Value}", testContext.CancellationToken);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var details = await response.Content.ReadFromJsonAsync<GetCharacterDetailsResponse>(testContext.CancellationToken);
+        details!.Character.CharacterId.Should().Be(legacy.Id.Value);
+        details.Character.Name.Should().Be("Legacy Character");
+        details.Character.RulesetId.Should().BeNull();
+        details.Character.Status.Should().Be("legacy");
+        details.Character.BuildSupported.Should().BeFalse();
+
+        using var other = await SignIn("other");
+        using var hidden = await other.GetAsync($"/api/characters/{legacy.Id.Value}", testContext.CancellationToken);
+        hidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [TestMethod]
+    [DataRow("whitespace")]
+    [DataRow("over-limit")]
+    [DataRow("non-text")]
+    public async Task InvalidLegacyRootName_IsSafeForOwnerReadsAndEditsAndHiddenFromOthers(string invalidState)
+    {
+        const string originalName = "Legacy private name";
+        var legacy = await PersistLegacyCharacter(originalName);
+        await CorruptLegacyName(legacy.Id.Value, invalidState);
+        var before = await CaptureLegacyState(legacy.Id.Value);
+
+        using var owner = await SignIn("owner");
+        using var details = await owner.GetAsync($"/api/characters/{legacy.Id.Value}", testContext.CancellationToken);
+        await AssertSavedStateConflict(details, originalName);
+        (await CaptureLegacyState(legacy.Id.Value)).Should().Be(before);
+
+        using var build = await owner.GetAsync($"/api/characters/{legacy.Id.Value}/build", testContext.CancellationToken);
+        await AssertSavedStateConflict(build, originalName);
+        (await CaptureLegacyState(legacy.Id.Value)).Should().Be(before);
+
+        var replay = new SaveCharacterDetailsRequest(0, Guid.NewGuid(), "must not be saved", null, null, null);
+        using var firstDetailsEdit = await Write(owner, $"/api/characters/{legacy.Id.Value}/details", replay);
+        await AssertSavedStateConflict(firstDetailsEdit, originalName);
+        (await CaptureLegacyState(legacy.Id.Value)).Should().Be(before);
+        using var replayedDetailsEdit = await Write(owner, $"/api/characters/{legacy.Id.Value}/details", replay);
+        await AssertSavedStateConflict(replayedDetailsEdit, originalName);
+        (await CaptureLegacyState(legacy.Id.Value)).Should().Be(before);
+
+        using var navigationEdit = await Write(owner, $"/api/characters/{legacy.Id.Value}/navigation",
+            new SaveCharacterNavigationRequest(0, Guid.NewGuid(), "origin"));
+        await AssertSavedStateConflict(navigationEdit, originalName);
+        (await CaptureLegacyState(legacy.Id.Value)).Should().Be(before);
+
+        using var other = await SignIn("other");
+        using var hiddenDetails = await other.GetAsync($"/api/characters/{legacy.Id.Value}", testContext.CancellationToken);
+        hiddenDetails.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var hiddenBuild = await other.GetAsync($"/api/characters/{legacy.Id.Value}/build", testContext.CancellationToken);
+        hiddenBuild.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var hiddenReplay = await Write(other, $"/api/characters/{legacy.Id.Value}/details", replay);
+        hiddenReplay.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var hiddenNavigation = await Write(other, $"/api/characters/{legacy.Id.Value}/navigation",
+            new SaveCharacterNavigationRequest(0, Guid.NewGuid(), "origin"));
+        hiddenNavigation.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var hiddenDetailsEdit = await Write(other, $"/api/characters/{legacy.Id.Value}/details",
+            new SaveCharacterDetailsRequest(0, Guid.NewGuid(), "hidden", null, null, null));
+        hiddenDetailsEdit.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await CaptureLegacyState(legacy.Id.Value)).Should().Be(before);
+    }
+
+    [TestMethod]
+    public void NullOwnerScopedRootName_IsClassifiedAsSavedStateInvalid()
+    {
+        Action read = () => CharacterReconstitution.ReadNameValue(null);
+
+        read.Should().Throw<InvalidCharacterStateException>();
     }
 
     [TestMethod]
@@ -348,10 +485,15 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
             state = await Action(browser, id, "choices", new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), selection.Id, [option.Id]));
         }
         state.BuildComplete.Should().BeTrue();
+        state.Content.Should().Be(new CharacterBuildContentResponse("srd-5.2.1", "0.2.0", "srd521:character:default"));
         state.OwnedItems.Should().BeEmpty();
         state.Sheet!.Gold.Should().Be(0);
+        state.EquipmentClaims.Where(claim => packages.Any(package => package.Id == claim.SelectionId))
+            .Should().OnlyContain(claim => !claim.Claimed);
         foreach (var package in packages)
             state = await Action(browser, id, "equipment-claims", new ClaimCharacterEquipmentRequest(state.Revision, Guid.NewGuid(), package.Id));
+        state.EquipmentClaims.Where(claim => packages.Any(package => package.Id == claim.SelectionId))
+            .Should().OnlyContain(claim => claim.Claimed);
         var armor = state.OwnedItems.Single(item => item.CanWear);
         var greatsword = state.OwnedItems.Single(item => item.Name == "Greatsword");
         state = await Action(browser, id, "equipment", new EquipCharacterRequest(state.Revision, Guid.NewGuid(), armor.Id, greatsword.Id));
@@ -742,5 +884,103 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         request.Headers.Add(token.HeaderName, token.RequestToken);
         if (body is not null) request.Content = JsonContent.Create(body);
         return await browser.SendAsync(request, testContext.CancellationToken);
+    }
+
+    private async Task<Character> PersistLegacyCharacter(string name)
+    {
+        var legacy = Character.Create(name);
+        legacy.AddComponent(AppearanceComponent.Create(legacy.Id));
+        legacy.AddComponent(ClassComponent.Create(legacy.Id));
+        legacy.AddComponent(ProgressionComponent.Create(legacy.Id));
+        var options = new DbContextOptionsBuilder<CharactersContext>()
+            .UseSqlite($"Data Source={Path.Combine(_directory, "characters.db")};Pooling=False")
+            .Options;
+        await using var context = new CharactersContext(options);
+        context.Set<Character>().Add(legacy);
+        context.Entry(legacy).Property(character => character.OwnerId).CurrentValue = _ownerId;
+        await context.SaveChangesAsync(testContext.CancellationToken);
+        return legacy;
+    }
+
+    private async Task CorruptLegacyName(Guid id, string invalidState)
+    {
+        object value = invalidState switch
+        {
+            "whitespace" => "  ",
+            "over-limit" => new string('x', 101),
+            "non-text" => new byte[] { 0x37 },
+            _ => throw new ArgumentOutOfRangeException(nameof(invalidState), invalidState, "Unsupported legacy name state.")
+        };
+        await using var context = new CharactersContext(new DbContextOptionsBuilder<CharactersContext>()
+            .UseSqlite($"Data Source={Path.Combine(_directory, "characters.db")};Pooling=False")
+            .Options);
+        await context.Database.OpenConnectionAsync(testContext.CancellationToken);
+        try
+        {
+            await using var command = context.Database.GetDbConnection().CreateCommand();
+            command.CommandText = "UPDATE \"character\" SET \"name\" = @name WHERE \"id\" = @id";
+            AddParameter(command, "@name", value);
+            AddParameter(command, "@id", id);
+            (await command.ExecuteNonQueryAsync(testContext.CancellationToken)).Should().Be(1);
+        }
+        finally
+        {
+            await context.Database.CloseConnectionAsync();
+        }
+    }
+
+    private async Task<string> CaptureLegacyState(Guid id)
+    {
+        await using var context = new CharactersContext(new DbContextOptionsBuilder<CharactersContext>()
+            .UseSqlite($"Data Source={Path.Combine(_directory, "characters.db")};Pooling=False")
+            .Options);
+        await context.Database.OpenConnectionAsync(testContext.CancellationToken);
+        try
+        {
+            await using var command = context.Database.GetDbConnection().CreateCommand();
+            command.CommandText = """
+                SELECT typeof(c.name), quote(c.name), typeof(c.ruleset_id), quote(c.ruleset_id),
+                       typeof(b.composition), quote(b.composition), typeof(b.navigation_json), quote(b.navigation_json),
+                       typeof(b.revision), quote(b.revision), typeof(b.status), quote(b.status),
+                       typeof(b.operation_id), quote(b.operation_id), typeof(b.failure), quote(b.failure),
+                       typeof(b.sheet), quote(b.sheet), typeof(b.sheet_revision), quote(b.sheet_revision),
+                       (SELECT COUNT(*) FROM character_build b2 WHERE b2.character_id = c.id),
+                       (SELECT COUNT(*) FROM character_edit_operations o WHERE o.character_id = c.id)
+                FROM character AS c LEFT JOIN character_build AS b ON b.character_id = c.id
+                WHERE c.id = @id
+                """;
+            AddParameter(command, "@id", id);
+            await using var reader = await command.ExecuteReaderAsync(testContext.CancellationToken);
+            (await reader.ReadAsync(testContext.CancellationToken)).Should().BeTrue();
+            return string.Join("|", Enumerable.Range(0, reader.FieldCount)
+                .Select(index => reader.IsDBNull(index) ? "<NULL>" : reader.GetValue(index).ToString()));
+        }
+        finally
+        {
+            await context.Database.CloseConnectionAsync();
+        }
+    }
+
+    private async Task AssertSavedStateConflict(HttpResponseMessage response, string privateName)
+    {
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        var problem = await response.Content.ReadFromJsonAsync<CharacterConflictProblem>(testContext.CancellationToken);
+        problem.Should().NotBeNull();
+        problem!.Type.Should().Be("urn:starlights:character:saved-state-invalid");
+        problem.Code.Should().Be("character.saved-state-invalid");
+        problem.Title.Should().Be("Saved Character state is invalid.");
+        problem.Status.Should().Be(409);
+        problem.Detail.Should().Be("The saved Character cannot be read safely; no changes were made.");
+        var body = await response.Content.ReadAsStringAsync(testContext.CancellationToken);
+        body.Should().NotContain(privateName);
+    }
+
+    private static void AddParameter(DbCommand command, string name, object value)
+    {
+        var parameter = command.CreateParameter();
+        parameter.ParameterName = name;
+        parameter.Value = value;
+        command.Parameters.Add(parameter);
     }
 }

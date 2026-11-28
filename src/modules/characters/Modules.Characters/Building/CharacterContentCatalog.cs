@@ -68,14 +68,14 @@ public sealed class CharacterContentCatalog
     {
         using var stream = assembly.GetManifestResourceStream(resourceName)
             ?? throw new InvalidOperationException("A bundled Character content resource is missing.");
-        using var reader = new StreamReader(stream);
-        AddPack(reader.ReadToEnd());
+        AddPack(_reader.Read(stream));
     }
 
     /// <summary>Validates pack identities and Character bindings while retaining unevaluated declarations.</summary>
-    public void AddPack(string json)
+    public void AddPack(string json) => AddPack(_reader.Read(json));
+
+    private void AddPack(ContentPackDocument pack)
     {
-        var pack = _reader.Read(json);
         _characterRulesets.GetRequired(pack.RulesetId);
         if (_packs.ContainsKey((pack.Id, pack.Version)))
         {
