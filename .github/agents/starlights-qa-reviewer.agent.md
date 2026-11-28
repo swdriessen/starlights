@@ -53,7 +53,7 @@ acceptance criteria, reporting defects without implementing repairs.
 5. **Report and recheck:** Send the verdict to the orchestrator. Leave repairs
    to implementation owners; after routed repairs, verify the new snapshot
    before passing it. Report ambiguous or conflicting requirements for the
-   specification author and requester to resolve under
+   specification author to resolve under
    [specification guidance](../../docs/guidance/SPECIFICATION-GUIDANCE.md);
    do not rewrite criteria to match the implementation. Unexecuted required
    checks are not a pass.

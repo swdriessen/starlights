@@ -32,8 +32,10 @@ records needed for the current stage; no elaborate ticket system is required.
 | Record | Writing owner | Purpose |
 | --- | --- | --- |
 | `request.md` | Requester/ticket skill at intake; orchestrator after handoff | Original request, mode, explicit permissions and confirmed intake scope |
+| `clarification.md` | Requester/orchestrator | Later explicit requester clarifications without rewriting intake history |
 | `status.md` | Orchestrator | Stage, assignments, dependencies, execution IDs, blockers and approval evidence |
 | `specification.md` | Specification author | Versioned draft and acceptance criteria pending or following approval |
+| `specification-review.md` | Independent specification reviewer | Verdict and evidence tied to the exact draft |
 | `design-backend.md`, `design-frontend.md` | Assigned implementation specialist | Bounded technical proposal and implementation report |
 | `plan.md` | Planner | Dependency-aware implementation chunks and verification boundaries |
 | `ruleset-review.md` | Ruleset expert | Semantic findings and independent rules evidence |
@@ -49,10 +51,14 @@ review reports and orchestration metadata, not implementation by reviewers or
 the orchestrator.
 
 Use [starlights-write-ticket](../../.agents/skills/starlights-write-ticket/SKILL.md)
-to clarify and preview intake, then save `request.md` only after requester
-confirmation. Ticket confirmation permits storage, not specification approval
-or implementation. After handoff, the orchestrator owns coordination updates;
-preserve the confirmed request and its confirmation history.
+to clarify and save requested intake without routine requester confirmation.
+Ticket storage is not specification approval or permission for Git or network
+operations. After handoff, the orchestrator owns coordination updates;
+preserve the original request and any confirmation history. A later explicit
+requester clarification supersedes an earlier approval procedure without
+changing the original scope or expanding operational permissions. The
+orchestrator reads `clarification.md` if present and carries applicable
+clarifications into each handoff.
 
 Pass the absolute request-folder path and assigned record paths to every fresh
 execution. Ignored files are not copied into other Git worktrees automatically.
@@ -62,17 +68,39 @@ worker need not infer authorization from mutable records.
 
 ## Gates and local delivery
 
-Requester approval, independent architecture review and independent QA remain
-required where the existing guidance applies. Record approval against the exact
-draft or proposal revision; material changes require renewed approval. Local
-records do not automatically become approved requirements.
+Independent specification approval, architecture review and QA remain required
+where applicable. Specialists decide within the request; escalate only a real
+blocker. A recorded agent approval is not requester approval and does not grant
+permission for Git mutations, network access or deployment. Explicit requester
+instructions and permission limits still apply.
 
-After specification approval, reconcile `specification.md` and `status.md`
-before implementation handoff. The specification must identify the effective
-approved revision and the status record must contain the matching requester
-approval transcript. Run
+Before implementation handoff, the author freezes `specification.md` and
+records a positive numeric revision in its first lines as
+`- Specification-Revision: <number>`. The independent reviewer hashes the
+exact file bytes, reviews that snapshot and records the following fields as
+separate Markdown list items in `specification-review.md`:
+
+```text
+- Verdict: approved
+- Specification-Revision: <number>
+- Specification-SHA256: <64 hexadecimal characters>
+- Author-Execution: <execution identifier>
+- Reviewer-Execution: <different execution identifier>
+```
+
+The orchestrator records the same revision, hash and execution identifiers
+in `status.md`, plus `- Specification-Approval: agent`. Do not modify the
+frozen file after review; create and independently review a new revision
+instead. Preserve earlier requester approval evidence and records; do not
+relabel historic approvals. Before resuming a legacy request at implementation
+handoff, obtain a fresh independent review in this format; retain the earlier
+approval history unchanged.
+
+Assign an execution-capable specialist to run
 `pwsh ./tools/check-local-request-records.ps1 -RequestFolder .agent-work/<request-id>`
-to detect stale or contradictory approval markers.
+after recording approval and before implementation handoff. A failed check
+blocks handoff. The checker validates record consistency and snapshot hashes;
+it cannot prove reviewer independence or prevent execution on its own.
 
 Use [specification guidance](./SPECIFICATION-GUIDANCE.md) for durable approved
 requirements. Keep temporary coordination here, roadmap status in its status

@@ -3,56 +3,67 @@ param(
     [string] $RequestFolder
 )
 
-$resolvedFolder = (Resolve-Path -LiteralPath $RequestFolder -ErrorAction Stop).Path
-$specificationPath = Join-Path $resolvedFolder "specification.md"
-$statusPath = Join-Path $resolvedFolder "status.md"
+$ErrorActionPreference = 'Stop'
+$folder = (Resolve-Path -LiteralPath $RequestFolder).Path
+$specificationPath = Join-Path $folder 'specification.md'
+$statusPath = Join-Path $folder 'status.md'
+$reviewPath = Join-Path $folder 'specification-review.md'
 
-$failures = @()
+function Get-RecordField {
+    param([string] $Content, [string] $Name, [string] $Path)
 
-if (-not (Test-Path -LiteralPath $specificationPath -PathType Leaf)) {
-    $failures += "Missing specification.md"
+    $pattern = '(?im)^[ \t]*-[ \t]*' + [regex]::Escape($Name) + ':[ \t]*(\S(?:[^\r\n]*\S)?)[ \t]*\r?$'
+    $matches = [regex]::Matches($Content, $pattern)
+    if ($matches.Count -ne 1) {
+        throw "Expected exactly one non-empty '$Name' field in $Path."
+    }
+    return $matches[0].Groups[1].Value.Trim()
 }
 
-if (-not (Test-Path -LiteralPath $statusPath -PathType Leaf)) {
-    $failures += "Missing status.md"
-}
-
-if ($failures.Count -eq 0) {
-    $specification = Get-Content -LiteralPath $specificationPath -Raw
-    $status = Get-Content -LiteralPath $statusPath -Raw
-
-    $specificationApproved = $specification -match "(?i)^# Approved specification:"
-    $statusApproved = $status -match "(?i)requester approved specification"
-
-    if ($specificationApproved -and -not $statusApproved) {
-        $failures += "specification.md is approved but status.md does not record requester approval"
-    }
-
-    if ($statusApproved -and -not $specificationApproved) {
-        $failures += "status.md records requester approval but specification.md is not marked approved"
-    }
-
-    if ($specificationApproved -and $statusApproved) {
-        $staleMarkers = @(
-            "Unapproved draft",
-            "approval is pending",
-            "awaiting requester specification approval"
-        )
-
-        foreach ($marker in $staleMarkers) {
-            if (($specification -match [regex]::Escape($marker)) -or
-                ($status -match [regex]::Escape($marker))) {
-                $failures += "Stale approval marker found: $marker"
-            }
-        }
+foreach ($path in @($specificationPath, $statusPath, $reviewPath)) {
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+        throw "Missing required record: $path"
     }
 }
 
-if ($failures.Count -gt 0) {
-    foreach ($failure in $failures) {
-        Write-Error $failure
-    }
-    exit 1
+$specification = Get-Content -LiteralPath $specificationPath -Raw
+$status = Get-Content -LiteralPath $statusPath -Raw
+$review = Get-Content -LiteralPath $reviewPath -Raw
+$revision = Get-RecordField $specification 'Specification-Revision' $specificationPath
+if ($revision -cnotmatch '^[1-9][0-9]*$') {
+    throw 'Specification-Revision must be a positive integer.'
 }
 
-Write-Output "Local request records are approval-consistent."
+foreach ($record in @(@($status, $statusPath), @($review, $reviewPath))) {
+    if ((Get-RecordField $record[0] 'Specification-Revision' $record[1]) -cne $revision) {
+        throw "Specification revision does not match in $($record[1])."
+    }
+}
+
+if ((Get-RecordField $status 'Specification-Approval' $statusPath) -cne 'agent') {
+    throw 'Specification-Approval must be agent.'
+}
+if ((Get-RecordField $review 'Verdict' $reviewPath) -cne 'approved') {
+    throw 'Independent specification review is not approved.'
+}
+
+$hash = (Get-FileHash -LiteralPath $specificationPath -Algorithm SHA256).Hash
+foreach ($name in @('Specification-SHA256', 'Author-Execution', 'Reviewer-Execution')) {
+    $statusValue = Get-RecordField $status $name $statusPath
+    $reviewValue = Get-RecordField $review $name $reviewPath
+    if ($statusValue -cne $reviewValue) {
+        throw "$name differs between status and review."
+    }
+    if ($name -eq 'Specification-SHA256' -and
+        ($statusValue -notmatch '^[0-9a-fA-F]{64}$' -or $statusValue -ine $hash)) {
+        throw 'Specification hash does not match the reviewed file.'
+    }
+}
+
+$author = Get-RecordField $review 'Author-Execution' $reviewPath
+$reviewer = Get-RecordField $review 'Reviewer-Execution' $reviewPath
+if ($author -ieq $reviewer) {
+    throw 'Specification author and reviewer must be different executions.'
+}
+
+Write-Output "Independent specification approval records are consistent for revision $revision."

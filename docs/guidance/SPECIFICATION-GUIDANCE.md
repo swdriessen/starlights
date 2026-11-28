@@ -8,8 +8,9 @@ to achieve it. Neither substitutes for the other.
 ## Ownership and document placement
 
 - [starlights-specification-author](../../.github/agents/starlights-specification-author.agent.md)
-  owns request refinement and approved product requirements. The requester
-  decides scope and consequential behavior; the author does not self-approve.
+  owns request refinement and product requirements. Specialists decide
+  reasonable alternatives within the request; an independent specification
+  reviewer approves the exact draft. The author does not self-approve.
 - Read [the specification](../specifications/SPECIFICATION.md),
   [the roadmap](../ROADMAP.md) and applicable domain contracts first. Inspect
   implementation only to establish constraints and current behavior, not to
@@ -59,8 +60,9 @@ request, applicable approved requirements and available evidence:
 | --- | --- |
 | Evidence gap: current fields, consumers, accepted inputs or failure behavior | The relevant specialist investigates and returns evidence plus a recommendation. Missing evidence alone is not a requester decision. |
 | Technical choice within the requested scope: shared-model boundaries, registration shape, lookup implementation or test-fixture design | The implementation specialist proposes the smallest adequate design; the architect independently reviews it where required. The specification states observable outcomes, not a menu of internal designs. |
-| Behavior already directed by the request or approved requirements | The author records the applicable direction and its evidence in the draft; ask for approval of the draft rather than repeating the same decision as a question. |
-| Consequential ambiguity or conflict: incompatible requirements, changed acceptance, persisted format, gameplay, scope or permissions | The requester decides after specialist investigation identifies the concrete alternatives and consequences. |
+| Behavior already directed by the request or approved requirements | The author records the applicable direction and its evidence in the draft. |
+| Reasonable product or technical alternatives within the requested scope | Specialists choose and document a justified option; independent review evaluates the decision. |
+| Unresolved conflict, missing essential evidence, out-of-scope change or permission | Investigate with specialists first. If safe progress still requires a requester decision or permission, report the concrete blocker and recommendation. |
 
 For a behavior-preserving refactor, carry forward observed behavior at each
 affected entry point, including intentionally different validation scopes.
@@ -83,13 +85,10 @@ that specific blocker rather than asking the requester to guess technical facts.
 Keep detailed investigation in specialist reports and reference it from the
 draft. Preserve requested outcomes when refining criteria.
 
-A requester question is ready only when it identifies the conflicting or
-missing requirement, concrete affected inputs and before/after consequences,
-the specialist recommendation, and why the existing request cannot decide it.
-Batch related consequential questions through the available user-question
-tool. Once those are resolved, present an exact approval-ready draft with a
-short TL;DR of deliverable, exclusions and any behavior changes. Technical
-proposal work remains a separate architecture gate.
+A requester question is ready only when it identifies a real blocker, concrete
+consequences, the specialist recommendation and why agents cannot resolve it
+within scope and permissions. Batch related blockers through the available
+user-question tool. Technical proposal work remains a separate architecture gate.
 
 ### Triage examples
 
@@ -108,20 +107,19 @@ proposal work remains a separate architecture gate.
 
 ## Approval and handoff
 
-1. Apply decision triage before escalating consequential ambiguity. In
-   coordinated work, the orchestrator routes expert investigation and obtains
-   only the remaining requester decisions; specialists report back rather than
-   spawning their own agents.
-2. Present the exact draft for explicit requester approval. Existing approved
-   requirements may be reused without creating another specification or
-   requiring repeated approval of unchanged behavior. For a behavior-preserving
-   refactor, reference existing requirements and identify preserved contracts.
-3. After approval, persist the assigned changes and hand off the request,
-   criterion identifiers, authoritative document paths and approval evidence.
-   Implementation specialists prepare technical proposals; apply the separate
+1. Apply decision triage. The orchestrator routes specialist investigation and
+   escalates only blockers that cannot be resolved within scope and permissions.
+2. The author records the exact draft and its revision. An independent
+   `starlights-specification-reviewer` approves or rejects that exact draft,
+   with evidence and decision rationale. Route rejections to the author and
+   re-review; a missing reviewer or unresolved rejection is a blocker.
+   Existing approved requirements may be reused without repeated approval.
+3. Record approval and reconcile it using
+   [local workflow guidance](./LOCAL-WORKFLOW.md), then persist assigned
+   requirements and hand off criteria and evidence. Apply the separate
    [architecture review gate](./ARCHITECTURE-GUIDANCE.md#independent-architecture-review)
-   when required. Product approval does not waive that gate.
+   when required.
 4. If implementation reveals a material requirement change, return it to the
-   author and requester before implementing that changed behavior. QA verifies
-   the approved criteria against the delivered snapshot; neither implementation
-   nor QA may silently rewrite acceptance criteria to match existing code.
+   author for a revised draft and independent review before implementing.
+   Escalate only if it cannot be resolved within scope or permissions. QA
+   verifies the approved criteria and may not rewrite them to match the code.

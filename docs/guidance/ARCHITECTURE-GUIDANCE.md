@@ -76,9 +76,10 @@ commits. The review and verification gates still apply.
 For new or ambiguous requirements,
 [starlights-specification-author](../../.github/agents/starlights-specification-author.agent.md)
 refines the request using
-[specification guidance](./SPECIFICATION-GUIDANCE.md). Requester approval
-establishes intended behavior; implementation specialists then propose its
-technical design. This is separate from independent architecture approval.
+[specification guidance](./SPECIFICATION-GUIDANCE.md). Independent
+specification review establishes the approved requirements; implementation
+specialists then propose their technical design. This is separate from
+independent architecture approval.
 
 Use [starlights-orchestrator](../../.github/agents/starlights-orchestrator.agent.md)
 when a request calls for coordinated specialist work. It delegates and collects
@@ -116,7 +117,8 @@ before executing checks; report a blocker when ownership is uncertain.
 Agent tool lists select the capabilities needed for their roles. Check the
 actual runtime inventory before relying on an agent: the specification author
 needs reading/search and assigned documentation editing, but no execution or
-delegation; architect and Ruleset
+delegation; the specification reviewer needs reading/search, its assigned
+review record and a local file-hash operation; architect and Ruleset
 reviewers need reading/search; QA needs execution and browser verification;
 these reviewers may edit only their assigned local reports, not reviewed files.
 Implementation and Git Ops agents need

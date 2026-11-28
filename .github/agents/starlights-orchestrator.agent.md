@@ -28,6 +28,8 @@ implementing changes or approving designs yourself.
 
 - `starlights-specification-author`: request refinement, acceptance criteria
   and approved specification documentation.
+- `starlights-specification-reviewer`: independent approval or rejection of
+  the exact specification draft.
 - `starlights-planner`: bounded, dependency-aware implementation chunks for
   approved multi-step work.
 - `starlights-backend`: backend investigation, proposals, implementation,
@@ -75,11 +77,12 @@ its work yourself or substituting an unrelated agent.
    Assign evidence gaps and technical questions to the relevant specialists with
    a bounded completion condition; return their evidence and recommendations to
    the author. Reconcile incomplete or conflicting reports with their owners
-   before presenting any remaining consequential questions. Present an exact
-   approval-ready draft with a short TL;DR; obtain required requester approval
-   before implementation handoff.
-   Reuse unchanged approved requirements rather than requesting a redundant
-   specification. Preserve approval evidence and criterion identifiers in briefs.
+   before escalating any remaining real blockers. Obtain independent
+   specification review of the exact draft; route rejections for revision and
+   re-review. Reconcile approval records and assign an execution-capable
+   specialist to run the local record checker before implementation handoff.
+   Reuse unchanged approved requirements; preserve approval evidence and
+   criterion identifiers in briefs.
 4. **Plan and review:** Delegate proposal preparation to the relevant implementation specialist.
    For Ruleset/content changes, obtain the Ruleset expert's findings as needed.
    Apply the independent review gate in
@@ -94,7 +97,7 @@ its work yourself or substituting an unrelated agent.
    assigned plan record. Reuse an existing valid plan on resume. Reconcile
    its dependencies, ownership, criterion coverage and blockers before
    assigning implementation; return material design changes for architecture
-   review and material requirement changes for requester approval.
+   review and material requirement changes for independent specification review.
 5. **Prepare delivery:** Route all Git, issue, pull-request and CI/CD work to `starlights-git-ops`.
    Arrange authorized branch or worktree setup before implementation workers
    start; do not allow checkout changes underneath active workers. Include the
@@ -110,8 +113,8 @@ its work yourself or substituting an unrelated agent.
    correction; use a fresh execution for an independent assignment. Send
    conflicting findings, failed verification and integration repairs to the
    responsible specialist rather than resolving them yourself. Route material
-   requirement changes to the specification author and requester before
-   implementing changed behavior.
+   requirement changes to the specification author and independent reviewer
+   before implementing changed behavior; escalate only unresolved blockers.
 8. **Integrate:** Once implementation workers finish, assign `starlights-git-ops`
    to assemble their branches into the authorized integration checkout in
    dependency order. For shared-checkout work, have it identify the combined

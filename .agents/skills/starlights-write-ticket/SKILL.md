@@ -1,6 +1,6 @@
 ---
 name: starlights-write-ticket
-description: 'Draft or refine a local Starlights ticket for the orchestrator and specification author; preview it and save under .agent-work only after requester confirmation.'
+description: 'Draft or refine a local Starlights ticket for the orchestrator and specification author; escalate only unresolved blockers.'
 ---
 
 # Write a local ticket
@@ -25,36 +25,31 @@ owns the subsequent specification. Read
    Classify open items using
    [decision triage](../../../docs/guidance/SPECIFICATION-GUIDANCE.md#decision-triage);
    identify specialist evidence separately from requester decisions.
-   If questioning is unavailable, return the draft and blockers without saving.
+   If a blocker requires a question and questioning is unavailable, return the
+   draft and blocker without saving.
 3. **Draft:** Use the ticket shape below. Make requested outcomes concrete enough
    for the specification author to refine into testable criteria. Label technical
    suggestions as proposals, not requirements, unless explicitly mandated by the
    requester. Omit irrelevant examples; use "None stated" for absent constraints
    and "Not yet determined" for missing evidence rather than silent assumptions.
-4. **Preview and confirm:** Inspect existing request folders and propose a new
+4. **Locate:** Inspect existing request folders and select a new
    `.agent-work/local-NNN/request.md`, with the next unused number above existing
-   `local-NNN` folders (minimum three digits). Before the complete ticket, present
-   a short **TL;DR** stating the concrete deliverable, key exclusions, consequential
-   open decisions and what confirmation authorizes. Keep it faithful to the draft
-   so the requester can spot scope drift before approving. Then show the complete
-   ticket and absolute destination; the summary does not replace that preview.
-   Use the user-question tool for explicit confirmation of that exact
-   content and path. Changes require a new preview and confirmation. Decline,
-   cancellation or missing confirmation leaves the filesystem unchanged.
-5. **Save:** Only after confirmation, create the proposed folder and `request.md`.
+   `local-NNN` folders (minimum three digits). Resolve reasonable scope
+   decisions from the request and existing requirements; ask only about a
+   blocker that cannot be resolved safely within scope and permissions.
+5. **Save:** Create the selected folder and `request.md`.
    Recheck that the destination is unused and resolves inside this repository's
    `.agent-work/`; do not follow links outside it or overwrite existing records.
-   If the path conflicts, propose a fresh path and reconfirm. Add the confirmation
-   date and the requester's exact confirmation response, without invented identity
-   or approval evidence. Verify the saved content matches the confirmed draft
-   plus this confirmation evidence, and that Git ignores the file. Report write
+   If the path conflicts, select the next unused path. Preserve the original
+   request and record any actual clarification without inventing approval.
+   Verify the saved content and that Git ignores the file. Report write
    or ignore failures explicitly; do not claim a ready ticket if verification fails.
 6. **Hand off:** Return the absolute saved path and a suggested instruction:
    "Use starlights-orchestrator with this request.md as input." Stop here unless
    the requester separately asks to start orchestration. Create no status,
    specification, design or review records, and make no source, Git or remote
-   changes. Ticket confirmation approves intake and storage only, not a
-   specification, implementation, remote access or local Git mutations.
+   changes. Ticket storage does not authorize implementation, remote access
+   or local Git mutations.
 
 ## Ticket shape
 
@@ -65,8 +60,7 @@ owns the subsequent specification. Read
 - Request ID: local-NNN
 - Revision: 1
 - Mode: local
-- Stage: confirmed intake; specification pending
-- Intake confirmation: <Added only after explicit confirmation>
+- Stage: intake recorded; specification pending
 - Permissions: ticket storage only; no remote access or local Git mutations
 
 ## Original request
@@ -94,12 +88,11 @@ owns the subsequent specification. Read
 
 ## Handoff
 Route to starlights-specification-author through starlights-orchestrator.
-Refine requested outcomes into a specification and obtain separate requester
-approval. Preserve applicable independent architecture and QA gates.
+Refine requested outcomes into a specification and obtain independent
+specification review. Preserve applicable architecture and QA gates.
 ```
 
-For an explicitly requested revision to an existing ticket, preview the full
-replacement and destination, increment its revision, and obtain confirmation
-before writing. Preserve original request and prior confirmation history.
+For an explicitly requested revision to an existing ticket, increment its
+revision. Preserve original request and prior confirmation history.
 Confirm ownership with the requester if orchestration has already started;
 do not edit an active orchestrator-owned record concurrently.

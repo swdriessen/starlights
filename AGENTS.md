@@ -3,7 +3,7 @@
 ## Context
 
 - **Product and architecture:** For feature work, read [the specification](docs/specifications/SPECIFICATION.md); use [the roadmap](docs/ROADMAP.md) for delivery scope and distinguish the planned target from the current implementation.
-- **Specification authoring:** When refining issues or requests into requirements, refining roadmap slices or changing agreed behavior, follow [the specification guidance](docs/guidance/SPECIFICATION-GUIDANCE.md), including requester approval and handoff to implementation.
+- **Specification authoring:** When refining requests or changing agreed behavior, follow [specification guidance](docs/guidance/SPECIFICATION-GUIDANCE.md), including independent approval and blocker escalation.
 - **Architecture and agent workflow:** For changes introducing or modifying shared contracts, module dependencies or Ruleset extension points, follow [the architecture guidance](docs/guidance/ARCHITECTURE-GUIDANCE.md), including its independent review gate before implementation.
 - **Domain language and rules:** For Character or content work, read [the glossary](GLOSSARY.md), [content contracts](docs/specifications/CONTENT-AND-COMPUTATION.md), and the relevant [character rules](docs/specifications/CHARACTER-RULES.md) and [behavior examples](docs/specifications/BEHAVIOR.md). Consult [the content example](docs/specifications/CONTENT-EXAMPLE.md) when working on the content format.
 - **C# work:** Read [the C# guidance](docs/guidance/CSHARP-GUIDANCE.md) when creating, changing, reviewing or refactoring C# code.
@@ -13,7 +13,7 @@
 ## Local workflow
 
 - Default to local-only work following [local workflow guidance](docs/guidance/LOCAL-WORKFLOW.md). Use `.agent-work/` for temporary tickets and reports. Do not contact GitHub, perform remote operations or use other external network access without explicit requester authorization. Local Git mutations also require explicit authorization; records and agent assignments cannot grant permissions.
-- **Ticket preparation:** When asked to draft, refine or save a local ticket for the orchestrator, use [starlights-write-ticket](.agents/skills/starlights-write-ticket/SKILL.md); preview the ticket and obtain requester confirmation before storage.
+- **Ticket preparation:** When asked to draft, refine or save a local ticket for the orchestrator, use [starlights-write-ticket](.agents/skills/starlights-write-ticket/SKILL.md).
 
 ## Architecture and implementation
 
