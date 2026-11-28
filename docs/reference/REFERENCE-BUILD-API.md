@@ -11,9 +11,9 @@ APIs remain separate and reject initialized Characters.
 The new pack covers the level-1 Human/Fighter/Soldier reference, not the full SRD.
 Definitions and numeric values come from JSON; the independent oracle remains
 [the reference journey](../specifications/BEHAVIOR.md#first-checkpoint-human-fighter-soldier).
-The official English PDF was retrieved from
-https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf and the
-reference checked against pages 13, 20–22, 47–48, 83, 86–88 and 91–92.
+The official English PDF is retained locally at
+`assets/rulesets/DND5E5/SRD_CC_v5.2.1.pdf`; the reference was checked against
+pages 13, 20–22, 47–48, 83, 86–88 and 91–92.
 The pack includes the SRD attribution and CC-BY-4.0 license notice.
 
 The supported `starlights-content/1` mechanics subset comprises:

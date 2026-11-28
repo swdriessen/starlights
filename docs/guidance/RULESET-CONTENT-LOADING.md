@@ -1,5 +1,11 @@
 # Ruleset content loading
 
+Ruleset source PDFs are stored locally under `assets/rulesets/<Ruleset>/`.
+Use them as independent rules evidence when defining or reviewing authored
+content, mechanics and acceptance scenarios. Pack JSON and application
+behavior are implementation inputs and outputs, not substitutes for the source
+rules.
+
 `Starlights.RuleSets.Core` owns the shared `starlights-content/1` pack envelope:
 required pack metadata, exact semantic-version validation, common Element
 identity, ordinal duplicate detection, and the one-registered-Ruleset-per-pack

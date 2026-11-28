@@ -46,6 +46,8 @@ Use the following as a checklist, not a mandatory new file or fixed template:
 - **Evidence and decisions:** cite independently established rules evidence for
   mechanics, label assumptions and list unanswered decisions. A test expectation
   derived only from current implementation is not independent rules evidence.
+  For a bundled Ruleset, use the local PDF source under
+  `assets/rulesets/<Ruleset>/` when one is available.
 
 Specify technical contracts when required for observable interoperability;
 leave internal classes, project layouts and algorithms to the implementation

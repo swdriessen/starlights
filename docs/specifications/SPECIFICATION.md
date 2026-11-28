@@ -233,7 +233,7 @@ The following applicable Aurora Next agreements are carried forward as design re
 
 - Bundle one versioned SRD 5.2.1 JSON Content Pack with the application and load it locally at startup. Stable pack-scoped string IDs are the public identity of Elements; internal persistence IDs, if used, are separate. No remote Content Provider or marketplace is required initially.
 - Support the bundled SRD pack only in the initial release. Keep multiple compatible packs and their dependency/conflict resolution as later capabilities; do not build a multi-pack framework before a second pack requires it.
-- Author the initial pack from the [official SRD 5.2.1](../../assets/SRD_CC_v5.2.1.pdf) and identify its source revision and applicable attribution; see the [source and license reference](../../assets/README.md).
+- Author the initial pack from the [local official SRD 5.2.1](../../assets/rulesets/DND5E5/SRD_CC_v5.2.1.pdf) and identify its source revision and applicable attribution.
 - Obtained packs remain available from the application server when their original source is temporarily offline. Storage technology and longer-term removal or licensing policies remain open.
 - Keep a published content-pack version's identity shared across users while keeping access and character decisions separate.
 - A published pack retains its identity across updates; versions distinguish its revisions.
