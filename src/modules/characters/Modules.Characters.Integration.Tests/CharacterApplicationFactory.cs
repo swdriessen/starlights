@@ -11,6 +11,7 @@ using Starlights.Modules.Characters.Data.EntityFramework;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Identity.Data;
 using Starlights.Modules.FileManagement.Data;
+using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.TEST;
 
 namespace Starlights.Modules.Characters.Integration.Tests;
@@ -38,13 +39,38 @@ internal sealed class CharacterApplicationFactory(string directory, bool testRul
                 options.UseSqlite($"Data Source={Path.Combine(directory, "files.db")};Pooling=False"));
             if (testRuleset)
             {
+                services.RemoveAll<ICharacterRuleset>();
                 services.AddSingleton<ICharacterRuleset, TestRuleset>();
+                services.RemoveAll<CharacterRulesets>();
+                services.AddSingleton<CharacterRulesets>();
+                services.RemoveAll<IRulesetContentRegistration>();
+                foreach (var descriptor in services.Where(descriptor =>
+                    descriptor.ServiceType.IsGenericType
+                    && descriptor.ServiceType.GetGenericTypeDefinition() == typeof(IRulesetContentInterpreter<>)).ToArray())
+                {
+                    services.Remove(descriptor);
+                }
+                services.AddSingleton<TestContentPackInterpreter>();
+                services.AddSingleton<IRulesetContentInterpreter<TestContentPack>>(provider =>
+                    provider.GetRequiredService<TestContentPackInterpreter>());
+                services.AddSingleton<IRulesetContentRegistration>(provider =>
+                    provider.GetRequiredService<IRulesetContentInterpreter<TestContentPack>>());
+                services.RemoveAll<CharacterContentRegistration>();
+                services.AddSingleton<CharacterContentRegistration,
+                    CharacterContentRegistration<TestContentPack>>();
+                services.RemoveAll<RulesetContentRegistry>();
+                services.AddSingleton<RulesetContentRegistry>();
+                services.RemoveAll<ContentPackReader>();
+                services.AddSingleton<ContentPackReader>();
                 services.RemoveAll<CharacterContentCatalog>();
                 services.AddSingleton(provider =>
                 {
-                    var rulesets = provider.GetRequiredService<CharacterRulesets>();
-                    var catalog = new CharacterContentCatalog();
-                    catalog.AddEmbeddedPack(typeof(TestRuleset).Assembly, "Starlights.RuleSets.TEST.Content.test.json", rulesets);
+                    var catalog = new CharacterContentCatalog(
+                        provider.GetRequiredService<ContentPackReader>(),
+                        provider.GetRequiredService<RulesetContentRegistry>(),
+                        provider.GetRequiredService<CharacterRulesets>(),
+                        provider.GetServices<CharacterContentRegistration>(), provider);
+                    catalog.AddEmbeddedPack(typeof(TestRuleset).Assembly, "Starlights.RuleSets.TEST.Content.test.json");
                     return catalog;
                 });
             }

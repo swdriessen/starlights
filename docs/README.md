@@ -14,6 +14,7 @@
 - [Architecture guidance](guidance/ARCHITECTURE-GUIDANCE.md)
 - [C# guidance](guidance/CSHARP-GUIDANCE.md)
 - [Local workflow](guidance/LOCAL-WORKFLOW.md)
+- [Ruleset content loading](guidance/RULESET-CONTENT-LOADING.md)
 - [Specification guidance](guidance/SPECIFICATION-GUIDANCE.md)
 - [UI design](guidance/UI-DESIGN.md)
 

@@ -2,7 +2,9 @@ using AwesomeAssertions;
 using Starlights.Modules.Characters.Building;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
+using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.DND5E5.Building;
+using Starlights.RuleSets.DND5E5.Content;
 using Starlights.RuleSets.DND5E5.Rules;
 using Starlights.RuleSets.TEST;
 
@@ -100,15 +102,14 @@ public sealed class CharacterInitializationTests
     [TestMethod]
     public void Catalog_LoadsAndPinsContentInsteadOfRebindingToANewerPack()
     {
-        var registry = new CharacterRulesets([new Ruleset()]);
-        var catalog = new CharacterContentCatalog();
-        catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1.json", registry);
+        var catalog = CreateDndCatalog();
+        catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1.json");
         var option = catalog.Options.Should().ContainSingle().Subject;
         option.Content.Should().Be(new CharacterContentBinding("srd-5.2.1", "0.1.0", "srd521:character:default"));
         option.Definition.GetProperty("rules").GetArrayLength().Should().Be(0);
         var unavailable = () => catalog.GetRequired("DND5E5", new("srd-5.2.1", "0.2.0", "srd521:character:default"));
         unavailable.Should().Throw<InvalidOperationException>();
-        var duplicate = () => catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1.json", registry);
+        var duplicate = () => catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1.json");
         duplicate.Should().Throw<InvalidOperationException>();
         catalog.Options.Should().ContainSingle();
     }
@@ -116,14 +117,13 @@ public sealed class CharacterInitializationTests
     [TestMethod]
     public void Catalog_RejectsDuplicateElementIdentitiesWithItsExistingFailure()
     {
-        var registry = new CharacterRulesets([new Ruleset()]);
         var duplicateJson = ReferencePackJson().Replace(
             "\"id\":\"srd521:species:human\"",
             "\"id\":\"srd521:ability:strength\"",
             StringComparison.Ordinal);
-        var catalog = new CharacterContentCatalog();
+        var catalog = CreateDndCatalog();
 
-        var addPack = () => catalog.AddPack(duplicateJson, registry);
+        var addPack = () => catalog.AddPack(duplicateJson);
 
         addPack.Should().Throw<InvalidOperationException>()
             .WithMessage("*Content contains duplicate Element identities.*");
@@ -131,13 +131,18 @@ public sealed class CharacterInitializationTests
     }
 
     [TestMethod]
-    public void Catalog_IndexesTheSyntheticTestPackWithoutDnd5eMechanics()
+    public void Catalog_RetainsSyntheticTestDeclarationsWithoutInterpretingMechanics()
     {
-        var catalog = new CharacterContentCatalog();
+        var characterRulesets = new CharacterRulesets([new TestRuleset()]);
+        var interpreter = new TestContentPackInterpreter();
+        var contentRulesets = new RulesetContentRegistry([interpreter]);
+        var registration = new CharacterContentRegistration<TestContentPack>(
+            [interpreter], contentRulesets, characterRulesets);
+        var catalog = new CharacterContentCatalog(new(contentRulesets), contentRulesets,
+            characterRulesets, [registration], ContentTestServices.Create(interpreter));
         var binding = new CharacterContentBinding("test-initialization", "1.0.0", "test:character:default");
 
-        catalog.AddEmbeddedPack(typeof(TestRuleset).Assembly, "Starlights.RuleSets.TEST.Content.test.json",
-            new CharacterRulesets([new TestRuleset()]));
+        catalog.AddEmbeddedPack(typeof(TestRuleset).Assembly, "Starlights.RuleSets.TEST.Content.test.json");
 
         var option = catalog.Options.Should().ContainSingle().Subject;
         option.RulesetId.Should().Be("TEST");
@@ -146,7 +151,7 @@ public sealed class CharacterInitializationTests
         var pack = catalog.GetPack(binding);
         pack.GetProperty("id").GetString().Should().Be("test-initialization");
         pack.GetProperty("elements").EnumerateArray().Should().ContainSingle()
-            .Which.GetProperty("id").GetString().Should().Be("test:character:default");
+            .Which.GetProperty("properties")[0].GetProperty("value").GetString().Should().Be("registered");
     }
 
     [TestMethod]
@@ -172,5 +177,17 @@ public sealed class CharacterInitializationTests
         using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream("Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json")!;
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
+    }
+
+    private static CharacterContentCatalog CreateDndCatalog()
+    {
+        var ruleset = new Ruleset();
+        var characterRulesets = new CharacterRulesets([ruleset]);
+        var interpreter = new ContentPackInterpreter();
+        var contentRulesets = new RulesetContentRegistry([interpreter]);
+        var registration = new CharacterContentRegistration<ContentPack>(
+            [interpreter], contentRulesets, characterRulesets);
+        return new CharacterContentCatalog(new(contentRulesets), contentRulesets,
+            characterRulesets, [registration], ContentTestServices.Create(interpreter));
     }
 }

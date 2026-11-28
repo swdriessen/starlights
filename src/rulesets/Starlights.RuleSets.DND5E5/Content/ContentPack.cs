@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json;
-using Starlights.Modules.Characters.Domain.Building;
 using Starlights.RuleSets.Core.Content;
 
 namespace Starlights.RuleSets.DND5E5.Content;
@@ -10,46 +9,62 @@ namespace Starlights.RuleSets.DND5E5.Content;
 /// </summary>
 public sealed class ContentPack
 {
+    private static readonly IReadOnlyDictionary<string, Func<JsonElement, IElementProperty>> ElementDeclarationHandlers =
+        RegisterHandlers(
+            ("ability", ParseAbility));
+
+    private static readonly IReadOnlyDictionary<string, Func<JsonElement, IElementProperty>> PropertyHandlers =
+        RegisterHandlers(
+            ("armor", ParseArmor),
+            ("weapon", ParseWeapon),
+            ("weapon-mastery", ParseWeaponMastery),
+            ("standard-array", ParseStandardArray),
+            ("starting-package", ParseStartingPackage));
+
+    private static readonly IReadOnlyDictionary<string, Func<JsonElement, ContentRule>> RuleHandlers =
+        RegisterHandlers(
+            ("grant", ParseGrantRule),
+            ("selection", ParseSelectionRule),
+            ("statistic", ParseStatisticRule));
+
+    private static readonly IReadOnlyDictionary<string, Func<JsonElement, SheetValue>> SheetValueHandlers =
+        RegisterHandlers(
+            ("text", ParseTextValue),
+            ("element-name", ParseElementNameValue));
 
     /// <summary>
-    /// Loads an exact content pack; unsupported declarations fail rather than being ignored.
+    /// Loads a strict shared document; unsupported DND5E5 declarations fail rather than being ignored.
     /// </summary>
-    public ContentPack(JsonElement root, CharacterContentBinding content)
+    /// <param name="document">The common validated content document.</param>
+    public ContentPack(ContentPackDocument document)
     {
-        Fields(root, "format", "id", "name", "version", "licence", "attribution", "elements");
-        if (Text(root, "format") != "starlights-content/1" || Text(root, "id") != content.PackId
-            || Text(root, "version") != content.PackVersion)
+        if (document.RulesetId != "DND5E5")
         {
             throw Invalid();
         }
 
-        Content = content;
+        document.ValidateInterpretationEnvelope();
+        PackId = document.Id;
+        Version = document.Version;
         var elementIndexBuilder = new ContentElementIndex<ContentElement>.Builder();
-        foreach (var raw in root.GetProperty("elements").EnumerateArray())
+        foreach (var commonElement in document.Elements.Values)
         {
-            Fields(raw, "id", "name", "type", "ruleset", "description", "rules", "ability", "properties", "sheet");
-            if (Text(raw, "ruleset") != "DND5E5")
-            {
-                throw Invalid();
-            }
-
+            var raw = commonElement.RawElement;
             var properties = new List<IElementProperty>();
-            if (raw.TryGetProperty("ability", out var ability))
+            foreach (var declaration in ElementDeclarationHandlers)
             {
-                Fields(ability, "prefix", "modifier", "defaultInput", "maximum");
-                var prefix = Text(ability, "prefix");
-                var defaultInput = ability.TryGetProperty("defaultInput", out var fallback) ? fallback.GetInt32() : (int?)null;
-                var maximum = ability.TryGetProperty("maximum", out var limit) ? limit.GetInt32() : 20;
-                if (!System.Text.RegularExpressions.Regex.IsMatch(prefix, "^[a-z][a-z0-9-]*$")
-                    || defaultInput is < 0 or > 30 || maximum is < 1 or > 30)
+                if (raw.TryGetProperty(declaration.Key, out var value))
+                {
+                    properties.Add(declaration.Value(value));
+                }
+            }
+            if (raw.TryGetProperty("properties", out var parts))
+            {
+                if (parts.ValueKind != JsonValueKind.Array)
                 {
                     throw Invalid();
                 }
 
-                properties.Add(new AbilityProperty(prefix, Text(ability, "modifier"), defaultInput, maximum));
-            }
-            if (raw.TryGetProperty("properties", out var parts))
-            {
                 foreach (var part in parts.EnumerateArray())
                 {
                     properties.Add(ParseProperty(part));
@@ -61,7 +76,12 @@ public sealed class ContentPack
                 throw Invalid();
             }
 
-            var rules = raw.GetProperty("rules").EnumerateArray().Select(ParseRule).ToArray();
+            if (!raw.TryGetProperty("rules", out var rawRules) || rawRules.ValueKind != JsonValueKind.Array)
+            {
+                throw Invalid();
+            }
+
+            var rules = rawRules.EnumerateArray().Select(ParseRule).ToArray();
             if (rules.Select(rule => rule.Id).Distinct(StringComparer.Ordinal).Count() != rules.Length)
             {
                 throw Invalid();
@@ -85,20 +105,12 @@ public sealed class ContentPack
                         if (binding.ValueKind == JsonValueKind.Object)
                         {
                             var kind = Text(binding, "kind");
-                            if (kind == "text")
-                            {
-                                Fields(binding, "kind", "value");
-                                values.Add(value.Name, new(kind, Text(binding, "value")));
-                            }
-                            else if (kind == "element-name")
-                            {
-                                Fields(binding, "kind", "target");
-                                values.Add(value.Name, new(kind, Text(binding, "target")));
-                            }
-                            else
+                            if (!SheetValueHandlers.TryGetValue(kind, out var handler))
                             {
                                 throw Invalid();
                             }
+
+                            values.Add(value.Name, handler(binding));
                         }
                         else
                         {
@@ -120,8 +132,8 @@ public sealed class ContentPack
                     entries.Add(new(Optional(entry, "name") ?? Text(raw, "name"), Optional(entry, "description"), Optional(entry, "usage"), Text(entry, "id")));
                 }
             }
-            var element = new ContentElement(Text(raw, "id"), Text(raw, "name"), Text(raw, "type"),
-                Optional(raw, "description"), Array.AsReadOnly(rules), properties.AsReadOnly(), entries.AsReadOnly(),
+            var element = new ContentElement(commonElement.Id, commonElement.Name, commonElement.Type,
+                commonElement.Description, Array.AsReadOnly(rules), properties.AsReadOnly(), entries.AsReadOnly(),
                 new System.Collections.ObjectModel.ReadOnlyDictionary<string, SheetValue>(values));
             ValidateText(element.Description, null);
             foreach (var entry in entries)
@@ -136,11 +148,6 @@ public sealed class ContentPack
             }
         }
         var elements = elementIndexBuilder.Build();
-
-        if (!elements.TryGetValue(content.CharacterElementId, out var character) || character.Type != "character")
-        {
-            throw Invalid();
-        }
 
         if (elements.Values.SelectMany(element => element.Properties.OfType<AbilityProperty>())
             .GroupBy(ability => ability.Prefix, StringComparer.Ordinal).Any(group => group.Count() > 1))
@@ -213,9 +220,16 @@ public sealed class ContentPack
                 throw Invalid();
             }
         }
-        // Reject recursive grant/option graphs at load time, including cycles hidden in unanswered options.
-        void Visit(string id, HashSet<string> ancestry)
+        // Validate every grant and possible selection edge at the typed load boundary.
+        // A completed node can be shared by multiple branches without being a cycle.
+        var completed = new HashSet<string>(StringComparer.Ordinal);
+        var ancestry = new HashSet<string>(StringComparer.Ordinal);
+        void Visit(string id)
         {
+            if (completed.Contains(id))
+            {
+                return;
+            }
             if (!ancestry.Add(id))
             {
                 throw Invalid();
@@ -225,36 +239,47 @@ public sealed class ContentPack
             {
                 if (rule.Kind == "grant")
                 {
-                    Visit(rule.Target!, new(ancestry, StringComparer.Ordinal));
+                    Visit(rule.Target!);
                 }
-
-                if (rule.Kind == "selection")
+                else if (rule.Kind == "selection")
                 {
                     foreach (var option in elements.Values.Where(candidate => Matches(rule, candidate)))
                     {
-                        Visit(option.Id, new(ancestry, StringComparer.Ordinal));
+                        Visit(option.Id);
                     }
                 }
             }
+            ancestry.Remove(id);
+            completed.Add(id);
         }
-        Visit(character.Id, []);
+        foreach (var element in elements.Values)
+        {
+            Visit(element.Id);
+        }
         Elements = elements;
     }
 
     /// <summary>
-    /// Gets the exact supported binding.
+    /// Gets the exact pack identifier from the shared document.
     /// </summary>
-    public CharacterContentBinding Content
-    {
-        get;
-    }
+    public string PackId { get; }
+
+    /// <summary>
+    /// Gets the exact semantic version string from the shared document.
+    /// </summary>
+    public string Version { get; }
 
     /// <summary>
     /// Gets validated definitions by stable identity.
     /// </summary>
-    public IReadOnlyDictionary<string, ContentElement> Elements
+    public IReadOnlyDictionary<string, ContentElement> Elements { get; }
+
+    internal void ValidateCharacterRoot(string characterElementId)
     {
-        get;
+        if (!Elements.TryGetValue(characterElementId, out var character) || character.Type != "character")
+        {
+            throw Invalid();
+        }
     }
 
     /// <summary>
@@ -267,61 +292,62 @@ public sealed class ContentPack
 
     private static ContentRule ParseRule(JsonElement raw)
     {
-        Fields(raw, "id", "kind", "target", "options", "count", "operation", "value", "requirement");
         var kind = Text(raw, "kind");
-        if (kind is not ("grant" or "selection" or "statistic"))
+        if (!RuleHandlers.TryGetValue(kind, out var handler))
         {
             throw Invalid();
         }
 
-        string? target = null, optionType = null, value = null;
-        string[] optionIds = [];
-        var count = raw.TryGetProperty("count", out var countValue) ? countValue.GetInt32() : 1;
-        if (count is < 1 or > 20)
+        return handler(raw);
+    }
+
+    private static ContentRule ParseGrantRule(JsonElement raw)
+    {
+        Fields(raw, "id", "kind", "target", "options", "count", "operation", "value", "requirement");
+        RejectNonStatisticRequirement(raw);
+        return new(Text(raw, "id"), "grant", Text(raw, "target"), null, Array.Empty<string>(),
+            Count(raw), null, false);
+    }
+
+    private static ContentRule ParseSelectionRule(JsonElement raw)
+    {
+        Fields(raw, "id", "kind", "target", "options", "count", "operation", "value", "requirement");
+        RejectNonStatisticRequirement(raw);
+        var options = raw.GetProperty("options");
+        Fields(options, "type", "ids");
+        var optionType = Optional(options, "type");
+        var optionIds = options.TryGetProperty("ids", out var ids)
+            ? ids.EnumerateArray().Select(id => id.GetString() ?? throw Invalid()).ToArray()
+            : Array.Empty<string>();
+        if ((optionType is null) == (optionIds.Length == 0))
         {
             throw Invalid();
         }
 
-        if (kind == "grant")
+        return new(Text(raw, "id"), "selection", null, optionType, Array.AsReadOnly(optionIds),
+            Count(raw), null, false);
+    }
+
+    private static ContentRule ParseStatisticRule(JsonElement raw)
+    {
+        Fields(raw, "id", "kind", "target", "options", "count", "operation", "value", "requirement");
+        var subject = raw.GetProperty("target");
+        Fields(subject, "subject", "statistic");
+        if (Text(subject, "subject") != "character" || Text(raw, "operation") != "increase")
         {
-            target = Text(raw, "target");
+            throw Invalid();
         }
 
-        if (kind == "selection")
-        {
-            var options = raw.GetProperty("options");
-            Fields(options, "type", "ids");
-            optionType = Optional(options, "type");
-            if (options.TryGetProperty("ids", out var ids))
-            {
-                optionIds = ids.EnumerateArray().Select(id => id.GetString() ?? throw Invalid()).ToArray();
-            }
-
-            if ((optionType is null) == (optionIds.Length == 0))
-            {
-                throw Invalid();
-            }
-        }
-        if (kind == "statistic")
-        {
-            var subject = raw.GetProperty("target");
-            Fields(subject, "subject", "statistic");
-            if (Text(subject, "subject") != "character" || Text(raw, "operation") != "increase")
-            {
-                throw Invalid();
-            }
-
-            target = Text(subject, "statistic");
-            var number = raw.GetProperty("value");
-            value = number.ValueKind == JsonValueKind.Number
-                ? number.GetInt32().ToString(CultureInfo.InvariantCulture) : number.GetString() ?? throw Invalid();
-            _ = NumericExpression.Parse(value);
-        }
+        var target = Text(subject, "statistic");
+        var number = raw.GetProperty("value");
+        var value = number.ValueKind == JsonValueKind.Number
+            ? number.GetInt32().ToString(CultureInfo.InvariantCulture) : number.GetString() ?? throw Invalid();
+        _ = NumericExpression.Parse(value);
         var armor = false;
         if (raw.TryGetProperty("requirement", out var requirement))
         {
             Fields(requirement, "subject", "fact", "is");
-            if (kind != "statistic" || Text(requirement, "subject") != "character"
+            if (Text(requirement, "subject") != "character"
                 || Text(requirement, "fact") != "wearing-armor" || !requirement.GetProperty("is").GetBoolean())
             {
                 throw Invalid();
@@ -329,68 +355,148 @@ public sealed class ContentPack
 
             armor = true;
         }
-        return new(Text(raw, "id"), kind, target, optionType, Array.AsReadOnly(optionIds), count, value, armor);
+
+        return new(Text(raw, "id"), "statistic", target, null, Array.Empty<string>(),
+            Count(raw), value, armor);
+    }
+
+    private static void RejectNonStatisticRequirement(JsonElement raw)
+    {
+        if (raw.TryGetProperty("requirement", out _))
+        {
+            throw Invalid();
+        }
+    }
+
+    private static int Count(JsonElement raw)
+    {
+        var count = raw.TryGetProperty("count", out var countValue) ? countValue.GetInt32() : 1;
+        if (count is < 1 or > 20)
+        {
+            throw Invalid();
+        }
+
+        return count;
     }
 
     private static IElementProperty ParseProperty(JsonElement raw)
     {
         var kind = Text(raw, "kind");
-        switch (kind)
+        if (!PropertyHandlers.TryGetValue(kind, out var handler))
         {
-            case "armor":
-                Fields(raw, "kind", "armorClass");
-                var ac = raw.GetProperty("armorClass").GetInt32();
-                if (ac is < 1 or > 30)
-                {
-                    throw Invalid();
-                }
-
-                return new ArmorProperty(ac);
-            case "weapon":
-                Fields(raw, "kind", "ability", "damage", "damageType", "mastery");
-                var damage = Text(raw, "damage");
-                if (!System.Text.RegularExpressions.Regex.IsMatch(damage, @"^[1-9][0-9]?d(?:4|6|8|10|12)$"))
-                {
-                    throw Invalid();
-                }
-
-                return new WeaponProperty(Text(raw, "ability"), damage, Text(raw, "damageType"), Text(raw, "mastery"));
-            case "weapon-mastery":
-                Fields(raw, "kind", "weapon");
-                return new WeaponMasteryProperty(Text(raw, "weapon"));
-            case "standard-array":
-                Fields(raw, "kind", "values");
-                var values = raw.GetProperty("values").EnumerateArray().Select(value => value.GetInt32()).ToArray();
-                if (values.Length != 6 || values.Any(value => value is < 3 or > 20))
-                {
-                    throw Invalid();
-                }
-
-                return new StandardArrayProperty(Array.AsReadOnly(values));
-            case "starting-package":
-                Fields(raw, "kind", "gold", "items");
-                var gold = raw.GetProperty("gold").GetInt32();
-                if (gold < 0)
-                {
-                    throw Invalid();
-                }
-
-                var items = raw.GetProperty("items").EnumerateArray().Select(item =>
-                {
-                    Fields(item, "target", "targetSelection", "quantity");
-                    var target = Optional(item, "target");
-                    var selection = Optional(item, "targetSelection");
-                    var quantity = item.GetProperty("quantity").GetInt32();
-                    if ((target is null) == (selection is null) || quantity < 1)
-                    {
-                        throw Invalid();
-                    }
-
-                    return new PackageItem(target, selection, quantity);
-                }).ToArray();
-                return new PackageProperty(gold, Array.AsReadOnly(items));
-            default: throw Invalid();
+            throw Invalid();
         }
+
+        return handler(raw);
+    }
+
+    private static IElementProperty ParseAbility(JsonElement raw)
+    {
+        Fields(raw, "prefix", "modifier", "defaultInput", "maximum");
+        var prefix = Text(raw, "prefix");
+        var defaultInput = raw.TryGetProperty("defaultInput", out var fallback) ? fallback.GetInt32() : (int?)null;
+        var maximum = raw.TryGetProperty("maximum", out var limit) ? limit.GetInt32() : 20;
+        if (!System.Text.RegularExpressions.Regex.IsMatch(prefix, "^[a-z][a-z0-9-]*$")
+            || defaultInput is < 0 or > 30 || maximum is < 1 or > 30)
+        {
+            throw Invalid();
+        }
+
+        return new AbilityProperty(prefix, Text(raw, "modifier"), defaultInput, maximum);
+    }
+
+    private static IElementProperty ParseArmor(JsonElement raw)
+    {
+        Fields(raw, "kind", "armorClass");
+        var armorClass = raw.GetProperty("armorClass").GetInt32();
+        if (armorClass is < 1 or > 30)
+        {
+            throw Invalid();
+        }
+
+        return new ArmorProperty(armorClass);
+    }
+
+    private static IElementProperty ParseWeapon(JsonElement raw)
+    {
+        Fields(raw, "kind", "ability", "damage", "damageType", "mastery");
+        var damage = Text(raw, "damage");
+        if (!System.Text.RegularExpressions.Regex.IsMatch(damage, @"^[1-9][0-9]?d(?:4|6|8|10|12)$"))
+        {
+            throw Invalid();
+        }
+
+        return new WeaponProperty(Text(raw, "ability"), damage, Text(raw, "damageType"), Text(raw, "mastery"));
+    }
+
+    private static IElementProperty ParseWeaponMastery(JsonElement raw)
+    {
+        Fields(raw, "kind", "weapon");
+        return new WeaponMasteryProperty(Text(raw, "weapon"));
+    }
+
+    private static IElementProperty ParseStandardArray(JsonElement raw)
+    {
+        Fields(raw, "kind", "values");
+        var values = raw.GetProperty("values").EnumerateArray().Select(value => value.GetInt32()).ToArray();
+        if (values.Length != 6 || values.Any(value => value is < 3 or > 20))
+        {
+            throw Invalid();
+        }
+
+        return new StandardArrayProperty(Array.AsReadOnly(values));
+    }
+
+    private static IElementProperty ParseStartingPackage(JsonElement raw)
+    {
+        Fields(raw, "kind", "gold", "items");
+        var gold = raw.GetProperty("gold").GetInt32();
+        if (gold < 0)
+        {
+            throw Invalid();
+        }
+
+        var items = raw.GetProperty("items").EnumerateArray().Select(item =>
+        {
+            Fields(item, "target", "targetSelection", "quantity");
+            var target = Optional(item, "target");
+            var selection = Optional(item, "targetSelection");
+            var quantity = item.GetProperty("quantity").GetInt32();
+            if ((target is null) == (selection is null) || quantity < 1)
+            {
+                throw Invalid();
+            }
+
+            return new PackageItem(target, selection, quantity);
+        }).ToArray();
+        return new PackageProperty(gold, Array.AsReadOnly(items));
+    }
+
+    private static SheetValue ParseTextValue(JsonElement raw)
+    {
+        Fields(raw, "kind", "value");
+        return new("text", Text(raw, "value"));
+    }
+
+    private static SheetValue ParseElementNameValue(JsonElement raw)
+    {
+        Fields(raw, "kind", "target");
+        return new("element-name", Text(raw, "target"));
+    }
+
+    private static IReadOnlyDictionary<string, THandler> RegisterHandlers<THandler>(
+        params (string Key, THandler Handler)[] handlers)
+    {
+        var registrations = new Dictionary<string, THandler>(StringComparer.Ordinal);
+        foreach (var (key, handler) in handlers)
+        {
+            if (!registrations.TryAdd(key, handler))
+            {
+                throw new InvalidOperationException("A Ruleset content declaration is registered more than once.");
+            }
+        }
+
+        return new System.Collections.ObjectModel.ReadOnlyDictionary<string, THandler>(registrations);
     }
 
     private static void Fields(JsonElement raw, params string[] names)

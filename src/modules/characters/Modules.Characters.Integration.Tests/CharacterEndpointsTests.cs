@@ -5,6 +5,8 @@ using AwesomeAssertions;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Starlights.Modules.Characters.Building;
 using Starlights.Modules.Characters.Data.EntityFramework;
 using Starlights.Modules.Characters.Data;
 using Starlights.Modules.Characters.Data.EntityFramework.Building;
@@ -17,6 +19,8 @@ using Starlights.Modules.Characters.Endpoints.Characters.GetCharacters;
 using Starlights.Modules.Identity.Accounts;
 using Starlights.Modules.Identity.Features.Antiforgery;
 using Starlights.Modules.Identity.Features.SignIn;
+using Starlights.RuleSets.Core.Content;
+using Starlights.RuleSets.DND5E5.Content;
 
 namespace Starlights.Modules.Characters.Integration.Tests;
 
@@ -106,6 +110,74 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         var list = await browser.GetFromJsonAsync<GetCharactersResponse>("/api/characters", testContext.CancellationToken);
         list!.Characters.Should().BeEmpty();
         _factory.Services.GetRequiredService<CharacterRulesets>().Contains("TEST").Should().BeFalse();
+    }
+
+    [TestMethod]
+    [DataRow("duplicate-typed-service")]
+    [DataRow("missing-typed-service")]
+    [DataRow("duplicate-content-identity")]
+    [DataRow("case-ambiguous-content-identity")]
+    [DataRow("mismatched-typed-instance")]
+    [DataRow("mismatched-character-identity")]
+    [DataRow("duplicate-pair")]
+    public async Task Startup_RejectsMissingOrAmbiguousTypedContentRegistration(string failure)
+    {
+        await using var invalidFactory = new CharacterApplicationFactory(_directory, configure: services =>
+        {
+            switch (failure)
+            {
+                case "duplicate-typed-service":
+                    services.AddSingleton<IRulesetContentInterpreter<ContentPack>>(new ContentPackInterpreter());
+                    break;
+                case "missing-typed-service":
+                    services.RemoveAll<IRulesetContentInterpreter<ContentPack>>();
+                    break;
+                case "duplicate-content-identity":
+                    services.AddSingleton<IRulesetContentRegistration>(new ContentIdentity("DND5E5"));
+                    break;
+                case "case-ambiguous-content-identity":
+                    services.AddSingleton<IRulesetContentRegistration>(new ContentIdentity("dnd5e5"));
+                    break;
+                case "mismatched-typed-instance":
+                    services.RemoveAll<IRulesetContentRegistration>();
+                    services.AddSingleton<IRulesetContentRegistration>(new ContentPackInterpreter());
+                    break;
+                case "mismatched-character-identity":
+                    services.RemoveAll<ICharacterRuleset>();
+                    services.AddSingleton<ICharacterRuleset, Starlights.RuleSets.TEST.TestRuleset>();
+                    break;
+                case "duplicate-pair":
+                    services.AddSingleton<CharacterContentRegistration, CharacterContentRegistration<ContentPack>>();
+                    break;
+            }
+        });
+
+        var resolveCatalog = () => invalidFactory.Services.GetRequiredService<CharacterContentCatalog>();
+
+        resolveCatalog.Should().Throw<InvalidOperationException>();
+    }
+
+    private sealed record ContentIdentity(string RulesetId) : IRulesetContentRegistration;
+
+    [TestMethod]
+    public async Task Startup_RejectsAnIdentityAndPreconstructedPairWithoutTheHostTypedService()
+    {
+        var interpreter = new ContentPackInterpreter();
+        var contentRulesets = new RulesetContentRegistry([interpreter]);
+        var characterRulesets = new CharacterRulesets([new Starlights.RuleSets.DND5E5.Rules.Ruleset()]);
+        var pair = new CharacterContentRegistration<ContentPack>([interpreter], contentRulesets, characterRulesets);
+        await using var invalidFactory = new CharacterApplicationFactory(_directory, configure: services =>
+        {
+            services.RemoveAll<IRulesetContentInterpreter<ContentPack>>();
+            services.RemoveAll<IRulesetContentRegistration>();
+            services.AddSingleton<IRulesetContentRegistration>(interpreter);
+            services.RemoveAll<CharacterContentRegistration>();
+            services.AddSingleton<CharacterContentRegistration>(pair);
+        });
+
+        var startHost = () => invalidFactory.Services;
+
+        startHost.Should().Throw<InvalidOperationException>();
     }
 
     [TestMethod]
@@ -304,6 +376,58 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         await _factory.InitializeAsync(testContext.CancellationToken);
         using var reopened = await SignIn("owner");
         (await Build(reopened, id)).Should().BeEquivalentTo(state, options => options.Excluding(snapshot => snapshot.AcceptedRevision));
+    }
+
+    [TestMethod]
+    public async Task Restart_WithNewerCatalogOption_PreservesOldExactPinBuildAndSheet()
+    {
+        using var browser = await SignIn("owner");
+        var id = await Create(browser, new() { RulesetId = "DND5E5", Name = "Pinned" });
+        var before = await Build(browser, id);
+        var selection = before.Selections.Single(item => item.Id.EndsWith("/species", StringComparison.Ordinal));
+        var chosen = await Action(browser, id, "choices", new RecordCharacterChoiceRequest(
+            before.Revision, Guid.NewGuid(), selection.Id, ["srd521:species:human"]));
+
+        await _factory.DisposeAsync();
+        _factory = new(_directory, configure: services =>
+        {
+            services.RemoveAll<CharacterContentCatalog>();
+            services.AddSingleton(provider =>
+            {
+                var registry = provider.GetRequiredService<RulesetContentRegistry>();
+                var catalog = new CharacterContentCatalog(provider.GetRequiredService<ContentPackReader>(), registry,
+                    provider.GetRequiredService<CharacterRulesets>(),
+                    provider.GetServices<CharacterContentRegistration>(), provider);
+                var assembly = typeof(ContentPackInterpreter).Assembly;
+                catalog.AddEmbeddedPack(assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json");
+                using var stream = assembly.GetManifestResourceStream(
+                    "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json")!;
+                using var reader = new StreamReader(stream);
+                var original = reader.ReadToEnd();
+                var newer = original.Replace("\"version\": \"0.2.0\"", "\"version\": \"0.2.1\"",
+                    StringComparison.Ordinal);
+                newer.Should().NotBe(original);
+                catalog.AddPack(newer);
+                return catalog;
+            });
+        });
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var reopened = await SignIn("owner");
+        var available = await reopened.GetFromJsonAsync<RulesetOptionResponse[]>(
+            "/api/characters/rulesets", testContext.CancellationToken);
+        available.Should().ContainSingle().Which.Content.PackVersion.Should().Be("0.2.1");
+        var details = await reopened.GetFromJsonAsync<GetCharacterDetailsResponse>(
+            $"/api/characters/{id}", testContext.CancellationToken);
+        details!.Character.Content!.PackVersion.Should().Be("0.2.0");
+        details.Character.BuildSupported.Should().BeTrue();
+        var restored = await Build(reopened, id);
+        restored.Should().BeEquivalentTo(chosen, options => options.Excluding(snapshot => snapshot.AcceptedRevision));
+        restored.SheetReady.Should().BeTrue();
+        restored.Sheet.Should().NotBeNull();
+        var size = restored.Selections.Single(item => item.Id.EndsWith("/size", StringComparison.Ordinal));
+        var edited = await Action(reopened, id, "choices", new RecordCharacterChoiceRequest(
+            restored.Revision, Guid.NewGuid(), size.Id, ["srd521:size:medium"]));
+        edited.Revision.Should().BeGreaterThan(restored.Revision);
     }
 
     [TestMethod]

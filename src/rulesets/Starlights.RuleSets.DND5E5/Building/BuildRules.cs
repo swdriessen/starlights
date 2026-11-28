@@ -8,15 +8,18 @@ namespace Starlights.RuleSets.DND5E5.Building;
 /// <summary>
 /// Direct reference-build policies and a rebuildable evaluation over player facts and typed JSON content.
 /// </summary>
-public sealed class BuildRules(ContentPack pack) : ICharacterAbilityGenerationRules
+/// <param name="pack">The typed DND5E5 interpretation.</param>
+/// <param name="content">The exact Character-owned content binding.</param>
+public sealed class BuildRules(ContentPack pack, CharacterContentBinding content) : ICharacterAbilityGenerationRules
 {
+    private readonly ContentPack _pack = ValidatePack(pack, content);
 
     /// <summary>
     /// Reads the pinned, validated definition for a retained possession.
     /// </summary>
     public ContentElement Element(string id)
     {
-        return pack.Elements[id];
+        return _pack.Elements[id];
     }
 
     /// <inheritdoc />
@@ -26,7 +29,7 @@ public sealed class BuildRules(ContentPack pack) : ICharacterAbilityGenerationRu
     public string RulesetId => Id;
 
     /// <inheritdoc />
-    public CharacterContentBinding Content => pack.Content;
+    public CharacterContentBinding Content => content;
 
     /// <inheritdoc />
     public Type CompositionType => typeof(CharacterComposition);
@@ -43,7 +46,7 @@ public sealed class BuildRules(ContentPack pack) : ICharacterAbilityGenerationRu
         new Ruleset().Validate(composition);
         var facts = Facts(composition);
         if (facts.Receipts.Select(receipt => receipt.SelectionId).Distinct(StringComparer.Ordinal).Count() != facts.Receipts.Count
-            || facts.Receipts.SelectMany(receipt => receipt.Items).Any(item => item.Quantity < 1 || !pack.Elements.ContainsKey(item.ElementId)))
+            || facts.Receipts.SelectMany(receipt => receipt.Items).Any(item => item.Quantity < 1 || !_pack.Elements.ContainsKey(item.ElementId)))
         {
             throw new InvalidOperationException("Invalid D&D possessions.");
         }
@@ -154,7 +157,7 @@ public sealed class BuildRules(ContentPack pack) : ICharacterAbilityGenerationRu
         else
         {
             var available = generation.Method == "application-rolls" ? generation.Rolls.Select(roll => roll.Total).ToArray()
-                : pack.Elements[Content.CharacterElementId].Property<StandardArrayProperty>()?.Values
+                : _pack.Elements[Content.CharacterElementId].Property<StandardArrayProperty>()?.Values
                     ?? throw new InvalidOperationException("The ability method is unavailable.");
             if (inputs.Values.GroupBy(value => value).Any(group => group.Count() > available.Count(value => value == group.Key)))
             {
@@ -180,7 +183,7 @@ public sealed class BuildRules(ContentPack pack) : ICharacterAbilityGenerationRu
             throw new ArgumentException("Choose an available starting package before claiming it.");
         }
 
-        var option = pack.Elements[selection.Answers[0]];
+        var option = _pack.Elements[selection.Answers[0]];
         var package = option.Property<PackageProperty>() ?? throw new ArgumentException("The selected package is unavailable.");
         var items = ResolvePackageItems(selectionId, view, package);
         var receipt = new EquipmentReceipt(selectionId, option.Id, package.Gold, items);
@@ -211,8 +214,8 @@ public sealed class BuildRules(ContentPack pack) : ICharacterAbilityGenerationRu
     {
         var facts = Facts(composition);
         var items = facts.Receipts.SelectMany(receipt => receipt.Items).ToDictionary(item => item.Id, StringComparer.Ordinal);
-        if (armorId is not null && (!items.TryGetValue(armorId, out var armor) || pack.Elements[armor.ElementId].Property<ArmorProperty>() is null)
-            || weaponId is not null && (!items.TryGetValue(weaponId, out var weapon) || pack.Elements[weapon.ElementId].Property<WeaponProperty>() is null))
+        if (armorId is not null && (!items.TryGetValue(armorId, out var armor) || _pack.Elements[armor.ElementId].Property<ArmorProperty>() is null)
+            || weaponId is not null && (!items.TryGetValue(weaponId, out var weapon) || _pack.Elements[weapon.ElementId].Property<WeaponProperty>() is null))
         {
             throw new ArgumentException("Equipment must refer to owned items with the appropriate equipment property.");
         }
@@ -241,7 +244,7 @@ public sealed class BuildRules(ContentPack pack) : ICharacterAbilityGenerationRu
                 throw new InvalidOperationException("The content graph exceeds supported limits.");
             }
 
-            var element = pack.Elements[id];
+            var element = _pack.Elements[id];
             occurrences.Add((path, element, decision));
             foreach (var rule in element.Rules)
             {
@@ -256,7 +259,7 @@ public sealed class BuildRules(ContentPack pack) : ICharacterAbilityGenerationRu
                     decisions.Add((origin, element, rule));
                     if (facts.Choices.TryGetValue(origin, out var answers))
                     {
-                        foreach (var answer in answers.Where(answer => pack.Elements.TryGetValue(answer, out var candidate) && ContentPack.Matches(rule, candidate)))
+                        foreach (var answer in answers.Where(answer => _pack.Elements.TryGetValue(answer, out var candidate) && ContentPack.Matches(rule, candidate)))
                         {
                             Apply(answer, $"{origin}/{answer}", depth + 1, origin);
                         }
@@ -282,7 +285,7 @@ public sealed class BuildRules(ContentPack pack) : ICharacterAbilityGenerationRu
         var selections = decisions.Select(decision =>
         {
             var answers = facts.Choices.GetValueOrDefault(decision.Id) ?? [];
-            var options = pack.Elements.Values.Where(candidate => ContentPack.Matches(decision.Rule, candidate)
+            var options = _pack.Elements.Values.Where(candidate => ContentPack.Matches(decision.Rule, candidate)
                 && !occurrences.Any(occurrence => occurrence.Element.Id == candidate.Id
                     && !occurrence.Path.StartsWith(decision.Id + "/", StringComparison.Ordinal))).ToArray();
             return new Selection(decision.Id, $"{decision.Element.Name}: {decision.Rule.Id.Replace('-', ' ')}",
@@ -324,7 +327,7 @@ public sealed class BuildRules(ContentPack pack) : ICharacterAbilityGenerationRu
         var armorItem = facts.Receipts.SelectMany(receipt => receipt.Items).SingleOrDefault(item => item.Id == facts.ArmorId);
         if (armorItem is not null)
         {
-            var armor = pack.Elements[armorItem.ElementId].Property<ArmorProperty>()!;
+            var armor = _pack.Elements[armorItem.ElementId].Property<ArmorProperty>()!;
             Add("armor-class", armor.ArmorClass.ToString(System.Globalization.CultureInfo.InvariantCulture), $"{armorItem.Id}/armor");
         }
         else
@@ -378,7 +381,7 @@ public sealed class BuildRules(ContentPack pack) : ICharacterAbilityGenerationRu
         var weaponItem = facts.Receipts.SelectMany(receipt => receipt.Items).SingleOrDefault(item => item.Id == facts.WeaponId);
         if (weaponItem is not null)
         {
-            var element = pack.Elements[weaponItem.ElementId];
+            var element = _pack.Elements[weaponItem.ElementId];
             var weapon = element.Property<WeaponProperty>()!;
             var modifier = Calculate($"{weapon.Ability}.modifier");
             var proficiency = Calculate("weapon-proficiency");
@@ -405,7 +408,7 @@ public sealed class BuildRules(ContentPack pack) : ICharacterAbilityGenerationRu
 
                 if (value.Kind == "element-name")
                 {
-                    return Escape(pack.Elements[value.Value].Name);
+                    return Escape(_pack.Elements[value.Value].Name);
                 }
 
                 var number = NumericExpression.Parse(value.Value).Evaluate(reference => Calculate(reference));
@@ -426,7 +429,7 @@ public sealed class BuildRules(ContentPack pack) : ICharacterAbilityGenerationRu
         var ready = statistics.All(statistic => statistic.Value.HasValue) && presentationReady;
         IReadOnlyList<int> inputOptions = facts.AbilityGeneration.Method switch
         {
-            "standard-array" => pack.Elements[Content.CharacterElementId].Property<StandardArrayProperty>()?.Values ?? [],
+            "standard-array" => _pack.Elements[Content.CharacterElementId].Property<StandardArrayProperty>()?.Values ?? [],
             "application-rolls" => facts.AbilityGeneration.Rolls.Select(roll => roll.Total).ToArray(),
             "point-buy" => Enumerable.Range(8, 8).ToArray(),
             "physical-dice" => Enumerable.Range(3, 16).ToArray(),
@@ -445,6 +448,17 @@ public sealed class BuildRules(ContentPack pack) : ICharacterAbilityGenerationRu
     {
         return composition is CharacterComposition { Facts: { } facts } ? facts
                 : throw new InvalidOperationException("This pinned Character does not support reference mechanics.");
+    }
+
+    private static ContentPack ValidatePack(ContentPack pack, CharacterContentBinding content)
+    {
+        if (pack.PackId != content.PackId || pack.Version != content.PackVersion)
+        {
+            throw new InvalidOperationException("The D&D mechanics pack does not match the exact Character content pin.");
+        }
+
+        pack.ValidateCharacterRoot(content.CharacterElementId);
+        return pack;
     }
 
     private static CharacterComposition Compose(BuildFacts facts)

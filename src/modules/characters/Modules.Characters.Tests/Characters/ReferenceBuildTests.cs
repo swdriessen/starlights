@@ -2,6 +2,7 @@ using System.Text.Json;
 using AwesomeAssertions;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
+using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.DND5E5.Abilities;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Content;
@@ -39,8 +40,7 @@ public sealed class ReferenceBuildTests
     public void Calculation_ReadsAuthoredContent_NotReferenceConstants()
     {
         var json = Json().Replace("\"value\":30", "\"value\":35", StringComparison.Ordinal);
-        using var document = JsonDocument.Parse(json);
-        var rules = new BuildRules(new(document.RootElement, Content));
+        var rules = new BuildRules(LoadContentPack(json), Content);
         var character = Character.Create(Guid.NewGuid(), "Changed content", new(rules, Content, rules.Initialize(Content)));
         character.RecordChoice(rules, Content.CharacterElementId + "/species", ["srd521:species:human"]);
         rules.View(character.Build!.Composition).Statistics.Single(statistic => statistic.Id == "speed").Value.Should().Be(35);
@@ -59,8 +59,7 @@ public sealed class ReferenceBuildTests
     [TestMethod]
     public void CanonicalComposition_PreservesSerializedShapeAndReadsOriginalPayload()
     {
-        using var document = JsonDocument.Parse(Json());
-        var rules = new BuildRules(new(document.RootElement, Content));
+        var rules = new BuildRules(LoadContentPack(Json()), Content);
         var composition = rules.Initialize(Content).Should().BeOfType<CharacterComposition>().Subject;
         var serialized = JsonSerializer.Serialize(composition);
         using var serializedJson = JsonDocument.Parse(serialized);
@@ -116,8 +115,7 @@ public sealed class ReferenceBuildTests
             Json().Replace("Gain Heroic Inspiration after a Long Rest.", "::: sidebar Unsupported", StringComparison.Ordinal)
         })
         {
-            using var document = JsonDocument.Parse(json);
-            var parse = () => new ContentPack(document.RootElement, Content);
+            var parse = () => LoadContentPack(json);
             parse.Should().Throw<InvalidOperationException>();
         }
     }
@@ -129,21 +127,67 @@ public sealed class ReferenceBuildTests
             "\"id\":\"srd521:species:human\"",
             "\"id\":\"srd521:ability:strength\"",
             StringComparison.Ordinal);
-        using (var duplicateDocument = JsonDocument.Parse(duplicateJson))
-        {
-            var parse = () => new ContentPack(duplicateDocument.RootElement, Content);
-            parse.Should().Throw<InvalidOperationException>()
-                .WithMessage("*D&D mechanics content contains an unsupported or invalid declaration.*");
-        }
+        var parseDuplicate = () => LoadContentPack(duplicateJson);
+        parseDuplicate.Should().Throw<InvalidOperationException>()
+            .WithMessage("*Content contains duplicate Element identities.*");
 
         var wrongRulesetJson = Json().Replace(
             "\"ruleset\":\"DND5E5\"",
             "\"ruleset\":\"TEST\"",
             StringComparison.Ordinal);
-        using var wrongRulesetDocument = JsonDocument.Parse(wrongRulesetJson);
-        var parseWrongRuleset = () => new ContentPack(wrongRulesetDocument.RootElement, Content);
+        var parseWrongRuleset = () => LoadContentPack(wrongRulesetJson);
         parseWrongRuleset.Should().Throw<InvalidOperationException>()
-            .WithMessage("*D&D mechanics content contains an unsupported or invalid declaration.*");
+            .WithMessage("*selected Ruleset content interpreter is unavailable*");
+    }
+
+    [TestMethod]
+    [DataRow("grant")]
+    [DataRow("explicit-option")]
+    [DataRow("type-option")]
+    [DataRow("unreachable")]
+    public void ContentInterpreter_RejectsRecursiveGrantAndOptionGraphs(string kind)
+    {
+        var original = Json();
+        var json = kind switch
+        {
+            "grant" => original.Replace(
+                "\"id\":\"strength\",\"kind\":\"grant\",\"target\":\"srd521:ability:strength\"",
+                "\"id\":\"strength\",\"kind\":\"grant\",\"target\":\"srd521:character:default\"",
+                StringComparison.Ordinal),
+            "explicit-option" => original.Replace(
+                "\"ids\":[\"srd521:language:dwarvish\",\"srd521:language:elvish\"]",
+                "\"ids\":[\"srd521:character:default\"]", StringComparison.Ordinal),
+            "type-option" => original.Replace(
+                "\"id\":\"size\",\"kind\":\"selection\",\"options\":{\"type\":\"size\"}",
+                "\"id\":\"size\",\"kind\":\"selection\",\"options\":{\"type\":\"species\"}",
+                StringComparison.Ordinal),
+            _ => original.Replace(
+                "\"id\":\"srd521:item:flail\",\"name\":\"Flail\",\"type\":\"item\",\"ruleset\":\"DND5E5\",\"rules\":[]",
+                "\"id\":\"srd521:item:flail\",\"name\":\"Flail\",\"type\":\"item\",\"ruleset\":\"DND5E5\",\"rules\":[{\"id\":\"loop\",\"kind\":\"grant\",\"target\":\"srd521:item:flail\"}]",
+                StringComparison.Ordinal)
+        };
+        json.Should().NotBe(original);
+        var interpreter = new ContentPackInterpreter();
+        var document = new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(json);
+
+        var interpret = () => interpreter.Interpret(document);
+
+        interpret.Should().Throw<InvalidOperationException>();
+    }
+
+    [TestMethod]
+    public void BuildRules_RequiresTheExactPackPinAndACharacterRoot()
+    {
+        var pack = LoadContentPack(Json());
+        var wrongVersion = () => new BuildRules(pack,
+            new CharacterContentBinding(Content.PackId, "0.1.0", Content.CharacterElementId));
+        var nonCharacterRoot = () => new BuildRules(pack,
+            new CharacterContentBinding(Content.PackId, Content.PackVersion, "srd521:species:human"));
+
+        wrongVersion.Should().Throw<InvalidOperationException>()
+            .WithMessage("*does not match the exact Character content pin*");
+        nonCharacterRoot.Should().Throw<InvalidOperationException>()
+            .WithMessage("*D&D mechanics content contains an unsupported or invalid declaration*");
     }
 
     [TestMethod]
@@ -165,8 +209,7 @@ public sealed class ReferenceBuildTests
 
     private static BuildRules Rules()
     {
-        using var document = JsonDocument.Parse(Json());
-        return new(new(document.RootElement, Content));
+        return new(LoadContentPack(Json()), Content);
     }
 
     [TestMethod]
@@ -251,8 +294,7 @@ public sealed class ReferenceBuildTests
     public void AbilityFallback_IdentifiesAbsentDefaultsZeroAndInvalidRecordedInputs()
     {
         var json = Json().Replace("\"prefix\":\"strength\"", "\"prefix\":\"strength\",\"defaultInput\":8", StringComparison.Ordinal);
-        using var document = JsonDocument.Parse(json);
-        var rules = new BuildRules(new(document.RootElement, Content));
+        var rules = new BuildRules(LoadContentPack(json), Content);
         var view = rules.View(new CharacterComposition(new("awaiting-choices"), BuildFacts.Empty));
         var strength = view.Abilities.Single(ability => ability.Id == "strength");
         strength.Input.Should().BeNull();
@@ -288,8 +330,7 @@ public sealed class ReferenceBuildTests
         strength.Score.Should().Be(20);
         strength.Modifier.Should().Be(5);
         var limitedJson = Json().Replace("\"prefix\":\"strength\"", "\"prefix\":\"strength\",\"maximum\":19", StringComparison.Ordinal);
-        using var document = JsonDocument.Parse(limitedJson);
-        var limitedRules = new BuildRules(new(document.RootElement, Content));
+        var limitedRules = new BuildRules(LoadContentPack(limitedJson), Content);
         var limitedView = limitedRules.View(character.Build.Composition);
         var limited = limitedView.Abilities.Single(ability => ability.Id == "strength");
         limited.Input.Should().Be(18);
@@ -319,5 +360,13 @@ public sealed class ReferenceBuildTests
         using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream("Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json")!;
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
+    }
+
+    private static ContentPack LoadContentPack(string json)
+    {
+        var interpreter = new ContentPackInterpreter();
+        var registry = new RulesetContentRegistry([interpreter]);
+        var document = new ContentPackReader(registry).Read(json);
+        return interpreter.Interpret(document);
     }
 }

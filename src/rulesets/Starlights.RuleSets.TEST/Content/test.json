@@ -11,6 +11,9 @@
       "name": "Test Character",
       "type": "character",
       "ruleset": "TEST",
+      "properties": [
+        { "kind": "test-marker", "value": "registered" }
+      ],
       "rules": []
     }
   ]

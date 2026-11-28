@@ -8,6 +8,8 @@ using Starlights.Modules.Characters.Endpoints;
 using Starlights.Modules.Characters.Building;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.RuleSets.DND5E5.Rules;
+using Starlights.RuleSets.DND5E5.Content;
+using Starlights.RuleSets.Core.Content;
 using Starlights.Modules.Characters.Services.Processing;
 using Starlights.Modules.Elements;
 using Starlights.Modules.Elements.Data.EntityFramework;
@@ -46,14 +48,22 @@ public sealed class Program
         });
         builder.AddFileManagementModule();
         builder.Services.AddSingleton<ICharacterRuleset, Ruleset>();
+        builder.Services.AddSingleton<IRulesetContentInterpreter<ContentPack>, ContentPackInterpreter>();
+        builder.Services.AddSingleton<IRulesetContentRegistration>(services =>
+            services.GetRequiredService<IRulesetContentInterpreter<ContentPack>>());
+        builder.Services.AddSingleton<CharacterContentRegistration, CharacterContentRegistration<ContentPack>>();
+        builder.Services.AddSingleton<RulesetContentRegistry>();
+        builder.Services.AddSingleton<ContentPackReader>();
         builder.Services.AddSingleton<CharacterRulesets>();
         builder.Services.AddSingleton(services =>
         {
-            var catalog = new CharacterContentCatalog();
-            catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1.json",
-                services.GetRequiredService<CharacterRulesets>());
-            catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json",
-                services.GetRequiredService<CharacterRulesets>());
+            var catalog = new CharacterContentCatalog(
+                services.GetRequiredService<ContentPackReader>(),
+                services.GetRequiredService<RulesetContentRegistry>(),
+                services.GetRequiredService<CharacterRulesets>(),
+                services.GetServices<CharacterContentRegistration>(), services);
+            catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1.json");
+            catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json");
             return catalog;
         });
         builder.Services.AddCharacterWorkflows();

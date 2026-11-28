@@ -1,16 +1,16 @@
-using System.Text.RegularExpressions;
+using Starlights.RuleSets.Core.Content;
 
 namespace Starlights.Modules.Characters.Domain.Building;
 
 /// <summary>Identifies the exact published content that starts a Character's build.</summary>
-public sealed partial record CharacterContentBinding
+public sealed record CharacterContentBinding
 {
     /// <summary>Creates a binding without floating versions or missing identities.</summary>
     public CharacterContentBinding(string packId, string packVersion, string characterElementId)
     {
         if (string.IsNullOrWhiteSpace(packId) || string.IsNullOrWhiteSpace(characterElementId))
             throw new ArgumentException("Content identities are required.");
-        if (!SemanticVersion().IsMatch(packVersion))
+        if (!SemanticVersion.TryParse(packVersion, out _))
             throw new ArgumentException("An exact semantic pack version is required.");
         PackId = packId;
         PackVersion = packVersion;
@@ -24,6 +24,4 @@ public sealed partial record CharacterContentBinding
     /// <summary>Gets the selected content-defined Character Element.</summary>
     public string CharacterElementId { get; }
 
-    [GeneratedRegex(@"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$", RegexOptions.CultureInvariant)]
-    private static partial Regex SemanticVersion();
 }

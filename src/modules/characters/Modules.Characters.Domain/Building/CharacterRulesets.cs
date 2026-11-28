@@ -17,6 +17,12 @@ public sealed class CharacterRulesets
         }
     }
 
+    /// <summary>
+    /// Gets the canonical identifiers registered for Character initialization.
+    /// </summary>
+    public IReadOnlyCollection<string> RulesetIds => _rulesets.Values.Select(ruleset => ruleset.Id)
+        .Order(StringComparer.Ordinal).ToArray();
+
     /// <summary>Finds a supported selection; no implicit default or fallback is applied.</summary>
     public bool Contains(string id) => _rulesets.ContainsKey(id);
 
