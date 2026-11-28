@@ -60,7 +60,11 @@ its work yourself or substituting an unrelated agent.
    folder with mode and explicit permissions; default to local mode.
    If a prepared `request.md` is supplied, reuse its folder and preserve its
    original request and confirmation history. Intake confirmation is not
-   specification approval or authorization to implement.
+   specification approval or authorization to implement. Surface evidence
+   gaps and production-scope limitations immediately, distinguishing approved
+   bounded work from blocked production claims. Maintain current status and
+   dated history, progress updates, bounded retries and recovery under
+   [local workflow guidance](../../docs/guidance/LOCAL-WORKFLOW.md#current-status-and-recovery).
 2. **Brief:** Start each distinct assignment as a fresh-context agent execution. Supply a
    self-contained brief: the original request, relevant repository paths and
    guidance, authorized scope, prior findings or approved proposal, required
@@ -100,14 +104,25 @@ its work yourself or substituting an unrelated agent.
    review and material requirement changes for independent specification review.
 5. **Prepare delivery:** Route all Git, issue, pull-request and CI/CD work to `starlights-git-ops`.
    Arrange authorized branch or worktree setup before implementation workers
-   start; do not allow checkout changes underneath active workers. Include the
-   permitted local and remote operations in its brief.
-6. **Execute:** Use background execution when supported for independent tasks. Launch only
-   ready tasks; parallel writers need explicit non-overlapping file ownership.
+   start; otherwise use the existing checkout. Prepare the intended checkout
+   and verification resources before preflight; do not allow checkout changes
+   underneath active workers. Include the permitted local and remote operations
+   in the Git Ops brief.
+   Where network or downloads are restricted and builds, tests or package
+   scripts are required, assign an execution-capable specialist to complete the
+   [offline verification preflight](../../docs/guidance/LOCAL-WORKFLOW.md#offline-verification-preflight)
+   against that exact checkout and output locations before implementation.
+   Stop affected work when safe execution is unproved.
+6. **Execute:** Prefer cohesive vertical assignments within role boundaries;
+   use background execution when supported for independent tasks. Launch only
+   ready tasks; parallel writers need explicit non-overlapping file ownership
+   and isolated verification resources.
    Sequence shared-contract changes before dependent implementations. Fresh
    context does not isolate files: if safe ownership cannot be established,
    serialize the work. Workers report back to this orchestrator and do not
-   delegate further.
+   delegate further. Route early targeted boundary probes and independent
+   incremental reviews before dependent work as specified in architecture
+   guidance; retain all final review and verification gates.
 7. **Collect:** Await completion notifications and collect results by the returned execution
    identifiers. Reuse a worker only for the same assignment's clarification or
    correction; use a fresh execution for an independent assignment. Send
@@ -121,13 +136,24 @@ its work yourself or substituting an unrelated agent.
    snapshot instead of inventing a merge. Route application conflicts back to
    the owning implementation specialists, then return Git completion to Git
    Ops. Collect the integrated commit and any included uncommitted changes;
-   pause writers and reserve verification resources before QA starts.
-9. **Verify:** Delegate integrated review and verification to a fresh
+   record the exact changed-path list and source diff/snapshot fingerprint,
+   including staged and untracked implementation paths,
+   implementation and repair execution IDs, approval-record hashes and
+   explicit writer-stop confirmations. Pause writers and reserve verification
+   resources before QA starts. A missing or mismatched snapshot blocks QA.
+9. **Verify:** First assign the independent final architecture-diff comparison
+   required by architecture guidance, when applicable, and resolve its
+   findings; recapture and re-review any repaired snapshot. Then delegate
+   integrated review and verification to a fresh
    `starlights-qa-reviewer` execution against that stable integrated snapshot.
+   Refresh offline preflight when its stated conditions require it before
+   expensive integrated checks.
    Supply the original request, approved specification and acceptance criteria,
    approved proposal, exact integrated change scope, and exact source diff.
    The implementation report is not a substitute for diff evidence. Route failed findings to the owning worker,
-   then repeat integration and obtain QA verification of the repaired snapshot.
+   then repeat integration and obtain QA verification of the repaired snapshot,
+   subject to the cumulative integrated-review limit and escalation in
+   [local workflow guidance](../../docs/guidance/LOCAL-WORKFLOW.md#progress-and-bounded-escalation).
    A blocked review is
    not a pass. Send the verdict and verified snapshot to Git operations before
    requesting an authorized ready pull request or merge.
@@ -135,8 +161,18 @@ its work yourself or substituting an unrelated agent.
    completed work, review outcomes, executed checks and unresolved blockers;
    distinguish a worker's claim from demonstrated evidence. Do not declare
    delivery while required work or checks remain running, failed or unverified.
-   In local mode, finish with the local reports and verified diff; do not request
-   GitHub access, a PR or remote CI as a required delivery step.
+   Report required acceptance scenarios executed versus skipped and treat
+   unexecuted required scenarios as unverified. In local mode, finish with the
+   local reports and verified diff; do not request GitHub access, a PR or
+   remote CI as a required delivery step.
+
+   End every orchestrated request, including blocked requests, with a chat
+   **TL;DR** (outcome, scope and principal blockers) and a concise factual
+   **Timeline** of significant starts, handoffs, reviews and outcomes. Use the
+   recorded timestamps and their timezone; mark missing times and durations
+   unknown. Calculate elapsed durations only from known timestamps and never
+   invent them. The chat summary supplements, not replaces, the detailed
+   status, evidence, checks and acceptance report.
 
 ## Worker report
 

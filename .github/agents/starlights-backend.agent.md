@@ -28,7 +28,8 @@ the approved design and repository guidance.
 
 1. **Analyze:** Read the assignment, repository instructions, C# guidance,
    applicable requirements and existing implementation. Trace production entry
-   points, contracts and persisted state.
+   points, contracts and persisted state. Identify risky compatibility and
+   persistence boundaries for early targeted probes and independent review.
    Read local workflow guidance and supplied permissions first. Use assigned
    local records and report blocked downloads or remote lookups rather than
    performing unauthorized network access.
@@ -44,6 +45,9 @@ the approved design and repository guidance.
 4. **Verify:** Add focused tests and execute repository-required verification,
    using applicable installed skills and the verification resources assigned
    under [specialist coordination](../../docs/guidance/ARCHITECTURE-GUIDANCE.md#specialist-coordination).
+   Apply the offline preflight in local workflow guidance when required before
+   expensive checks; report missing or unverified dependencies rather than
+   invoking an unsafe build.
    Wait for exclusive use of shared resources; report exact commands and outcomes.
 5. **Report:** Return changed paths, decisions, review outcome, acceptance
    evidence and blockers. Leave independent acceptance to

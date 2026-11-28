@@ -55,12 +55,19 @@ module dependency or Ruleset extension point:
    obtain another review before implementing the changed design. Report the
    review outcome and verification with the delivery.
 
-5. Before QA, compare the implementation diff with the approved proposal.
+5. For risky shared-contract or persistence boundaries, plan an early,
+   targeted probe of production callers, existing persisted shapes and
+   compatibility/failure behavior. Independently review the resulting
+   bounded implementation and its exact snapshot before downstream work
+   depends on it. Route findings for repair and re-review; a probe does not
+   authorize a changed design or replace the proposal gate.
+6. Before QA, compare the complete integrated implementation diff with the approved proposal.
    Report every changed responsibility and public/registration/dependency
    boundary. New responsibilities or a path not covered by the proposal are
    a failed architecture check until the proposal is revised and re-approved.
    Implementation reports are inputs, not proof of stable scope; QA must inspect
-   the actual integrated snapshot and exact source diff.
+   the actual integrated snapshot and exact source diff. Incremental reviews
+   never replace this final comparison or independent integrated QA.
 
 The review is a process requirement, not an automated permission boundary.
 Use automated architecture checks where they can reliably enforce an agreed
@@ -113,6 +120,9 @@ resources and wait for completion and cleanup before transferring ownership.
 Independent checks may run in parallel only when their resources are isolated.
 For direct specialist invocation, establish exclusive or isolated resources
 before executing checks; report a blocker when ownership is uncertain.
+For restricted-network work, apply the
+[offline verification preflight](./LOCAL-WORKFLOW.md#offline-verification-preflight)
+before implementation and the applicable expensive checks.
 
 Agent tool lists select the capabilities needed for their roles. Check the
 actual runtime inventory before relying on an agent: the specification author

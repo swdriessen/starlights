@@ -46,7 +46,10 @@ acceptance criteria, reporting defects without implementing repairs.
    exact commands and outcomes. For documentation-only work, check consistency
    and references rather than running unrelated application suites. If integrated
    browser tools are unavailable, use existing Playwright tooling through
-   execution and report the limitation.
+   execution and report the limitation. Apply the offline preflight in local
+   workflow guidance when required before expensive checks. Report required
+   acceptance scenarios executed and skipped; unexecuted required scenarios
+   remain unverified.
 4. **Decide:** Return **passed**, **failed** or **blocked**, with snapshot,
    criterion-by-criterion evidence, high-confidence findings and unverified
    items. Cite locations, impact and reproduction evidence for defects.

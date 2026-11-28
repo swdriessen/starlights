@@ -29,22 +29,29 @@ verification to their respective owners.
 1. **Establish authority:** Confirm the approved specification revision,
    applicable architecture verdict, request scope and explicit permissions.
    If a required approval or evidence is missing, report the blocker.
-2. **Decompose:** Divide the approved work into the smallest useful chunks
-   that can be implemented and verified without redefining the approved
-   design. Map every acceptance criterion to one or more chunks or to an
-   integrated verification activity.
+2. **Decompose:** Choose cohesive vertical ownership within specialist
+   boundaries rather than splitting work into handoffs merely by layer.
+   Divide approved work into useful, independently verifiable chunks without
+   redefining the design. Map every acceptance criterion to chunks or
+   integrated verification, including evidence-gated production scope and
+   required opt-in scenarios.
 3. **Order:** Record each chunk's actual prerequisites, including shared
    contracts and integration dependencies. Identify ready and parallelizable
    chunks only where their file ownership and verification resources do not
-   conflict; otherwise specify serialization.
-4. **Specify:** For each chunk, record its objective, assigned specialist
-   role, allowed paths or ownership boundary, dependencies, relevant criteria,
-   focused checks, completion evidence and any blockers. Include checkout,
+   conflict; otherwise specify serialization. Include an early targeted probe
+   and independent incremental review for risky shared-contract or persistence
+   boundaries before dependent chunks, per architecture guidance.
+4. **Specify:** Begin the plan with a concise overview linking every chunk to
+   its detailed section and showing its prerequisites, if any. For each chunk,
+   record its objective, assigned specialist role, allowed paths or ownership
+   boundary, dependencies, relevant criteria, focused checks, completion
+   evidence and any blockers. Include checkout,
    build outputs, ports, storage fixtures, browser session and cleanup owner
    when relevant; do not assume separate worktrees isolate those resources.
-5. **Integrate:** Identify the combined snapshot and integration checks needed
-   before independent QA, including the repository-required build and full
-   test suite. Targeted chunk checks supplement rather than replace them.
+5. **Integrate:** Identify preflight, combined snapshot and integration checks
+   needed before independent QA, including the repository-required build and
+   full test suite. Targeted chunk and repair checks supplement rather than
+   replace mandatory implementation and final checks.
 6. **Report:** Return the plan path, approval references, dependency order,
    safe parallelism, coverage of every criterion and outstanding blockers to
    the orchestrator. Execution assignments and status remain orchestrator-owned.

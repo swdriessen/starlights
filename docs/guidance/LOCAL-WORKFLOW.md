@@ -66,6 +66,115 @@ If runtime file-access restrictions prevent access, report the blocker; do not
 bypass them. Include current scope and permission evidence in the brief so a
 worker need not infer authorization from mutable records.
 
+### Current status and recovery
+
+The orchestrator keeps `status.md` as the single current-state view, followed
+by an append-only, chronological history. Preserve the existing
+specification-approval fields required by the record checker. The current view
+identifies the stage and overall state, scope and permissions, latest approved
+revision/hash, applicable architecture and QA verdicts and snapshot, blockers,
+and each active or last execution's assignment, ID, state, owner, start and
+last update time. Give each attempt its own execution ID and result; mark
+superseded results and snapshots as historical, not current. Record UTC
+timestamps with dates and source for each transition and handoff; mark an
+unavailable time or identity `unknown`, rather than estimating it.
+
+On every handoff, completion, rejection, repair, blocker or snapshot change,
+update the current view and append the event before proceeding. On resumption,
+reconcile records, execution status and actual writer/resource ownership;
+mark interrupted or unverifiable executions unknown, not complete. Do not start
+a replacement writer or reuse its resources until the prior owner is confirmed
+stopped or the new work is isolated. Preserve prior evidence and record the
+recovery decision.
+
+### Progress and bounded escalation
+
+Record and, where the runtime supports chat updates, communicate stage changes
+and blockers as they happen. For ongoing work, update at least every 10 minutes
+with the current action, elapsed time when known, next checkpoint and blocker;
+if updates cannot be sent, retain them in status for delivery. At 30 minutes
+without a meaningful result, escalate to the orchestrator for reassessment
+with the owner, record the reason and next time-bounded checkpoint, and
+escalate any unresolved blocker to the requester.
+These are coordination checkpoints, not permission to terminate a healthy
+check or touch another owner's process.
+
+For integrated review and repair, record a cumulative count for the delivery:
+each rejected final architecture-diff comparison or QA review counts as one,
+even when findings or snapshots differ. After two such rejections, stop
+automatic repair and review cycles, communicate the findings, evidence and
+alternatives to the requester, and await direction. Persist the count and the
+first rejection time across handoffs and resumptions. While work continues,
+reassess and communicate at each cumulative 30-minute checkpoint from that
+first rejection; on resumption, address any missed checkpoint before
+proceeding. Intermediate repairs, reviews, other results and requester-directed
+continuation do not reset the clock. Escalate unresolved blockers to the
+requester.
+
+An explicit requester direction to continue permits only a bounded additional
+number of cycles: record the stated limit, or one additional cycle if no
+number is specified. At that limit, stop and await direction again. Continue
+to respect resource ownership, existing permissions and all applicable
+independent review and verification gates; direction to continue does not
+itself grant new Git or network permissions or waive a gate.
+
+For the same failure, allow at most two attempts including the original:
+retry only once, after a concrete changed condition or diagnostic hypothesis,
+and record both outcomes. Otherwise stop and route the evidence to the owner;
+escalate unresolved permission, resource, evidence or design blockers to the
+requester. A new approved repair or materially changed snapshot is a separate
+attempt, not a reason to repeat an unchanged check or reset the cumulative
+integrated-review limit. Respect resource ownership and wait for a running
+execution to finish or for its owner to stop it safely before reassigning it.
+
+### Offline verification preflight
+
+When network access or dependency downloads are restricted and the work
+requires builds, tests or package scripts, assign an execution-capable
+specialist to perform and report this preflight before implementation begins
+and again before expensive integrated checks if the snapshot, dependencies,
+SDK, output location or build invocation changes. A directly invoked
+execution-capable specialist performs it within its own assignment.
+Use read-only inspection; do not run a build, restore, install or package
+script merely to discover whether it is safe.
+
+1. Inventory all projects in the intended solution and their project types,
+   SDKs, imported build/restore targets, and package scripts that the exact
+   planned build and checks can invoke. Inspect installed SDK targets and
+   repository imports, including conditional and transitive paths; if their
+   behavior cannot be established without execution, stop and report it.
+   `dotnet --no-restore` controls .NET restore, not necessarily JavaScript
+   SDK targets, npm, scripts or other network-capable tools.
+2. For every .NET project in the intended invocation, inspect the actual
+   `project.assets.json` and generated NuGet imports in the intended output
+   location against the current project references, declared package
+   versions, target frameworks and configuration. Verify resolved graph entries
+   and referenced local package paths, including changed dependencies and
+   transitive dependencies; file or cache-directory presence alone is not
+   sufficient. Missing, stale, incompatible or uncertain assets block the
+   affected check when restore is not authorized.
+3. For each frontend workspace and script the checks require, inspect the
+   lockfile, installed local workspace dependencies, links and required
+   executable binaries in the actual checkout or isolated mirror. Check
+   package-local as well as root resolution and required generated inputs.
+   A missing or unresolved dependency or binary blocks the check; do not
+   repair it through an unauthorized install or download.
+4. Record the exact planned command, SDK/target evidence, dependency and
+   asset checks, isolated resource ownership and any established opt-out for
+   every implicit restore or network-capable target. A switch is not proof:
+   verify its effect against the installed target and invocation. If an
+   opt-out, dependency graph or offline execution path is uncertain, stop
+   before the affected command and report the evidence and required permission
+   or environment repair. An alternative subset is not the mandatory full
+   solution check.
+
+During an authorized check, inspect output for unexpected restore activity;
+stop the owned check if it can be stopped safely, stop subsequent checks, and
+report any possible permission incident and unknown network provenance. Static
+preflight and offline settings are not proof of network isolation. Record what
+was actually verified and do not claim a no-network run without supporting
+evidence.
+
 ## Gates and local delivery
 
 Independent specification approval, architecture review and QA remain required
