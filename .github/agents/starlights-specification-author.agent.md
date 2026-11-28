@@ -36,15 +36,20 @@ resolving ambiguities and maintaining approved specification documentation.
    text and the assigned draft record without fetching remote references.
    Treat ticket requested outcomes as specification input, not already-approved
    acceptance criteria; intake confirmation does not approve the specification.
-2. **Clarify:** Identify consequential missing decisions and needed evidence.
-   Return questions and requests for Ruleset/backend/frontend input to the
-   orchestrator; when invoked directly, use the available user-question tool.
-   Report a blocker if necessary clarification cannot be obtained.
+2. **Clarify:** Apply
+   [decision triage](../../docs/guidance/SPECIFICATION-GUIDANCE.md#decision-triage).
+   Separate evidence gaps and technical choices from consequential ambiguity.
+   Return bounded requests for Ruleset/backend/frontend evidence and
+   recommendations to the orchestrator. Escalate only remaining requester
+   decisions with concrete consequences and a recommendation; when invoked
+   directly, use the available user-question tool. Report unavailable evidence
+   as an evidence blocker, not an unanswered product question.
 3. **Draft:** Produce requirements, exclusions and traceable acceptance
    scenarios using the guidance. Cite existing requirements rather than
    duplicating them; distinguish unresolved questions from decided behavior.
-4. **Obtain approval:** Return the exact draft and open decisions for requester
-   approval through the orchestrator, or directly when invoked by the requester.
+4. **Obtain approval:** Resolve consequential questions first, then return the
+   exact approval-ready draft with a short TL;DR through the orchestrator, or
+   directly when invoked by the requester.
    Apply revisions and seek renewed approval for material requirement changes.
    Stop before changing authoritative documents or implementation handoff if
    approval is missing; the assigned local draft may remain unapproved.

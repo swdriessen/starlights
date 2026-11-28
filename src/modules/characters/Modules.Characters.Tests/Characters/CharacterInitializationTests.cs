@@ -114,6 +114,42 @@ public sealed class CharacterInitializationTests
     }
 
     [TestMethod]
+    public void Catalog_RejectsDuplicateElementIdentitiesWithItsExistingFailure()
+    {
+        var registry = new CharacterRulesets([new Ruleset()]);
+        var duplicateJson = ReferencePackJson().Replace(
+            "\"id\":\"srd521:species:human\"",
+            "\"id\":\"srd521:ability:strength\"",
+            StringComparison.Ordinal);
+        var catalog = new CharacterContentCatalog();
+
+        var addPack = () => catalog.AddPack(duplicateJson, registry);
+
+        addPack.Should().Throw<InvalidOperationException>()
+            .WithMessage("*Content contains duplicate Element identities.*");
+        catalog.Options.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void Catalog_IndexesTheSyntheticTestPackWithoutDnd5eMechanics()
+    {
+        var catalog = new CharacterContentCatalog();
+        var binding = new CharacterContentBinding("test-initialization", "1.0.0", "test:character:default");
+
+        catalog.AddEmbeddedPack(typeof(TestRuleset).Assembly, "Starlights.RuleSets.TEST.Content.test.json",
+            new CharacterRulesets([new TestRuleset()]));
+
+        var option = catalog.Options.Should().ContainSingle().Subject;
+        option.RulesetId.Should().Be("TEST");
+        option.Content.Should().Be(binding);
+        option.Definition.GetProperty("rules").GetArrayLength().Should().Be(0);
+        var pack = catalog.GetPack(binding);
+        pack.GetProperty("id").GetString().Should().Be("test-initialization");
+        pack.GetProperty("elements").EnumerateArray().Should().ContainSingle()
+            .Which.GetProperty("id").GetString().Should().Be("test:character:default");
+    }
+
+    [TestMethod]
     [DataRow("latest")]
     [DataRow("1.0")]
     [DataRow("01.0.0")]
@@ -129,5 +165,12 @@ public sealed class CharacterInitializationTests
         public Type CompositionType => typeof(TestCharacterComposition);
         public ICharacterComposition Initialize(CharacterContentBinding content) => new TestCharacterComposition("initialized-by-test");
         public void Validate(ICharacterComposition composition) => throw new NotSupportedException();
+    }
+
+    private static string ReferencePackJson()
+    {
+        using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream("Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json")!;
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
     }
 }

@@ -38,7 +38,9 @@ acceptance criteria, reporting defects without implementing repairs.
    Use localhost fixtures; report checks blocked by unauthorized network access.
 2. **Review:** Inspect actual changes against every criterion and applicable
    guidance, including errors, retained intent, compatibility and regressions.
-   Treat implementation reports as leads, not proof.
+   Inspect the exact source diff and untracked implementation paths. Compare
+   every changed responsibility and dependency boundary with the approved
+   proposal. Treat implementation reports as leads, not proof.
 3. **Execute:** Follow applicable installed skills and repository verification
    requirements. Exercise real application journeys where required and record
    exact commands and outcomes. For documentation-only work, check consistency

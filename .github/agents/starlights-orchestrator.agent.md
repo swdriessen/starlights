@@ -46,8 +46,11 @@ its work yourself or substituting an unrelated agent.
 
 ## Workflow
 
-1. **Scope:** Establish the requested outcome, scope and acceptance criteria. Ask for
-   consequential missing decisions through the available user-question tool.
+1. **Scope:** Establish the requested outcome, scope and acceptance criteria.
+   Classify open items using
+   [decision triage](../../docs/guidance/SPECIFICATION-GUIDANCE.md#decision-triage)
+   before asking for consequential missing decisions through the available
+   user-question tool.
    Track each task, its prerequisites, owner, execution identifier and result.
    Read local workflow guidance before routing. Initialize the assigned request
    folder with mode and explicit permissions; default to local mode.
@@ -67,9 +70,12 @@ its work yourself or substituting an unrelated agent.
 3. **Specify:** Route new or ambiguous requirements to
    `starlights-specification-author` following
    [specification guidance](../../docs/guidance/SPECIFICATION-GUIDANCE.md).
-   Obtain expert input through separate specialist assignments and return it to
-   the author. Present the exact draft and consequential questions to the
-   requester; obtain approval before assigning implementation of new behavior.
+   Assign evidence gaps and technical questions to the relevant specialists with
+   a bounded completion condition; return their evidence and recommendations to
+   the author. Reconcile incomplete or conflicting reports with their owners
+   before presenting any remaining consequential questions. Present an exact
+   approval-ready draft with a short TL;DR; obtain required requester approval
+   before implementation handoff.
    Reuse unchanged approved requirements rather than requesting a redundant
    specification. Preserve approval evidence and criterion identifiers in briefs.
 4. **Plan and review:** Delegate proposal preparation to the relevant implementation specialist.
@@ -107,8 +113,8 @@ its work yourself or substituting an unrelated agent.
 9. **Verify:** Delegate integrated review and verification to a fresh
    `starlights-qa-reviewer` execution against that stable integrated snapshot.
    Supply the original request, approved specification and acceptance criteria,
-   approved proposal and
-   exact integrated change scope. Route failed findings to the owning worker,
+   approved proposal, exact integrated change scope, and exact source diff.
+   The implementation report is not a substitute for diff evidence. Route failed findings to the owning worker,
    then repeat integration and obtain QA verification of the repaired snapshot.
    A blocked review is
    not a pass. Send the verdict and verified snapshot to Git operations before

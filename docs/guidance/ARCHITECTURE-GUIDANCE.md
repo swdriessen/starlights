@@ -55,6 +55,13 @@ module dependency or Ruleset extension point:
    obtain another review before implementing the changed design. Report the
    review outcome and verification with the delivery.
 
+5. Before QA, compare the implementation diff with the approved proposal.
+   Report every changed responsibility and public/registration/dependency
+   boundary. New responsibilities or a path not covered by the proposal are
+   a failed architecture check until the proposal is revised and re-approved.
+   Implementation reports are inputs, not proof of stable scope; QA must inspect
+   the actual integrated snapshot and exact source diff.
+
 The review is a process requirement, not an automated permission boundary.
 Use automated architecture checks where they can reliably enforce an agreed
 invariant; review remains necessary for responsibilities and domain meaning.

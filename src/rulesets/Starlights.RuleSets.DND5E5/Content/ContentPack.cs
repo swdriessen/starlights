@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Starlights.Modules.Characters.Domain.Building;
+using Starlights.RuleSets.Core.Content;
 
 namespace Starlights.RuleSets.DND5E5.Content;
 
@@ -23,7 +24,7 @@ public sealed class ContentPack
         }
 
         Content = content;
-        var elements = new Dictionary<string, ContentElement>(StringComparer.Ordinal);
+        var elementIndexBuilder = new ContentElementIndex<ContentElement>.Builder();
         foreach (var raw in root.GetProperty("elements").EnumerateArray())
         {
             Fields(raw, "id", "name", "type", "ruleset", "description", "rules", "ability", "properties", "sheet");
@@ -129,11 +130,13 @@ public sealed class ContentPack
                 ValidateText(entry.Description, values);
                 ValidateText(entry.Usage, values);
             }
-            if (!elements.TryAdd(element.Id, element))
+            if (!elementIndexBuilder.TryAdd(element.Id, element))
             {
                 throw Invalid();
             }
         }
+        var elements = elementIndexBuilder.Build();
+
         if (!elements.TryGetValue(content.CharacterElementId, out var character) || character.Type != "character")
         {
             throw Invalid();
@@ -235,7 +238,7 @@ public sealed class ContentPack
             }
         }
         Visit(character.Id, []);
-        Elements = new System.Collections.ObjectModel.ReadOnlyDictionary<string, ContentElement>(elements);
+        Elements = elements;
     }
 
     /// <summary>

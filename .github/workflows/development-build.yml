@@ -52,5 +52,9 @@ jobs:
         working-directory: src/frontend
         run: npm run build
 
+      - name: Lint Frontend
+        working-directory: src/frontend
+        run: npm run lint
+
       - name: Run Unit Tests
         run: dotnet test --configuration Release --no-build

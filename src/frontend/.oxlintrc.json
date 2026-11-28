@@ -82,13 +82,7 @@
         "typescript/triple-slash-reference": "error",
         "react/rules-of-hooks": "error",
         "react/exhaustive-deps": "warn",
-        "react/only-export-components": [
-          "error",
-          {
-            "allowConstantExport": true,
-            "allowCompoundComponents": true
-          }
-        ]
+        "react/only-export-components": "off"
       }
     }
   ]

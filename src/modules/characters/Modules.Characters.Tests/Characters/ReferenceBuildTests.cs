@@ -123,6 +123,30 @@ public sealed class ReferenceBuildTests
     }
 
     [TestMethod]
+    public void Content_RejectsDuplicateElementIdentitiesAndWrongRuleset()
+    {
+        var duplicateJson = Json().Replace(
+            "\"id\":\"srd521:species:human\"",
+            "\"id\":\"srd521:ability:strength\"",
+            StringComparison.Ordinal);
+        using (var duplicateDocument = JsonDocument.Parse(duplicateJson))
+        {
+            var parse = () => new ContentPack(duplicateDocument.RootElement, Content);
+            parse.Should().Throw<InvalidOperationException>()
+                .WithMessage("*D&D mechanics content contains an unsupported or invalid declaration.*");
+        }
+
+        var wrongRulesetJson = Json().Replace(
+            "\"ruleset\":\"DND5E5\"",
+            "\"ruleset\":\"TEST\"",
+            StringComparison.Ordinal);
+        using var wrongRulesetDocument = JsonDocument.Parse(wrongRulesetJson);
+        var parseWrongRuleset = () => new ContentPack(wrongRulesetDocument.RootElement, Content);
+        parseWrongRuleset.Should().Throw<InvalidOperationException>()
+            .WithMessage("*D&D mechanics content contains an unsupported or invalid declaration.*");
+    }
+
+    [TestMethod]
     public void LaterGrant_RetainsButDoesNotApplyANowIneligibleSelectionAnswer()
     {
         var rules = Rules();

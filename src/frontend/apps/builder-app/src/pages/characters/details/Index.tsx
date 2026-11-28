@@ -11,6 +11,7 @@ import {
   useUnregisterSelectionMutation,
   useUpdateClassLevelMutation,
   type CharacterClass,
+  type RegistrationModel,
   type SelectionRuleDataModel,
   type SelectionRuleOptionDataModel,
   type StatisticGroupDataModel,
@@ -376,6 +377,11 @@ export default function CharactersDetailsPage() {
   const { id } = useParams<{ id: string }>();
 
   if (!id) return <div>Character ID is required.</div>;
+
+  return <CharacterDetailsContent id={id} />;
+}
+
+function CharacterDetailsContent({ id }: { id: string }) {
   const { data: characterDetails } = useCharacterDetails(id);
   const { data: registrationModels } = useRegistrationModels(id);
   const { data: statisticsData } = useStatistics(id);
@@ -440,17 +446,17 @@ export default function CharactersDetailsPage() {
                       {registrationModels ? (
                         <div className="border border-dashed rounded p-4 overflow-x-auto text-sm">
                           {(() => {
-                            const renderNode = (reg: any, level = 0): JSX.Element => (
+                            const renderNode = (reg: RegistrationModel, level = 0): JSX.Element => (
                               <div key={reg.registrationId} style={{ marginLeft: level * 16 }} className="mb-2">
                                 <div className="font-bold">
                                   {reg.name} <span className="text-muted-foreground">({reg.type})</span>
                                 </div>
                                 {/* <div className="text-xxs text-muted-foreground">ID: {reg.registrationId}</div> */}
-                                {reg.children && reg.children.length > 0 && <div>{reg.children.map((child: any) => renderNode(child, level + 1))}</div>}
+                                {reg.children && reg.children.length > 0 && <div>{reg.children.map((child: RegistrationModel) => renderNode(child, level + 1))}</div>}
                               </div>
                             );
 
-                            return <div>{registrationModels.registrations.map((r: any) => renderNode(r, 0))}</div>;
+                            return <div>{registrationModels.registrations.map((r: RegistrationModel) => renderNode(r, 0))}</div>;
                           })()}
                         </div>
                       ) : (

@@ -22,6 +22,9 @@ owns the subsequent specification. Read
    behavior. Ask focused questions, not a full specification interview. Leave
    questions needing specialist evidence explicitly open; do not invent answers
    or prescribe interfaces, project layouts or implementation steps.
+   Classify open items using
+   [decision triage](../../../docs/guidance/SPECIFICATION-GUIDANCE.md#decision-triage);
+   identify specialist evidence separately from requester decisions.
    If questioning is unavailable, return the draft and blockers without saving.
 3. **Draft:** Use the ticket shape below. Make requested outcomes concrete enough
    for the specification author to refine into testable criteria. Label technical
@@ -30,8 +33,12 @@ owns the subsequent specification. Read
    and "Not yet determined" for missing evidence rather than silent assumptions.
 4. **Preview and confirm:** Inspect existing request folders and propose a new
    `.agent-work/local-NNN/request.md`, with the next unused number above existing
-   `local-NNN` folders (minimum three digits). Show the complete ticket and absolute
-   destination. Use the user-question tool for explicit confirmation of that exact
+   `local-NNN` folders (minimum three digits). Before the complete ticket, present
+   a short **TL;DR** stating the concrete deliverable, key exclusions, consequential
+   open decisions and what confirmation authorizes. Keep it faithful to the draft
+   so the requester can spot scope drift before approving. Then show the complete
+   ticket and absolute destination; the summary does not replace that preview.
+   Use the user-question tool for explicit confirmation of that exact
    content and path. Changes require a new preview and confirmation. Decline,
    cancellation or missing confirmation leaves the filesystem unchanged.
 5. **Save:** Only after confirmation, create the proposed folder and `request.md`.
@@ -83,7 +90,7 @@ owns the subsequent specification. Read
 <Local paths, supplied observations, and verified facts, clearly distinguished>
 
 ## Open questions
-<Unresolved decisions or evidence needed; identify the appropriate specialist>
+<Requester decisions separately from specialist evidence/technical questions; identify each owner>
 
 ## Handoff
 Route to starlights-specification-author through starlights-orchestrator.

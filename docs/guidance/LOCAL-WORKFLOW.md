@@ -66,6 +66,13 @@ required where the existing guidance applies. Record approval against the exact
 draft or proposal revision; material changes require renewed approval. Local
 records do not automatically become approved requirements.
 
+After specification approval, reconcile `specification.md` and `status.md`
+before implementation handoff. The specification must identify the effective
+approved revision and the status record must contain the matching requester
+approval transcript. Run
+`pwsh ./tools/check-local-request-records.ps1 -RequestFolder .agent-work/<request-id>`
+to detect stale or contradictory approval markers.
+
 Use [specification guidance](./SPECIFICATION-GUIDANCE.md) for durable approved
 requirements. Keep temporary coordination here, roadmap status in its status
 table and execution evidence intended for contributors in `progress/`.
