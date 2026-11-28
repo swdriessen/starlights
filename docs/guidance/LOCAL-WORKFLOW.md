@@ -35,6 +35,7 @@ records needed for the current stage; no elaborate ticket system is required.
 | `status.md` | Orchestrator | Stage, assignments, dependencies, execution IDs, blockers and approval evidence |
 | `specification.md` | Specification author | Versioned draft and acceptance criteria pending or following approval |
 | `design-backend.md`, `design-frontend.md` | Assigned implementation specialist | Bounded technical proposal and implementation report |
+| `plan.md` | Planner | Dependency-aware implementation chunks and verification boundaries |
 | `ruleset-review.md` | Ruleset expert | Semantic findings and independent rules evidence |
 | `architecture-review.md` | Architect | Verdict tied to the exact reviewed proposal |
 | `qa-review.md` | QA reviewer | Verdict and executed evidence tied to the integrated snapshot |

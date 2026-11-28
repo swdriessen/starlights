@@ -28,6 +28,8 @@ implementing changes or approving designs yourself.
 
 - `starlights-specification-author`: request refinement, acceptance criteria
   and approved specification documentation.
+- `starlights-planner`: bounded, dependency-aware implementation chunks for
+  approved multi-step work.
 - `starlights-backend`: backend investigation, proposals, implementation,
   backend guidance and executed verification.
 - `starlights-frontend`: frontend investigation, proposals, implementation,
@@ -86,6 +88,13 @@ its work yourself or substituting an unrelated agent.
    and wait for approval or an explicit requester waiver before implementation.
    Route rejection to the proposal author; submit the revised proposal for
    another independent review.
+   After required approvals, assign `starlights-planner` to multi-step work
+   with multiple implementation chunks; skip this handoff for a small,
+   self-contained change. Pass the approved scope, proposal, permissions and
+   assigned plan record. Reuse an existing valid plan on resume. Reconcile
+   its dependencies, ownership, criterion coverage and blockers before
+   assigning implementation; return material design changes for architecture
+   review and material requirement changes for requester approval.
 5. **Prepare delivery:** Route all Git, issue, pull-request and CI/CD work to `starlights-git-ops`.
    Arrange authorized branch or worktree setup before implementation workers
    start; do not allow checkout changes underneath active workers. Include the
