@@ -11,8 +11,13 @@ public sealed record WeaponProfileProperty(
     IReadOnlyList<WeaponProfileProperty.Use> Uses) : IElementProperty
 {
     /// <summary>
-    /// Describes one weapon use and its required ability, hands, range and optional ammunition.
+    /// Describes one weapon use and its allowed abilities, hands, range and optional ammunition.
     /// </summary>
+    /// <remarks>
+    /// Abilities are choices, not a selected ability. A thrown Melee weapon uses the same ability
+    /// options as its melee uses; the chosen modifier for an attack also applies to its damage.
+    /// This declaration does not fix a choice across separate attacks.
+    /// </remarks>
     public sealed record Use(
         string Id, string Label, string Mode, string Delivery, IReadOnlyList<string> Abilities,
         string Damage, string DamageType, int Hands, int? ReachFeet, Range? RangeFeet, string? AmmunitionItemId);
@@ -64,6 +69,21 @@ public sealed record WeaponProfileProperty(
                     || !use.Abilities.Contains("dexterity", StringComparer.Ordinal))))
         {
             throw StrictWeaponDeclaration.Invalid();
+        }
+        if (classification == "melee" && uses.Any(use => use.Delivery == "thrown"))
+        {
+            var meleeUses = uses.Where(use => use.Mode == "melee").ToArray();
+            if (meleeUses.Length == 0)
+            {
+                throw StrictWeaponDeclaration.Invalid();
+            }
+
+            var meleeAbilities = meleeUses[0].Abilities.ToHashSet(StringComparer.Ordinal);
+            if (uses.Any(use => !meleeAbilities.SetEquals(use.Abilities)))
+            {
+                // There is no authored mapping from a thrown use to a particular melee variant.
+                throw StrictWeaponDeclaration.Invalid();
+            }
         }
 
         return new(classification, training, mastery, Array.AsReadOnly(traits), Array.AsReadOnly(uses));
