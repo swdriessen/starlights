@@ -40,6 +40,7 @@ public sealed class SuccessorToolProficiencyRuntimeTests
         proficiency.Sources.Should().BeEquivalentTo(
             $"{Root}/synthetic-dice-grant", $"{choice}/{Dice}");
         view.Entries.Count(entry => entry.Name == "Dice proficiency").Should().Be(1);
+        view.Entries.Should().ContainSingle(entry => entry.Name == "Dice" && entry.Description == "Tool proficiency");
     }
 
     [TestMethod]
@@ -52,6 +53,7 @@ public sealed class SuccessorToolProficiencyRuntimeTests
         var composition = rules.RecordChoice(rules.Initialize(binding), $"{Root}/background", [Soldier]);
         composition = rules.RecordChoice(composition, $"{Root}/background/{Soldier}/gaming-set", [Dice]);
         rules.View(composition).ToolProficiencies.Should().BeEmpty();
+        rules.View(composition).Entries.Should().NotContain(entry => entry.Description == "Tool proficiency");
     }
 
     [TestMethod]

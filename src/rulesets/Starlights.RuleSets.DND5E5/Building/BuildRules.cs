@@ -1410,7 +1410,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             }
 
             return new SheetEntry(Replace(entry.Name)!, Replace(entry.Description), Replace(entry.Usage), $"{occurrence.Path}/sheet/{entry.Id}");
-        })).ToArray();
+        })).Concat(toolProficiencies.Select(proficiency => new SheetEntry(proficiency.Name,
+            "Tool proficiency", null, $"{proficiency.Sources[0]}/tool-proficiency"))).ToArray();
         var complete = inputIssue is null && abilities.All(ability => ability.Input.HasValue) && selections.All(selection =>
             selection.Answers.Count == selection.Count && selection.Answers.All(answer => selection.Options.Any(option => option.Id == answer)));
         var ready = statistics.All(statistic => statistic.Value.HasValue) && presentationReady;
