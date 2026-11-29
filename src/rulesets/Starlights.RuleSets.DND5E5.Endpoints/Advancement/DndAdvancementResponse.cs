@@ -8,7 +8,7 @@ namespace Starlights.RuleSets.DND5E5.Endpoints.Advancement;
 /// Saved F05 class entries and gain history for one current snapshot.
 /// </summary>
 public sealed record DndAdvancementResponse(
-    [property: JsonRequired] string Status,
+    [property: JsonRequired] DndAdvancementResponse.AdvancementStatus Status,
     [property: JsonRequired] string CapabilityId,
     [property: JsonRequired] int CapabilityVersion,
     [property: JsonRequired] IReadOnlyList<CharacterReasonResponse> Reasons,
@@ -16,6 +16,18 @@ public sealed record DndAdvancementResponse(
     [property: JsonRequired] IReadOnlyList<DndAdvancementResponse.Entry> Entries,
     [property: JsonRequired] IReadOnlyList<DndAdvancementResponse.Gain> Gains)
 {
+    /// <summary>
+    /// The supported F05 advancement capability.
+    /// </summary>
+    [JsonConverter(typeof(StrictDndEnumConverter<AdvancementStatus>))]
+    public enum AdvancementStatus
+    {
+        /// <summary>
+        /// The exact F05 capability is supported.
+        /// </summary>
+        Supported
+    }
+
     /// <summary>
     /// A durable class occurrence.
     /// </summary>

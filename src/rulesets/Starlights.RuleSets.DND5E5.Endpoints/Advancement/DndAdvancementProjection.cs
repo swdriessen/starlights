@@ -27,10 +27,10 @@ internal static class DndAdvancementProjection
             ?? throw new InvalidOperationException("F05 advancement facts are unavailable.");
         var entries = facts.Entries.OrderBy(entry => entry.Order).ToArray();
         var current = view.Abilities.SingleOrDefault(ability => ability.Id == "constitution");
-        // Higher-level successor mechanics have not yet been integrated into the full
-        // calculation. Do not expose the unqualified baseline as a current modifier.
+        // Retained class answers have not yet been qualified and may affect Constitution.
+        // Without any such answers the independently evaluated baseline is current,
+        // including at higher levels; an unanswered opportunity does not add a feat.
         var modifier = state.Status == "ready"
-            && !(facts.Version == 2 && entries.Any(entry => entry.Active && entry.ClassLevel > 1))
             && facts.ClassChoices.Count == 0
             && current is { IsFallback: false, Issue: null, Modifier: not null, CalculationIssues.Count: 0 }
                 ? current.Modifier : null;
@@ -54,7 +54,8 @@ internal static class DndAdvancementProjection
                     gain.Gain.ConstitutionModifierAtGain, gain.Gain.AcceptedBase,
                     availableModifier, gain.CurrentConstitutionAdjustment, gain.CurrentContribution, issues);
             }).ToArray();
-        return new("supported", provider.Key.CapabilityId, provider.Key.ContractVersion, [],
+        return new(DndAdvancementResponse.AdvancementStatus.Supported,
+            provider.Key.CapabilityId, provider.Key.ContractVersion, [],
             entries.Any(entry => entry.Active) ? hitPoints.CharacterLevel : null,
             Array.AsReadOnly(entries.Select(entry => new DndAdvancementResponse.Entry(
                 Guid.Parse(entry.EntryId), entry.ClassElementId, rules.Element(entry.ClassElementId).Name,

@@ -54,6 +54,33 @@ public sealed class DndAdvancementProjectionTests
     }
 
     [TestMethod]
+    public void UnverifiedRetainedFeatNeverPublishesOldConstitutionAsCurrent()
+    {
+        var (character, rules, provider) = Fixture("1.1.0");
+        character.ChangeAbilityGeneration(rules, "physical-dice", false, provider);
+        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 14 }, provider);
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        var entry = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry, 4,
+            Enumerable.Range(2, 3).Select(level => new FighterAdvancementLifecycle.FixedGainIntent(
+                level, FighterAdvancementFacts.HitPointGainMethod.Fixed)).ToArray()), provider);
+        var original = (CharacterComposition)character.Build!.Composition;
+        var facts = BuildRules.Facts(original);
+        var advancement = facts.Advancement!;
+        var retained = new FighterAdvancementFacts(2, advancement.Entries,
+            [new(entry.ToString("D"), ["srd521:class:fighter", "class-level:4"], "advancement",
+                ["srd521:general-feat:ability-score-improvement"])], advancement.HitPointGains, []);
+        var changed = new CharacterComposition(original.Build,
+            new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
+                facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, retained));
+        var projected = Character.Create(Guid.NewGuid(), "Retained intent", new CharacterBuild(rules, rules.Content, changed));
+        var response = Snapshot(projected, rules, provider, "ready");
+        response.Gains.Should().OnlyContain(gain => gain.CurrentConstitutionModifier == null
+            && gain.CurrentAdjustment == null && gain.CurrentContribution == null);
+        response.Gains.Should().OnlyContain(gain => gain.Issues.Any(issue => issue.Code == "constitution-unresolved"));
+    }
+
+    [TestMethod]
     [DataRow("1.0.0")]
     [DataRow("1.1.0")]
     public void GainHistoryUsesCurrentSnapshotAndHidesPendingOrDormantCalculations(string version)
@@ -96,14 +123,7 @@ public sealed class DndAdvancementProjectionTests
         advanced.CharacterLevel.Should().Be(2);
         advanced.Gains.Should().HaveCount(2);
         var gainIds = advanced.Gains.Select(gain => gain.GainId).ToArray();
-        if (version == "1.1.0")
-        {
-            advanced.Gains.Should().OnlyContain(gain => gain.CurrentContribution == null);
-        }
-        else
-        {
-            advanced.Gains.Select(gain => gain.CurrentContribution).Should().Equal(12, 8);
-        }
+        advanced.Gains.Select(gain => gain.CurrentContribution).Should().Equal(12, 8);
 
         character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry.EntryId, 1, []), provider);
         var reduced = Snapshot(character, rules, provider, "ready");
