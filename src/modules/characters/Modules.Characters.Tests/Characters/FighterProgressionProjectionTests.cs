@@ -63,6 +63,12 @@ public sealed class FighterProgressionProjectionTests
             new BuildFacts(current.Choices, current.Inputs, current.Receipts, current.ArmorId, current.WeaponId,
                 current.AbilityGeneration, current.OptionOverrides, current.SourceIds, unverified));
         rules.View(composition).Statistics.Single(stat => stat.Id == "hit-points").Value.Should().BeNull();
+        var increased = provider.Apply(composition,
+            new FighterLevelCommand(entryId, 5, [new(5, FighterAdvancementFacts.HitPointGainMethod.Fixed)]));
+        var newGain = BuildRules.Facts(increased).Advancement!.HitPointGains.Single(gain => gain.ClassLevel == 5);
+        newGain.State.Should().Be(FighterAdvancementFacts.HitPointGainState.Pending);
+        newGain.ConstitutionModifierAtGain.Should().BeNull();
+        newGain.AcceptedBase.Should().BeNull();
     }
 
     [TestMethod]

@@ -289,18 +289,23 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
     private int? CurrentConstitutionModifier(BuildRules rules, ICharacterComposition composition)
     {
         var advancement = BuildRules.Facts(composition).Advancement;
-        if (advancement is { Version: 2, AbilityIncreases.Count: > 0 })
+        if (advancement is { Version: 2 })
         {
             var lifecycle = _lifecycle ?? throw new InvalidOperationException("The F05 provider has no Fighter lifecycle.");
+            var pack = _pack ?? throw new InvalidOperationException("The F05 provider has no interpreted pinned content.");
             // Until the successor qualification and numeric projection are integrated, an active
-            // retained numeric child makes the candidate modifier unresolved, not its old baseline.
+            // retained numeric child or unanswered Constitution-capable feat makes the candidate
+            // modifier unresolved, not its old baseline.
             if (lifecycle.RevalidateClassChoices(advancement).Any(projection =>
                     projection.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified
-                    && advancement.AbilityIncreases.Any(numeric =>
-                        numeric.EntryId == projection.Choice.EntryId
-                        && numeric.DecisionId == projection.Choice.DecisionId
-                        && numeric.GrantPath.SequenceEqual(projection.Choice.GrantPath, StringComparer.Ordinal)
-                        && projection.Choice.Answers.Contains(numeric.FeatElementId, StringComparer.Ordinal))))
+                    && (advancement.AbilityIncreases!.Any(numeric =>
+                            numeric.EntryId == projection.Choice.EntryId
+                            && numeric.DecisionId == projection.Choice.DecisionId
+                            && numeric.GrantPath.SequenceEqual(projection.Choice.GrantPath, StringComparer.Ordinal)
+                            && projection.Choice.Answers.Contains(numeric.FeatElementId, StringComparer.Ordinal))
+                        || projection.Choice.Answers.Any(answer => pack.Elements.TryGetValue(answer, out var feat)
+                            && feat.Property<FeatDefinitionProperty>()?.AbilityIncrease?.AbilityIds
+                                .Contains("srd521:ability:constitution", StringComparer.Ordinal) == true))))
             {
                 return null;
             }
