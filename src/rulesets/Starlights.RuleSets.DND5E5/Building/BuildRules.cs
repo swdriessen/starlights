@@ -141,6 +141,19 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var current = View(composition);
         var selection = current.Selections.SingleOrDefault(candidate => candidate.Id == selectionId)
             ?? throw new ArgumentException("The Selection is unavailable.");
+        if (F05FactVersion == 2 && FighterChoiceIdentity.TryReadSelection(selectionId, out _))
+        {
+            if (answers.Count > selection.Count || answers.Distinct(StringComparer.Ordinal).Count() != answers.Count
+                || answers.Any(answer => !selection.CandidateResults.Any(candidate =>
+                    candidate.Element.Id == answer && candidate.Eligibility.State == EligibilityState.Eligible)))
+            {
+                throw new ArgumentException("The Selection answers are invalid.");
+            }
+
+            // These class-granted effects are not yet executed by the production build.
+            // Do not accept intent until its contribution and child lifecycle are wired.
+            throw new CharacterDependencyUnavailableException();
+        }
         // A replacement discards old answers not included in the requested answer set.
         var without = facts.Choices.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
         without.Remove(selectionId);
@@ -385,7 +398,9 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     /// <summary>
     /// Evaluates accepted intent, independent candidate previews, retained answers and Ruleset-owned stages.
     /// </summary>
-    public BuildView View(ICharacterComposition composition)
+    public BuildView View(ICharacterComposition composition) => ViewInternal(composition, includeClassChoices: true);
+
+    private BuildView ViewInternal(ICharacterComposition composition, bool includeClassChoices)
     {
         var storedFacts = Facts(composition);
         var facts = WithFacts(storedFacts, sourceIds: ResolveSourceIds(storedFacts));
@@ -453,7 +468,11 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             });
         }
 
-        var retainedAnswers = ProjectRetainedAnswers(facts, projectedSelections, cycleAnswers);
+        var classRetained = includeClassChoices && F05FactVersion == 2
+            ? ProjectClassSelections(composition, facts, projectedSelections)
+            : [];
+        var retainedAnswers = Array.AsReadOnly(
+            ProjectRetainedAnswers(facts, projectedSelections, cycleAnswers).Concat(classRetained).ToArray());
         var completionIssues = CompletionIssues(projectedSelections, evaluation.Abilities);
         var readinessIssues = ReadinessIssues(evaluation);
         if (F05FactVersion == 2)
@@ -809,7 +828,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var previewFacts = new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts,
             facts.ArmorId, facts.WeaponId, facts.AbilityGeneration, facts.OptionOverrides,
             facts.SourceIds, previewAdvancement);
-        var preview = View(Compose(previewFacts));
+        var preview = ViewInternal(Compose(previewFacts), includeClassChoices: false);
         return QualifySuccessorFeatCandidate(candidate, feat, "any", preview, previewFacts);
     }
 
@@ -923,6 +942,111 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         }
 
         return Array.AsReadOnly(result.ToArray());
+    }
+
+    private IReadOnlyList<RecordedAnswer> ProjectClassSelections(
+        ICharacterComposition composition, BuildFacts facts, List<Selection> selections)
+    {
+        if (facts.Advancement is not { Version: 2 } advancement)
+        {
+            return [];
+        }
+
+        var lifecycle = AdvancementLifecycle();
+        var entry = advancement.Entries.SingleOrDefault(item => item.Active);
+        if (entry is null)
+        {
+            return [];
+        }
+
+        var declaration = _pack.Elements[entry.ClassElementId].Property<FighterAdvancementProperty>()!;
+        var sourceIds = ResolveSourceIds(facts);
+        var retained = lifecycle.RevalidateClassChoices(advancement);
+        var projected = new List<RecordedAnswer>();
+        foreach (var opportunity in lifecycle.ProjectClassOpportunities(advancement)
+                     .Where(item => item.ParentRequiringQualification is null))
+        {
+            var choice = retained.SingleOrDefault(item => item.Choice.EntryId == entry.EntryId
+                && item.Choice.DecisionId == opportunity.DecisionId
+                && item.Choice.GrantPath.SequenceEqual(opportunity.GrantPath, StringComparer.Ordinal));
+            IEnumerable<ContentElement> candidates;
+            if (opportunity.DecisionId == "subclass")
+            {
+                var subclassId = declaration.ClassLevels.Single(level =>
+                    level.Level == opportunity.GrantingClassLevel).SubclassChoice!;
+                candidates = [_pack.Elements[subclassId]];
+            }
+            else
+            {
+                candidates = _pack.Elements.Values.Where(element =>
+                    element.Property<FeatDefinitionProperty>() is not null);
+            }
+
+            var evaluated = candidates.Where(candidate => candidate.SourceId is not null
+                    && sourceIds.Contains(candidate.SourceId, StringComparer.Ordinal))
+                .OrderBy(candidate => candidate.Id, StringComparer.Ordinal)
+                .Select(candidate =>
+                {
+                    if (opportunity.DecisionId == "subclass")
+                    {
+                        return new CandidateEvaluation(candidate, EligibilityResult.Eligible);
+                    }
+
+                    var qualification = QualifyClassAdvancementCandidate(composition, opportunity.SelectionId, candidate.Id);
+                    if (qualification is null)
+                    {
+                        return new CandidateEvaluation(candidate, Result(EligibilityState.Unresolved,
+                            Reason("feat.qualification-unavailable", "The feat cannot currently be qualified.",
+                                new("element", candidate.Id, null))));
+                    }
+
+                    var state = qualification.State switch
+                    {
+                        FeatPrerequisiteEvaluator.State.Eligible => EligibilityState.Eligible,
+                        FeatPrerequisiteEvaluator.State.Unmet => EligibilityState.Unmet,
+                        _ => EligibilityState.Unresolved
+                    };
+                    return new CandidateEvaluation(candidate, new(state,
+                        qualification.Reasons.Select(reason => Reason(reason.Code,
+                            reason.State == FeatPrerequisiteEvaluator.State.Unmet
+                                ? "The feat's requirements are not met."
+                                : "The feat's requirements cannot yet be verified.",
+                            new("element", candidate.Id, null))).ToArray()));
+                }).ToArray();
+            var answers = choice?.Choice.Answers ?? [];
+            var statuses = answers.Select(answer =>
+            {
+                var result = evaluated.SingleOrDefault(item => item.Element.Id == answer)?.Eligibility;
+                var reasons = result is { State: not EligibilityState.Eligible }
+                    ? result.Reasons
+                    : [Reason("feat.dependencies-unavailable",
+                        "This class-granted choice is not yet implemented.",
+                        new("element", answer, opportunity.SelectionId))];
+                return new RecordedAnswer(opportunity.SelectionId, answer, AnswerState.Invalid, reasons);
+            }).ToArray();
+            projected.AddRange(statuses);
+            selections.Add(new Selection(opportunity.SelectionId,
+                opportunity.DecisionId == "subclass" ? "Fighter: subclass" : "Fighter: advancement",
+                opportunity.Count, answers,
+                evaluated.Where(item => item.Eligibility.State == EligibilityState.Eligible)
+                    .Select(item => item.Element).ToArray(),
+                false, entry.GrantOccurrence, statuses, evaluated));
+        }
+
+        foreach (var item in retained.Where(item => !selections.Any(selection =>
+                     selection.Id == FighterChoiceIdentity.Selection(Guid.Parse(item.Choice.EntryId),
+                         item.Choice.GrantPath, item.Choice.DecisionId))))
+        {
+            var selectionId = FighterChoiceIdentity.Selection(Guid.Parse(item.Choice.EntryId),
+                item.Choice.GrantPath, item.Choice.DecisionId);
+            projected.AddRange(item.Choice.Answers.Select(answer => new RecordedAnswer(
+                selectionId, answer, item.State == FighterAdvancementLifecycle.ClassChoiceState.Invalid
+                    ? AnswerState.Invalid : AnswerState.Dormant,
+                [Reason("decision.unavailable", "The class decision is not currently offered.",
+                    new("selection", selectionId, null))])));
+        }
+
+        return Array.AsReadOnly(projected.ToArray());
     }
 
     private IReadOnlyList<RecordedAnswer> ProjectRetainedAnswers(BuildFacts facts,
@@ -1126,6 +1250,10 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
     private string? StageForDecision(string id)
     {
+        if (F05FactVersion == 2 && FighterChoiceIdentity.TryReadSelection(id, out _))
+        {
+            return "class";
+        }
         var root = Content.CharacterElementId;
         if (id.StartsWith(root + "/option/", StringComparison.Ordinal))
         {

@@ -12,6 +12,42 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 public sealed class FighterClassQualificationTests
 {
     [TestMethod]
+    public void LiveClassOpportunitiesExposeEligibilityButDoNotAcceptUnimplementedEffects()
+    {
+        var (character, rules, provider, entry, selectionId) = Fixture();
+        const string asi = "srd521:general-feat:ability-score-improvement";
+        var view = rules.View(character.Build!.Composition);
+        var selection = view.Selections.Single(item => item.Id == selectionId);
+        selection.CandidateResults.Should().Contain(candidate => candidate.Element.Id == asi
+            && candidate.Eligibility.State == EligibilityState.Eligible);
+        selection.Answers.Should().BeEmpty();
+        Action choose = () => character.RecordChoice(rules, selectionId, [asi], provider);
+        choose.Should().Throw<CharacterDependencyUnavailableException>();
+
+        var original = (CharacterComposition)character.Build.Composition;
+        var facts = BuildRules.Facts(original);
+        var advancement = facts.Advancement!;
+        string[] path = ["srd521:class:fighter", "class-level:4"];
+        var withAnswer = new FighterAdvancementFacts(2, advancement.Entries,
+            [new(entry.ToString("D"), path, "advancement", [asi])], advancement.HitPointGains,
+            [new(entry.ToString("D"), path, "advancement", asi, "ability-increase",
+                [new("srd521:ability:constitution", 2)])]);
+        var changed = new CharacterComposition(original.Build,
+            new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
+                facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, withAnswer));
+        var selected = rules.View(changed);
+        selected.RetainedAnswers.Should().ContainSingle(answer => answer.DecisionId == selectionId
+            && answer.AnswerId == asi && answer.State == AnswerState.Invalid);
+        var lowered = provider.Apply(changed, new FighterLevelCommand(entry, 3, []));
+        rules.View(lowered).RetainedAnswers.Should().ContainSingle(answer => answer.DecisionId == selectionId
+            && answer.AnswerId == asi && answer.State == AnswerState.Dormant);
+        var restored = provider.Apply(lowered, new FighterLevelCommand(entry, 4, []));
+        rules.View(restored).RetainedAnswers.Should().ContainSingle(answer => answer.DecisionId == selectionId
+            && answer.AnswerId == asi && answer.State == AnswerState.Invalid);
+        BuildRules.Facts(restored).Advancement!.AbilityIncreases.Should().BeEquivalentTo(withAnswer.AbilityIncreases);
+    }
+
+    [TestMethod]
     public void ActualOpportunityQualifiesWithoutItsOwnNumericChildOrReplacedAnswer()
     {
         var (character, rules, provider, entry, selection) = Fixture();
