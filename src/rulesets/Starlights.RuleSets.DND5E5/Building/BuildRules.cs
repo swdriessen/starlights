@@ -1567,7 +1567,9 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             .SelectMany(occurrence => occurrence.Element.Entries.Select(entry =>
         {
             var entryResolved = true;
-            string? Replace(string? template)
+            var nameDependsOnCalculation = false;
+            var dependsOnCalculation = false;
+            string? Replace(string? template, bool isName = false)
             {
                 return template is null ? null : System.Text.RegularExpressions.Regex.Replace(template, @"\{\{([a-z][a-z0-9-]*)\}\}", match =>
             {
@@ -1582,6 +1584,11 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                     return Escape(_pack.Elements[value.Value].Name);
                 }
 
+                dependsOnCalculation = true;
+                if (isName)
+                {
+                    nameDependsOnCalculation = true;
+                }
                 var number = NumericExpression.Parse(value.Value).Evaluate(reference => Calculate(reference));
                 if (number.HasValue)
                 {
@@ -1595,12 +1602,14 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             }
 
             var id = $"{occurrence.Path}/sheet/{entry.Id}";
-            var name = Replace(entry.Name)!;
+            var name = Replace(entry.Name, isName: true)!;
             var description = Replace(entry.Description);
             var usage = Replace(entry.Usage);
             return new SheetEntry(name, description, usage, id)
             {
                 Sources = [occurrence.Path],
+                NameDependsOnCalculation = nameDependsOnCalculation,
+                DependsOnCalculation = dependsOnCalculation,
                 CalculationIssues = entryResolved ? [] :
                     [Reason("calculation.unresolved", "The reminder depends on an unresolved current calculation.",
                         new("entry", id, occurrence.Path))]

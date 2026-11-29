@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AwesomeAssertions;
 using Starlights.Modules.Characters.Data;
 using Starlights.Modules.Characters.Domain.Building;
@@ -78,6 +79,82 @@ public sealed class DndAdvancementProjectionTests
         response.Gains.Should().OnlyContain(gain => gain.CurrentConstitutionModifier == null
             && gain.CurrentAdjustment == null && gain.CurrentContribution == null);
         response.Gains.Should().OnlyContain(gain => gain.Issues.Any(issue => issue.Code == "constitution-unresolved"));
+        var partial = Partial(projected, rules, provider, "ready");
+        var hp = partial.Statistics!.Single(stat => stat.SemanticRole == DndPartialResults.SemanticRole.MaximumHitPoints);
+        hp.State.Should().Be(DndPartialResults.ResultState.Unresolved);
+        hp.Value.Should().BeNull();
+        hp.Issues.Should().NotBeEmpty();
+        partial.Statistics!.Single(stat => stat.SemanticRole == DndPartialResults.SemanticRole.CharacterLevel)
+            .Value.Should().Be(4);
+        partial.Entries!.Should().Contain(entry => entry.Name == "Action Surge"
+            && entry.State == DndPartialResults.ResultState.Resolved);
+    }
+
+    [TestMethod]
+    public void PartialResultsUseCurrentProcessingAndIndependentLevelAndHitPoints()
+    {
+        var (character, rules, provider) = Fixture("1.1.0");
+        character.ChangeAbilityGeneration(rules, "physical-dice", false, provider);
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        var entry = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
+        character.ApplyCompositionEdit(rules, provider,
+            new FighterLevelCommand(entry, 2, [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), provider);
+        var unresolved = Partial(character, rules, provider, "ready");
+        unresolved.CalculationRevision.Should().Be(3);
+        unresolved.CalculationStatus.Should().Be(DndPartialResults.ProcessingStatus.Ready);
+        unresolved.Statistics!.Single(item => item.SemanticRole == DndPartialResults.SemanticRole.CharacterLevel)
+            .Value.Should().Be(2);
+        var hp = unresolved.Statistics!.Single(item => item.SemanticRole == DndPartialResults.SemanticRole.MaximumHitPoints);
+        hp.Value.Should().BeNull();
+        hp.State.Should().Be(DndPartialResults.ResultState.Unresolved);
+        hp.Issues.Should().NotBeEmpty();
+        unresolved.Entries!.Should().Contain(item => item.Name == "Action Surge"
+            && item.State == DndPartialResults.ResultState.Resolved);
+        foreach (var status in new[] { "pending", "failed" })
+        {
+            var notReady = Partial(character, rules, provider, status);
+            notReady.Statistics.Should().BeNull();
+            notReady.Entries.Should().BeNull();
+            using var json = JsonDocument.Parse(JsonSerializer.Serialize(notReady, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+            json.RootElement.GetProperty("calculationStatus").GetString().Should().Be(status);
+            json.RootElement.GetProperty("statistics").ValueKind.Should().Be(JsonValueKind.Null);
+            json.RootElement.GetProperty("entries").ValueKind.Should().Be(JsonValueKind.Null);
+        }
+
+        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 14 }, provider);
+        var ready = Partial(character, rules, provider, "ready");
+        var resolved = ready.Statistics!.Single(item => item.SemanticRole == DndPartialResults.SemanticRole.MaximumHitPoints);
+        resolved.State.Should().Be(DndPartialResults.ResultState.Resolved);
+        resolved.Value.Should().Be(20);
+        resolved.Issues.Should().BeEmpty();
+        resolved.Sources.Should().HaveCount(2);
+        using var wire = JsonDocument.Parse(JsonSerializer.Serialize(ready, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        var wireHp = wire.RootElement.GetProperty("statistics").EnumerateArray()
+            .Single(item => item.GetProperty("semanticRole").ValueKind == JsonValueKind.String
+                && item.GetProperty("semanticRole").GetString() == "maximum-hit-points");
+        wireHp.GetProperty("state").GetString().Should().Be("resolved");
+        wireHp.GetProperty("unit").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [TestMethod]
+    public void HistoricalHigherLevelProjectionDoesNotReuseLevelOneDependentValues()
+    {
+        var (character, rules, provider) = Fixture("1.0.0");
+        character.ChangeAbilityGeneration(rules, "physical-dice", false, provider);
+        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 14 }, provider);
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        var entry = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
+        character.ApplyCompositionEdit(rules, provider,
+            new FighterLevelCommand(entry, 2, [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), provider);
+        var partial = Partial(character, rules, provider, "ready");
+        partial.Statistics!.Single(stat => stat.SemanticRole == DndPartialResults.SemanticRole.CharacterLevel)
+            .Value.Should().Be(2);
+        var hp = partial.Statistics!.Single(stat => stat.SemanticRole == DndPartialResults.SemanticRole.MaximumHitPoints);
+        hp.Value.Should().Be(20);
+        hp.Sources.Should().Equal(BuildRules.Facts(character.Build!.Composition).Advancement!.HitPointGains
+            .Select(gain => gain.GainId));
+        partial.Statistics!.Single(stat => stat.Id == "proficiency-bonus").State
+            .Should().Be(DndPartialResults.ResultState.Unresolved);
     }
 
     [TestMethod]
@@ -141,6 +218,13 @@ public sealed class DndAdvancementProjectionTests
     {
         var state = new CharacterEditState(character, 3, status, Guid.NewGuid(), null, null, status == "ready" ? 3 : null);
         return DndAdvancementProjection.Project(state, rules, rules.View(character.Build!.Composition), provider);
+    }
+
+    private static DndPartialResults Partial(Character character, BuildRules rules,
+        CharacterAdvancementCapabilityProvider provider, string status)
+    {
+        var state = new CharacterEditState(character, 3, status, Guid.NewGuid(), null, null, status == "ready" ? 3 : null);
+        return DndPartialProjection.Project(state, rules, rules.View(character.Build!.Composition), provider);
     }
 
     private static (Character Character, BuildRules Rules, CharacterAdvancementCapabilityProvider Provider) Fixture(string version)

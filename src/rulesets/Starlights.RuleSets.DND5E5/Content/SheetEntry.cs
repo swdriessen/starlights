@@ -16,4 +16,14 @@ public sealed record SheetEntry(string Name, string? Description, string? Usage,
     /// Gets reasons that prevent this individual reminder from being fully resolved.
     /// </summary>
     public IReadOnlyList<EligibilityReason> CalculationIssues { get; init; } = [];
+
+    /// <summary>
+    /// Gets whether the reminder name itself contains a calculated value.
+    /// </summary>
+    public bool NameDependsOnCalculation { get; init; }
+
+    /// <summary>
+    /// Gets whether any reminder field contains a calculated value.
+    /// </summary>
+    public bool DependsOnCalculation { get; init; }
 }
