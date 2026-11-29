@@ -1,0 +1,100 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Starlights.Modules.Characters.Domain.Building;
+using Starlights.RuleSets.DND5E5.Building;
+using Starlights.RuleSets.DND5E5.Content;
+using Starlights.RuleSets.Core.Content;
+using Starlights.RuleSets.DND5E5.Rules;
+
+namespace Starlights.Application.Content;
+
+/// <summary>
+/// Host-owned immutable declaration and registration of the required F05 capability.
+/// </summary>
+internal static class F05CharacterAdvancementContent
+{
+    internal const string RulesetId = "DND5E5";
+
+    internal const string PackId = "srd-5.2.1-f05";
+
+    internal const string PackVersion = "1.0.0";
+
+    internal const string CharacterElementId = "srd521:character:default";
+
+    internal const string ResourceName =
+        "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05.json";
+
+    internal const string ExpectedRawPackSha256 =
+        "0739FCA0A30F7D2051252E102D0EEFE786D4A1E15920F5AA56E647CACC7F380D";
+
+    internal const string CapabilityId = "character-advancement";
+
+    internal const int ContractVersion = 1;
+
+    internal const string AdapterId = CharacterAdvancementCapabilityProvider.F05AdapterId;
+
+    internal static readonly CharacterCapabilityKey Key = new(
+        RulesetId, PackId, PackVersion, CharacterElementId, CapabilityId, ContractVersion);
+
+    internal static RequiredCapabilityDescriptor RequiredBinding => new(
+        Key,
+        ResourceName,
+        typeof(Ruleset).Assembly,
+        ExpectedRawPackSha256,
+        typeof(ContentPackInterpreter),
+        typeof(CharacterComposition),
+        typeof(CharacterAdvancementCapabilityProvider),
+        AdapterId);
+
+    internal static CapabilityAdvertisement Advertisement => new(
+        Key,
+        ExpectedRawPackSha256,
+        typeof(ContentPackInterpreter),
+        typeof(CharacterComposition),
+        AdapterId);
+
+    internal static void AddTo(IServiceCollection services)
+    {
+        services.AddSingleton(RequiredBinding);
+        services.AddSingleton(Advertisement);
+        services.TryAddSingleton<CharacterCapabilityRegistry>();
+        services.AddSingleton<IHostedService, CharacterCapabilityStartupValidator>();
+        services.AddSingleton<ICharacterCapabilityProvider>(CreateProvider);
+    }
+
+    internal static void RemoveForTestOnlyRulesetHost(IServiceCollection services)
+    {
+        services.RemoveAll<RequiredCapabilityDescriptor>();
+        services.RemoveAll<CapabilityAdvertisement>();
+        services.RemoveAll<ICharacterCapabilityProvider>();
+        services.RemoveAll<CharacterCapabilityRegistry>();
+        for (var index = services.Count - 1; index >= 0; index--)
+        {
+            var descriptor = services[index];
+            if (descriptor.ServiceType == typeof(IHostedService)
+                && descriptor.ImplementationType == typeof(CharacterCapabilityStartupValidator))
+            {
+                services.RemoveAt(index);
+            }
+        }
+    }
+
+    private static ICharacterCapabilityProvider CreateProvider(IServiceProvider services)
+    {
+        var descriptor = services.GetServices<RequiredCapabilityDescriptor>().Single();
+        using var stream = descriptor.ResourceAssembly.GetManifestResourceStream(descriptor.ResourceName)
+            ?? throw new InvalidOperationException("The required F05 Character content resource is missing.");
+        var document = services.GetRequiredService<ContentPackReader>().Read(stream);
+        var interpreter = services.GetRequiredService<IRulesetContentInterpreter<ContentPack>>();
+        var content = interpreter.Interpret(document);
+        if (!content.Elements.TryGetValue("srd521:class:fighter", out var fighter)
+            || fighter.Property<FighterAdvancementProperty>() is not { } advancement)
+        {
+            throw new InvalidOperationException("The required F05 Fighter advancement declaration is missing.");
+        }
+
+        return new CharacterAdvancementCapabilityProvider(
+            descriptor.Key, descriptor.ExpectedRawPackSha256, advancement);
+    }
+}

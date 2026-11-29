@@ -14,6 +14,9 @@ public sealed class ContentPack
     private const string ReferencePackSha256 = "D31736058749597DBFB94BD9D7EFFDC56D19E8E56BC002E1E7450A0AA934518C";
     private const string ReferenceSourceId = "source:srd-5.2.1";
     private const string ReferenceSourceName = "SRD 5.2.1";
+    private const string F05PackId = "srd-5.2.1-f05";
+    private const string F05PackVersion = "1.0.0";
+    private const string F05FighterElementId = "srd521:class:fighter";
 
     private static readonly IReadOnlyDictionary<string, Func<JsonElement, IElementProperty>> ElementDeclarationHandlers =
         RegisterHandlers(
@@ -25,7 +28,8 @@ public sealed class ContentPack
             ("weapon", ParseWeapon),
             ("weapon-mastery", ParseWeaponMastery),
             ("standard-array", ParseStandardArray),
-            ("starting-package", ParseStartingPackage));
+            ("starting-package", ParseStartingPackage),
+            ("fighter-advancement", FighterAdvancementProperty.Parse));
 
     private static readonly IReadOnlyDictionary<string, Func<JsonElement, ContentRule>> RuleHandlers =
         RegisterHandlers(
@@ -51,6 +55,7 @@ public sealed class ContentPack
 
         document.ValidateInterpretationEnvelope();
         var isReferencePackIdentity = document.Id == ReferencePackId && document.Version == ReferencePackVersion;
+        var isF05PackIdentity = document.Id == F05PackId && document.Version == F05PackVersion;
         if (isReferencePackIdentity && document.RawPackSha256 != ReferencePackSha256)
         {
             throw new InvalidOperationException("The published reference content identity has conflicting bytes.");
@@ -106,7 +111,15 @@ public sealed class ContentPack
 
                 foreach (var part in parts.EnumerateArray())
                 {
-                    properties.Add(ParseProperty(part));
+                    var property = ParseProperty(part);
+                    if (property is FighterAdvancementProperty
+                        && (!isF05PackIdentity || commonElement.Id != F05FighterElementId
+                            || commonElement.Type != "class"))
+                    {
+                        throw Invalid();
+                    }
+
+                    properties.Add(property);
                 }
             }
 
@@ -189,6 +202,15 @@ public sealed class ContentPack
             }
         }
         var elements = elementIndexBuilder.Build();
+        if (isF05PackIdentity
+            && (!elements.TryGetValue(F05FighterElementId, out var fighter)
+                || fighter.Type != "class"
+                || fighter.Properties.OfType<FighterAdvancementProperty>().Count() != 1
+                || elements.Values.SelectMany(element => element.Properties)
+                    .OfType<FighterAdvancementProperty>().Count() != 1))
+        {
+            throw Invalid();
+        }
 
         if (elements.Values.SelectMany(element => element.Properties.OfType<AbilityProperty>())
             .GroupBy(ability => ability.Prefix, StringComparer.Ordinal).Any(group => group.Count() > 1))

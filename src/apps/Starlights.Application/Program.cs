@@ -19,6 +19,7 @@ using Starlights.Platform.Components.FastEndpoints;
 using Starlights.Platform.Components.Serilog;
 using Starlights.Platform.Eventing.EventPublisher;
 using Starlights.Platform.Hosting;
+using Starlights.Application.Content;
 
 namespace Starlights.Application;
 
@@ -55,6 +56,7 @@ public sealed class Program
         builder.Services.AddSingleton<RulesetContentRegistry>();
         builder.Services.AddSingleton<ContentPackReader>();
         builder.Services.AddSingleton<CharacterRulesets>();
+        F05CharacterAdvancementContent.AddTo(builder.Services);
         builder.Services.AddSingleton(services =>
         {
             var catalog = new CharacterContentCatalog(

@@ -1,0 +1,372 @@
+using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Starlights.Modules.Characters.Building;
+using Starlights.Application.Content;
+using Starlights.Modules.Characters.Domain.Building;
+using Starlights.RuleSets.Core.Content;
+using Starlights.RuleSets.DND5E5.Building;
+using Starlights.RuleSets.DND5E5.Content;
+using Starlights.RuleSets.DND5E5.Rules;
+
+namespace Starlights.Modules.Characters.Tests.Characters;
+
+[TestClass]
+public sealed class CapabilityRegistrationTests(TestContext testContext)
+{
+    [TestMethod]
+    public async Task Host_StartsWithTheExactF05TypedProviderAndEmbeddedDeclaration()
+    {
+        foreach (var includeCatalog in new[] { false, true })
+        {
+            using var host = CreateHost(includeCatalog: includeCatalog);
+            if (includeCatalog)
+            {
+                var catalog = host.Services.GetRequiredService<CharacterContentCatalog>();
+                catalog.AvailableOptions.Should().NotContain(option =>
+                    option.Content.PackId == F05CharacterAdvancementContent.PackId);
+            }
+
+            await host.StartAsync(testContext.CancellationToken);
+
+            var registry = host.Services.GetRequiredService<CharacterCapabilityRegistry>();
+            var provider = registry.GetRequired(F05CharacterAdvancementContent.Key)
+                .Should().BeOfType<CharacterAdvancementCapabilityProvider>().Subject;
+            provider.Key.Should().Be(F05CharacterAdvancementContent.Key);
+            provider.ExpectedRawPackSha256.Should().Be(F05CharacterAdvancementContent.ExpectedRawPackSha256);
+            provider.Advancement.ClassLevels.Should().HaveCount(20);
+            provider.Advancement.ClassLevels.Select(level => level.Level)
+                .Should().Equal(Enumerable.Range(1, 20));
+            provider.Advancement.ClassLevels.Where(level => level.AdvancementChoice is not null)
+                .Select(level => level.Level).Should().Equal(4, 6, 8, 12, 14, 16, 19);
+            provider.Advancement.ClassLevels.Where(level => level.AdvancementChoice is not null)
+                .Take(6).Select(level => level.AdvancementChoice!.IncludesEpicBoon)
+                .Should().OnlyContain(value => value == null);
+            await host.StopAsync(testContext.CancellationToken);
+        }
+    }
+
+    [TestMethod]
+    public async Task Host_RejectsMissingAdvertisementAndProviderEvenWhenBothAreAbsent()
+    {
+        foreach (var includeCatalog in new[] { false, true })
+        {
+            await StartupFails(services =>
+            {
+                services.RemoveAll<CapabilityAdvertisement>();
+                services.RemoveAll<ICharacterCapabilityProvider>();
+            }, includeCatalog);
+        }
+    }
+
+    [TestMethod]
+    public async Task Host_RejectsMissingAdvertisementOrProvider()
+    {
+        await StartupFails(services => services.RemoveAll<CapabilityAdvertisement>());
+        await StartupFails(services => services.RemoveAll<ICharacterCapabilityProvider>());
+    }
+
+    [TestMethod]
+    public async Task Host_RejectsDuplicateAdvertisementAndDuplicateProvider()
+    {
+        await StartupFails(services => services.AddSingleton(F05CharacterAdvancementContent.Advertisement));
+        await StartupFails(services =>
+            services.AddSingleton<ICharacterCapabilityProvider>(FakeProvider(F05CharacterAdvancementContent.Key)));
+    }
+
+    [TestMethod]
+    public async Task Host_RejectsProviderRegistrationInEitherOrderInsteadOfSelectingByOrder()
+    {
+        foreach (var fakeFirst in new[] { true, false })
+        {
+            await StartupFails(services =>
+            {
+                var realProvider = services.Single(descriptor =>
+                    descriptor.ServiceType == typeof(ICharacterCapabilityProvider));
+                services.Remove(realProvider);
+                var fake = ServiceDescriptor.Singleton<ICharacterCapabilityProvider>(
+                    FakeProvider(F05CharacterAdvancementContent.Key));
+                if (fakeFirst)
+                {
+                    services.Add(fake);
+                    services.Add(realProvider);
+                }
+                else
+                {
+                    services.Add(realProvider);
+                    services.Add(fake);
+                }
+            });
+        }
+    }
+
+    [TestMethod]
+    public async Task Host_RejectsWrongCapabilityMetadata()
+    {
+        await StartupFails(services => ReplaceDescriptor(services,
+            descriptor => descriptor with
+            {
+                Key = new CharacterCapabilityKey(
+                    descriptor.Key.RulesetId,
+                    descriptor.Key.PackId,
+                    "1.0.1",
+                    descriptor.Key.CharacterElementId,
+                    descriptor.Key.CapabilityId,
+                    descriptor.Key.ContractVersion)
+            }));
+        await StartupFails(services => ReplaceAdvertisement(services,
+            advertisement => advertisement with
+            {
+                Key = new CharacterCapabilityKey(
+                    advertisement.Key.RulesetId,
+                    advertisement.Key.PackId,
+                    advertisement.Key.PackVersion,
+                    advertisement.Key.CharacterElementId,
+                    advertisement.Key.CapabilityId,
+                    contractVersion: 2)
+            }));
+        await StartupFails(services => ReplaceAdvertisement(services,
+            advertisement => advertisement with { ExpectedRawPackSha256 = "BAD-DIGEST" }));
+        await StartupFails(services => ReplaceAdvertisement(services,
+            advertisement => advertisement with { InterpreterType = typeof(object) }));
+        await StartupFails(services => ReplaceAdvertisement(services,
+            advertisement => advertisement with { CompositionType = typeof(object) }));
+        await StartupFails(services => ReplaceAdvertisement(services,
+            advertisement => advertisement with { AdapterId = "wrong-adapter" }));
+    }
+
+    [TestMethod]
+    public async Task Host_RejectsSameTypeKeyAndDigestProviderWithAlteredSameCountDeclaration()
+    {
+        await StartupFails(services =>
+        {
+            services.RemoveAll<ICharacterCapabilityProvider>();
+            var altered = CreateAlteredAdvancement();
+            altered.ClassLevels.Should().HaveCount(20);
+            altered.Subclasses.Should().HaveCount(1);
+            services.AddSingleton<ICharacterCapabilityProvider>(
+                new CharacterAdvancementCapabilityProvider(
+                    F05CharacterAdvancementContent.Key,
+                    F05CharacterAdvancementContent.ExpectedRawPackSha256,
+                    altered));
+        });
+    }
+
+    [TestMethod]
+    public void Provider_ProgressionSnapshotCannotBeChangedThroughConstructorInputs()
+    {
+        var parsed = ReadEmbeddedAdvancement();
+        var mutableLevels = parsed.ClassLevels.ToList();
+        var mutableGrants = parsed.ClassLevels[1].Grants.ToList();
+        mutableLevels[1] = parsed.ClassLevels[1] with { Grants = mutableGrants };
+        var mutableSubclassLevels = parsed.Subclasses[0].Levels.ToList();
+        var mutableSubclassGrants = parsed.Subclasses[0].Levels[0].Grants.ToList();
+        mutableSubclassLevels[0] = parsed.Subclasses[0].Levels[0] with { Grants = mutableSubclassGrants };
+        var mutableSubclasses = new List<FighterAdvancementProperty.SubclassAdvancementDeclaration>
+        {
+            parsed.Subclasses[0] with { Levels = mutableSubclassLevels }
+        };
+        var mutableAbilityChoices = parsed.AbilityScoreImprovement.IncreaseChoices.ToList();
+        var input = new FighterAdvancementProperty(
+            parsed.HitPointDie,
+            parsed.AbilityScoreImprovement with { IncreaseChoices = mutableAbilityChoices },
+            mutableLevels,
+            mutableSubclasses);
+        var provider = new CharacterAdvancementCapabilityProvider(
+            F05CharacterAdvancementContent.Key,
+            F05CharacterAdvancementContent.ExpectedRawPackSha256,
+            input);
+
+        mutableAbilityChoices.Clear();
+        mutableGrants.Add("forged:grant");
+        mutableLevels[1] = mutableLevels[1] with { SecondWindUses = 99 };
+        mutableSubclassGrants.Add("forged:grant");
+        mutableSubclassLevels.Clear();
+        mutableSubclasses.Clear();
+
+        provider.Advancement.HasSameDeclarationAs(parsed).Should().BeTrue();
+        provider.Advancement.ClassLevels[1].Grants.Should().NotContain("forged:grant");
+        provider.Advancement.Subclasses.Single().Levels.Should().HaveCount(5);
+        provider.Advancement.Subclasses[0].Levels[0].Grants.Should().NotContain("forged:grant");
+    }
+
+    [TestMethod]
+    public async Task Host_RejectsWrongRequiredDescriptorOrResourceMetadata()
+    {
+        await StartupFails(services => ReplaceDescriptor(services,
+            descriptor => descriptor with { ResourceName = "missing.f05.json" }));
+        await StartupFails(services => ReplaceDescriptor(services,
+            descriptor => descriptor with { ExpectedRawPackSha256 = "BAD-DIGEST" }));
+        await StartupFails(services => ReplaceDescriptor(services,
+            descriptor => descriptor with { InterpreterType = typeof(object) }));
+        await StartupFails(services => ReplaceDescriptor(services,
+            descriptor => descriptor with { CompositionType = typeof(object) }));
+        await StartupFails(services => ReplaceDescriptor(services,
+            descriptor => descriptor with { ProviderType = typeof(object) }));
+        await StartupFails(services => ReplaceDescriptor(services,
+            descriptor => descriptor with { AdapterId = "wrong-adapter" }));
+    }
+
+    [TestMethod]
+    public void Registry_AllowsOrdinaryUnadvertisedBindingsWithoutCapabilityProviders()
+    {
+        var registry = new CharacterCapabilityRegistry([], []);
+        var oldPinKey = new CharacterCapabilityKey(
+            "DND5E5", "srd-5.2.1", "0.2.0", "srd521:character:default", "character-advancement", 1);
+        var testKey = new CharacterCapabilityKey(
+            "TEST", "test-content", "1.0.0", "test:character:default", "character-advancement", 1);
+        var nonDndKey = new CharacterCapabilityKey(
+            "OTHER", "other-content", "1.0.0", "other:character:default", "character-advancement", 1);
+
+        registry.Keys.Should().BeEmpty();
+        registry.TryResolve(oldPinKey, out _).Should().BeFalse();
+        registry.TryResolve(testKey, out _).Should().BeFalse();
+        registry.TryResolve(nonDndKey, out _).Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task Provider_ReconciliationFailsClosedBeforeAnApprovedConsumerExists()
+    {
+        using var host = CreateHost();
+        await host.StartAsync(testContext.CancellationToken);
+        var reconciler = host.Services.GetRequiredService<CharacterCapabilityRegistry>()
+            .GetRequired(F05CharacterAdvancementContent.Key).Reconciler;
+        var composition = new CharacterComposition(new BuildPart("awaiting-choices"));
+
+        var reconcile = () => reconciler.Reconcile(
+            composition, composition, new CompositionEditContext(CompositionEditKind.CapabilityEdit, null));
+
+        reconcile.Should().Throw<InvalidOperationException>()
+            .WithMessage("*approved consumer is registered*");
+        await host.StopAsync(testContext.CancellationToken);
+    }
+
+    [TestMethod]
+    public async Task Host_RejectsAnUnadvertisedProviderWithAnotherExactKey()
+    {
+        await StartupFails(services =>
+        {
+            services.RemoveAll<ICharacterCapabilityProvider>();
+            var otherKey = new CharacterCapabilityKey(
+                "DND5E5", "srd-5.2.1", "0.2.0", "srd521:character:default", "character-advancement", 1);
+            services.AddSingleton<ICharacterCapabilityProvider>(FakeProvider(otherKey));
+        });
+    }
+
+    private static IHost CreateHost(Action<IServiceCollection>? configure = null, bool includeCatalog = false)
+    {
+        var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
+        builder.Services.AddSingleton<ICharacterRuleset, Ruleset>();
+        builder.Services.AddSingleton<ContentPackInterpreter>();
+        builder.Services.AddSingleton<IRulesetContentInterpreter<ContentPack>>(
+            services => services.GetRequiredService<ContentPackInterpreter>());
+        builder.Services.AddSingleton<IRulesetContentRegistration>(
+            services => services.GetRequiredService<ContentPackInterpreter>());
+        builder.Services.AddSingleton<RulesetContentRegistry>();
+        builder.Services.AddSingleton<ContentPackReader>();
+        builder.Services.AddSingleton<CharacterRulesets>();
+        F05CharacterAdvancementContent.AddTo(builder.Services);
+        if (includeCatalog)
+        {
+            builder.Services.AddSingleton<CharacterContentRegistration,
+                CharacterContentRegistration<ContentPack>>();
+            builder.Services.AddSingleton(services =>
+            {
+                var catalog = new CharacterContentCatalog(
+                    services.GetRequiredService<ContentPackReader>(),
+                    services.GetRequiredService<RulesetContentRegistry>(),
+                    services.GetRequiredService<CharacterRulesets>(),
+                    services.GetServices<CharacterContentRegistration>(),
+                    services);
+                catalog.AddEmbeddedPack(
+                    typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1.json");
+                catalog.AddEmbeddedPack(
+                    typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json");
+                return catalog;
+            });
+        }
+
+        configure?.Invoke(builder.Services);
+        return builder.Build();
+    }
+
+    private static async Task StartupFails(Action<IServiceCollection> configure, bool includeCatalog = false)
+    {
+        using var host = CreateHost(configure, includeCatalog);
+        if (includeCatalog)
+        {
+            host.Services.GetRequiredService<CharacterContentCatalog>().AvailableOptions.Should()
+                .NotContain(option => option.Content.PackId == F05CharacterAdvancementContent.PackId);
+        }
+
+        var start = async () => await host.StartAsync();
+        await start.Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    private static FighterAdvancementProperty CreateAlteredAdvancement()
+    {
+        var parsed = ReadEmbeddedAdvancement();
+        var levels = parsed.ClassLevels.ToArray();
+        levels[0] = levels[0] with { WeaponMasteryChoices = levels[0].WeaponMasteryChoices + 1 };
+        return new FighterAdvancementProperty(
+            parsed.HitPointDie,
+            parsed.AbilityScoreImprovement,
+            levels,
+            parsed.Subclasses);
+    }
+
+    private static FighterAdvancementProperty ReadEmbeddedAdvancement()
+    {
+        using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
+            "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05.json")!;
+        using var reader = new StreamReader(stream);
+        var contentReader = new ContentPackReader(new RulesetContentRegistry([new ContentPackInterpreter()]));
+        var document = contentReader.Read(reader.ReadToEnd());
+        var interpreted = new ContentPackInterpreter().Interpret(document);
+        return interpreted.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!;
+    }
+
+    private static void ReplaceAdvertisement(
+        IServiceCollection services,
+        Func<CapabilityAdvertisement, CapabilityAdvertisement> update)
+    {
+        var existing = services.Single(descriptor => descriptor.ServiceType == typeof(CapabilityAdvertisement))
+            .ImplementationInstance as CapabilityAdvertisement;
+        existing.Should().NotBeNull();
+        services.RemoveAll<CapabilityAdvertisement>();
+        services.AddSingleton(update(existing!));
+    }
+
+    private static void ReplaceDescriptor(
+        IServiceCollection services,
+        Func<RequiredCapabilityDescriptor, RequiredCapabilityDescriptor> update)
+    {
+        var existing = services.Single(descriptor => descriptor.ServiceType == typeof(RequiredCapabilityDescriptor))
+            .ImplementationInstance as RequiredCapabilityDescriptor;
+        existing.Should().NotBeNull();
+        services.RemoveAll<RequiredCapabilityDescriptor>();
+        services.AddSingleton(update(existing!));
+    }
+
+    private static ICharacterCapabilityProvider FakeProvider(CharacterCapabilityKey key) =>
+        new FakeCapabilityProvider(key);
+
+    private sealed class FakeCapabilityProvider(CharacterCapabilityKey key) :
+        ICharacterCapabilityProvider, ICharacterCompositionReconciler
+    {
+        public CharacterCapabilityKey Key { get; } = key;
+        public string ExpectedRawPackSha256 => F05CharacterAdvancementContent.ExpectedRawPackSha256;
+        public Type InterpreterType => typeof(ContentPackInterpreter);
+        public Type CompositionType => typeof(CharacterComposition);
+        public string AdapterId => F05CharacterAdvancementContent.AdapterId;
+        public ICharacterCompositionReconciler Reconciler => this;
+        public string RulesetId => Key.RulesetId;
+        public CharacterContentBinding Content => Key.Content;
+
+        public ICharacterComposition Reconcile(
+            ICharacterComposition before,
+            ICharacterComposition candidate,
+            CompositionEditContext context) => candidate;
+    }
+}

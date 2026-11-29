@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Starlights.Application;
+using Starlights.Application.Content;
 using Starlights.Modules.Characters.Building;
 using Starlights.Modules.Characters.Data.EntityFramework;
 using Starlights.Modules.Characters.Domain.Building;
@@ -42,6 +43,7 @@ internal sealed class CharacterApplicationFactory(string directory, bool testRul
                 options.UseSqlite($"Data Source={Path.Combine(directory, "files.db")};Pooling=False"));
             if (testRuleset)
             {
+                F05CharacterAdvancementContent.RemoveForTestOnlyRulesetHost(services);
                 services.RemoveAll<ICharacterRuleset>();
                 services.AddSingleton<ICharacterRuleset, TestRuleset>();
                 services.RemoveAll<CharacterRulesets>();

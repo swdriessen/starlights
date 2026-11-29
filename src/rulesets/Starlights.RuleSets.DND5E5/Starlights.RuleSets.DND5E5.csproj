@@ -1,8 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>Modules.Characters.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Starlights.RuleSets.Core\Starlights.RuleSets.Core.csproj" />
     <ProjectReference Include="..\..\modules\characters\Modules.Characters.Domain\Modules.Characters.Domain.csproj" />
     <EmbeddedResource Include="Content\srd-5.2.1.json" />
     <EmbeddedResource Include="Content\srd-5.2.1-reference.json" />
+    <EmbeddedResource Include="Content\srd-5.2.1-f05.json" />
   </ItemGroup>
 </Project>
