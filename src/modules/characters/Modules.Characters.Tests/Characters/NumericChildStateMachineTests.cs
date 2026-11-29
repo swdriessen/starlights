@@ -52,6 +52,18 @@ public sealed class NumericChildStateMachineTests
         suppressed.State.Should().Be(State.Invalid);
         suppressed.AllowResolvedAmounts.Should().BeFalse();
 
+        foreach (var processing in new[] { Processing.Pending, Processing.Ready, Processing.Failed })
+        {
+            foreach (var support in new[] { Support.Supported, Support.Unsupported, Support.Unresolved })
+            {
+                var knownSuppressed = Assess(notContributing, Asi, FeatPrerequisiteEvaluator.State.Eligible, support,
+                    true, IntentValidity.Valid, processing, true)!;
+                knownSuppressed.State.Should().Be(State.Invalid);
+                knownSuppressed.Availability.Should().Be(Availability.Unavailable);
+                knownSuppressed.AllowResolvedAmounts.Should().BeFalse();
+            }
+        }
+
         var restored = Parent(FighterAdvancementLifecycle.ClassChoiceState.Active, [Asi], [Asi]);
         Assess(restored, Asi, FeatPrerequisiteEvaluator.State.Eligible, Support.Supported,
             true, IntentValidity.Valid, Processing.Ready, true)!.State.Should().Be(State.Valid);

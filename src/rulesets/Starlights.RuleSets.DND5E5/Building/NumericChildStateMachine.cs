@@ -77,6 +77,16 @@ internal static class NumericChildStateMachine
             return new(State.Invalid, Availability.Unavailable, "decision.parent-invalid", false);
         }
 
+        // An explicitly verified active parent can still suppress this occurrence. Its known
+        // noncontribution takes precedence over unavailable mechanics or uncertain processing.
+        // An unverified parent, by contrast, has no authoritative contribution assessment yet.
+        if (parent.State == FighterAdvancementLifecycle.ClassChoiceState.Active
+            && (parent.Capacity is null
+                || !parent.ContributingAnswerIds.Contains(featId, StringComparer.Ordinal)))
+        {
+            return new(State.Invalid, Availability.Unavailable, "decision.parent-not-contributing", false);
+        }
+
         if (support == Support.Unsupported)
         {
             return new(State.Unresolved, Availability.Unavailable, "feat.dependencies-unavailable", false);
