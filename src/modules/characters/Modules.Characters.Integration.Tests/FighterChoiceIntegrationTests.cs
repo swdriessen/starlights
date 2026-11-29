@@ -191,6 +191,43 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task ConcurrentIdenticalFixedLevelPostsAcceptOnceAndReplaySameReceipt()
+    {
+        using (var owner = await SignIn("owner"))
+        {
+            var id = await CreateSuccessor(owner);
+            await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+            var saved = await ReadStored(id);
+            var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition))
+                .Advancement!.Entries.Single().EntryId);
+            await UseGatedStore();
+            using var first = await SignIn("owner");
+            using var second = await SignIn("owner");
+            var request = new FighterAdvancementEditRequest(1,
+                new("srd-5.2.1-f05", "1.1.0", "srd521:character:default"),
+                Guid.NewGuid(), entry, 2, [new(2, FixedGainMethod.Fixed)]);
+            var left = Write(first, $"/api/characters/{id}/advancement", request);
+            var right = Write(second, $"/api/characters/{id}/advancement", request);
+            await _gate!.BothCandidates.Task.WaitAsync(TimeSpan.FromSeconds(20), testContext.CancellationToken);
+            _gate.Release.TrySetResult();
+            using var leftResponse = await left;
+            using var rightResponse = await right;
+            foreach (var response in new[] { leftResponse, rightResponse })
+            {
+                response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+                using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+                json.RootElement.GetProperty("build").GetProperty("acceptedRevision").GetInt64().Should().Be(2);
+                json.RootElement.GetProperty("build").GetProperty("revision").GetInt64().Should().Be(2);
+            }
+            var after = await ReadStored(id);
+            after.Revision.Should().Be(2);
+            after.ReceiptCount.Should().Be(saved.ReceiptCount + 1);
+            BuildRules.Facts(new Ruleset().DeserializePersistedComposition(after.Composition))
+                .Advancement!.HitPointGains.Should().HaveCount(2);
+        }
+    }
+
+    [TestMethod]
     public async Task HistoricalRetainedClassIntentFailsClosedUntilItCanBeProjected()
     {
         using var owner = await SignIn("owner");
