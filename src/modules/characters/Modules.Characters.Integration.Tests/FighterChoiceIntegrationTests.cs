@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using System.Text.Json;
 using AwesomeAssertions;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -9,6 +11,7 @@ using Starlights.Modules.Characters.Data;
 using Starlights.Modules.Characters.Data.EntityFramework;
 using Starlights.Modules.Characters.Data.EntityFramework.Building;
 using Starlights.Modules.Characters.Domain.Characters;
+using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter;
 using Starlights.Modules.Identity.Accounts;
@@ -142,6 +145,90 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         gain.State.Should().Be(FighterAdvancementFacts.HitPointGainState.Accepted);
         gain.ConstitutionModifierAtGain.Should().Be(2);
         gain.AcceptedBase.Should().Be(12);
+    }
+
+    [TestMethod]
+    public async Task CapabilityCoordinator_PreservesOwnerReceiptAndRevisionSemantics()
+    {
+        using var owner = await SignIn("owner");
+        var id = await Create(owner);
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var initial = await ReadStored(id);
+        var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(initial.Composition));
+        var entryId = Guid.Parse(facts.Advancement!.Entries.Single().EntryId);
+        Guid ownerId;
+        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            .CreateDbContextAsync(testContext.CancellationToken))
+        {
+            var characterId = new CharacterId(id);
+            ownerId = (await context.Set<Character>().SingleAsync(character => character.Id == characterId,
+                testContext.CancellationToken)).OwnerId;
+        }
+
+        using var scope = _factory.Services.CreateScope();
+        var accessor = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>();
+        var previousContext = accessor.HttpContext;
+        accessor.HttpContext = OwnedContext(ownerId);
+        try
+        {
+            var coordinator = scope.ServiceProvider.GetRequiredService<ICharacterCapabilityEditCoordinator>();
+            var content = new CharacterContentBinding("srd-5.2.1-f05", "1.0.0", "srd521:character:default");
+            FighterAdvancementLifecycle.FixedGainIntent[] gains =
+            [
+                new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed),
+                new(3, FighterAdvancementFacts.HitPointGainMethod.Fixed)
+            ];
+            var request = new SyntheticLevelRequest(1, Guid.NewGuid(), content, entryId, 3, gains);
+            var accepted = await coordinator.EditAsync(id, request, request.Command, testContext.CancellationToken);
+            accepted.Should().NotBeNull();
+            accepted!.AcceptedRevision.Should().Be(2);
+            accepted.State.Revision.Should().Be(2);
+            (await ReadStored(id)).ReceiptCount.Should().Be(2);
+
+            var lowered = request with { ExpectedRevision = 2, OperationId = Guid.NewGuid(), TargetClassLevel = 2, NewGains = [] };
+            (await coordinator.EditAsync(id, lowered, lowered.Command, testContext.CancellationToken))!.AcceptedRevision.Should().Be(3);
+            var replay = await coordinator.EditAsync(id, request, request.Command, testContext.CancellationToken);
+            replay!.AcceptedRevision.Should().Be(2);
+            replay.State.Revision.Should().Be(3);
+            var changed = request with { TargetClassLevel = 2 };
+            Func<Task> reuse = async () => await coordinator.EditAsync(id, changed, changed.Command, testContext.CancellationToken);
+            (await reuse.Should().ThrowAsync<CharacterCapabilityEditConflictException>()).Which.Code
+                .Should().Be("character.operation-id-reuse");
+            var stale = lowered with { OperationId = Guid.NewGuid() };
+            Func<Task> staleEdit = async () => await coordinator.EditAsync(id, stale, stale.Command, testContext.CancellationToken);
+            (await staleEdit.Should().ThrowAsync<CharacterCapabilityEditConflictException>()).Which.Code
+                .Should().Be("character.stale-revision");
+            var wrongPin = lowered with
+            {
+                ExpectedRevision = 3, OperationId = Guid.NewGuid(),
+                ExpectedContent = new("srd-5.2.1-f05", "1.1.0", "srd521:character:default")
+            };
+            Func<Task> wrongContent = async () => await coordinator.EditAsync(id, wrongPin, wrongPin.Command, testContext.CancellationToken);
+            (await wrongContent.Should().ThrowAsync<CharacterCapabilityEditConflictException>()).Which.Code
+                .Should().Be("character.content-changed");
+            accessor.HttpContext = OwnedContext(Guid.NewGuid());
+            (await coordinator.EditAsync(id, request, request.Command, testContext.CancellationToken)).Should().BeNull();
+            (await ReadStored(id)).ReceiptCount.Should().Be(3);
+        }
+        finally
+        {
+            accessor.HttpContext = previousContext;
+        }
+    }
+
+    private static DefaultHttpContext OwnedContext(Guid ownerId) => new()
+    {
+        User = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, ownerId.ToString("D"))], "SyntheticCapabilityTest"))
+    };
+
+    private sealed record SyntheticLevelRequest(
+        long ExpectedRevision, Guid OperationId, CharacterContentBinding ExpectedContent,
+        Guid EntryId, int TargetClassLevel, IReadOnlyList<FighterAdvancementLifecycle.FixedGainIntent> NewGains)
+        : ICharacterCapabilityEditRequest
+    {
+        [System.Text.Json.Serialization.JsonIgnore]
+        public FighterLevelCommand Command => new(EntryId, TargetClassLevel, NewGains);
     }
 
     [TestMethod]

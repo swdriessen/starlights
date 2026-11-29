@@ -34,7 +34,9 @@ public static class CharacterEndpoints
             }));
         services.AddScoped<ICharacterWorkflows, CharacterWorkflows>();
         services.AddSingleton<CharacterMechanics>();
-        services.AddScoped<ICharacterBuildWorkflows, CharacterBuildWorkflows>();
+        services.AddScoped<CharacterBuildWorkflows>();
+        services.AddScoped<ICharacterBuildWorkflows>(provider => provider.GetRequiredService<CharacterBuildWorkflows>());
+        services.AddScoped<ICharacterCapabilityEditCoordinator>(provider => provider.GetRequiredService<CharacterBuildWorkflows>());
         services.AddScoped<ICharacterOwnedSnapshotReader, CharacterOwnedSnapshotReader>();
         services.AddSingleton<ICharacterSheetCalculation, CharacterSheetCalculation>();
         services.AddSingleton<ICharacterBuildNotifications, CharacterBuildNotifications>();

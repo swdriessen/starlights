@@ -10,6 +10,15 @@ internal sealed class CharacterRequestExceptionHandler(ILogger<CharacterRequestE
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken cancellationToken)
     {
+        if (exception is CharacterCapabilityEditConflictException capabilityConflict)
+        {
+            logger.LogWarning("Rejected Character capability edit with code {Code}", capabilityConflict.Code);
+            await Conflict(context, new($"urn:starlights:{capabilityConflict.Code.Replace('.', ':')}",
+                "Character capability edit unavailable.", 409,
+                "Reload the current Character before reviewing this operation.", capabilityConflict.Code));
+            return true;
+        }
+
         if (exception is CharacterRevisionConflictException)
         {
             logger.LogWarning("Rejected stale or mismatched Character operation");

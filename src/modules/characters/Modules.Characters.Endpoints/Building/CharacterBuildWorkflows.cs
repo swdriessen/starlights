@@ -15,7 +15,7 @@ namespace Starlights.Modules.Characters.Endpoints.Building;
 internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditStore store, CharacterMechanics mechanics,
     ICharacterSheetCalculation calculation, ICharacterBuildNotifications notifications, ILogger<CharacterBuildWorkflows> logger,
     IEnumerable<ICharacterCompositionReconcilerResolver> reconcilerResolvers,
-    ICharacterOwnedSnapshotReader snapshots) : ICharacterBuildWorkflows
+    ICharacterOwnedSnapshotReader snapshots) : ICharacterBuildWorkflows, ICharacterCapabilityEditCoordinator
 {
     private Guid OwnerId => user.UserId ?? throw new InvalidOperationException("Authenticated Character access is required.");
 
@@ -102,6 +102,96 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
             return Snapshot((await store.ReadAsync(characterId, OwnerId, cancellationToken))!) with { AcceptedRevision = receipt.AcceptedRevision };
         }
         var revision = request.ExpectedRevision + 1;
+        await CompleteAcceptedAsync(characterId, request.OperationId, revision, character, rules);
+        return Snapshot((await store.ReadAsync(characterId, OwnerId, CancellationToken.None))!) with { AcceptedRevision = revision };
+    }
+
+    public async Task<CharacterCapabilityEditResult?> EditAsync<TCommand>(
+        Guid characterId, ICharacterCapabilityEditRequest request, TCommand command,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        using var activity = CharactersInstrumentation.StartActivity("Character.CapabilityEdit");
+        var state = await snapshots.ReadAsync(characterId, cancellationToken);
+        if (state is null)
+        {
+            return null;
+        }
+
+        var character = state.Character;
+        var build = character.Build ?? throw new CharacterBuildUnsupportedException();
+        var rules = mechanics.ValidatePinnedState(build.RulesetId, build.Content, build.Composition);
+        if (request.ExpectedContent is null || request.ExpectedRevision < 0
+            || request.ExpectedRevision == long.MaxValue || request.OperationId == Guid.Empty)
+        {
+            throw new CharacterRequestException("A valid expected revision and operation identity are required.");
+        }
+
+        var fingerprint = Fingerprint(request);
+        var receipt = await store.FindOperationAsync(characterId, OwnerId, request.OperationId, cancellationToken);
+        if (receipt is not null)
+        {
+            if (receipt.Fingerprint != fingerprint)
+            {
+                throw new CharacterCapabilityEditConflictException("character.operation-id-reuse");
+            }
+
+            var current = await snapshots.ReadAsync(characterId, cancellationToken);
+            return current is null ? null : new(current, receipt.AcceptedRevision);
+        }
+
+        if (build.Content != request.ExpectedContent)
+        {
+            throw new CharacterCapabilityEditConflictException("character.content-changed");
+        }
+
+        if (state.Revision != request.ExpectedRevision)
+        {
+            throw new CharacterCapabilityEditConflictException("character.stale-revision");
+        }
+
+        var resolvers = reconcilerResolvers.ToArray();
+        if (resolvers.Length > 1)
+        {
+            throw new InvalidOperationException("Composition reconciliation is ambiguous.");
+        }
+
+        var reconciler = resolvers.SingleOrDefault()?.Resolve(build.RulesetId, build.Content, build.Composition.GetType());
+        if (reconciler is not ICharacterCompositionEdit<TCommand> edit)
+        {
+            throw new CharacterCapabilityEditConflictException("character.capability-unavailable");
+        }
+
+        var initialStage = mechanics.View(rules, build.Composition).Stages.FirstOrDefault()
+            ?? throw new CharacterBuildUnsupportedException();
+        character.EnsureNavigation(initialStage.Id);
+        character.ApplyCompositionEdit(rules, edit, command, reconciler);
+        if (!await store.AcceptAsync(character, request.ExpectedRevision, request.OperationId, fingerprint, cancellationToken))
+        {
+            receipt = await store.FindOperationAsync(characterId, OwnerId, request.OperationId, cancellationToken);
+            if (receipt is null)
+            {
+                throw new CharacterCapabilityEditConflictException("character.stale-revision");
+            }
+
+            if (receipt.Fingerprint != fingerprint)
+            {
+                throw new CharacterCapabilityEditConflictException("character.operation-id-reuse");
+            }
+
+            var current = await snapshots.ReadAsync(characterId, cancellationToken);
+            return current is null ? null : new(current, receipt.AcceptedRevision);
+        }
+
+        var revision = request.ExpectedRevision + 1;
+        await CompleteAcceptedAsync(characterId, request.OperationId, revision, character, rules);
+        var completed = await snapshots.ReadAsync(characterId, CancellationToken.None);
+        return completed is null ? null : new(completed, revision);
+    }
+
+    private async Task CompleteAcceptedAsync(Guid characterId, Guid operationId, long revision,
+        Character character, BuildRules rules)
+    {
         // After the atomic acceptance boundary, browser disconnect/sign-out cannot cancel the calculation or its durable outcome.
         await NotifySafelyAsync(characterId, OwnerId, revision, "pending");
         string? sheet = null, failure = null;
@@ -120,9 +210,8 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
             failure = "Calculation failed. Submit an edit to recalculate.";
             logger.LogWarning("Calculation failed for Character {CharacterId} revision {Revision}", characterId, revision);
         }
-        await store.CompleteAsync(characterId, revision, request.OperationId, sheet, failure, CancellationToken.None);
+        await store.CompleteAsync(characterId, revision, operationId, sheet, failure, CancellationToken.None);
         await NotifySafelyAsync(characterId, OwnerId, revision, failure is null ? "ready" : "failed");
-        return Snapshot((await store.ReadAsync(characterId, OwnerId, CancellationToken.None))!) with { AcceptedRevision = revision };
     }
 
     private async Task NotifySafelyAsync(Guid characterId, Guid ownerId, long revision, string status)
