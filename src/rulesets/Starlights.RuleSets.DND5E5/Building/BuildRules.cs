@@ -618,7 +618,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 new("source", sourceId, null)));
         }
 
-        if (includeAlreadyApplied && preview.Occurrences.Any(occurrence => occurrence.Element.Id == candidate.Id))
+        if (includeAlreadyApplied && candidate.Property<ToolProficiencyProperty>() is null
+            && preview.Occurrences.Any(occurrence => occurrence.Element.Id == candidate.Id))
         {
             var applied = preview.Occurrences.First(occurrence => occurrence.Element.Id == candidate.Id);
             return Result(EligibilityState.Unmet, Reason("candidate.already-applied",
@@ -1125,7 +1126,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         }
         foreach (var occurrence in occurrences.Where(occurrence => occurrence.Decision is not null))
         {
-            if (occurrences.Any(other => other.Element.Id == occurrence.Element.Id && other.Path != occurrence.Path))
+            if (occurrence.Element.Property<ToolProficiencyProperty>() is null
+                && occurrences.Any(other => other.Element.Id == occurrence.Element.Id && other.Path != occurrence.Path))
             {
                 excluded.Add(occurrence.Path);
             }
@@ -1143,8 +1145,9 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             var answers = facts.Choices.GetValueOrDefault(decision.Id) ?? [];
             var options = _pack.Elements.Values.Where(candidate => ContentPack.Matches(decision.Rule, candidate)
                 && candidate.SourceId is not null && selectedSources.Contains(candidate.SourceId)
-                && !occurrences.Any(occurrence => occurrence.Element.Id == candidate.Id
-                    && !occurrence.Path.StartsWith(decision.Id + "/", StringComparison.Ordinal))).ToArray();
+                && (candidate.Property<ToolProficiencyProperty>() is not null
+                    || !occurrences.Any(occurrence => occurrence.Element.Id == candidate.Id
+                        && !occurrence.Path.StartsWith(decision.Id + "/", StringComparison.Ordinal)))).ToArray();
             return new Selection(decision.Id, $"{decision.Element.Name}: {decision.Rule.Id.Replace('-', ' ')}",
                 decision.Rule.Count, answers, Array.AsReadOnly(options), options.Any(option => option.Property<PackageProperty>() is not null),
                 decision.OriginId)
@@ -1294,7 +1297,16 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             }
         }
         var presentationReady = true;
-        var entries = occurrences.SelectMany(occurrence => occurrence.Element.Entries.Select(entry =>
+        var toolProficiencies = occurrences
+            .Where(occurrence => occurrence.Element.Property<ToolProficiencyProperty>() is not null)
+            .GroupBy(occurrence => occurrence.Element.Id, StringComparer.Ordinal)
+            .Select(group => new ToolProficiency(group.Key, group.First().Element.Name,
+                Array.AsReadOnly(group.Select(occurrence => occurrence.Path).Distinct(StringComparer.Ordinal).ToArray())))
+            .ToArray();
+        var presentedTools = new HashSet<string>(StringComparer.Ordinal);
+        var entries = occurrences.Where(occurrence => occurrence.Element.Property<ToolProficiencyProperty>() is null
+                || presentedTools.Add(occurrence.Element.Id))
+            .SelectMany(occurrence => occurrence.Element.Entries.Select(entry =>
         {
             string? Replace(string? template)
             {
@@ -1341,7 +1353,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             attacks.AsReadOnly(), Array.AsReadOnly(entries), complete, ready, inputOptions, pointsSpent,
             [], [], [], [], [], [])
         {
-            Occurrences = Array.AsReadOnly(occurrences.Select(occurrence => (occurrence.Path, occurrence.Element)).ToArray())
+            Occurrences = Array.AsReadOnly(occurrences.Select(occurrence => (occurrence.Path, occurrence.Element)).ToArray()),
+            ToolProficiencies = Array.AsReadOnly(toolProficiencies)
         };
     }
 
