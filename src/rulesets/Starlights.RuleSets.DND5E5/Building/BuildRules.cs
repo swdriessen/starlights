@@ -682,6 +682,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 && (selection.SelectionRule?.IsProficiencyChoice == true || IsProficiencyChoiceOccurrence(occurrence.Path))));
         if (includeAlreadyApplied && candidate.Property<ToolProficiencyProperty>() is null
             && !IsRepeatableTrainingFeat(candidate)
+            && !(F05FactVersion == 2 && candidate.Property<FeatDefinitionProperty>() is not null)
             && existing.Element is not null)
         {
             return Result(EligibilityState.Unmet, Reason("candidate.already-applied",
@@ -689,8 +690,74 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 new("element", candidate.Id, existing.Path)));
         }
 
-        return EvaluateRequirement(candidate.Requirement, preview, facts,
+        var requirement = EvaluateRequirement(candidate.Requirement, preview, facts,
             new("element", candidate.Id, null));
+        if (requirement.State != EligibilityState.Eligible
+            || F05FactVersion != 2 || candidate.Property<FeatDefinitionProperty>() is not { } feat)
+        {
+            return requirement;
+        }
+
+        return QualifySuccessorFeat(candidate, feat, preview, facts);
+    }
+
+    private EligibilityResult QualifySuccessorFeat(ContentElement candidate, FeatDefinitionProperty feat,
+        BuildView preview, BuildFacts facts)
+    {
+        var entries = facts.Advancement?.Entries.Where(entry => entry.Active).ToArray() ?? [];
+        int? characterLevel = entries.Length == 1
+            && preview.Occurrences.Any(occurrence => occurrence.Element.Id == entries[0].ClassElementId
+                && occurrence.Path == $"{entries[0].GrantOccurrence}/{entries[0].ClassElementId}")
+            ? entries[0].ClassLevel : null;
+        var abilities = _pack.Elements.Values.Where(element => element.Property<AbilityProperty>() is not null)
+            .ToDictionary(element => element.Id, element =>
+            {
+                var prefix = element.Property<AbilityProperty>()!.Prefix;
+                var value = preview.Abilities.SingleOrDefault(ability => ability.Id == prefix);
+                return value is { IsFallback: false, Issue: null, CalculationIssues.Count: 0 }
+                    ? value.Score : null;
+            }, StringComparer.Ordinal);
+        var features = preview.Occurrences.Where(occurrence => occurrence.Element.Type == "feature")
+            .Select(occurrence => occurrence.Element.Id).Distinct(StringComparer.Ordinal)
+            .ToDictionary(id => id, _ => (bool?)true, StringComparer.Ordinal);
+        var otherFeats = preview.Occurrences.Where(occurrence => occurrence.Element.Property<FeatDefinitionProperty>() is not null)
+            .Select(occurrence => new FighterFeatQualification.AcquiredFeat(occurrence.Element.Id, true)).ToList();
+        if (facts.Advancement is { } advancement)
+        {
+            foreach (var choice in AdvancementLifecycle().RevalidateClassChoices(advancement)
+                         .Where(choice => choice.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified))
+            {
+                foreach (var answer in choice.Choice.Answers)
+                {
+                    if (!_pack.Elements.TryGetValue(answer, out var element)
+                        || element.Property<FeatDefinitionProperty>() is not { } selected)
+                    {
+                        continue;
+                    }
+
+                    otherFeats.Add(new(answer, null));
+                    foreach (var ability in selected.AbilityIncrease?.AbilityIds ?? [])
+                    {
+                        abilities[ability] = null;
+                    }
+                }
+            }
+        }
+
+        var qualification = FighterFeatQualification.Evaluate(candidate.Id, feat, "any", characterLevel,
+            abilities, features, otherFeats);
+        if (qualification.State == FeatPrerequisiteEvaluator.State.Eligible)
+        {
+            return EligibilityResult.Eligible;
+        }
+
+        var state = qualification.State == FeatPrerequisiteEvaluator.State.Unmet
+            ? EligibilityState.Unmet : EligibilityState.Unresolved;
+        return new(state, Array.AsReadOnly(qualification.Reasons.Select(reason => Reason(reason.Code,
+            reason.State == FeatPrerequisiteEvaluator.State.Unmet
+                ? "The feat's requirements are not met."
+                : "The feat's requirements cannot yet be verified.",
+            new("element", candidate.Id, null))).ToArray()));
     }
 
     private EligibilityResult EvaluateRequirement(RequirementDeclaration? requirement, BuildView view,
@@ -1574,6 +1641,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
     private bool HasImplementedFeat(ContentElement element)
         => element.Id is "srd521:origin-feat:alert" or "srd521:origin-feat:savage-attacker"
+            or "srd521:fighting-style:defense" or "srd521:fighting-style:great-weapon-fighting"
             || IsTrainingFeat(element);
 
     /// <summary>
