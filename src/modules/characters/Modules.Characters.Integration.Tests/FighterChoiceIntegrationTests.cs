@@ -216,6 +216,90 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         }
     }
 
+    [TestMethod]
+    [DataRow("identical")]
+    [DataRow("different-operation")]
+    [DataRow("reused-operation")]
+    public async Task CapabilityCoordinator_ConcurrentCandidatesHaveOneAtomicWinner(string scenario)
+    {
+        using var owner = await SignIn("owner");
+        var id = await Create(owner);
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var initial = await ReadStored(id);
+        var entryId = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(initial.Composition))
+            .Advancement!.Entries.Single().EntryId);
+        Guid ownerId;
+        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            .CreateDbContextAsync(testContext.CancellationToken))
+        {
+            var characterId = new CharacterId(id);
+            ownerId = (await context.Set<Character>().SingleAsync(character => character.Id == characterId,
+                testContext.CancellationToken)).OwnerId;
+        }
+
+        await UseGatedStore();
+        var content = new CharacterContentBinding("srd-5.2.1-f05", "1.0.0", "srd521:character:default");
+        var first = new SyntheticLevelRequest(1, Guid.NewGuid(), content, entryId, 3,
+        [
+            new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed),
+            new(3, FighterAdvancementFacts.HitPointGainMethod.Fixed)
+        ]);
+        var second = scenario switch
+        {
+            "identical" => first,
+            "different-operation" => first with { OperationId = Guid.NewGuid() },
+            "reused-operation" => first with { TargetClassLevel = 2, NewGains = [first.NewGains[0]] },
+            _ => throw new InvalidOperationException()
+        };
+
+        async Task<(CharacterCapabilityEditResult? Result, CharacterCapabilityEditConflictException? Conflict)> Run(
+            SyntheticLevelRequest request)
+        {
+            using var scope = _factory.Services.CreateScope();
+            scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = OwnedContext(ownerId);
+            var coordinator = scope.ServiceProvider.GetRequiredService<ICharacterCapabilityEditCoordinator>();
+            try
+            {
+                return (await coordinator.EditAsync(id, request, request.Command, testContext.CancellationToken), null);
+            }
+            catch (CharacterCapabilityEditConflictException conflict)
+            {
+                return (null, conflict);
+            }
+        }
+
+        var firstTask = Run(first);
+        var secondTask = Run(second);
+        await _gate!.BothCandidates.Task.WaitAsync(TimeSpan.FromSeconds(20), testContext.CancellationToken);
+        _gate.Release.TrySetResult();
+        var results = await Task.WhenAll(firstTask, secondTask);
+        var stored = await ReadStored(id);
+        stored.Revision.Should().Be(2);
+        stored.ReceiptCount.Should().Be(2);
+        if (scenario == "identical")
+        {
+            results.Should().OnlyContain(result => result.Conflict == null
+                && result.Result != null && result.Result.AcceptedRevision == 2);
+        }
+        else
+        {
+            results.Count(result => result.Result?.AcceptedRevision == 2).Should().Be(1);
+            results.Single(result => result.Conflict != null).Conflict!.Code.Should().Be(
+                scenario == "reused-operation" ? "character.operation-id-reuse" : "character.stale-revision");
+        }
+
+        var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(stored.Composition)).Advancement!;
+        if (scenario == "reused-operation")
+        {
+            facts.Entries.Single().ClassLevel.Should().BeOneOf(2, 3);
+        }
+        else
+        {
+            facts.Entries.Single().ClassLevel.Should().Be(3);
+        }
+        facts.HitPointGains.Should().HaveCount(facts.Entries.Single().ClassLevel);
+    }
+
     private static DefaultHttpContext OwnedContext(Guid ownerId) => new()
     {
         User = new ClaimsPrincipal(new ClaimsIdentity(
