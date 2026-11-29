@@ -118,6 +118,25 @@ public sealed class Character : AggregateRoot<CharacterId>
         => ReplaceBuild(rules, () => rules.Equip(Build!.Composition, armorId, weaponId),
             reconciler, new(CompositionEditKind.EquipmentAllocation, null));
 
+    /// <summary>Applies a named, server-bound capability edit as one validated composition change.</summary>
+    public void ApplyCompositionEdit<TCommand>(
+        ICharacterBuildRules rules,
+        ICharacterCompositionEdit<TCommand> edit,
+        TCommand command,
+        ICharacterCompositionReconciler reconciler)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        ArgumentNullException.ThrowIfNull(reconciler);
+        var build = Build ?? throw new InvalidOperationException("Legacy Characters do not support build actions.");
+        if (rules.Id != build.RulesetId || edit.RulesetId != build.RulesetId || edit.Content != build.Content)
+        {
+            throw new InvalidOperationException("The capability edit does not match the Character's pinned content.");
+        }
+
+        ReplaceBuild(rules, () => edit.Apply(build.Composition, command),
+            reconciler, new(CompositionEditKind.CapabilityEdit, null));
+    }
+
     /// <summary>Initializes the legacy navigation sentinel without changing accepted composition.</summary>
     public void EnsureNavigation(string firstStageId)
     {
