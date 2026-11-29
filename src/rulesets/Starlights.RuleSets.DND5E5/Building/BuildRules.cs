@@ -1132,6 +1132,11 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     private BuildView EvaluateCore(ICharacterComposition composition, BuildFacts facts,
         IReadOnlySet<string>? disabledRules = null)
     {
+        var progression = F05FactVersion == 2 && facts.Advancement is not null
+            ? AdvancementLifecycle().ProjectFighterProgression(facts.Advancement) : null;
+        var fighterEntry = progression is null ? null
+            : facts.Advancement!.Entries.Single(entry => entry.EntryId == progression.EntryId);
+        var fighterPath = fighterEntry is null ? null : $"{fighterEntry.GrantOccurrence}/{fighterEntry.ClassElementId}";
         var occurrences = new List<(string Path, ContentElement Element, string? Decision)>();
         var decisions = new List<(string Id, ContentElement Element, ContentRule Rule, string OriginId)>();
         var excluded = new HashSet<string>(StringComparer.Ordinal);
@@ -1149,8 +1154,12 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
             var element = _pack.Elements[id];
             occurrences.Add((path, element, decision));
-            foreach (var rule in element.Rules)
+            foreach (var declaredRule in element.Rules)
             {
+                var rule = progression is not null && path == fighterPath && declaredRule.Id == "masteries"
+                    && declaredRule.Kind == "selection"
+                    ? declaredRule with { Count = progression.WeaponMasteryChoices }
+                    : declaredRule;
                 var origin = $"{path}/{rule.Id}";
                 if (rule.Kind == "grant" && disabledRules?.Contains(origin) != true
                     && RuleInputRequirementIsSatisfied(rule.Requirement, facts))
@@ -1205,7 +1214,6 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 return;
             }
 
-            var progression = AdvancementLifecycle().ProjectFighterProgression(facts.Advancement);
             if (progression is null)
             {
                 return;
@@ -1305,7 +1313,25 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             {
                 var duplicateSkill = F05FactVersion == 2 && occurrence.Element.Type == "skill"
                     && !appliedSkillRules.Add((occurrence.Element.Id, rule.Id));
-                Add(rule.Target!, duplicateSkill ? "0" : rule.Value!, $"{occurrence.Path}/{rule.Id}");
+                var value = rule.Value!;
+                if (progression is not null && occurrence.Path == fighterPath)
+                {
+                    if (rule.Id == "level")
+                    {
+                        value = progression.ClassLevel.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    }
+                    else if (rule.Id == "proficiency")
+                    {
+                        value = (2 + (progression.ClassLevel - 1) / 4)
+                            .ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    }
+                }
+                else if (progression is not null && occurrence.Path == $"{fighterPath}/second-wind"
+                    && rule.Id == "uses")
+                {
+                    value = progression.SecondWindUses.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                }
+                Add(rule.Target!, duplicateSkill ? "0" : value, $"{occurrence.Path}/{rule.Id}");
             }
         }
 

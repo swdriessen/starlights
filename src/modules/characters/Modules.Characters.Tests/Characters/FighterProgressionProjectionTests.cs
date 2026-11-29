@@ -40,6 +40,28 @@ public sealed class FighterProgressionProjectionTests
         character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 2, []), provider);
         rules.View(character.Build.Composition).Entries.Single(entry => entry.Name == "Action Surge")
             .Id.Should().Be(action.Id);
+
+        character.ApplyCompositionEdit(rules, provider,
+            new FighterLevelCommand(entryId, 5,
+                [new(3, FighterAdvancementFacts.HitPointGainMethod.Fixed),
+                 new(4, FighterAdvancementFacts.HitPointGainMethod.Fixed),
+                 new(5, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), provider);
+        var levelFive = rules.View(character.Build.Composition);
+        levelFive.Statistics.Single(stat => stat.Id == "level").Value.Should().Be(5);
+        levelFive.Statistics.Single(stat => stat.Id == "proficiency-bonus").Value.Should().Be(3);
+        levelFive.Statistics.Single(stat => stat.Id == "second-wind-uses").Value.Should().Be(3);
+        levelFive.Selections.Single(selection => selection.Id.EndsWith("/masteries", StringComparison.Ordinal))
+            .Count.Should().Be(4);
+        levelFive.Entries.Should().ContainSingle(entry => entry.Name == "Extra Attack");
+        levelFive.Entries.Should().ContainSingle(entry => entry.Name == "Tactical Shift");
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 2, []), provider);
+        var reduced = rules.View(character.Build.Composition);
+        reduced.Statistics.Single(stat => stat.Id == "level").Value.Should().Be(2);
+        reduced.Statistics.Single(stat => stat.Id == "proficiency-bonus").Value.Should().Be(2);
+        reduced.Statistics.Single(stat => stat.Id == "second-wind-uses").Value.Should().Be(2);
+        reduced.Selections.Single(selection => selection.Id.EndsWith("/masteries", StringComparison.Ordinal))
+            .Count.Should().Be(3);
+        reduced.Entries.Should().NotContain(entry => entry.Name == "Extra Attack");
     }
 
     [TestMethod]
