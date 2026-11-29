@@ -11,12 +11,25 @@ public sealed record FighterAdvancementFacts
     /// <summary>
     /// Creates an immutable snapshot of the versioned Fighter advancement facts.
     /// </summary>
-    [JsonConstructor]
     public FighterAdvancementFacts(
         int version,
         IReadOnlyList<ClassEntry> entries,
         IReadOnlyList<ClassChoice> classChoices,
         IReadOnlyList<HitPointGain> hitPointGains)
+        : this(version, entries, classChoices, hitPointGains, null)
+    {
+    }
+
+    /// <summary>
+    /// Creates a versioned snapshot including retained numeric feat decisions.
+    /// </summary>
+    [JsonConstructor]
+    public FighterAdvancementFacts(
+        int version,
+        IReadOnlyList<ClassEntry> entries,
+        IReadOnlyList<ClassChoice> classChoices,
+        IReadOnlyList<HitPointGain> hitPointGains,
+        IReadOnlyList<AbilityIncreaseDecision>? abilityIncreases = null)
     {
         Version = version;
         Entries = entries is null ? null! : Array.AsReadOnly(entries.ToArray());
@@ -27,6 +40,12 @@ public sealed record FighterAdvancementFacts
                 Answers = choice.Answers is null ? null! : Array.AsReadOnly(choice.Answers.ToArray())
             }).ToArray());
         HitPointGains = hitPointGains is null ? null! : Array.AsReadOnly(hitPointGains.ToArray());
+        AbilityIncreases = abilityIncreases is null ? null : Array.AsReadOnly(abilityIncreases.Select(decision =>
+            decision is null ? null! : decision with
+            {
+                GrantPath = decision.GrantPath is null ? null! : Array.AsReadOnly(decision.GrantPath.ToArray()),
+                Increases = decision.Increases is null ? null! : Array.AsReadOnly(decision.Increases.ToArray())
+            }).ToArray());
     }
 
     /// <summary>Gets the persisted schema version.</summary>
@@ -41,6 +60,10 @@ public sealed record FighterAdvancementFacts
     /// <summary>Gets immutable starting and class-level Hit Point gain intent and history.</summary>
     public IReadOnlyList<HitPointGain> HitPointGains { get; }
 
+    /// <summary>Gets retained numeric feat intent, absent in version 1.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<AbilityIncreaseDecision>? AbilityIncreases { get; }
+
     /// <summary>Creates a new, empty version-1 advancement record.</summary>
     public static FighterAdvancementFacts Empty => new(1, [], [], []);
 
@@ -49,7 +72,9 @@ public sealed record FighterAdvancementFacts
     /// </summary>
     public void ValidateStructure()
     {
-        if (Version != 1 || Entries is null || ClassChoices is null || HitPointGains is null)
+        if (Version is not (1 or 2) || Entries is null || ClassChoices is null || HitPointGains is null
+            || (Version == 1 && AbilityIncreases is not null)
+            || (Version == 2 && AbilityIncreases is null))
         {
             throw Invalid();
         }
@@ -106,6 +131,39 @@ public sealed record FighterAdvancementFacts
                     && other.GrantPath.SequenceEqual(current.GrantPath, StringComparer.Ordinal)))
             {
                 throw Invalid();
+            }
+        }
+
+        if (AbilityIncreases is not null)
+        {
+            for (var index = 0; index < AbilityIncreases.Count; index++)
+            {
+                var decision = AbilityIncreases[index];
+                if (decision is null
+                    || !TryReadStableIdentity(decision.EntryId, out var decisionEntryId)
+                    || !entryIds.Contains(decisionEntryId)
+                    || decision.GrantPath is null || decision.GrantPath.Count == 0
+                    || decision.GrantPath.Any(string.IsNullOrWhiteSpace)
+                    || string.IsNullOrWhiteSpace(decision.DecisionId)
+                    || string.IsNullOrWhiteSpace(decision.FeatElementId)
+                    || string.IsNullOrWhiteSpace(decision.ChildDecisionId)
+                    || decision.Increases is null || decision.Increases.Count is < 1 or > 2
+                    || decision.Increases.Any(increase => increase is null
+                        || string.IsNullOrWhiteSpace(increase.AbilityElementId)
+                        || increase.Amount is < 1 or > 2)
+                    || decision.Increases.Select(increase => increase.AbilityElementId)
+                        .Distinct(StringComparer.Ordinal).Count() != decision.Increases.Count
+                    || (decision.Increases.Count == 2 && decision.Increases.Any(increase => increase.Amount != 1))
+                    || AbilityIncreases.Skip(index + 1).Any(other => other is not null
+                        && other.EntryId == decision.EntryId
+                        && other.GrantPath is not null
+                        && other.GrantPath.SequenceEqual(decision.GrantPath, StringComparer.Ordinal)
+                        && other.DecisionId == decision.DecisionId
+                        && other.FeatElementId == decision.FeatElementId
+                        && other.ChildDecisionId == decision.ChildDecisionId))
+                {
+                    throw Invalid();
+                }
             }
         }
 
@@ -200,6 +258,18 @@ public sealed record FighterAdvancementFacts
         IReadOnlyList<string> GrantPath,
         string DecisionId,
         IReadOnlyList<string> Answers);
+
+    /// <summary>Identifies one retained numeric child of an actual feat occurrence.</summary>
+    public sealed record AbilityIncreaseDecision(
+        string EntryId,
+        IReadOnlyList<string> GrantPath,
+        string DecisionId,
+        string FeatElementId,
+        string ChildDecisionId,
+        IReadOnlyList<AbilityIncrease> Increases);
+
+    /// <summary>Records a requested increase to a pinned Ability Element.</summary>
+    public sealed record AbilityIncrease(string AbilityElementId, int Amount);
 
     /// <summary>Describes one immutable gain intent and, once accepted, its historical result.</summary>
     public sealed record HitPointGain(

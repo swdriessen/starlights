@@ -64,6 +64,12 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
     {
         Validate(composition);
         var dndComposition = (CharacterComposition)composition;
+        if (dndComposition.Facts?.Advancement is { Version: 2 })
+        {
+            throw new InvalidSavedBuildCompositionException(
+                "Version-2 Fighter advancement is unavailable until its exact content provider is registered.");
+        }
+
         if (IsF05Binding(content))
         {
             if (dndComposition.Facts?.Advancement is null)

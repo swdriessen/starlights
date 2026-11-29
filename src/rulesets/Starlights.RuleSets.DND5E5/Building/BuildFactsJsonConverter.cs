@@ -42,6 +42,15 @@ internal sealed class BuildFactsJsonConverter : JsonConverter<BuildFacts>
             {
                 throw new JsonException("Saved D&D Advancement facts cannot be explicitly null.");
             }
+
+            if (property.Value.ValueKind == JsonValueKind.Object
+                && property.Value.TryGetProperty(nameof(FighterAdvancementFacts.Version), out var version)
+                && version.ValueKind == JsonValueKind.Number
+                && version.TryGetInt32(out var number) && number == 1
+                && property.Value.TryGetProperty(nameof(FighterAdvancementFacts.AbilityIncreases), out _))
+            {
+                throw new JsonException("Version-1 advancement facts cannot contain numeric feat decisions.");
+            }
         }
 
         return JsonSerializer.Deserialize<BuildFacts>(root, WithoutThisConverter(options))
