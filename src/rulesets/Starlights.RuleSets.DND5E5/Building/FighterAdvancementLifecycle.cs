@@ -370,6 +370,11 @@ public sealed class FighterAdvancementLifecycle
             throw new InvalidSavedBuildCompositionException(
                 "The Fighter lifecycle cannot process facts from another content version.");
         }
+
+        if (_factVersion == 2)
+        {
+            FighterAdvancementReferenceValidator.ValidateSuccessorNumericReferences(_pack, _advancement, facts);
+        }
     }
 
     private void ValidateClassChoices(FighterAdvancementFacts facts)

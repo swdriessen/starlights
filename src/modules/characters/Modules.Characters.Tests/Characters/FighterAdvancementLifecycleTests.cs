@@ -110,6 +110,45 @@ public sealed class FighterAdvancementLifecycleTests
     }
 
     [TestMethod]
+    public void SyntheticSuccessorValidatesPinnedNumericReferencesWithoutRequiringCurrentParentAnswer()
+    {
+        var lifecycle = CreateLifecycle(ReadSyntheticSuccessorPack());
+        var started = lifecycle.StartFighter(new FighterAdvancementFacts(2, [], [], [], []),
+            Guid.Parse("11111111-1111-4111-8111-111111111111"), "srd521:character:default/class", null);
+        var entryId = started.Entries[0].EntryId;
+        var path = new[] { "srd521:class:fighter", "class-level:4" };
+        var numeric = new FighterAdvancementFacts.AbilityIncreaseDecision(entryId, path, "advancement",
+            "synthetic:general-feat:asi", "ability-increase", [new("srd521:ability:constitution", 2)]);
+        FighterAdvancementFacts With(FighterAdvancementFacts.AbilityIncreaseDecision decision,
+            IReadOnlyList<FighterAdvancementFacts.ClassChoice>? choices = null)
+            => new(2, started.Entries, choices ?? [], started.HitPointGains, [decision]);
+
+        // Level 4 is dormant, and the original parent may be absent or replaced.
+        lifecycle.ProjectHitPoints(With(numeric), null).MaximumHitPoints.Should().BeNull();
+        var replacement = new FighterAdvancementFacts.ClassChoice(entryId, path, "advancement",
+            ["srd521:origin-feat:alert"]);
+        lifecycle.ProjectHitPoints(With(numeric, [replacement]), null).MaximumHitPoints.Should().BeNull();
+        var split = numeric with { Increases = [new("srd521:ability:strength", 1), new("srd521:ability:constitution", 1)] };
+        lifecycle.ProjectHitPoints(With(split), null).MaximumHitPoints.Should().BeNull();
+
+        FighterAdvancementFacts.AbilityIncreaseDecision[] invalid =
+        [
+            numeric with { GrantPath = ["srd521:class:fighter", "class-level:5"] },
+            numeric with { DecisionId = "subclass" },
+            numeric with { FeatElementId = "synthetic:missing:feat" },
+            numeric with { FeatElementId = "srd521:origin-feat:alert" },
+            numeric with { ChildDecisionId = "forged-child" },
+            numeric with { Increases = [new("srd521:ability:dexterity", 2)] },
+            numeric with { Increases = [new("srd521:ability:constitution", 1)] }
+        ];
+        foreach (var decision in invalid)
+        {
+            Action project = () => lifecycle.ProjectHitPoints(With(decision), null);
+            project.Should().Throw<InvalidSavedBuildCompositionException>();
+        }
+    }
+
+    [TestMethod]
     public void FixedGains_RetainIdentityAcrossPendingConstitutionReductionAndRestoration()
     {
         var lifecycle = CreateLifecycle();
@@ -597,7 +636,7 @@ public sealed class FighterAdvancementLifecycleTests
             .Replace("\"version\": \"1.0.0\"", "\"version\": \"1.1.0\"", StringComparison.Ordinal)
             .Replace(
                 "    { \"id\": \"srd521:origin-feat:alert\"",
-                "    { \"id\": \"synthetic:general-feat:asi\", \"name\": \"Synthetic ASI\", \"type\": \"general-feat\", \"ruleset\": \"DND5E5\", \"source\": \"source:srd-5.2.1\", \"rules\": [] },\n    { \"id\": \"srd521:origin-feat:alert\"",
+                "    { \"id\": \"synthetic:general-feat:asi\", \"name\": \"Synthetic ASI\", \"type\": \"general-feat\", \"ruleset\": \"DND5E5\", \"source\": \"source:srd-5.2.1\", \"rules\": [], \"properties\": [{ \"kind\": \"feat-definition\", \"category\": \"general\", \"repeatability\": {\"kind\": \"repeatable\"}, \"prerequisite\": {\"kind\": \"none\"}, \"abilityIncrease\": {\"id\": \"ability-increase\", \"maximum\": 20, \"abilityIds\": [\"srd521:ability:strength\", \"srd521:ability:constitution\"], \"options\": [{\"count\": 1, \"amount\": 2}, {\"count\": 2, \"amount\": 1}]}, \"effects\": [] }] },\n    { \"id\": \"srd521:origin-feat:alert\"",
                 StringComparison.Ordinal);
         var contentReader = new ContentPackReader(new RulesetContentRegistry([new ContentPackInterpreter()]));
         return new ContentPackInterpreter().Interpret(contentReader.Read(json));

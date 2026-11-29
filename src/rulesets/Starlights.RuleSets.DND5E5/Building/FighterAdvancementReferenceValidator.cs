@@ -155,6 +155,37 @@ internal sealed class FighterAdvancementReferenceValidator
         return choice.Answers.All(answer => HasElement(pack, answer, declaredChoice.Type));
     }
 
+    // Reference validity is independent of whether the retained parent answer is currently active.
+    // In particular, replacing an answer must not erase the old feat's numeric child.
+    internal static void ValidateSuccessorNumericReferences(
+        ContentPack pack,
+        FighterAdvancementProperty advancement,
+        FighterAdvancementFacts facts)
+    {
+        facts.ValidateStructure();
+        if (pack.PackId != F05PackId || pack.Version != "1.1.0" || facts.Version != 2)
+        {
+            throw Invalid();
+        }
+
+        foreach (var decision in facts.AbilityIncreases!)
+        {
+            var parent = new FighterAdvancementFacts.ClassChoice(
+                decision.EntryId, decision.GrantPath, decision.DecisionId, [decision.FeatElementId]);
+            if (!facts.Entries.Any(entry => entry.EntryId == decision.EntryId && entry.ClassElementId == FighterElementId)
+                || !IsChoiceReferenceSupported(pack, advancement, parent)
+                || !pack.Elements.TryGetValue(decision.FeatElementId, out var feat)
+                || feat.Property<FeatDefinitionProperty>()?.AbilityIncrease is not { } numeric
+                || !StringComparer.Ordinal.Equals(numeric.Id, decision.ChildDecisionId)
+                || decision.Increases.Any(increase => !numeric.AbilityIds.Contains(increase.AbilityElementId, StringComparer.Ordinal))
+                || !numeric.Options.Any(option => option.Count == decision.Increases.Count
+                    && decision.Increases.All(increase => increase.Amount == option.Amount)))
+            {
+                throw Invalid();
+            }
+        }
+    }
+
     private static bool HasElement(ContentPack pack, string id, string type)
         => pack.Elements.TryGetValue(id, out var element)
             && StringComparer.Ordinal.Equals(element.Type, type);
