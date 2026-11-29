@@ -1197,7 +1197,37 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 }
             }
         }
+
+        void ApplyFighterProgression()
+        {
+            if (F05FactVersion != 2 || facts.Advancement is null)
+            {
+                return;
+            }
+
+            var progression = AdvancementLifecycle().ProjectFighterProgression(facts.Advancement);
+            if (progression is null)
+            {
+                return;
+            }
+
+            var entry = facts.Advancement.Entries.Single(candidate => candidate.EntryId == progression.EntryId);
+            var classPath = $"{entry.GrantOccurrence}/{entry.ClassElementId}";
+            if (!occurrences.Any(occurrence => occurrence.Path == classPath
+                && occurrence.Element.Id == entry.ClassElementId))
+            {
+                return;
+            }
+
+            foreach (var grant in progression.Grants)
+            {
+                var path = $"{classPath}/progression/{progression.EntryId}/class-level:{grant.GrantingClassLevel}/{grant.ElementId}";
+                Apply(grant.ElementId, path, 1);
+            }
+        }
+
         Apply(Content.CharacterElementId, Content.CharacterElementId, 0);
+        ApplyFighterProgression();
         foreach (var offer in RootOffers())
         {
             if (IsOfferEnabled(offer.Offer, facts))
@@ -1223,6 +1253,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             occurrences.Clear();
             decisions.Clear();
             Apply(Content.CharacterElementId, Content.CharacterElementId, 0);
+            ApplyFighterProgression();
         }
         var selectedSources = ResolveSourceIds(facts).ToHashSet(StringComparer.Ordinal);
         var selections = decisions.Select(decision =>

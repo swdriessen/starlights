@@ -1,4 +1,6 @@
 using AwesomeAssertions;
+using Starlights.Modules.Characters.Domain.Building;
+using Starlights.Modules.Characters.Domain.Characters;
 using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Content;
@@ -9,6 +11,37 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 [TestClass]
 public sealed class FighterProgressionProjectionTests
 {
+    [TestMethod]
+    public void BuildEvaluationAddsOnlyActiveAutomaticGrantsAndRestoresTheirStableSources()
+    {
+        using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
+            "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05-1.1.0.json")!;
+        var interpreter = new ContentPackInterpreter();
+        var pack = interpreter.Interpret(new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(stream));
+        var binding = new CharacterContentBinding("srd-5.2.1-f05", "1.1.0", "srd521:character:default");
+        var key = new CharacterCapabilityKey("DND5E5", binding.PackId, binding.PackVersion,
+            binding.CharacterElementId, "character-advancement", 1);
+        var provider = new CharacterAdvancementCapabilityProvider(key, pack.RawPackSha256,
+            pack.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!, pack);
+        var rules = new BuildRules(pack, binding);
+        var character = Character.Create(Guid.NewGuid(), "Fighter",
+            new CharacterBuild(rules, binding, rules.Initialize(binding)));
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        var entryId = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
+        var levelOne = rules.View(character.Build.Composition);
+        levelOne.Entries.Should().NotContain(entry => entry.Name == "Action Surge");
+        character.ApplyCompositionEdit(rules, provider,
+            new FighterLevelCommand(entryId, 2, [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), provider);
+        var levelTwo = rules.View(character.Build.Composition);
+        var action = levelTwo.Entries.Should().ContainSingle(entry => entry.Name == "Action Surge").Subject;
+        levelTwo.Entries.Should().ContainSingle(entry => entry.Name == "Tactical Mind");
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 1, []), provider);
+        rules.View(character.Build.Composition).Entries.Should().NotContain(entry => entry.Name == "Action Surge");
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 2, []), provider);
+        rules.View(character.Build.Composition).Entries.Single(entry => entry.Name == "Action Surge")
+            .Id.Should().Be(action.Id);
+    }
+
     [TestMethod]
     public void AutomaticProgressionFollowsPinnedLevelsAndReusesOriginalGrantOccurrence()
     {
