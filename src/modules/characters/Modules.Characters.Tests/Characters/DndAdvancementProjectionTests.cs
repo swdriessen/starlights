@@ -88,6 +88,16 @@ public sealed class DndAdvancementProjectionTests
             .Value.Should().Be(4);
         partial.Entries!.Should().Contain(entry => entry.Name == "Action Surge"
             && entry.State == DndPartialResults.ResultState.Resolved);
+        projected.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry, 3, []), provider);
+        var reduced = Snapshot(projected, rules, provider, "ready");
+        reduced.Gains.Where(gain => gain.Activity == DndAdvancementResponse.GainActivity.Active)
+            .Should().OnlyContain(gain => gain.CurrentConstitutionModifier == 2 && gain.CurrentContribution != null);
+        reduced.Gains.Single(gain => gain.ClassLevel == 4).CurrentContribution.Should().BeNull();
+        Partial(projected, rules, provider, "ready").Statistics!
+            .Single(stat => stat.Id == "proficiency-bonus").State.Should().Be(DndPartialResults.ResultState.Resolved);
+        projected.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry, 4, []), provider);
+        Snapshot(projected, rules, provider, "ready").Gains
+            .Should().OnlyContain(gain => gain.CurrentConstitutionModifier == null && gain.CurrentContribution == null);
     }
 
     [TestMethod]

@@ -27,11 +27,10 @@ internal static class DndAdvancementProjection
             ?? throw new InvalidOperationException("F05 advancement facts are unavailable.");
         var entries = facts.Entries.OrderBy(entry => entry.Order).ToArray();
         var current = view.Abilities.SingleOrDefault(ability => ability.Id == "constitution");
-        // Retained class answers have not yet been qualified and may affect Constitution.
-        // Without any such answers the independently evaluated baseline is current,
-        // including at higher levels; an unanswered opportunity does not add a feat.
+        // A dormant retained answer cannot contribute. Live unverified numeric intent must
+        // not cause the independently evaluated baseline to be mislabeled as current.
         var modifier = state.Status == "ready"
-            && facts.ClassChoices.Count == 0
+            && !provider.HasUnresolvedConstitutionDependencies(composition)
             && current is { IsFallback: false, Issue: null, Modifier: not null, CalculationIssues.Count: 0 }
                 ? current.Modifier : null;
         var hitPoints = provider.ProjectHitPoints(composition, modifier);

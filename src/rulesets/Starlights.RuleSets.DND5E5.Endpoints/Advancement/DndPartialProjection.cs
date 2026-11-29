@@ -26,10 +26,11 @@ internal static class DndPartialProjection
             return new(state.Revision, status, null, null);
         }
 
-        var facts = BuildRules.Facts(state.Character.Build!.Composition).Advancement!;
+        var composition = state.Character.Build!.Composition;
+        var facts = BuildRules.Facts(composition).Advancement!;
         // These paths are not yet qualified in production. Keep independent level and
         // gain values, but do not label baseline-dependent values as current.
-        var baselineUnverified = facts.ClassChoices.Count != 0
+        var baselineUnverified = provider.HasUnverifiedClassChoices(composition)
             || facts.Version == 1 && facts.Entries.Any(entry => entry.Active && entry.ClassLevel > 1);
         var hasFighter = advancement.CharacterLevel is not null;
         if (hasFighter && (view.Statistics.Count(statistic => statistic.Id == "level") != 1

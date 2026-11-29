@@ -180,6 +180,28 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         return lifecycle.ProjectHitPoints(BuildRules.Facts(composition).Advancement!, currentConstitutionModifier);
     }
 
+    /// <summary>
+    /// Indicates whether live, unverified advancement intent prevents a current Constitution
+    /// modifier from being established. Dormant retained answers do not contribute.
+    /// </summary>
+    public bool HasUnresolvedConstitutionDependencies(ICharacterComposition composition)
+    {
+        ValidateAdvancementBuild(composition);
+        return HasUnresolvedConstitutionDependencies(BuildRules.Facts(composition).Advancement!);
+    }
+
+    /// <summary>
+    /// Indicates whether a live retained class answer still needs current qualification.
+    /// Invalid or dormant answers remain retained but do not contribute.
+    /// </summary>
+    public bool HasUnverifiedClassChoices(ICharacterComposition composition)
+    {
+        ValidateAdvancementBuild(composition);
+        var lifecycle = _lifecycle ?? throw new InvalidOperationException("The F05 provider has no Fighter lifecycle.");
+        return lifecycle.RevalidateClassChoices(BuildRules.Facts(composition).Advancement!)
+            .Any(projection => projection.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified);
+    }
+
     /// <inheritdoc />
     public ICharacterComposition Apply(ICharacterComposition before, FighterLevelCommand command)
     {
@@ -315,26 +337,9 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
     private int? CurrentConstitutionModifier(BuildRules rules, ICharacterComposition composition)
     {
         var advancement = BuildRules.Facts(composition).Advancement;
-        if (advancement is { Version: 2 })
+        if (advancement is { Version: 2 } && HasUnresolvedConstitutionDependencies(advancement))
         {
-            var lifecycle = _lifecycle ?? throw new InvalidOperationException("The F05 provider has no Fighter lifecycle.");
-            var pack = _pack ?? throw new InvalidOperationException("The F05 provider has no interpreted pinned content.");
-            // Until the successor qualification and numeric projection are integrated, an active
-            // retained numeric child or unanswered Constitution-capable feat makes the candidate
-            // modifier unresolved, not its old baseline.
-            if (lifecycle.RevalidateClassChoices(advancement).Any(projection =>
-                    projection.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified
-                    && (advancement.AbilityIncreases!.Any(numeric =>
-                            numeric.EntryId == projection.Choice.EntryId
-                            && numeric.DecisionId == projection.Choice.DecisionId
-                            && numeric.GrantPath.SequenceEqual(projection.Choice.GrantPath, StringComparer.Ordinal)
-                            && projection.Choice.Answers.Contains(numeric.FeatElementId, StringComparer.Ordinal))
-                        || projection.Choice.Answers.Any(answer => pack.Elements.TryGetValue(answer, out var feat)
-                            && feat.Property<FeatDefinitionProperty>()?.AbilityIncrease?.AbilityIds
-                                .Contains("srd521:ability:constitution", StringComparer.Ordinal) == true))))
-            {
-                return null;
-            }
+            return null;
         }
 
         var constitution = rules.View(composition).Abilities
@@ -342,6 +347,32 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         return constitution is { IsFallback: false, Issue: null, Modifier: not null, CalculationIssues.Count: 0 }
             ? constitution.Modifier
             : null;
+    }
+
+    private bool HasUnresolvedConstitutionDependencies(FighterAdvancementFacts advancement)
+    {
+        var lifecycle = _lifecycle ?? throw new InvalidOperationException("The F05 provider has no Fighter lifecycle.");
+        var unverified = lifecycle.RevalidateClassChoices(advancement)
+            .Where(projection => projection.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified)
+            .ToArray();
+        if (advancement.Version == 1)
+        {
+            // Historical class answers have no successor feat declaration to establish independence.
+            return unverified.Length != 0;
+        }
+
+        var pack = _pack ?? throw new InvalidOperationException("The F05 provider has no interpreted pinned content.");
+        // Retained selected children and unqualified Constitution-capable feats may change the
+        // modifier. Do not treat either as a current baseline before qualification/calculation.
+        return unverified.Any(projection =>
+            advancement.AbilityIncreases!.Any(numeric =>
+                numeric.EntryId == projection.Choice.EntryId
+                && numeric.DecisionId == projection.Choice.DecisionId
+                && numeric.GrantPath.SequenceEqual(projection.Choice.GrantPath, StringComparer.Ordinal)
+                && projection.Choice.Answers.Contains(numeric.FeatElementId, StringComparer.Ordinal))
+            || projection.Choice.Answers.Any(answer => pack.Elements.TryGetValue(answer, out var feat)
+                && feat.Property<FeatDefinitionProperty>()?.AbilityIncrease?.AbilityIds
+                    .Contains("srd521:ability:constitution", StringComparer.Ordinal) == true));
     }
 
     internal static bool SameAdvancementIntent(
