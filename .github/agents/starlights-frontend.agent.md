@@ -35,6 +35,9 @@ behavior and integration with the application.
    local records and localhost browser journeys; report blocked remote sources
    or dependency downloads instead of accessing them without authorization.
 2. **Propose:** Describe the user workflow, affected frontend files and checks.
+   Before handoff, trace each required journey through its production entry
+   points, frontend/backend contracts and persisted state; identify the
+   proposed path and verification or explicitly flag any unresolved path.
    Return missing backend contracts to the orchestrator. Obtain independent
    approval or an explicit waiver before implementing architecture-gated work.
    Return material requirement gaps to `starlights-specification-author` through

@@ -37,7 +37,7 @@ records needed for the current stage; no elaborate ticket system is required.
 | `specification.md` | Specification author | Versioned draft and acceptance criteria pending or following approval |
 | `specification-review.md` | Independent specification reviewer | Verdict and evidence tied to the exact draft |
 | `design-backend.md`, `design-frontend.md` | Assigned implementation specialist | Bounded technical proposal and implementation report |
-| `plan.md` | Planner | Dependency-aware implementation chunks and verification boundaries |
+| `plan.md` | Planner | Work hierarchy, story decomposition, dependencies and verification boundaries |
 | `ruleset-review.md` | Ruleset expert | Semantic findings and independent rules evidence |
 | `architecture-review.md` | Architect | Verdict tied to the exact reviewed proposal |
 | `qa-review.md` | QA reviewer | Verdict and executed evidence tied to the integrated snapshot |
@@ -49,6 +49,20 @@ when transferring ownership. Agents may edit only their assigned records in
 this folder in addition to their normal role scope. This exception permits
 review reports and orchestration metadata, not implementation by reviewers or
 the orchestrator.
+
+For each specification or architecture proposal review, the record owner
+preserves the exact frozen draft or each proposal at a unique revision-specific
+path before review. The reviewer writes a separate revision-specific verdict
+for every approval or rejection, identifying each reviewed path and SHA-256.
+Assign the reviewer ownership of both that verdict and its canonical review
+record. After recording the verdict, the reviewer copies its exact bytes to the
+canonical record and verifies the hashes match before handing off. Only the
+canonical record may be replaced; preserve all historical snapshots and
+verdicts. Serialize ownership and block handoff if copying or verification is
+unavailable. The orchestrator marks the earlier approval historical when a new
+snapshot is submitted and reconciles status and checker fields with the current
+verdict; a rejection must not leave an earlier approval current. A changed
+snapshot requires a new review.
 
 Use [starlights-write-ticket](../../.agents/skills/starlights-write-ticket/SKILL.md)
 to clarify and save requested intake without routine requester confirmation.
@@ -66,6 +80,50 @@ If runtime file-access restrictions prevent access, report the blocker; do not
 bypass them. Include current scope and permission evidence in the brief so a
 worker need not infer authorization from mutable records.
 
+### Work hierarchy and plans
+
+Use the following delivery terminology, distinct from game content:
+
+- **Epic:** a broad product outcome containing related features.
+- **Feature:** a cohesive capability contributing to an epic; a numbered
+  roadmap feature slice, such as F05, is a feature.
+- **User story:** a bounded, independently verifiable user outcome within a
+  feature. Prefer an end-to-end increment; explicitly identify any unsupported
+  options and protect existing behavior.
+- **Task:** a bounded unit of work contributing to a story, including necessary
+  technical prerequisites and verification; it need not be user-visible.
+
+Begin every plan with a nested hierarchy of the applicable epic, feature,
+stories and known tasks. Give each item a stable ID, link it to its details,
+and show its actual dependencies, including cross-story dependencies. Mark
+task breakdown as pending when it cannot yet be established. Omit inapplicable
+or unknown parent levels rather than inventing an epic or feature. Mark
+proposed work as preliminary; record unknown dependencies and evidence gaps
+rather than presenting them as resolved. Keep execution status in `status.md`,
+not in a second competing status log in the plan.
+
+For a broad request, assign preliminary story decomposition before
+specification. Map every requested outcome to one or more stories or explicitly
+flag it as unallocated. Story descriptions are proposals, not approved
+requirements or permission to implement. The specification author refines
+stories and the independent reviewer approves their exact requirements;
+applicable architecture approval precedes implementation. After approval, the
+planner details tasks and verification against those requirements. Reuse an
+unchanged approved specification and its exact approval evidence when it
+already covers a story. Independently review new or materially changed
+requirements; do not label a subset as full feature acceptance.
+
+Where independently specified stories need separate local approval records,
+assign each a distinct request folder with its own `specification.md`,
+`specification-review.md` and `status.md`, preserving a link to the parent
+request and its original scope and permissions. Run the existing record checker
+against the folder containing the exact approved specification. If an existing
+parent specification is reused, check the parent's records and reference its
+approved criteria; do not manufacture a separate approval. Serialize updates to
+the parent plan and retain historical reviews and approvals. A completed story
+does not complete its feature or epic; the full parent requirements and
+integrated verification remain required.
+
 ### Current status and recovery
 
 The orchestrator keeps `status.md` as the single current-state view, followed
@@ -78,6 +136,11 @@ last update time. Give each attempt its own execution ID and result; mark
 superseded results and snapshots as historical, not current. Record UTC
 timestamps with dates and source for each transition and handoff; mark an
 unavailable time or identity `unknown`, rather than estimating it.
+Use the timestamp of that event from runtime metadata when available. Otherwise,
+capture the UTC clock immediately at the transition, for example with
+`Get-Date -AsUTC -Format o`, and identify it as a local clock reading. Do not
+reuse another event's timestamp or treat a later recording time as the event
+time. If the event time cannot be established, retain `unknown`.
 
 On every handoff, completion, rejection, repair, blocker or snapshot change,
 update the current view and append the event before proceeding. On resumption,
@@ -101,9 +164,13 @@ check or touch another owner's process.
 
 For integrated review and repair, record a cumulative count for the delivery:
 each rejected final architecture-diff comparison or QA review counts as one,
-even when findings or snapshots differ. After two such rejections, stop
-automatic repair and review cycles, communicate the findings, evidence and
-alternatives to the requester, and await direction. Persist the count and the
+even when findings or snapshots differ. Proposal reviews and incremental
+reviews are not final integrated reviews and do not count toward this limit.
+After two final rejections, communicate the findings, progress, evidence and
+alternatives to the requester. If a concrete, materially changed repair remains
+within scope and permissions, perform at most one more integrated review cycle;
+otherwise stop and await direction. After a third final rejection, stop automatic
+repair and review cycles and await direction. Persist the count and the
 first rejection time across handoffs and resumptions. While work continues,
 reassess and communicate at each cumulative 30-minute checkpoint from that
 first rejection; on resumption, address any missed checkpoint before
@@ -124,7 +191,11 @@ and record both outcomes. Otherwise stop and route the evidence to the owner;
 escalate unresolved permission, resource, evidence or design blockers to the
 requester. A new approved repair or materially changed snapshot is a separate
 attempt, not a reason to repeat an unchanged check or reset the cumulative
-integrated-review limit. Respect resource ownership and wait for a running
+integrated-review limit. A different file hash alone does not establish a
+material repair or meaningful progress. For proposal reviews, route a
+concrete revision to independent re-review rather than stopping solely after
+two rejections; escalate an unresolved blocker, stalled work or exhausted
+attempt limit. Respect resource ownership and wait for a running
 execution to finish or for its owner to stop it safely before reassigning it.
 
 ### Offline verification preflight
@@ -210,6 +281,24 @@ Assign an execution-capable specialist to run
 after recording approval and before implementation handoff. A failed check
 blocks handoff. The checker validates record consistency and snapshot hashes;
 it cannot prove reviewer independence or prevent execution on its own.
+
+When Ruleset mechanics require source evidence, the Ruleset expert records one
+or more lines in the assigned `ruleset-review.md`:
+
+```text
+- Rules-Evidence: <source path> | <PDF pages> | <extraction method> | <verifier execution>
+```
+
+Use physical PDF page numbers, for example `47-49, 61`; identify the actual
+execution that extracted or verified the source. Link each material claim to
+the applicable pages in the report. The author and independent reviewer
+assess claim coverage and correctness; the checker can only flag missing or
+malformed provenance. Run the same checker with `-RequireRulesEvidence` for
+such work; a missing or malformed evidence record blocks handoff. Without that
+switch the checker explicitly reports that rules evidence was not checked.
+For an existing approved draft with established evidence, add missing
+structured provenance to the assigned evidence record and check it without
+changing the approved draft or implying a fresh approval.
 
 Use [specification guidance](./SPECIFICATION-GUIDANCE.md) for durable approved
 requirements. Keep temporary coordination here, roadmap status in its status

@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory = $true)]
-    [string] $RequestFolder
+    [string] $RequestFolder,
+    [switch] $RequireRulesEvidence
 )
 
 $ErrorActionPreference = 'Stop'
@@ -64,6 +65,30 @@ $author = Get-RecordField $review 'Author-Execution' $reviewPath
 $reviewer = Get-RecordField $review 'Reviewer-Execution' $reviewPath
 if ($author -ieq $reviewer) {
     throw 'Specification author and reviewer must be different executions.'
+}
+
+if ($RequireRulesEvidence) {
+    $rulesPath = Join-Path $folder 'ruleset-review.md'
+    if (-not (Test-Path -LiteralPath $rulesPath -PathType Leaf)) {
+        throw "Missing required rules evidence record: $rulesPath"
+    }
+    $rules = Get-Content -LiteralPath $rulesPath -Raw
+    $entries = [regex]::Matches($rules, '(?im)^[ \t]*-[ \t]*Rules-Evidence:[ \t]*([^\r\n]*)')
+    if ($entries.Count -eq 0) {
+        throw "Missing Rules-Evidence provenance in $rulesPath."
+    }
+    foreach ($entry in $entries) {
+        $parts = @($entry.Groups[1].Value.Split('|') | ForEach-Object { $_.Trim() })
+        if ($parts.Count -ne 4 -or @($parts | Where-Object { -not $_ -or $_ -imatch '^(unknown|unavailable|n/a)$' }).Count -gt 0) {
+            throw "Rules-Evidence must contain source, pages, extraction method and verifier in $rulesPath."
+        }
+        if ($parts[1] -notmatch '^[1-9][0-9]*(?:-[1-9][0-9]*)?(?:\s*,\s*[1-9][0-9]*(?:-[1-9][0-9]*)?)*$') {
+            throw "Rules-Evidence must use physical PDF page numbers in $rulesPath."
+        }
+    }
+    Write-Output 'Rules evidence provenance fields are present; claim coverage and correctness require review.'
+} else {
+    Write-Output 'Rules evidence was not checked; use -RequireRulesEvidence when applicable.'
 }
 
 Write-Output "Independent specification approval records are consistent for revision $revision."

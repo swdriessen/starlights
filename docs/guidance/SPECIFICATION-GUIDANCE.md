@@ -36,6 +36,8 @@ Use the following as a checklist, not a mandatory new file or fixed template:
   outcome and relevant roadmap slice and existing contracts.
 - **Scope:** state included behavior, exclusions, prerequisites and the bounded
   increment. Refining one increment does not redefine its parent slice as done.
+  For broad requests, use the planner's preliminary user-story hierarchy as
+  input; reconcile it against the original request and any approved requirements.
 - **Behavior:** define meaningful inputs, outputs, defaults, constraints and
   important state transitions. Include applicable ownership, invalid/unresolved
   states, retention, interruption and compatibility behavior.
@@ -46,8 +48,14 @@ Use the following as a checklist, not a mandatory new file or fixed template:
 - **Evidence and decisions:** cite independently established rules evidence for
   mechanics, label assumptions and list unanswered decisions. A test expectation
   derived only from current implementation is not independent rules evidence.
-  For a bundled Ruleset, use the local PDF source under
-  `assets/rulesets/<Ruleset>/` when one is available.
+  For a bundled Ruleset, use the [pdf skill](../../.agents/skills/pdf/SKILL.md)
+  to inspect the local PDF under `assets/rulesets/<Ruleset>/` when available.
+  Record the source, PDF page numbers, extraction method and verifier execution
+  for material claims; distinguish direct extraction from reliance on another
+  specialist's evidence. Use the structured evidence record and checker in
+  [local workflow](./LOCAL-WORKFLOW.md#gates-and-local-delivery). Missing
+  tools or permissions are evidence blockers, not permission to install or
+  retrieve dependencies.
 
 Specify technical contracts when required for observable interoperability;
 leave internal classes, project layouts and algorithms to the implementation
@@ -111,17 +119,22 @@ user-question tool. Technical proposal work remains a separate architecture gate
 
 1. Apply decision triage. The orchestrator routes specialist investigation and
    escalates only blockers that cannot be resolved within scope and permissions.
-2. The author records the exact draft and its revision. An independent
+2. Before handoff, the author checks the draft against the complete
+   specification checklist: trace each requested outcome to observable
+   acceptance, exercise success and edge cases, reconcile contradictions,
+   and confirm source provenance and explicit unresolved decisions. Correct
+   defects and report any evidence blockers. This self-check is not approval.
+3. The author records the exact draft and its revision. An independent
    `starlights-specification-reviewer` approves or rejects that exact draft,
    with evidence and decision rationale. Route rejections to the author and
    re-review; a missing reviewer or unresolved rejection is a blocker.
    Existing approved requirements may be reused without repeated approval.
-3. Record approval and reconcile it using
+4. Record approval and reconcile it using
    [local workflow guidance](./LOCAL-WORKFLOW.md), then persist assigned
    requirements and hand off criteria and evidence. Apply the separate
    [architecture review gate](./ARCHITECTURE-GUIDANCE.md#independent-architecture-review)
    when required.
-4. If implementation reveals a material requirement change, return it to the
+5. If implementation reveals a material requirement change, return it to the
    author for a revised draft and independent review before implementing.
    Escalate only if it cannot be resolved within scope or permissions. QA
    verifies the approved criteria and may not rewrite them to match the code.

@@ -36,6 +36,9 @@ resolving ambiguities and maintaining approved specification documentation.
    text and the assigned draft record without fetching remote references.
    Treat ticket requested outcomes as specification input, not already-approved
    acceptance criteria; intake confirmation does not approve the specification.
+   For broad requests, use the planner's preliminary story hierarchy as input;
+   preserve the original outcomes and existing approved requirements. A plan
+   neither approves a story nor changes its parent feature's completion criteria.
 2. **Clarify:** Apply
    [decision triage](../../docs/guidance/SPECIFICATION-GUIDANCE.md#decision-triage).
    Separate evidence gaps and technical choices from consequential ambiguity.
@@ -47,15 +50,19 @@ resolving ambiguities and maintaining approved specification documentation.
 3. **Draft:** Produce requirements, exclusions and traceable acceptance
    scenarios using the guidance. Cite existing requirements rather than
    duplicating them; distinguish unresolved questions from decided behavior.
-4. **Obtain approval:** Resolve consequential questions first, then return the
+4. **Self-check:** Apply the complete-specification checklist before handoff,
+   including traceability, examples, contradictions and source provenance.
+   Route needed PDF extraction to the Ruleset expert; repair defects and report
+   unresolved evidence. This is not approval.
+5. **Obtain approval:** Resolve consequential questions first, then return the
    exact draft through the orchestrator for independent specification review.
    Apply revisions and obtain a fresh review for material changes. Stop before
    changing authoritative documents or implementation handoff if approval is
    missing; the assigned local draft may remain unapproved.
-5. **Persist:** Once approved, update only the assigned authoritative documents
+6. **Persist:** Once approved, update only the assigned authoritative documents
    and their directly related references. Check consistency, terminology and
    local links; keep delivery status out of stable requirements.
-6. **Report:** Return the approved requirements and criterion identifiers,
+7. **Report:** Return the approved requirements and criterion identifiers,
    changed paths, approval evidence, resolved decisions and remaining blockers.
    The orchestrator assigns technical proposals to implementation specialists,
    architecture review to the architect and acceptance verification to QA.

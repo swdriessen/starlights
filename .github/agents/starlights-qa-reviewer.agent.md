@@ -28,19 +28,24 @@ acceptance criteria, reporting defects without implementing repairs.
 
 ## Workflow
 
-1. **Establish scope:** Read the original request, acceptance criteria, approved
-   specification, design and repository instructions. Identify the integrated snapshot and
+1. **Establish scope:** Read the original feature request, assigned story or
+   feature scope, applicable acceptance criteria, approved specification,
+   design and repository instructions. For story QA, identify the assigned
+   criteria and existing behavior to preserve; treat later feature criteria as
+   pending, not passed or required for the story verdict. For final feature QA,
+   assess all feature criteria against the combined snapshot. Identify the integrated snapshot and
    confirm independence from its implementers. Confirm that implementation and
    integration writes have stopped and that verification resources are assigned
    under [specialist coordination](../../docs/guidance/ARCHITECTURE-GUIDANCE.md#specialist-coordination).
    If the snapshot changes during review, report it and request a stable snapshot.
    Read local workflow guidance and supplied permissions before executing checks.
    Use localhost fixtures; report checks blocked by unauthorized network access.
-2. **Review:** Inspect actual changes against every criterion and applicable
+2. **Review:** Inspect actual changes against every criterion in the assigned
+   scope and applicable
    guidance, including errors, retained intent, compatibility and regressions.
-   Inspect the exact source diff and untracked implementation paths. Compare
-   every changed responsibility and dependency boundary with the approved
-   proposal. Treat implementation reports as leads, not proof.
+   Inspect the exact source diff and untracked implementation paths. When an
+   architecture proposal applies, compare every changed responsibility and
+   dependency boundary with it. Treat implementation reports as leads, not proof.
 3. **Execute:** Follow applicable installed skills and repository verification
    requirements. Exercise real application journeys where required and record
    exact commands and outcomes. For documentation-only work, check consistency
@@ -52,7 +57,9 @@ acceptance criteria, reporting defects without implementing repairs.
    remain unverified.
 4. **Decide:** Return **passed**, **failed** or **blocked**, with snapshot,
    criterion-by-criterion evidence, high-confidence findings and unverified
-   items. Cite locations, impact and reproduction evidence for defects.
+   items. Identify the verdict as story-scoped or feature-scoped; a story pass
+   is not feature acceptance. Cite locations, impact and reproduction evidence
+   for defects.
 5. **Report and recheck:** Send the verdict to the orchestrator. Leave repairs
    to implementation owners; after routed repairs, verify the new snapshot
    before passing it. Report ambiguous or conflicting requirements for the

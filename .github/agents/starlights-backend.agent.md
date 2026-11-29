@@ -33,9 +33,12 @@ the approved design and repository guidance.
    Read local workflow guidance and supplied permissions first. Use assigned
    local records and report blocked downloads or remote lookups rather than
    performing unauthorized network access.
-2. **Propose:** Describe bounded changes and verification. For changes covered
-   by the architecture gate, report the proposal to the orchestrator and wait
-   for independent approval or an explicit requester waiver. Return material
+2. **Propose:** Describe bounded changes and verification. Before handoff, trace
+   each required journey through its production entry points, contracts and
+   persisted state; identify the proposed path and verification or explicitly
+   flag any unresolved path. For changes covered by the architecture gate,
+   report the proposal to the orchestrator and wait for independent approval or
+   an explicit requester waiver. Return material
    requirement gaps to `starlights-specification-author` through the orchestrator
    following [specification guidance](../../docs/guidance/SPECIFICATION-GUIDANCE.md);
    do not change approved behavior or acceptance criteria yourself.

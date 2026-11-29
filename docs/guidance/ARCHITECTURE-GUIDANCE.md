@@ -47,7 +47,9 @@ module dependency or Ruleset extension point:
 2. Obtain an independent review from `starlights-architect` in a separate
    agent execution, or from a human reviewer who did not produce the proposal
    or implement the change. The reviewer returns **approved** or **rejected**,
-   with concrete findings and required changes.
+   with concrete findings and required changes. For local proposals, hash each
+   frozen proposal before and after review and record its path and SHA-256 in
+   the verdict. A changed snapshot or unavailable hash blocks approval.
 3. Address rejection and obtain a new review before implementation. If no
    independent reviewer is available, stop and report the blocker; proceed
    only if the requester explicitly waives the gate.
@@ -128,12 +130,15 @@ Agent tool lists select the capabilities needed for their roles. Check the
 actual runtime inventory before relying on an agent: the specification author
 needs reading/search and assigned documentation editing, but no execution or
 delegation; the specification reviewer needs reading/search, its assigned
-review record and a local file-hash operation; architect and Ruleset
-reviewers need reading/search; QA needs execution and browser verification;
+review records, local file hashing, exact-byte verdict copying and read-only PDF
+extraction for assigned rules evidence; the architect needs hashing of proposal
+snapshots and review records and exact-byte verdict copying. The Ruleset expert needs read-only
+local PDF extraction and hashing using the pdf skill; QA needs execution and browser verification;
 these reviewers may edit only their assigned local reports, not reviewed files.
 Implementation and Git Ops agents need
-editing/execution but no delegation; the orchestrator needs coordination but
-may edit only assigned local request/status records and must not execute commands.
+editing/execution but no delegation; the orchestrator needs coordination, may
+edit only assigned local request/status records and may execute only a read-only
+UTC clock query for current transitions.
 If required tools are unavailable, report the limitation
 or use an allowed existing alternative. Tool filtering varies by harness:
 execution can still modify files, and folder ownership and no-mutation rules
