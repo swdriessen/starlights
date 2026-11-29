@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -76,6 +77,13 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         gain.State.Should().Be(FighterAdvancementFacts.HitPointGainState.Pending);
         gain.AcceptedBase.Should().BeNull();
         gain.ConstitutionModifierAtGain.Should().BeNull();
+        using (var pendingOptions = await owner.GetAsync(OptionsPath(id, entry.EntryId, 20, 2), testContext.CancellationToken))
+        {
+            pendingOptions.StatusCode.Should().Be(HttpStatusCode.OK);
+            using var options = JsonDocument.Parse(await pendingOptions.Content.ReadAsStringAsync(testContext.CancellationToken));
+            options.RootElement.GetProperty("requiredNewGains").GetArrayLength().Should().Be(19);
+        }
+        (await ReadStored(id)).Should().Be(stored);
 
         var replay = await Action(owner, id, "choices", request);
         replay.AcceptedRevision.Should().Be(2);
@@ -331,7 +339,328 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         stored.ReceiptCount.Should().Be(1);
     }
 
+    [TestMethod]
+    public async Task AdvancementOptions_RequiresOwnerPinRevisionAndExplicitValidQueryWithoutMutation()
+    {
+        using var owner = await SignIn("owner");
+        using var other = await SignIn("other");
+        using var anonymous = _factory.Browser();
+        var id = await Create(owner);
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var before = await ReadStored(id);
+        var entry = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(before.Composition))
+            .Advancement!.Entries.Single();
+        var path = OptionsPath(id, entry.EntryId, 20, 1);
+        using (var response = await owner.GetAsync(path, testContext.CancellationToken))
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+            response.Headers.CacheControl!.NoStore.Should().BeTrue();
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+            var root = json.RootElement;
+            root.GetProperty("sourceRevision").GetInt64().Should().Be(1);
+            root.GetProperty("sourceContent").GetProperty("packId").GetString().Should().Be("srd-5.2.1-f05");
+            root.GetProperty("capabilityId").GetString().Should().Be("character-advancement");
+            root.GetProperty("capabilityVersion").GetInt32().Should().Be(1);
+            root.GetProperty("entryId").GetString().Should().Be(entry.EntryId);
+            root.GetProperty("currentClassLevel").GetInt32().Should().Be(1);
+            root.GetProperty("targetClassLevel").GetInt32().Should().Be(20);
+            root.GetProperty("restoredClassLevels").GetArrayLength().Should().Be(0);
+            var gains = root.GetProperty("requiredNewGains").EnumerateArray().ToArray();
+            gains.Select(gain => gain.GetProperty("classLevel").GetInt32()).Should().Equal(Enumerable.Range(2, 19));
+            foreach (var gain in gains)
+            {
+                var method = gain.GetProperty("methods").EnumerateArray().Single();
+                method.GetProperty("method").GetString().Should().Be("fixed");
+                method.GetProperty("label").GetString().Should().Be("Fixed");
+                method.GetProperty("rawInput").GetInt32().Should().Be(6);
+            }
+        }
+
+        using (var response = await anonymous.GetAsync(path, testContext.CancellationToken))
+            response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        using (var response = await other.GetAsync($"/api/characters/{id}/advancement/options", testContext.CancellationToken))
+            response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        await AssertOptionsProblem(owner, OptionsPath(id, entry.EntryId, 20, 0), HttpStatusCode.Conflict, "character.stale-revision");
+        await AssertOptionsProblem(owner, path.Replace("expectedPackVersion=1.0.0", "expectedPackVersion=0.2.0"),
+            HttpStatusCode.Conflict, "character.content-changed");
+        await AssertOptionsProblem(owner, OptionsPath(id, Guid.NewGuid().ToString(), 20, 1),
+            HttpStatusCode.Conflict, "character.entry-unavailable");
+        await AssertOptionsProblem(owner, OptionsPath(id, entry.EntryId, 21, 1),
+            HttpStatusCode.BadRequest, "character.invalid-advancement-options");
+        await AssertOptionsProblem(owner, OptionsPath(id, Guid.Empty.ToString(), 2, 1),
+            HttpStatusCode.BadRequest, "character.invalid-advancement-options");
+        await AssertOptionsProblem(owner, OptionsPath(id, entry.EntryId, 2, -1),
+            HttpStatusCode.BadRequest, "character.invalid-advancement-options");
+        await AssertOptionsProblem(owner, path + "&entryId=" + entry.EntryId,
+            HttpStatusCode.BadRequest, "character.invalid-advancement-options");
+        await AssertOptionsProblem(owner, $"/api/characters/{id}/advancement/options",
+            HttpStatusCode.BadRequest, "character.invalid-advancement-options");
+        (await ReadStored(id)).Should().Be(before);
+    }
+
+    [TestMethod]
+    public async Task AdvancementOptions_SeparatesDormantRestorationFromNeverAttainedLevels()
+    {
+        using var owner = await SignIn("owner");
+        var id = await Create(owner);
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await using var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            .CreateDbContextAsync(testContext.CancellationToken);
+        var record = await context.Set<CharacterBuildRecord>().SingleAsync(row => row.CharacterId == new CharacterId(id),
+            testContext.CancellationToken);
+        var composition = (CharacterComposition)new Ruleset().DeserializePersistedComposition(record.Composition);
+        var facts = BuildRules.Facts(composition);
+        var advancement = facts.Advancement!;
+        var entry = advancement.Entries.Single() with { ClassLevel = 2 };
+        var gains = advancement.HitPointGains.Concat(Enumerable.Range(2, 2).Select(level =>
+            new FighterAdvancementFacts.HitPointGain(Guid.NewGuid().ToString(), entry.EntryId, level,
+                FighterAdvancementFacts.HitPointGainRole.ClassLevelGain, FighterAdvancementFacts.HitPointGainMethod.Fixed,
+                6, FighterAdvancementFacts.HitPointGainState.Pending, null, null))).ToArray();
+        var retained = new FighterAdvancementFacts(1, [entry], advancement.ClassChoices, gains);
+        var fixture = new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
+            facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, retained);
+        record.Composition = JsonSerializer.Serialize(new CharacterComposition(composition.Build, fixture));
+        await context.SaveChangesAsync(testContext.CancellationToken);
+        var before = await ReadStored(id);
+
+        using var response = await owner.GetAsync(OptionsPath(id, entry.EntryId, 5, 1), testContext.CancellationToken);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+        json.RootElement.GetProperty("restoredClassLevels").EnumerateArray().Select(value => value.GetInt32()).Should().Equal(3);
+        json.RootElement.GetProperty("requiredNewGains").EnumerateArray()
+            .Select(gain => gain.GetProperty("classLevel").GetInt32()).Should().Equal(4, 5);
+        using var reduction = await owner.GetAsync(OptionsPath(id, entry.EntryId, 1, 1), testContext.CancellationToken);
+        using var reductionJson = JsonDocument.Parse(await reduction.Content.ReadAsStringAsync(testContext.CancellationToken));
+        reduction.StatusCode.Should().Be(HttpStatusCode.OK);
+        reductionJson.RootElement.GetProperty("restoredClassLevels").GetArrayLength().Should().Be(0);
+        reductionJson.RootElement.GetProperty("requiredNewGains").GetArrayLength().Should().Be(0);
+        using var restore = await owner.GetAsync(OptionsPath(id, entry.EntryId, 3, 1), testContext.CancellationToken);
+        restore.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var restoreJson = JsonDocument.Parse(await restore.Content.ReadAsStringAsync(testContext.CancellationToken));
+        restoreJson.RootElement.GetProperty("restoredClassLevels").EnumerateArray()
+            .Select(value => value.GetInt32()).Should().Equal(3);
+        restoreJson.RootElement.GetProperty("requiredNewGains").GetArrayLength().Should().Be(0);
+        (await ReadStored(id)).Should().Be(before);
+    }
+
+    [TestMethod]
+    public async Task AdvancementOptions_OpenApiDeclaresRequiredTypedParametersAndResponse()
+    {
+        using var client = _factory.Browser();
+        using var json = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json", testContext.CancellationToken));
+        var operation = json.RootElement.GetProperty("paths")
+            .GetProperty("/api/characters/{characterId}/advancement/options").GetProperty("get");
+        var parameters = operation.GetProperty("parameters").EnumerateArray()
+            .Where(item => item.GetProperty("in").GetString() == "query").ToArray();
+        parameters.Should().HaveCount(6);
+        foreach (var parameter in parameters)
+            parameter.GetProperty("required").GetBoolean().Should().BeTrue();
+        parameters.Single(item => item.GetProperty("name").GetString() == "entryId")
+            .GetProperty("schema").GetProperty("format").GetString().Should().Be("uuid");
+        parameters.Single(item => item.GetProperty("name").GetString() == "expectedRevision")
+            .GetProperty("schema").GetProperty("format").GetString().Should().Be("int64");
+        parameters.Single(item => item.GetProperty("name").GetString() == "targetClassLevel")
+            .GetProperty("schema").GetProperty("minimum").GetInt32().Should().Be(1);
+        parameters.Single(item => item.GetProperty("name").GetString() == "targetClassLevel")
+            .GetProperty("schema").GetProperty("maximum").GetInt32().Should().Be(20);
+        var responses = operation.GetProperty("responses");
+        foreach (var status in new[] { "200", "400", "401", "404", "409" })
+            responses.TryGetProperty(status, out _).Should().BeTrue(status);
+        responses.GetProperty("200").GetProperty("content").GetProperty("application/json")
+            .GetProperty("schema").GetProperty("$ref").GetString()
+            .Should().Be("#/components/schemas/AdvancementOptionsResponse");
+        var schemas = json.RootElement.GetProperty("components").GetProperty("schemas");
+        AssertRequired(schemas.GetProperty("AdvancementOptionsResponse"), "sourceRevision", "sourceContent",
+            "capabilityId", "capabilityVersion", "entryId", "currentClassLevel", "targetClassLevel",
+            "restoredClassLevels", "requiredNewGains");
+        AssertRequired(schemas.GetProperty("AdvancementContentResponse"), "packId", "packVersion", "characterElementId");
+        AssertRequired(schemas.GetProperty("RequiredNewGainResponse"), "classLevel", "methods");
+        AssertRequired(schemas.GetProperty("FixedGainMethodResponse"), "method", "label", "rawInput");
+        schemas.GetProperty("FixedGainMethod").GetProperty("enum").EnumerateArray()
+            .Select(value => value.GetString()).Should().Equal("fixed");
+        var build = schemas.GetProperty("CharacterBuildResponse").GetProperty("properties");
+        build.TryGetProperty("advancement", out _).Should().BeFalse();
+        build.TryGetProperty("partialResults", out _).Should().BeFalse();
+        build.TryGetProperty("choiceAnnotations", out _).Should().BeFalse();
+        json.RootElement.GetProperty("paths").GetProperty("/api/characters/{characterId}/build")
+            .GetProperty("get").GetProperty("responses").GetProperty("200")
+            .GetProperty("content").GetProperty("application/json").GetProperty("schema").GetProperty("$ref")
+            .GetString().Should().Be("#/components/schemas/CharacterBuildResponse");
+        json.RootElement.GetProperty("paths").GetProperty("/api/characters/{characterId}/choices")
+            .GetProperty("post").GetProperty("responses").GetProperty("200")
+            .GetProperty("content").GetProperty("application/json").GetProperty("schema").GetProperty("$ref")
+            .GetString().Should().Be("#/components/schemas/CharacterBuildResponse");
+    }
+
+    [TestMethod]
+    public async Task AdvancementOptions_OldPinAndInvalidSavedHistoryFailWithoutChangingState()
+    {
+        using var owner = await SignIn("owner");
+        using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
+        {
+            RulesetId = "DND5E5", PackId = "srd-5.2.1", PackVersion = "0.2.0",
+            CharacterElementId = "srd521:character:default"
+        });
+        create.StatusCode.Should().Be(HttpStatusCode.Created);
+        var oldId = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
+        var oldBefore = await ReadStored(oldId);
+        var oldPath = OptionsPath(oldId, Guid.NewGuid().ToString(), 2, 0)
+            .Replace("expectedPackId=srd-5.2.1-f05", "expectedPackId=srd-5.2.1")
+            .Replace("expectedPackVersion=1.0.0", "expectedPackVersion=0.2.0");
+        await AssertOptionsProblem(owner, oldPath, HttpStatusCode.Conflict, "character.capability-unavailable");
+        (await ReadStored(oldId)).Should().Be(oldBefore);
+
+        var id = await Create(owner);
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var original = await ReadStored(id);
+        var entry = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(original.Composition))
+            .Advancement!.Entries.Single();
+        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            .CreateDbContextAsync(testContext.CancellationToken))
+        {
+            var record = await context.Set<CharacterBuildRecord>().SingleAsync(row => row.CharacterId == new CharacterId(id),
+                testContext.CancellationToken);
+            record.Composition = record.Composition.Replace("\"RawInput\":10", "\"RawInput\":11", StringComparison.Ordinal);
+            record.Composition.Should().NotBe(original.Composition);
+            await context.SaveChangesAsync(testContext.CancellationToken);
+        }
+
+        var invalid = await ReadStored(id);
+        await AssertOptionsProblem(owner, OptionsPath(id, entry.EntryId, 2, 1),
+            HttpStatusCode.Conflict, "character.saved-state-invalid");
+        (await ReadStored(id)).Should().Be(invalid);
+
+        var composition = (CharacterComposition)new Ruleset().DeserializePersistedComposition(original.Composition);
+        var facts = BuildRules.Facts(composition);
+        var choices = facts.Choices.Where(pair => pair.Key != Selection)
+            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+        var conflicting = new BuildFacts(choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
+            facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, facts.Advancement);
+        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            .CreateDbContextAsync(testContext.CancellationToken))
+        {
+            var record = await context.Set<CharacterBuildRecord>().SingleAsync(row => row.CharacterId == new CharacterId(id),
+                testContext.CancellationToken);
+            record.Composition = JsonSerializer.Serialize(new CharacterComposition(composition.Build, conflicting));
+            await context.SaveChangesAsync(testContext.CancellationToken);
+        }
+
+        var inconsistent = await ReadStored(id);
+        await AssertOptionsProblem(owner, OptionsPath(id, entry.EntryId, 2, 0),
+            HttpStatusCode.Conflict, "character.saved-state-invalid");
+        (await ReadStored(id)).Should().Be(inconsistent);
+    }
+
+    [TestMethod]
+    public async Task AdvancementOptions_TestRulesetHasNoDndCapability()
+    {
+        await _factory.DisposeAsync();
+        _factory = new(_directory, testRuleset: true);
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var owner = await SignIn("owner");
+        using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
+        {
+            RulesetId = "TEST", Name = "Synthetic"
+        });
+        create.StatusCode.Should().Be(HttpStatusCode.Created,
+            await create.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
+        var before = await ReadStored(id);
+        var path = OptionsPath(id, Guid.NewGuid().ToString(), 2, 0)
+            .Replace("expectedPackId=srd-5.2.1-f05", "expectedPackId=test-initialization")
+            .Replace("expectedPackVersion=1.0.0", "expectedPackVersion=0.1.0")
+            .Replace("expectedCharacterElementId=srd521%3Acharacter%3Adefault",
+                "expectedCharacterElementId=test%3Acharacter%3Adefault");
+        await AssertOptionsProblem(owner, path, HttpStatusCode.Conflict, "character.capability-unavailable");
+        (await ReadStored(id)).Should().Be(before);
+    }
+
+    [TestMethod]
+    public async Task AdvancementOptions_ReadEditRaceReturnsTheOriginalSnapshotRevision()
+    {
+        await _factory.DisposeAsync();
+        var gate = new SnapshotGate();
+        _factory = new(_directory, configure: services =>
+        {
+            services.RemoveAll<ICharacterEditStore>();
+            services.AddScoped<ICharacterEditStore>(provider =>
+                new SnapshotGatedStore(ActivatorUtilities.CreateInstance<CharacterEditStore>(provider), gate));
+        });
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var owner = await SignIn("owner");
+        var id = await Create(owner);
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var before = await ReadStored(id);
+        var entry = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(before.Composition))
+            .Advancement!.Entries.Single();
+        gate.Arm();
+        var pending = owner.GetAsync(OptionsPath(id, entry.EntryId, 2, 1), testContext.CancellationToken);
+        await gate.Captured.Task.WaitAsync(TimeSpan.FromSeconds(20), testContext.CancellationToken);
+        var edited = await Action(owner, id, "name", new NameCharacterRequest(1, Guid.NewGuid(), "Revised"));
+        edited.Revision.Should().Be(2);
+        gate.Release.TrySetResult();
+        using var response = await pending;
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+        json.RootElement.GetProperty("sourceRevision").GetInt64().Should().Be(1);
+        json.RootElement.GetProperty("entryId").GetString().Should().Be(entry.EntryId);
+        (await ReadStored(id)).Revision.Should().Be(2);
+        await AssertOptionsProblem(owner, OptionsPath(id, entry.EntryId, 2, 1),
+            HttpStatusCode.Conflict, "character.stale-revision");
+    }
+
+    private static void AssertRequired(JsonElement schema, params string[] names) =>
+        schema.GetProperty("required").EnumerateArray().Select(value => value.GetString()).Should().BeEquivalentTo(names);
+
+    private static string OptionsPath(Guid id, string entryId, int target, long revision) =>
+        $"/api/characters/{id}/advancement/options?entryId={entryId}&targetClassLevel={target}&expectedRevision={revision}"
+        + "&expectedPackId=srd-5.2.1-f05&expectedPackVersion=1.0.0&expectedCharacterElementId=srd521%3Acharacter%3Adefault";
+
+    private async Task AssertOptionsProblem(HttpClient client, string path, HttpStatusCode status, string code)
+    {
+        using var response = await client.GetAsync(path, testContext.CancellationToken);
+        response.StatusCode.Should().Be(status, await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+        response.Headers.CacheControl!.NoStore.Should().BeTrue();
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+        json.RootElement.GetProperty("code").GetString().Should().Be(code);
+    }
+
     private AcceptanceGate? _gate;
+
+    private sealed class SnapshotGate
+    {
+        private int _armed;
+        public TaskCompletionSource Captured { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public void Arm() => Interlocked.Exchange(ref _armed, 1);
+        public bool Take() => Interlocked.Exchange(ref _armed, 0) == 1;
+    }
+
+    private sealed class SnapshotGatedStore(ICharacterEditStore inner, SnapshotGate gate) : ICharacterEditStore
+    {
+        public async Task<CharacterEditState?> ReadAsync(Guid characterId, Guid ownerId, CancellationToken cancellationToken)
+        {
+            var state = await inner.ReadAsync(characterId, ownerId, cancellationToken);
+            if (gate.Take())
+            {
+                gate.Captured.TrySetResult();
+                await gate.Release.Task.WaitAsync(TimeSpan.FromSeconds(20), cancellationToken);
+            }
+
+            return state;
+        }
+
+        public Task<CharacterAcceptedOperation?> FindOperationAsync(Guid characterId, Guid ownerId, Guid operationId, CancellationToken cancellationToken)
+            => inner.FindOperationAsync(characterId, ownerId, operationId, cancellationToken);
+
+        public Task<bool> AcceptAsync(Character character, long expectedRevision, Guid operationId, string fingerprint, CancellationToken cancellationToken)
+            => inner.AcceptAsync(character, expectedRevision, operationId, fingerprint, cancellationToken);
+
+        public Task CompleteAsync(Guid characterId, long revision, Guid operationId, string? sheet, string? failure, CancellationToken cancellationToken)
+            => inner.CompleteAsync(characterId, revision, operationId, sheet, failure, cancellationToken);
+
+        public Task FailInterruptedAsync(CancellationToken cancellationToken) => inner.FailInterruptedAsync(cancellationToken);
+    }
 
     private async Task UseGatedStore(bool fail = false)
     {

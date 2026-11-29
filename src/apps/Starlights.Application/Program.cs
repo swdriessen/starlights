@@ -20,6 +20,7 @@ using Starlights.Platform.Components.Serilog;
 using Starlights.Platform.Eventing.EventPublisher;
 using Starlights.Platform.Hosting;
 using Starlights.Application.Content;
+using Starlights.RuleSets.DND5E5.Endpoints.Advancement;
 
 namespace Starlights.Application;
 
@@ -70,6 +71,7 @@ public sealed class Program
             return catalog;
         });
         builder.Services.AddCharacterWorkflows();
+        builder.Services.AddDndAdvancementOptions();
 
         // add the platform services and its modules
         builder.AddStarlightsPlatform(options =>
@@ -101,6 +103,7 @@ public sealed class Program
         app.MapIdentity();
         app.MapFileManagement();
         app.MapCharacters();
+        app.MapDndAdvancementOptions();
         _ = app.Services.GetRequiredService<CharacterContentCatalog>();
         app.MapDefaultEndpoints();
 

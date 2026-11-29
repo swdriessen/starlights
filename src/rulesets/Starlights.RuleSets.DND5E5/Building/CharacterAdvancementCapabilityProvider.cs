@@ -106,6 +106,63 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
     /// <summary>Gets the strictly parsed Fighter and Champion declarations associated with this binding.</summary>
     public FighterAdvancementProperty Advancement { get; }
 
+    /// <summary>
+    /// Validates the complete pinned DND build before exposing advancement options.
+    /// </summary>
+    public void ValidateAdvancementBuild(ICharacterComposition composition)
+    {
+        ValidatePersistedComposition(composition);
+        var pack = _pack ?? throw new InvalidOperationException("The F05 provider has no interpreted pinned content.");
+        var rules = new BuildRules(pack, Key.Content);
+        rules.Validate(composition);
+        var facts = BuildRules.Facts(composition);
+        var entries = facts.Advancement!.Entries;
+        var classSelection = $"{Key.CharacterElementId}/class";
+        var selected = facts.Choices.TryGetValue(classSelection, out var answers)
+            && answers.Contains("srd521:class:fighter", StringComparer.Ordinal);
+        if (selected != (entries.Count == 1)
+            || answers is { Count: > 0 } && (answers.Count != 1 || !selected))
+        {
+            throw new InvalidSavedBuildCompositionException("The saved Fighter Choice and entry do not agree.");
+        }
+    }
+
+    /// <summary>
+    /// Reads the pinned fixed-gain options without mutating advancement facts.
+    /// Returns null when the requested Fighter entry is unavailable.
+    /// </summary>
+    public FighterLevelOptions? ReadFixedGainOptions(
+        ICharacterComposition composition, Guid entryId, int targetClassLevel)
+    {
+        if (entryId == Guid.Empty || targetClassLevel is < 1 or > 20)
+        {
+            throw new ArgumentException("A valid entry and target Fighter level are required.");
+        }
+
+        ValidateAdvancementBuild(composition);
+        var facts = BuildRules.Facts(composition).Advancement!;
+        var entry = facts.Entries.SingleOrDefault(candidate => Guid.Parse(candidate.EntryId) == entryId);
+        if (entry is null || !entry.Active || entry.ClassElementId != "srd521:class:fighter")
+        {
+            return null;
+        }
+
+        var retained = facts.HitPointGains.Where(gain => gain.EntryId == entry.EntryId)
+            .Select(gain => gain.ClassLevel).ToHashSet();
+        var upward = targetClassLevel > entry.ClassLevel
+            ? Enumerable.Range(entry.ClassLevel + 1, targetClassLevel - entry.ClassLevel).ToArray()
+            : [];
+        var restored = upward.Where(retained.Contains).ToArray();
+        var required = upward.Where(level => !retained.Contains(level)).Select(level =>
+        {
+            var gain = Advancement.ClassLevels.Single(declaration => declaration.Level == level).FixedHitPointGain
+                ?? throw new InvalidOperationException("The pinned Fighter level lacks a fixed gain declaration.");
+            return new FighterFixedGainOption(level, gain.Base);
+        }).ToArray();
+        return new(entryId, entry.ClassLevel, targetClassLevel,
+            Array.AsReadOnly(restored), Array.AsReadOnly(required));
+    }
+
     /// <inheritdoc />
     public ICharacterComposition Reconcile(
         ICharacterComposition before,
