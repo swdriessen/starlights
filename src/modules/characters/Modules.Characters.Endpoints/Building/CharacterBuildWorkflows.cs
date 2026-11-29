@@ -15,7 +15,8 @@ namespace Starlights.Modules.Characters.Endpoints.Building;
 internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditStore store, CharacterMechanics mechanics,
     ICharacterSheetCalculation calculation, ICharacterBuildNotifications notifications, ILogger<CharacterBuildWorkflows> logger,
     IEnumerable<ICharacterCompositionReconcilerResolver> reconcilerResolvers,
-    ICharacterOwnedSnapshotReader snapshots) : ICharacterBuildWorkflows, ICharacterCapabilityEditCoordinator
+    ICharacterOwnedSnapshotReader snapshots, ICharacterBuildSnapshotProjector projector)
+    : ICharacterBuildWorkflows, ICharacterCapabilityEditCoordinator
 {
     private Guid OwnerId => user.UserId ?? throw new InvalidOperationException("Authenticated Character access is required.");
 
@@ -224,108 +225,13 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
     {
         var build = state.Character.Build!;
         var rules = mechanics.ValidatePinnedState(build.RulesetId, build.Content, build.Composition);
-        var view = mechanics.View(rules, build.Composition);
-        var facts = BuildRules.Facts(build.Composition);
-        var ready = state.Status == "ready";
-        var sheetReady = ready && mechanics.SheetReady(view, facts);
-        // Rebuild from authoritative facts so older caches cannot hide newly supported fallback/limit evidence.
-        var stageByDecision = view.Stages.SelectMany(stage => stage.Sections
-            .SelectMany(section => section.DecisionIds.Select(decisionId => (decisionId, stage.Id))))
-            .GroupBy(item => item.decisionId, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.First().Id, StringComparer.Ordinal);
-        var selections = view.Selections.Select(selection => new CharacterSelectionResponse(
-            selection.Id, selection.Name, selection.Count, selection.Answers,
-            selection.CandidateResults.Select(candidate => new CharacterOptionResponse(candidate.Element.Id,
-                candidate.Element.Name, candidate.Element.Description)
-            {
-                SourceId = candidate.Element.SourceId ?? string.Empty,
-                Eligibility = new(candidate.Eligibility.State.ToString().ToLowerInvariant(),
-                    candidate.Eligibility.Reasons.Select(Reason).ToArray()),
-                Decisions = candidate.Element.Rules.Where(rule => rule.Kind == "selection").Select(rule =>
-                    new CharacterDecisionSummaryResponse(rule.Id, rule.Id.Replace('-', ' '), rule.Count)).ToArray(),
-                Mechanics = candidate.Element.Rules.Where(rule => rule.Kind != "selection").Select(rule =>
-                    new CharacterMechanicSummaryResponse(rule.Id, rule.Kind, $"Validated {rule.Kind} declaration.")).ToArray()
-            }).ToArray())
-        {
-            OriginId = selection.OriginId ?? string.Empty,
-            StageId = stageByDecision.GetValueOrDefault(selection.Id, "review"),
-            Required = selection.Count > 0,
-            RecordedCount = selection.RecordedCount,
-            RemainingCount = selection.RemainingCount,
-            ExcessCount = selection.ExcessCount,
-            RecordedAnswers = selection.AnswerStatuses.Select(Recorded).ToArray()
-        }).ToArray();
-        var claims = view.Selections.Where(selection => selection.IsPackage).Select(selection => new CharacterEquipmentClaimResponse(
-            selection.Id, selection.Name, facts.Receipts.Any(receipt => receipt.SelectionId == selection.Id)))
-            .Concat(facts.Receipts.Where(receipt => !view.Selections.Any(selection => selection.Id == receipt.SelectionId))
-                .Select(receipt => new CharacterEquipmentClaimResponse(receipt.SelectionId, rules.Element(receipt.OptionId).Name, true))).ToArray();
-        var items = facts.Receipts.SelectMany(receipt => receipt.Items).Select(item =>
-        {
-            var element = rules.Element(item.ElementId);
-            return new CharacterOwnedItemResponse(item.Id, element.Name, item.Quantity,
-                element.Property<ArmorProperty>() is not null, element.Property<WeaponProperty>() is not null);
-        }).ToArray();
-        var navigation = state.Character.Navigation ?? CharacterNavigation.Initial(view.Stages.FirstOrDefault()?.Id
-            ?? throw new CharacterBuildUnsupportedException());
-        var navigationAvailable = view.Stages.Any(stage => stage.Id == navigation.LastStageId);
-        var readinessIssues = view.ReadinessIssues.Select(Reason).ToList();
-        readinessIssues.AddRange(mechanics.AdditionalReadinessIssues(view, facts));
-        if (state.Status == "pending")
-            readinessIssues.Add(new("operation.pending", "The accepted Character operation is still being processed.",
-                new("operation", state.OperationId?.ToString() ?? string.Empty, null), []));
-        else if (state.Status == "failed")
-            readinessIssues.Add(new("operation.failed", "The accepted Character operation failed and must be recalculated.",
-                new("operation", state.OperationId?.ToString() ?? string.Empty, null), []));
-        var stages = view.Stages.Select(stage => new CharacterBuildStageResponse(stage.Id, stage.Label, stage.State,
-            stage.Reasons.Select(Reason).ToArray(), stage.Sections.Select(section => new CharacterBuildSectionResponse(
-                section.Id, section.Kind, section.DecisionIds, section.AbilityIds, section.OfferIds)).ToArray())).ToArray();
-        var contentResponse = new CharacterBuildContentResponse(build.Content.PackId, build.Content.PackVersion,
-            build.Content.CharacterElementId);
-        var navigationResponse = new CharacterNavigationResponse(navigation.LastStageId,
-            navigationAvailable ? "available" : "unavailable",
-            new(navigation.Details.Concept, navigation.Details.Appearance, navigation.Details.Personality, navigation.Details.Backstory));
-        var optionGroups = view.CharacterOptionGroups.Select(group => new CharacterOptionGroupResponse(group.Id,
-            group.Name, group.Offers.Select(offer => new CharacterOptionOfferResponse(offer.Id, offer.TargetElementId,
-                offer.Name, offer.Description, offer.SourceId, offer.OfferDefault, offer.ElementDefault, offer.Override,
-                offer.EffectiveEnabled, offer.DefaultSource, offer.OriginId,
-                offer.Decisions.Select(decision => new CharacterDecisionSummaryResponse(decision.Id, decision.Name, decision.Count)).ToArray(),
-                offer.Mechanics.Select(mechanic => new CharacterMechanicSummaryResponse(mechanic.Id, mechanic.Kind, mechanic.Summary)).ToArray())).ToArray())).ToArray();
-        var retainedAnswers = view.RetainedAnswers.Select(Recorded).ToArray();
-        var completionIssues = view.CompletionIssues.Select(Reason).ToArray();
-        var readiness = readinessIssues.ToArray();
-        var responseAbilities = view.Abilities.Select(ability => new CharacterAbilityResponse(ability.Id, ability.Name, ability.Input,
-            ready ? ability.Score : null, ready ? ability.Modifier : null, ready ? ability.OrdinaryScore : null,
-            ability.Maximum, ability.IsFallback, ability.Issue, ability.Sources)
-        {
-            Issues = ability.CalculationIssues.Select(Reason).ToArray()
-        }).ToArray();
-        return new(state.Character.Id, state.Character.Name, state.Revision, state.Status, state.OperationId, state.Failure,
-            view.BuildComplete, sheetReady, selections,
-            responseAbilities, claims, items, facts.ArmorId, facts.WeaponId,
-            ready && mechanics.CanExposeSheet(view, facts) ? Sheet(view, facts) : null, view.AbilityInputOptions,
-            new(facts.AbilityGeneration.Method, facts.AbilityGeneration.Rolls.Select(roll => new CharacterAbilityRollResponse(roll.Dice, roll.Total)).ToArray(),
-                view.PointsSpent, view.PointsSpent.HasValue ? 27 - view.PointsSpent.Value : null),
-            null)
-        {
-            Content = contentResponse,
-            Navigation = navigationResponse,
-            Stages = stages,
-            Sources = view.Sources.Select(source => new CharacterSourceResponse(source.Id, source.Name, source.Selected)).ToArray(),
-            CharacterOptionGroups = optionGroups,
-            RetainedAnswers = retainedAnswers,
-            CompletionIssues = completionIssues,
-            ReadinessIssues = readiness
-        };
+        return projector.Project(state, rules);
     }
 
     private static CharacterReasonResponse Reason(EligibilityReason reason)
         => new(reason.Code, reason.Message, new(reason.Subject.Kind, reason.Subject.Id, reason.Subject.OriginId),
             reason.Dependencies.Select(dependency => new CharacterReasonSubjectResponse(
                 dependency.Kind, dependency.Id, dependency.OriginId)).ToArray());
-
-    private static CharacterRecordedAnswerResponse Recorded(RecordedAnswer answer)
-        => new(answer.DecisionId, answer.AnswerId, answer.State.ToString().ToLowerInvariant(),
-            answer.Reasons.Select(Reason).ToArray());
 
     private static CharacterSheetResponse Sheet(BuildView view, BuildFacts facts) => new(
         view.Statistics.Select(statistic => new CharacterStatisticResponse(statistic.Id, statistic.Name, statistic.Value, statistic.Sources)
