@@ -33,7 +33,7 @@ internal static class DndF05EnvelopeProjection
         var advancement = DndAdvancementProjection.Project(state, rules, view, provider);
         var partial = DndPartialProjection.Project(state, rules, view, provider);
         var annotations = Annotate(response, rules);
-        var numeric = Numeric(state, response, rules, annotations);
+        var numeric = Numeric(state, response, rules, view, annotations);
         return new(response with { AcceptedRevision = acceptedRevision }, advancement, partial, annotations, numeric);
     }
 
@@ -90,7 +90,7 @@ internal static class DndF05EnvelopeProjection
         string EntryId, string DecisionId, string FeatId, string ChildId);
 
     private static IReadOnlyList<DndNumericDecisionResponse> Numeric(CharacterEditState state,
-        CharacterBuildResponse build, BuildRules rules, DndChoiceAnnotations annotations)
+        CharacterBuildResponse build, BuildRules rules, BuildView view, DndChoiceAnnotations annotations)
     {
         var facts = BuildRules.Facts(state.Character.Build!.Composition).Advancement!;
         if (facts.Version == 1)
@@ -140,12 +140,12 @@ internal static class DndF05EnvelopeProjection
             .ThenBy(item => item.DecisionId, StringComparer.Ordinal)
             .ThenBy(item => item.FeatId, StringComparer.Ordinal)
             .ThenBy(item => item.ChildId, StringComparer.Ordinal)
-            .Select(item => NumericItem(item, state, build, rules, annotations)).ToArray();
+            .Select(item => NumericItem(item, state, build, rules, view, annotations)).ToArray();
         return Array.AsReadOnly(result);
     }
 
     private static DndNumericDecisionResponse NumericItem(NumericOccurrence item, CharacterEditState state,
-        CharacterBuildResponse build, BuildRules rules, DndChoiceAnnotations annotations)
+        CharacterBuildResponse build, BuildRules rules, BuildView view, DndChoiceAnnotations annotations)
     {
         var entryId = Guid.Parse(item.EntryId);
         var selectionId = FighterChoiceIdentity.Selection(entryId, item.Path, item.DecisionId);
@@ -174,16 +174,62 @@ internal static class DndF05EnvelopeProjection
         var inactive = !selected || selection is null;
         var invalid = !inactive && (selection!.ExcessCount > 0 || candidate is null
             || eligibility?.State == QualificationState.Unmet);
-        var reason = inactive
-            ? Reason("decision.dormant", "The parent decision is inactive or its answer was replaced.", "selection", selectionId)
-            : invalid
-                ? Reason("decision.parent-invalid", "The parent answer does not contribute.", "selection", selectionId)
-                : state.Status != "ready"
-                    ? Reason("decision.dependencies-unresolved", "The current calculation is not ready.", "selection", selectionId)
-                    : Reason("feat.dependencies-unavailable", "This class choice is not yet implemented.", "element", item.FeatId);
-        var decisionState = inactive ? DecisionState.Inactive : invalid ? DecisionState.Invalid : DecisionState.Unresolved;
-        var availability = inactive || invalid || state.Status == "ready"
-            ? AvailabilityState.Unavailable : AvailabilityState.Unresolved;
+        var parentActive = selection?.RecordedAnswers.SingleOrDefault(answer => answer.AnswerId == item.FeatId)?.State == "active";
+        var pairs = item.Intent?.Increases.Select(increase =>
+            view.FeatAbilityContributions.SingleOrDefault(contribution =>
+                contribution.SourceOccurrenceId == occurrence && contribution.AbilityElementId == increase.AbilityElementId)).ToArray();
+        var calculated = pairs is not null && pairs.All(pair => pair is { Applied: not null, Suppressed: not null });
+        DecisionState decisionState;
+        AvailabilityState availability;
+        CharacterReasonResponse? reason;
+        if (inactive)
+        {
+            decisionState = DecisionState.Inactive;
+            availability = AvailabilityState.Unavailable;
+            reason = Reason("decision.dormant", "The parent decision is inactive or its answer was replaced.", "selection", selectionId);
+        }
+        else if (invalid)
+        {
+            decisionState = DecisionState.Invalid;
+            availability = AvailabilityState.Unavailable;
+            reason = Reason("decision.parent-invalid", "The parent answer does not contribute.", "selection", selectionId);
+        }
+        else if (state.Status != "ready")
+        {
+            decisionState = DecisionState.Unresolved;
+            availability = AvailabilityState.Unresolved;
+            reason = Reason("decision.dependencies-unresolved", "The current calculation is not ready.", "selection", selectionId);
+        }
+        else if (support.State == SupportState.Unsupported)
+        {
+            decisionState = DecisionState.Unresolved;
+            availability = AvailabilityState.Unavailable;
+            reason = Reason("feat.dependencies-unavailable", "This class choice is not yet implemented.", "element", item.FeatId);
+        }
+        else if (support.State != SupportState.Supported || eligibility?.State != QualificationState.Eligible || !parentActive)
+        {
+            decisionState = DecisionState.Unresolved;
+            availability = AvailabilityState.Unresolved;
+            reason = Reason("decision.dependencies-unresolved", "The parent contribution cannot be verified.", "selection", selectionId);
+        }
+        else if (item.Intent is null)
+        {
+            decisionState = DecisionState.Missing;
+            availability = AvailabilityState.Available;
+            reason = Reason("decision.missing", "The Ability increase is incomplete.", "selection", selectionId);
+        }
+        else if (!calculated)
+        {
+            decisionState = DecisionState.Unresolved;
+            availability = AvailabilityState.Unresolved;
+            reason = Reason("calculation.unresolved", "The current Ability increase cannot be calculated.", "selection", selectionId);
+        }
+        else
+        {
+            decisionState = DecisionState.Valid;
+            availability = AvailabilityState.Available;
+            reason = null;
+        }
         var declaration = rules.Element(item.FeatId).Property<FeatDefinitionProperty>()?.AbilityIncrease;
         if (declaration is null || declaration.Id != item.ChildId || inactive && item.Intent is null
             || selected && selection is not null && !annotations.Selections.Any(annotation =>
@@ -194,13 +240,22 @@ internal static class DndF05EnvelopeProjection
             throw new CharacterCapabilityEditConflictException("character.saved-state-invalid");
         }
 
-        var intent = item.Intent is null ? null : new RetainedIntent(item.Intent.Increases.Select(increase =>
-            new Increase(increase.AbilityElementId, increase.Amount, null, null, occurrence)).ToArray());
+        var canPublishPairs = state.Status == "ready" && parentActive
+            && support.State == SupportState.Supported && eligibility?.State == QualificationState.Eligible
+            && decisionState is DecisionState.Valid or DecisionState.Unresolved
+            && !inactive && !invalid;
+        var intent = item.Intent is null ? null : new RetainedIntent(item.Intent.Increases.Select((increase, index) =>
+        {
+            var pair = canPublishPairs ? pairs![index] : null;
+            return new Increase(increase.AbilityElementId, increase.Amount, pair?.Applied, pair?.Suppressed, occurrence);
+        }).ToArray());
+        var reasons = reason is null ? Array.Empty<CharacterReasonResponse>() : [reason];
+        var availabilityReasons = availability == AvailabilityState.Available ? [] : reasons;
         return new(selectionId, origin, item.FeatId, occurrence, item.ChildId, relationship, eligibility,
-            support, new(availability, [reason]),
+            support, new(availability, availabilityReasons),
             declaration.AbilityIds.Select(id => new AllowedAbility(id, rules.Element(id).Name)).ToArray(),
             declaration.Options.Select(option => new Option(option.Count, option.Amount)).ToArray(),
-            declaration.Maximum, decisionState, [reason], intent);
+            declaration.Maximum, decisionState, reasons, intent);
     }
 
     private static CharacterReasonResponse Reason(string code, string message, string kind, string id)

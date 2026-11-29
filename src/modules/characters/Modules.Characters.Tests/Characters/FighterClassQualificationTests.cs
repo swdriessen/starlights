@@ -12,7 +12,7 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 public sealed class FighterClassQualificationTests
 {
     [TestMethod]
-    public void LiveClassOpportunitiesExposeEligibilityButDoNotAcceptUnimplementedEffects()
+    public void LiveClassOpportunitiesAcceptImplementedAsiAndRetainItsIntent()
     {
         var (character, rules, provider, entry, selectionId) = Fixture();
         const string asi = "srd521:general-feat:ability-score-improvement";
@@ -21,8 +21,7 @@ public sealed class FighterClassQualificationTests
         selection.CandidateResults.Should().Contain(candidate => candidate.Element.Id == asi
             && candidate.Eligibility.State == EligibilityState.Eligible);
         selection.Answers.Should().BeEmpty();
-        Action choose = () => character.RecordChoice(rules, selectionId, [asi], provider);
-        choose.Should().Throw<CharacterDependencyUnavailableException>();
+        character.RecordChoice(rules, selectionId, [asi], provider);
 
         var original = (CharacterComposition)character.Build.Composition;
         var facts = BuildRules.Facts(original);
@@ -37,13 +36,13 @@ public sealed class FighterClassQualificationTests
                 facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, withAnswer));
         var selected = rules.View(changed);
         selected.RetainedAnswers.Should().ContainSingle(answer => answer.DecisionId == selectionId
-            && answer.AnswerId == asi && answer.State == AnswerState.Invalid);
+            && answer.AnswerId == asi && answer.State == AnswerState.Active);
         var lowered = provider.Apply(changed, new FighterLevelCommand(entry, 3, []));
         rules.View(lowered).RetainedAnswers.Should().ContainSingle(answer => answer.DecisionId == selectionId
             && answer.AnswerId == asi && answer.State == AnswerState.Dormant);
         var restored = provider.Apply(lowered, new FighterLevelCommand(entry, 4, []));
         rules.View(restored).RetainedAnswers.Should().ContainSingle(answer => answer.DecisionId == selectionId
-            && answer.AnswerId == asi && answer.State == AnswerState.Invalid);
+            && answer.AnswerId == asi && answer.State == AnswerState.Active);
         BuildRules.Facts(restored).Advancement!.AbilityIncreases.Should().BeEquivalentTo(withAnswer.AbilityIncreases);
     }
 
@@ -88,7 +87,7 @@ public sealed class FighterClassQualificationTests
     }
 
     [TestMethod]
-    public void OtherRetainedNumericOccurrenceIsUnresolvedNotAFalseAbilityWinner()
+    public void OtherMissingNumericOccurrenceDoesNotInventAnAbilityIncrease()
     {
         var (character, rules, provider, entry, selection) = Fixture();
         const string asi = "srd521:general-feat:ability-score-improvement";
@@ -107,7 +106,7 @@ public sealed class FighterClassQualificationTests
             new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
                 facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, retained));
         rules.QualifyClassAdvancementCandidate(changed, selection, grappler)!.State
-            .Should().Be(FeatPrerequisiteEvaluator.State.Unresolved);
+            .Should().Be(FeatPrerequisiteEvaluator.State.Unmet);
         rules.QualifyClassAdvancementCandidate(changed, selection, asi)!.State
             .Should().Be(FeatPrerequisiteEvaluator.State.Eligible);
     }
@@ -164,6 +163,63 @@ public sealed class FighterClassQualificationTests
             NumericChildStateMachine.IntentValidity.Unresolved, NumericChildStateMachine.Processing.Ready, false)!;
         dormant.State.Should().Be(NumericChildStateMachine.State.Inactive);
         loweredFacts.AbilityIncreases.Should().BeEquivalentTo(overCapacity.AbilityIncreases);
+    }
+
+    [TestMethod]
+    public void RepeatedAsiAppliesInLevelOrderAndSuppressesAtTheCap()
+    {
+        var (character, rules, provider, entry, first) = Fixture();
+        const string asi = "srd521:general-feat:ability-score-improvement";
+        const string strength = "srd521:ability:strength";
+        character.AssignAbilityScores(rules, new Dictionary<string, int>
+        {
+            ["strength"] = 16, ["dexterity"] = 12, ["constitution"] = 10
+        }, provider);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry, 8,
+            Enumerable.Range(5, 4).Select(level => new FighterAdvancementLifecycle.FixedGainIntent(
+                level, FighterAdvancementFacts.HitPointGainMethod.Fixed)).ToArray()), provider);
+        foreach (var level in new[] { 4, 6, 8 })
+        {
+            var selection = level == 4 ? first : FighterChoiceIdentity.Selection(entry,
+                ["srd521:class:fighter", $"class-level:{level}"], "advancement");
+            character.RecordChoice(rules, selection, [asi], provider);
+            character.ApplyCompositionEdit(rules, provider,
+                new FighterAbilityIncreaseCommand(selection, asi, "ability-increase", [new(strength, 2)]), provider);
+        }
+        var view = rules.View(character.Build!.Composition);
+        view.Abilities.Single(ability => ability.Id == "strength").Score.Should().Be(20);
+        view.FeatAbilityContributions.Select(item => (item.Applied, item.Suppressed))
+            .Should().Equal((2, 0), (2, 0), (0, 2));
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry, 4, []), provider);
+        rules.View(character.Build.Composition).Abilities.Single(ability => ability.Id == "strength").Score.Should().Be(18);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry, 8, []), provider);
+        view = rules.View(character.Build.Composition);
+        view.Abilities.Single(ability => ability.Id == "strength").Score.Should().Be(20);
+        view.FeatAbilityContributions.Select(item => (item.Applied, item.Suppressed))
+            .Should().Equal((2, 0), (2, 0), (0, 2));
+    }
+
+    [TestMethod]
+    public void SplitAsiCalculatesBothAbilitiesAndRejectsDuplicateTargets()
+    {
+        var (character, rules, provider, _, selection) = Fixture();
+        const string asi = "srd521:general-feat:ability-score-improvement";
+        const string strength = "srd521:ability:strength";
+        const string dexterity = "srd521:ability:dexterity";
+        character.RecordChoice(rules, selection, [asi], provider);
+        Action duplicate = () => provider.Apply(character.Build!.Composition,
+            new FighterAbilityIncreaseCommand(selection, asi, "ability-increase",
+                [new(strength, 1), new(strength, 1)]));
+        duplicate.Should().Throw<FighterNumericEditException>().Which.Kind
+            .Should().Be(FighterNumericEditException.FailureKind.InvalidInput);
+        character.ApplyCompositionEdit(rules, provider,
+            new FighterAbilityIncreaseCommand(selection, asi, "ability-increase",
+                [new(strength, 1), new(dexterity, 1)]), provider);
+        var view = rules.View(character.Build!.Composition);
+        view.Abilities.Single(ability => ability.Id == "strength").Score.Should().Be(13);
+        view.Abilities.Single(ability => ability.Id == "dexterity").Score.Should().Be(13);
+        view.FeatAbilityContributions.Should().HaveCount(2)
+            .And.OnlyContain(item => item.Applied == 1 && item.Suppressed == 0);
     }
 
     private static ContentPack LoadSuccessor()

@@ -15,6 +15,14 @@ public sealed record FighterAbilityIncreaseEditRequest(
     [property: JsonRequired] string ChildDecisionId,
     [property: JsonRequired] IReadOnlyList<FighterAbilityIncreaseRequest> Increases) : ICharacterCapabilityEditRequest
 {
+    Guid ICharacterEditRequest.OperationId
+        => OperationId != Guid.Empty ? OperationId
+            : throw new ArgumentException("A valid operation identity is required.", "request");
+
+    long ICharacterEditRequest.ExpectedRevision
+        => ExpectedRevision is >= 0 and < long.MaxValue ? ExpectedRevision
+            : throw new ArgumentException("A valid expected revision is required.", "request");
+
     internal bool TryCreateCommand(out FighterAbilityIncreaseCommand? command)
     {
         command = null;

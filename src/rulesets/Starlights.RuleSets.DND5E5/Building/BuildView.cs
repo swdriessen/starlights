@@ -17,6 +17,11 @@ public sealed record BuildView(IReadOnlyList<Selection> Selections, IReadOnlyLis
 
     /// <summary>Individual effective tool proficiencies and all active granting occurrences.</summary>
     public IReadOnlyList<ToolProficiency> ToolProficiencies { get; init; } = [];
+
+    /// <summary>
+    /// Gets numeric feat contributions computed from this exact view.
+    /// </summary>
+    public IReadOnlyList<FeatAbilityContribution> FeatAbilityContributions { get; init; } = [];
 }
 
 /// <summary>An individual proficiency, with non-stacking sources retained for attribution.</summary>

@@ -29,6 +29,14 @@ public static class DndF05BuildEndpoints
             .Produces<CharacterConflictProblem>(400, contentType: "application/problem+json")
             .Produces(401).Produces(404)
             .Produces<CharacterConflictProblem>(409, contentType: "application/problem+json");
+        group.MapPost("/ability-increases", EditNumericAsync)
+            .WithName("EditDndFighterAbilityIncrease")
+            .WithSummary("Edit a selected Fighter feat's numeric Ability increase.")
+            .Accepts<FighterAbilityIncreaseEditRequest>("application/json")
+            .Produces<DndF05BuildResponse>()
+            .Produces<CharacterConflictProblem>(400, contentType: "application/problem+json")
+            .Produces(401).Produces(404)
+            .Produces<CharacterConflictProblem>(409, contentType: "application/problem+json");
     }
 
     private static async Task<IResult> ReadAsync(Guid characterId, HttpContext context,
@@ -85,6 +93,55 @@ public static class DndF05BuildEndpoints
             return InvalidAdvancement();
         }
     }
+
+    private static async Task<IResult> EditNumericAsync(Guid characterId, HttpContext context,
+            ICharacterOwnedSnapshotReader snapshots, ICharacterCapabilityEditCoordinator edits,
+            CharacterContentCatalog catalog, ICharacterBuildPolicyResolver policies,
+            IPersistedCompositionContentValidatorResolver validators, CancellationToken cancellationToken)
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            if (await snapshots.ReadAsync(characterId, cancellationToken) is null)
+            {
+                return Results.NotFound();
+            }
+
+            if (!context.Request.HasJsonContentType())
+            {
+                return InvalidAbilityIncrease();
+            }
+
+            using var buffer = new MemoryStream();
+            await context.Request.Body.CopyToAsync(buffer, cancellationToken);
+            if (!FighterNumericEditParser.TryParse(buffer.ToArray(), out var request)
+                || request is null || !request.TryCreateCommand(out var command) || command is null)
+            {
+                return InvalidAbilityIncrease();
+            }
+
+            try
+            {
+                var result = await edits.EditAsync(characterId, request, command, cancellationToken);
+                return result is null ? Results.NotFound()
+                    : Results.Ok(Project(result.State, catalog, policies, validators, result.AcceptedRevision));
+            }
+            catch (FighterNumericEditException exception)
+            {
+                return exception.Kind switch
+                {
+                    FighterNumericEditException.FailureKind.InvalidInput => InvalidAbilityIncrease(),
+                    FighterNumericEditException.FailureKind.DependencyUnavailable =>
+                        Problem(409, "character.dependency-unavailable", "The decision's required mechanics are unavailable."),
+                    _ => Problem(409, "character.decision-unavailable", "The requested decision is unavailable.")
+                };
+            }
+            catch (ArgumentException exception) when (exception.ParamName == "request")
+            {
+                return InvalidAbilityIncrease();
+            }
+        }
+
+    private static IResult InvalidAbilityIncrease()
+        => Problem(400, "character.invalid-ability-increase", "The Ability increase input is invalid.");
 
     private static DndF05BuildResponse Project(CharacterEditState state, CharacterContentCatalog catalog,
         ICharacterBuildPolicyResolver policies, IPersistedCompositionContentValidatorResolver validators,

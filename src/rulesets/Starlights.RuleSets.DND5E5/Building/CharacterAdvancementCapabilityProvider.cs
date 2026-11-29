@@ -9,7 +9,7 @@ namespace Starlights.RuleSets.DND5E5.Building;
 /// </summary>
 public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilityProvider,
     ICharacterCompositionReconciler, IPersistedCompositionContentValidator,
-    ICharacterCompositionEdit<FighterLevelCommand>
+    ICharacterCompositionEdit<FighterLevelCommand>, ICharacterCompositionEdit<FighterAbilityIncreaseCommand>
 {
     private readonly ContentPack? _pack;
     private readonly FighterAdvancementLifecycle? _lifecycle;
@@ -187,7 +187,7 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
     public bool HasUnresolvedConstitutionDependencies(ICharacterComposition composition)
     {
         ValidateAdvancementBuild(composition);
-        return HasUnresolvedConstitutionDependencies(BuildRules.Facts(composition).Advancement!);
+        return HasUnresolvedConstitutionDependencies(BuildRules.Facts(composition));
     }
 
     /// <summary>
@@ -198,8 +198,12 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
     {
         ValidateAdvancementBuild(composition);
         var lifecycle = _lifecycle ?? throw new InvalidOperationException("The F05 provider has no Fighter lifecycle.");
-        return lifecycle.RevalidateClassChoices(BuildRules.Facts(composition).Advancement!)
-            .Any(projection => projection.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified);
+        var facts = BuildRules.Facts(composition);
+        var rules = new BuildRules(_pack!, Key.Content);
+        return lifecycle.RevalidateClassChoices(facts.Advancement!)
+            .Any(projection => projection.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified
+                && !(projection.Choice.Answers.Count == 1
+                    && rules.IsContributingAsi(facts, projection, projection.Choice.Answers[0])));
     }
 
     /// <inheritdoc />
@@ -249,6 +253,68 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
     }
 
     /// <inheritdoc />
+    public ICharacterComposition Apply(ICharacterComposition before, FighterAbilityIncreaseCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(command);
+        ValidateAdvancementBuild(before);
+        var facts = BuildRules.Facts(before);
+        var advancement = facts.Advancement!;
+        if (advancement.Version != 2 || string.IsNullOrWhiteSpace(command.SelectionId)
+            || string.IsNullOrWhiteSpace(command.FeatId) || string.IsNullOrWhiteSpace(command.ChildDecisionId)
+            || !FighterChoiceIdentity.TryReadSelection(command.SelectionId, out var origin) || origin is null)
+        {
+            throw new FighterNumericEditException(FighterNumericEditException.FailureKind.DecisionUnavailable);
+        }
+
+        var pack = _pack ?? throw new InvalidOperationException("The F05 provider has no interpreted pinned content.");
+        var lifecycle = _lifecycle ?? throw new InvalidOperationException("The F05 provider has no Fighter lifecycle.");
+        var parent = lifecycle.RevalidateClassChoices(advancement).SingleOrDefault(item =>
+            item.Choice.EntryId == origin.EntryId.ToString("D") && item.Choice.DecisionId == origin.DecisionId
+            && item.Choice.GrantPath.SequenceEqual(origin.GrantPath, StringComparer.Ordinal));
+        if (parent is null || parent.State != FighterAdvancementLifecycle.ClassChoiceState.Unverified
+            || parent.Capacity is not { DeclaredCount: 1, RecordedCount: 1, ExcessCount: 0 }
+            || parent.Choice.Answers.Count != 1 || parent.Choice.Answers[0] != command.FeatId
+            || !pack.Elements.TryGetValue(command.FeatId, out var feat)
+            || feat.Property<FeatDefinitionProperty>()?.AbilityIncrease is not { } numeric
+            || numeric.Id != command.ChildDecisionId)
+        {
+            throw new FighterNumericEditException(FighterNumericEditException.FailureKind.DecisionUnavailable);
+        }
+
+        var rules = new BuildRules(pack, Key.Content);
+        if (!rules.IsChoiceImplemented(command.SelectionId, command.FeatId))
+        {
+            throw new FighterNumericEditException(FighterNumericEditException.FailureKind.DependencyUnavailable);
+        }
+
+        var qualified = rules.QualifiedAsiParent(before, command.SelectionId, command.FeatId);
+        var qualification = rules.QualifyClassAdvancementCandidate(before, command.SelectionId, command.FeatId);
+        if (qualified is null || qualification is null)
+        {
+            throw new FighterNumericEditException(FighterNumericEditException.FailureKind.DecisionUnavailable);
+        }
+
+        if (command.Increases is null || command.Increases.Any(increase => increase is null
+                || !numeric.AbilityIds.Contains(increase.AbilityElementId, StringComparer.Ordinal))
+            || command.Increases.Select(increase => increase.AbilityElementId).Distinct(StringComparer.Ordinal).Count()
+                != command.Increases.Count
+            || !numeric.Options.Any(option => option.Count == command.Increases.Count
+                && command.Increases.All(increase => increase.Amount == option.Amount)))
+        {
+            throw new FighterNumericEditException(FighterNumericEditException.FailureKind.InvalidInput);
+        }
+
+        var updated = lifecycle.SetQualifiedAbilityIncrease(advancement, command.SelectionId, command.FeatId,
+            command.ChildDecisionId, command.Increases, qualification, qualified);
+        var candidate = new CharacterComposition(((CharacterComposition)before).Build,
+            new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
+                facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, updated));
+        ValidateAdvancementBuild(candidate);
+        return candidate;
+    }
+
+    /// <inheritdoc />
     public ICharacterComposition Reconcile(
         ICharacterComposition before,
         ICharacterComposition candidate,
@@ -284,7 +350,9 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
             ?? throw new InvalidSavedBuildCompositionException("The pinned F05 advancement facts are missing.");
 
         if (context.Kind != CompositionEditKind.CapabilityEdit
-            && !SameAdvancementIntent(beforeFacts.Advancement, candidateFacts.Advancement))
+            && !SameAdvancementIntent(beforeFacts.Advancement, candidateFacts.Advancement)
+            && !(context.Kind == CompositionEditKind.Choice
+                && IsSingleClassChoiceEdit(beforeFacts.Advancement, candidateFacts.Advancement, context.SelectionId!)))
         {
             throw new InvalidOperationException("A generic composition edit cannot replace DND advancement facts.");
         }
@@ -337,7 +405,7 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
     private int? CurrentConstitutionModifier(BuildRules rules, ICharacterComposition composition)
     {
         var advancement = BuildRules.Facts(composition).Advancement;
-        if (advancement is { Version: 2 } && HasUnresolvedConstitutionDependencies(advancement))
+        if (advancement is { Version: 2 } && HasUnresolvedConstitutionDependencies(BuildRules.Facts(composition)))
         {
             return null;
         }
@@ -349,8 +417,9 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
             : null;
     }
 
-    private bool HasUnresolvedConstitutionDependencies(FighterAdvancementFacts advancement)
+    private bool HasUnresolvedConstitutionDependencies(BuildFacts facts)
     {
+        var advancement = facts.Advancement!;
         var lifecycle = _lifecycle ?? throw new InvalidOperationException("The F05 provider has no Fighter lifecycle.");
         var unverified = lifecycle.RevalidateClassChoices(advancement)
             .Where(projection => projection.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified)
@@ -362,15 +431,13 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         }
 
         var pack = _pack ?? throw new InvalidOperationException("The F05 provider has no interpreted pinned content.");
+        var rules = new BuildRules(pack, Key.Content);
         // Retained selected children and unqualified Constitution-capable feats may change the
         // modifier. Do not treat either as a current baseline before qualification/calculation.
         return unverified.Any(projection =>
-            advancement.AbilityIncreases!.Any(numeric =>
-                numeric.EntryId == projection.Choice.EntryId
-                && numeric.DecisionId == projection.Choice.DecisionId
-                && numeric.GrantPath.SequenceEqual(projection.Choice.GrantPath, StringComparer.Ordinal)
-                && projection.Choice.Answers.Contains(numeric.FeatElementId, StringComparer.Ordinal))
-            || projection.Choice.Answers.Any(answer => pack.Elements.TryGetValue(answer, out var feat)
+            !(projection.Choice.Answers.Count == 1
+                && rules.IsContributingAsi(facts, projection, projection.Choice.Answers[0]))
+            && projection.Choice.Answers.Any(answer => pack.Elements.TryGetValue(answer, out var feat)
                 && feat.Property<FeatDefinitionProperty>()?.AbilityIncrease?.AbilityIds
                     .Contains("srd521:ability:constitution", StringComparer.Ordinal) == true));
     }
@@ -394,6 +461,29 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
                 && pair.First.GrantPath.SequenceEqual(pair.Second.GrantPath, StringComparer.Ordinal)
                 && pair.First.Answers.SequenceEqual(pair.Second.Answers, StringComparer.Ordinal))
             && SameAbilityIncreases(left.AbilityIncreases, right.AbilityIncreases);
+    }
+
+    private static bool IsSingleClassChoiceEdit(FighterAdvancementFacts? before, FighterAdvancementFacts? after,
+        string selectionId)
+    {
+        if (before is not { Version: 2 } || after is not { Version: 2 }
+            || !FighterChoiceIdentity.TryReadSelection(selectionId, out var origin) || origin is null
+            || !before.Entries.SequenceEqual(after.Entries)
+            || !before.HitPointGains.SequenceEqual(after.HitPointGains)
+            || !SameAbilityIncreases(before.AbilityIncreases, after.AbilityIncreases))
+        {
+            return false;
+        }
+
+        static bool Other(FighterAdvancementFacts.ClassChoice choice, FighterChoiceIdentity.SelectionOrigin origin)
+            => choice.EntryId != origin.EntryId.ToString("D") || choice.DecisionId != origin.DecisionId
+                || !choice.GrantPath.SequenceEqual(origin.GrantPath, StringComparer.Ordinal);
+        var oldOthers = before.ClassChoices.Where(choice => Other(choice, origin)).ToArray();
+        var newOthers = after.ClassChoices.Where(choice => Other(choice, origin)).ToArray();
+        return oldOthers.Length == newOthers.Length && oldOthers.Zip(newOthers).All(pair =>
+            pair.First.EntryId == pair.Second.EntryId && pair.First.DecisionId == pair.Second.DecisionId
+            && pair.First.GrantPath.SequenceEqual(pair.Second.GrantPath, StringComparer.Ordinal)
+            && pair.First.Answers.SequenceEqual(pair.Second.Answers, StringComparer.Ordinal));
     }
 
     private static bool SameAbilityIncreases(

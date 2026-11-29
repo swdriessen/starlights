@@ -55,7 +55,7 @@ public sealed class DndAdvancementProjectionTests
     }
 
     [TestMethod]
-    public void UnverifiedRetainedFeatNeverPublishesOldConstitutionAsCurrent()
+    public void QualifiedAsiWithoutNumericIntentKeepsCurrentConstitutionAndRestores()
     {
         var (character, rules, provider) = Fixture("1.1.0");
         character.ChangeAbilityGeneration(rules, "physical-dice", false, provider);
@@ -76,14 +76,12 @@ public sealed class DndAdvancementProjectionTests
                 facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, retained));
         var projected = Character.Create(Guid.NewGuid(), "Retained intent", new CharacterBuild(rules, rules.Content, changed));
         var response = Snapshot(projected, rules, provider, "ready");
-        response.Gains.Should().OnlyContain(gain => gain.CurrentConstitutionModifier == null
-            && gain.CurrentAdjustment == null && gain.CurrentContribution == null);
-        response.Gains.Should().OnlyContain(gain => gain.Issues.Any(issue => issue.Code == "constitution-unresolved"));
+        response.Gains.Should().OnlyContain(gain => gain.CurrentConstitutionModifier == 2
+            && gain.CurrentAdjustment == 0 && gain.CurrentContribution != null);
         var partial = Partial(projected, rules, provider, "ready");
         var hp = partial.Statistics!.Single(stat => stat.SemanticRole == DndPartialResults.SemanticRole.MaximumHitPoints);
-        hp.State.Should().Be(DndPartialResults.ResultState.Unresolved);
-        hp.Value.Should().BeNull();
-        hp.Issues.Should().NotBeEmpty();
+        hp.State.Should().Be(DndPartialResults.ResultState.Resolved);
+        hp.Value.Should().Be(36);
         partial.Statistics!.Single(stat => stat.SemanticRole == DndPartialResults.SemanticRole.CharacterLevel)
             .Value.Should().Be(4);
         partial.Entries!.Should().Contain(entry => entry.Name == "Action Surge"
@@ -97,7 +95,7 @@ public sealed class DndAdvancementProjectionTests
             .Single(stat => stat.Id == "proficiency-bonus").State.Should().Be(DndPartialResults.ResultState.Resolved);
         projected.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry, 4, []), provider);
         Snapshot(projected, rules, provider, "ready").Gains
-            .Should().OnlyContain(gain => gain.CurrentConstitutionModifier == null && gain.CurrentContribution == null);
+            .Should().OnlyContain(gain => gain.CurrentConstitutionModifier == 2 && gain.CurrentContribution != null);
     }
 
     [TestMethod]
