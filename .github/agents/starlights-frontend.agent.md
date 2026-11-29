@@ -53,9 +53,9 @@ behavior and integration with the application.
    [specialist coordination](../../docs/guidance/ARCHITECTURE-GUIDANCE.md#specialist-coordination);
    wait for exclusive use of shared resources. If integrated browser tools are
    unavailable, use existing Playwright tooling through execution and report
-   the limitation. Apply the offline preflight in local workflow guidance when
-   required before expensive checks, including dependency resolution in the
-   actual workspace or mirror; report missing or unverified dependencies.
+   the limitation. Follow local workflow guidance for readiness and any
+   required offline preflight before checks; report actual dependency failures
+   or unsafe checks.
 5. **Report:** Return changed paths, decisions, review outcome, executed checks,
    acceptance evidence and blockers. Leave independent acceptance to
    `starlights-qa-reviewer` and delivery operations to `starlights-git-ops`.

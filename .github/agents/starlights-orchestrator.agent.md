@@ -78,7 +78,8 @@ its work yourself or substituting an unrelated agent.
    Include the absolute local request-folder path, each worker's owned record
    and current permission evidence. Assign reviewers both their unique
    revision-specific verdict path and canonical review path, with serialized
-   ownership as described in local workflow. Do not assign remote actions in local mode.
+   ownership as described in local workflow. Apply its permissions to assigned
+   remote actions.
 3. **Specify:** For a broad request, first assign `starlights-planner` to
    propose user stories and a hierarchy in the assigned plan record, following
    [local workflow](../../docs/guidance/LOCAL-WORKFLOW.md#work-hierarchy-and-plans).
@@ -125,11 +126,12 @@ its work yourself or substituting an unrelated agent.
 5. **Prepare delivery:** Route all Git, issue, pull-request and CI/CD work to `starlights-git-ops`.
    Arrange authorized branch or worktree setup before implementation workers
    start; otherwise use the existing checkout. Prepare the intended checkout
-   and verification resources before preflight; do not allow checkout changes
+   and verification resources before checks; do not allow checkout changes
    underneath active workers. Include the permitted local and remote operations
    in the Git Ops brief.
-   Where network or downloads are restricted and builds, tests or package
-   scripts are required, assign an execution-capable specialist to complete the
+   Where an explicit network or download restriction applies and builds, tests
+   or package scripts are required, assign an execution-capable specialist to
+   complete the
    [offline verification preflight](../../docs/guidance/LOCAL-WORKFLOW.md#offline-verification-preflight)
    against that exact checkout and output locations before implementation.
    Stop affected work when safe execution is unproved.
@@ -166,7 +168,7 @@ its work yourself or substituting an unrelated agent.
    findings; recapture and re-review any repaired snapshot. Then delegate
    integrated review and verification to a fresh
    `starlights-qa-reviewer` execution against that stable integrated snapshot.
-   Refresh offline preflight when its stated conditions require it before
+   Refresh offline preflight only when its stated conditions require it before
    expensive integrated checks.
    Supply the original feature request, the assigned story or feature scope,
    its approved specification and acceptance criteria, applicable approved

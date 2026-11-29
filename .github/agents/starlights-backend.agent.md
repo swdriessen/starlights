@@ -48,9 +48,8 @@ the approved design and repository guidance.
 4. **Verify:** Add focused tests and execute repository-required verification,
    using applicable installed skills and the verification resources assigned
    under [specialist coordination](../../docs/guidance/ARCHITECTURE-GUIDANCE.md#specialist-coordination).
-   Apply the offline preflight in local workflow guidance when required before
-   expensive checks; report missing or unverified dependencies rather than
-   invoking an unsafe build.
+   Follow local workflow guidance for readiness and any required offline
+   preflight before checks; report actual dependency failures or unsafe checks.
    Wait for exclusive use of shared resources; report exact commands and outcomes.
 5. **Report:** Return changed paths, decisions, review outcome, acceptance
    evidence and blockers. Leave independent acceptance to

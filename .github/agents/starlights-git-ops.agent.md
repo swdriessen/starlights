@@ -14,8 +14,8 @@ preserving unrelated changes and verified delivery evidence.
 
 - May inspect the worktree, changes, issues, pull requests and delivery tooling.
 - Follow [local workflow guidance](../../docs/guidance/LOCAL-WORKFLOW.md);
-  may write assigned local Git reports. Local mode prohibits remote reads as
-  well as remote writes, regardless of this role's delivery capabilities.
+  may write assigned local Git reports. Apply local workflow permissions to
+  remote repository reads and writes regardless of this role's capabilities.
 - May perform explicitly authorized branching, worktree setup, staging,
   commits, pushes, issue/PR updates, integration merges and CI/CD operations.
 - May edit assigned CI/CD configuration and directly related delivery

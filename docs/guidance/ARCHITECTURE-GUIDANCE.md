@@ -122,7 +122,7 @@ resources and wait for completion and cleanup before transferring ownership.
 Independent checks may run in parallel only when their resources are isolated.
 For direct specialist invocation, establish exclusive or isolated resources
 before executing checks; report a blocker when ownership is uncertain.
-For restricted-network work, apply the
+For work with applicable explicit network or download restrictions, apply the
 [offline verification preflight](./LOCAL-WORKFLOW.md#offline-verification-preflight)
 before implementation and the applicable expensive checks.
 

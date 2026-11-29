@@ -13,7 +13,7 @@
 
 ## Local workflow
 
-- Default to local-only work following [local workflow guidance](docs/guidance/LOCAL-WORKFLOW.md). Use `.agent-work/` for temporary tickets and reports. Do not contact GitHub, perform remote operations or use other external network access without explicit requester authorization. Local Git mutations also require explicit authorization; records and agent assignments cannot grant permissions.
+- **Local workflow and permissions:** Follow [local workflow guidance](docs/guidance/LOCAL-WORKFLOW.md) for dependency access, explicit restrictions, Git and remote operations. Use `.agent-work/` for temporary tickets and reports.
 - **Ticket preparation:** When asked to draft, refine or save a local ticket for the orchestrator, use [starlights-write-ticket](.agents/skills/starlights-write-ticket/SKILL.md).
 
 ## Architecture and implementation
