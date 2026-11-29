@@ -722,6 +722,72 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task SuccessorLevelCalculationFailureRemainsDurableAcrossRestartAndReplay()
+    {
+        await _factory.DisposeAsync();
+        var calculation = new ControlledCharacterCalculation(fail: true);
+        calculation.Release.TrySetResult();
+        _factory = new(_directory, configure: services => services.AddSingleton<ICharacterSheetCalculation>(calculation));
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var owner = await SignIn("owner");
+        var id = await CreateSuccessor(owner);
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var initial = await ReadStored(id);
+        var entryId = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(initial.Composition))
+            .Advancement!.Entries.Single().EntryId);
+        Guid ownerId;
+        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            .CreateDbContextAsync(testContext.CancellationToken))
+        {
+            ownerId = (await context.Set<Character>().SingleAsync(
+                character => character.Id == new CharacterId(id), testContext.CancellationToken)).OwnerId;
+        }
+
+        var request = new SyntheticLevelRequest(1, Guid.NewGuid(),
+            new("srd-5.2.1-f05", "1.1.0", "srd521:character:default"), entryId, 3,
+            [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed),
+             new(3, FighterAdvancementFacts.HitPointGainMethod.Fixed)]);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = OwnedContext(ownerId);
+            var coordinator = scope.ServiceProvider.GetRequiredService<ICharacterCapabilityEditCoordinator>();
+            var accepted = await coordinator.EditAsync(id, request, request.Command, testContext.CancellationToken);
+            accepted!.AcceptedRevision.Should().Be(2);
+            accepted.State.Revision.Should().Be(2);
+            accepted.State.Status.Should().Be("failed");
+        }
+        var saved = await ReadStored(id);
+        saved.Revision.Should().Be(2);
+        saved.ReceiptCount.Should().Be(2);
+        saved.Sheet.Should().BeNull();
+        var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition)).Advancement!;
+        facts.Version.Should().Be(2);
+        facts.Entries.Single().ClassLevel.Should().Be(3);
+        facts.HitPointGains.Should().HaveCount(3);
+
+        await _factory.DisposeAsync();
+        _factory = new(_directory);
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var reopened = await SignIn("owner");
+        using var response = await reopened.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
+        var view = await response.Content.ReadFromJsonAsync<CharacterBuildResponse>(testContext.CancellationToken);
+        view!.Content.PackVersion.Should().Be("1.1.0");
+        view.Revision.Should().Be(2);
+        view.Status.Should().Be("failed");
+        view.Sheet.Should().BeNull();
+        using (var scope = _factory.Services.CreateScope())
+        {
+            scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = OwnedContext(ownerId);
+            var coordinator = scope.ServiceProvider.GetRequiredService<ICharacterCapabilityEditCoordinator>();
+            var replay = await coordinator.EditAsync(id, request, request.Command, testContext.CancellationToken);
+            replay!.AcceptedRevision.Should().Be(2);
+            replay.State.Revision.Should().Be(2);
+            replay.State.Status.Should().Be("failed");
+        }
+        (await ReadStored(id)).Should().Be(saved);
+    }
+
+    [TestMethod]
     public async Task OldPinnedChoice_RetainsExistingFactsWithoutAdvancement()
     {
         using var owner = await SignIn("owner");
