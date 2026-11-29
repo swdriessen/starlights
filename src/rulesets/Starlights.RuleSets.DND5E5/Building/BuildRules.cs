@@ -1351,6 +1351,12 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var visiting = new HashSet<string>(StringComparer.Ordinal);
         var evaluationStack = new List<string>();
         var cycleStatistics = new HashSet<string>(StringComparer.Ordinal);
+        var unresolvedConstitutionFeat = progression is not null && facts.Advancement is { } advancement
+            && AdvancementLifecycle().RevalidateClassChoices(advancement).Any(choice =>
+                choice.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified
+                && choice.Choice.Answers.Any(answer => _pack.Elements.TryGetValue(answer, out var feat)
+                    && feat.Property<FeatDefinitionProperty>()?.AbilityIncrease?.AbilityIds
+                        .Contains("srd521:ability:constitution", StringComparer.Ordinal) == true));
         int? Calculate(string id)
         {
             if (evaluated.TryGetValue(id, out var value))
@@ -1379,11 +1385,27 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             int? total = 0;
             foreach (var source in sources)
             {
-                total += NumericExpression.Parse(source.Value).Evaluate(name => Calculate(name));
+                if (progression is not null && id == "hit-points" && source.Source == $"{fighterPath}/hit-points")
+                {
+                    var constitution = !unresolvedConstitutionFeat && inputIssue is null
+                        && facts.Inputs.ContainsKey("constitution") ? Calculate("constitution.modifier") : null;
+                    var hitPoints = AdvancementLifecycle().ProjectHitPoints(facts.Advancement!, constitution);
+                    total += hitPoints.MaximumHitPoints is null
+                        ? null
+                        : hitPoints.Gains.Where(gain => gain.IsActive).Sum(gain => gain.CurrentContribution!.Value);
+                }
+                else
+                {
+                    total += NumericExpression.Parse(source.Value).Evaluate(name => Calculate(name));
+                }
             }
 
             visiting.Remove(id);
             evaluationStack.RemoveAt(evaluationStack.Count - 1);
+            if (progression is not null && id == "hit-points" && total is not null)
+            {
+                total = Math.Max(1, total.Value);
+            }
             if (abilityLimits.TryGetValue(id, out var maximum))
             {
                 ordinaryScores[id] = total;
@@ -1410,8 +1432,13 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                     new("statistic", pair.Key, null), dependencies));
             }
 
+            var statisticSources = pair.Value.SelectMany(source =>
+                progression is not null && pair.Key == "hit-points" && source.Source == $"{fighterPath}/hit-points"
+                    ? facts.Advancement!.HitPointGains.Where(gain => gain.EntryId == progression.EntryId
+                        && gain.ClassLevel <= progression.ClassLevel).Select(gain => gain.GainId)
+                    : [source.Source]);
             return new Statistic(pair.Key, pair.Key.Replace('.', ' ').Replace('-', ' '), value,
-                Array.AsReadOnly(pair.Value.Select(value => value.Source)
+                Array.AsReadOnly(statisticSources
                     .Concat(abilityLimits.TryGetValue(pair.Key, out var maximum) ? [$"DND5E5/maximum/{maximum}"] : Array.Empty<string>()).ToArray()),
                 Array.AsReadOnly(issues.ToArray()));
         }).ToArray();

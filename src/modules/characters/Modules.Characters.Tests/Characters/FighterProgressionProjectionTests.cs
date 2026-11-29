@@ -12,6 +12,60 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 public sealed class FighterProgressionProjectionTests
 {
     [TestMethod]
+    public void BuildEvaluationUsesAcceptedFixedGainsAndCurrentConstitutionWithoutInventingPendingValues()
+    {
+        using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
+            "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05-1.1.0.json")!;
+        var interpreter = new ContentPackInterpreter();
+        var pack = interpreter.Interpret(new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(stream));
+        var binding = new CharacterContentBinding("srd-5.2.1-f05", "1.1.0", "srd521:character:default");
+        var key = new CharacterCapabilityKey("DND5E5", binding.PackId, binding.PackVersion,
+            binding.CharacterElementId, "character-advancement", 1);
+        var provider = new CharacterAdvancementCapabilityProvider(key, pack.RawPackSha256,
+            pack.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!, pack);
+        var rules = new BuildRules(pack, binding);
+        var character = Character.Create(Guid.NewGuid(), "Fighter",
+            new CharacterBuild(rules, binding, rules.Initialize(binding)));
+        character.ChangeAbilityGeneration(rules, "physical-dice", false, provider);
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        var entryId = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
+        character.ApplyCompositionEdit(rules, provider,
+            new FighterLevelCommand(entryId, 3,
+                [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed),
+                 new(3, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), provider);
+        rules.View(character.Build.Composition).Statistics.Single(stat => stat.Id == "hit-points")
+            .Value.Should().BeNull();
+        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 14 }, provider);
+        var accepted = BuildRules.Facts(character.Build.Composition).Advancement!.HitPointGains.ToArray();
+        var maximum = rules.View(character.Build.Composition).Statistics.Single(stat => stat.Id == "hit-points");
+        maximum.Value.Should().Be(28);
+        maximum.Sources.Should().Equal(accepted.Select(gain => gain.GainId));
+        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 10 }, provider);
+        rules.View(character.Build.Composition).Statistics.Single(stat => stat.Id == "hit-points")
+            .Value.Should().Be(22);
+        BuildRules.Facts(character.Build.Composition).Advancement!.HitPointGains.Should().Equal(accepted);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 2, []), provider);
+        rules.View(character.Build.Composition).Statistics.Single(stat => stat.Id == "hit-points")
+            .Value.Should().Be(16);
+        character.AssignAbilityScores(rules, new Dictionary<string, int>(), provider);
+        rules.View(character.Build.Composition).Statistics.Single(stat => stat.Id == "hit-points")
+            .Value.Should().BeNull();
+        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 10 }, provider);
+        character.ApplyCompositionEdit(rules, provider,
+            new FighterLevelCommand(entryId, 4, [new(4, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), provider);
+        var current = BuildRules.Facts(character.Build.Composition);
+        var prior = current.Advancement!;
+        var unverified = new FighterAdvancementFacts(2, prior.Entries,
+            [new(entryId.ToString("D"), ["srd521:class:fighter", "class-level:4"], "advancement",
+                ["srd521:general-feat:ability-score-improvement"])],
+            prior.HitPointGains, []);
+        var composition = new CharacterComposition(((CharacterComposition)character.Build.Composition).Build,
+            new BuildFacts(current.Choices, current.Inputs, current.Receipts, current.ArmorId, current.WeaponId,
+                current.AbilityGeneration, current.OptionOverrides, current.SourceIds, unverified));
+        rules.View(composition).Statistics.Single(stat => stat.Id == "hit-points").Value.Should().BeNull();
+    }
+
+    [TestMethod]
     public void BuildEvaluationAddsOnlyActiveAutomaticGrantsAndRestoresTheirStableSources()
     {
         using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
