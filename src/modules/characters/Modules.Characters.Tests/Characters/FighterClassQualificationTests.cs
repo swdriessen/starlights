@@ -91,13 +91,57 @@ public sealed class FighterClassQualificationTests
             .State.Should().Be(FeatPrerequisiteEvaluator.State.Eligible);
     }
 
-    private static (Character Character, BuildRules Rules, CharacterAdvancementCapabilityProvider Provider,
-        Guid Entry, string Selection) Fixture()
+    [TestMethod]
+    public void ActualOverCapacityParentSuppressesAnIndependentlyEligibleRetainedChild()
+    {
+        var (character, rules, provider, entry, selection) = Fixture();
+        const string asi = "srd521:general-feat:ability-score-improvement";
+        const string grappler = "srd521:general-feat:grappler";
+        var original = (CharacterComposition)character.Build!.Composition;
+        var facts = BuildRules.Facts(original);
+        var advancement = facts.Advancement!;
+        string[] path = ["srd521:class:fighter", "class-level:4"];
+        var overCapacity = new FighterAdvancementFacts(2, advancement.Entries,
+            [new(entry.ToString("D"), path, "advancement", [asi, grappler])], advancement.HitPointGains,
+            [new(entry.ToString("D"), path, "advancement", asi, "ability-increase",
+                [new("srd521:ability:constitution", 2)])]);
+        var changed = new CharacterComposition(original.Build,
+            new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
+                facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, overCapacity));
+        var qualification = rules.QualifyClassAdvancementCandidate(changed, selection, asi)!;
+        qualification.State.Should().Be(FeatPrerequisiteEvaluator.State.Eligible);
+        var lifecycle = new FighterAdvancementLifecycle(
+            LoadSuccessor(), rules.Element("srd521:class:fighter").Property<FighterAdvancementProperty>()!);
+        var parent = lifecycle.RevalidateClassChoices(overCapacity).Single();
+        parent.State.Should().Be(FighterAdvancementLifecycle.ClassChoiceState.Invalid);
+        parent.ContributingAnswerIds.Should().BeEmpty();
+        var suppressed = NumericChildStateMachine.Assess(parent, asi, qualification.State,
+            NumericChildStateMachine.Support.Supported, true, NumericChildStateMachine.IntentValidity.Valid,
+            NumericChildStateMachine.Processing.Ready, true)!;
+        suppressed.State.Should().Be(NumericChildStateMachine.State.Invalid);
+        suppressed.Availability.Should().Be(NumericChildStateMachine.Availability.Unavailable);
+        suppressed.AllowResolvedAmounts.Should().BeFalse();
+        var lowered = provider.Apply(changed, new FighterLevelCommand(entry, 3, []));
+        var loweredFacts = BuildRules.Facts(lowered).Advancement!;
+        var dormant = NumericChildStateMachine.Assess(lifecycle.RevalidateClassChoices(loweredFacts).Single(),
+            asi, null, NumericChildStateMachine.Support.Unresolved, true,
+            NumericChildStateMachine.IntentValidity.Unresolved, NumericChildStateMachine.Processing.Ready, false)!;
+        dormant.State.Should().Be(NumericChildStateMachine.State.Inactive);
+        loweredFacts.AbilityIncreases.Should().BeEquivalentTo(overCapacity.AbilityIncreases);
+    }
+
+    private static ContentPack LoadSuccessor()
     {
         using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
             "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05-1.1.0.json")!;
         var interpreter = new ContentPackInterpreter();
-        var pack = interpreter.Interpret(new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(stream));
+        return interpreter.Interpret(new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(stream));
+    }
+
+    private static (Character Character, BuildRules Rules, CharacterAdvancementCapabilityProvider Provider,
+        Guid Entry, string Selection) Fixture()
+    {
+        var pack = LoadSuccessor();
         var binding = new CharacterContentBinding("srd-5.2.1-f05", "1.1.0", "srd521:character:default");
         var key = new CharacterCapabilityKey("DND5E5", binding.PackId, binding.PackVersion,
             binding.CharacterElementId, "character-advancement", 1);
