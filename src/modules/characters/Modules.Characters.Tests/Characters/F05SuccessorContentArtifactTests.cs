@@ -216,6 +216,36 @@ public sealed class F05SuccessorContentArtifactTests
     }
 
     [TestMethod]
+    public void MagicInitiateRemainsVisibleButCannotBeNewlySelectedAndRetainedStateIsNotSheetReady()
+    {
+        const string human = "srd521:species:human";
+        const string magic = "srd521:origin-feat:magic-initiate";
+        var binding = new CharacterContentBinding("srd-5.2.1-f05", "1.1.0", "srd521:character:default");
+        var rules = new BuildRules(ReadPack(), binding);
+        var species = $"{binding.CharacterElementId}/species";
+        var choice = $"{species}/{human}/versatile";
+        var composition = rules.RecordChoice(rules.Initialize(binding), species, [human]);
+        var offered = rules.View(composition).Selections.Single(selection => selection.Id == choice);
+        offered.CandidateResults.Should().ContainSingle(candidate => candidate.Element.Id == magic);
+        Action select = () => rules.RecordChoice(composition, choice, [magic]);
+        select.Should().Throw<CharacterDependencyUnavailableException>();
+        BuildRules.Facts(composition).Choices.Should().NotContainKey(choice);
+        rules.RecordChoice(composition, choice, ["srd521:origin-feat:alert"]);
+        rules.RecordChoice(composition, choice, ["srd521:origin-feat:skilled"]);
+
+        var dnd = (CharacterComposition)composition;
+        var facts = BuildRules.Facts(composition);
+        var retainedChoices = facts.Choices.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+        retainedChoices[choice] = [magic];
+        var retained = new CharacterComposition(dnd.Build, new BuildFacts(retainedChoices, facts.Inputs, facts.Receipts,
+            facts.ArmorId, facts.WeaponId, facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, facts.Advancement));
+        var view = rules.View(retained);
+        view.SheetReady.Should().BeFalse();
+        view.ReadinessIssues.Should().Contain(issue => issue.Code == "feat.dependencies-unavailable");
+        BuildRules.Facts(retained).Choices[choice].Should().Equal(magic);
+    }
+
+    [TestMethod]
     public void SuccessorRetainsAllOldElementAndRuleIdsAndPublishedBytes()
     {
         var oldBytes = File.ReadAllBytes(ContentPath("srd-5.2.1-f05.json"));

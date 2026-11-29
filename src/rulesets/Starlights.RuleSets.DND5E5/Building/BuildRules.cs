@@ -176,6 +176,11 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             {
                 throw new ArgumentException("The Selection answers are invalid.");
             }
+            if (F05FactVersion == 2 && !priorAnswers.Contains(answer, StringComparer.Ordinal)
+                && candidate.Property<FeatDefinitionProperty>() is not null && !HasImplementedFeat(candidate))
+            {
+                throw new CharacterDependencyUnavailableException();
+            }
         }
 
         without[selectionId] = answers;
@@ -451,6 +456,16 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var retainedAnswers = ProjectRetainedAnswers(facts, projectedSelections, cycleAnswers);
         var completionIssues = CompletionIssues(projectedSelections, evaluation.Abilities);
         var readinessIssues = ReadinessIssues(evaluation);
+        if (F05FactVersion == 2)
+        {
+            var unsupported = evaluation.Occurrences
+                .Where(occurrence => occurrence.Element.Property<FeatDefinitionProperty>() is not null
+                    && !HasImplementedFeat(occurrence.Element))
+                .Select(occurrence => Reason("feat.dependencies-unavailable",
+                    "This feat's required mechanics are not available.",
+                    new("element", occurrence.Element.Id, occurrence.Path)));
+            readinessIssues = Array.AsReadOnly(readinessIssues.Concat(unsupported).ToArray());
+        }
         var sources = _pack.Sources.Values.OrderBy(source => source.Id, StringComparer.Ordinal)
             .Select(source => new SourceView(source.Id, source.Name,
                 ResolveSourceIds(facts).Contains(source.Id, StringComparer.Ordinal))).ToArray();
@@ -1445,13 +1460,20 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         => path.StartsWith("dnd5e5-p1.", StringComparison.Ordinal);
 
     private bool IsRepeatableTrainingFeat(ContentElement element)
-        => F05FactVersion == 2
+        => IsTrainingFeat(element) && element.Property<FeatDefinitionProperty>()!.Repeat.Kind == "repeatable";
+
+    private bool IsTrainingFeat(ContentElement element)
+        => F05FactVersion == 2 && element.Rules.Count == 0
             && element.Property<FeatDefinitionProperty>() is
             {
-                Repeat.Kind: "repeatable", Prerequisite.Kind: "none", AbilityIncrease: null
+                Repeat.Kind: "once" or "repeatable", Prerequisite.Kind: "none", AbilityIncrease: null
             } feat
             && feat.Effects.Count > 0
             && feat.Effects.All(effect => effect is FeatDefinitionProperty.ProficiencyChoice);
+
+    private bool HasImplementedFeat(ContentElement element)
+        => element.Id is "srd521:origin-feat:alert" or "srd521:origin-feat:savage-attacker"
+            || IsTrainingFeat(element);
 
     /// <summary>
     /// Reads protected facts from the supported composition.
