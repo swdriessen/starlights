@@ -37,6 +37,42 @@ public sealed class FighterAdvancementLifecycleTests
     }
 
     [TestMethod]
+    public void VersionOneLifecycleRejectsSuccessorFactsInsteadOfDiscardingNumericIntent()
+    {
+        var lifecycle = CreateLifecycle();
+        var started = lifecycle.StartFighter(FighterAdvancementFacts.Empty,
+            Guid.Parse("11111111-1111-4111-8111-111111111111"), "srd521:character:default/class", null);
+        var successor = new FighterAdvancementFacts(2, started.Entries, started.ClassChoices,
+            started.HitPointGains,
+            [new(started.Entries[0].EntryId, ["srd521:class:fighter", "class-level:4"],
+                "advancement", "new:asi", "ability-increase", [new("srd521:ability:strength", 2)])]);
+        successor.ValidateStructure();
+
+        Action level = () => lifecycle.SetFighterLevel(successor, started.Entries[0].EntryId, 1, [], null);
+        Action choices = () => lifecycle.RevalidateClassChoices(successor);
+        Action hitPoints = () => lifecycle.ProjectHitPoints(successor, null);
+        Action start = () => lifecycle.StartFighter(
+            new FighterAdvancementFacts(2, [], [], [], []), Guid.NewGuid(), "occurrence", null);
+        level.Should().Throw<InvalidSavedBuildCompositionException>();
+        choices.Should().Throw<InvalidSavedBuildCompositionException>();
+        hitPoints.Should().Throw<InvalidSavedBuildCompositionException>();
+        start.Should().Throw<InvalidSavedBuildCompositionException>();
+        successor.AbilityIncreases.Should().ContainSingle();
+
+        var pack = ReadF05Pack();
+        var rules = new BuildRules(pack, F05Binding);
+        var composition = WithAdvancement(rules.Initialize(F05Binding), successor);
+        var provider = new CharacterAdvancementCapabilityProvider(
+            new("DND5E5", "srd-5.2.1-f05", "1.0.0", "srd521:character:default", "character-advancement", 1),
+            "0739FCA0A30F7D2051252E102D0EEFE786D4A1E15920F5AA56E647CACC7F380D",
+            pack.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!, pack);
+        Action rulesValidation = () => rules.Validate(composition);
+        Action providerValidation = () => provider.ValidatePersistedComposition(composition);
+        rulesValidation.Should().Throw<InvalidSavedBuildCompositionException>();
+        providerValidation.Should().Throw<InvalidSavedBuildCompositionException>();
+    }
+
+    [TestMethod]
     public void FixedGains_RetainIdentityAcrossPendingConstitutionReductionAndRestoration()
     {
         var lifecycle = CreateLifecycle();

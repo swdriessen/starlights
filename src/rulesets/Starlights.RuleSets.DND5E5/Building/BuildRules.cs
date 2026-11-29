@@ -1405,7 +1405,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
     private void ValidateAdvancementPin(BuildFacts facts)
     {
-        if (IsF05Pin != (facts.Advancement is not null))
+        if (IsF05Pin != (facts.Advancement is not null)
+            || (IsF05Pin && facts.Advancement?.Version != 1))
         {
             throw new InvalidSavedBuildCompositionException("Saved Fighter advancement facts do not match the exact content pin.");
         }

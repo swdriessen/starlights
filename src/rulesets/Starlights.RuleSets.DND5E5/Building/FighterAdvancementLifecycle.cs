@@ -42,7 +42,7 @@ public sealed class FighterAdvancementLifecycle
         int? currentConstitutionModifier)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        facts.ValidateStructure();
+        ValidateVersionOne(facts);
         ValidateModifier(currentConstitutionModifier);
         if (entryId == Guid.Empty || string.IsNullOrWhiteSpace(grantOccurrence) || facts.Entries.Count != 0)
         {
@@ -71,7 +71,7 @@ public sealed class FighterAdvancementLifecycle
     {
         ArgumentNullException.ThrowIfNull(facts);
         ArgumentNullException.ThrowIfNull(newGains);
-        facts.ValidateStructure();
+        ValidateVersionOne(facts);
         ValidateModifier(currentConstitutionModifier);
         if (targetClassLevel is < 1 or > 20)
         {
@@ -152,7 +152,7 @@ public sealed class FighterAdvancementLifecycle
     public IReadOnlyList<ClassChoiceProjection> RevalidateClassChoices(FighterAdvancementFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        facts.ValidateStructure();
+        ValidateVersionOne(facts);
         var entries = facts.Entries.ToDictionary(entry => entry.EntryId, StringComparer.Ordinal);
         return Array.AsReadOnly(facts.ClassChoices.Select(choice =>
         {
@@ -329,7 +329,7 @@ public sealed class FighterAdvancementLifecycle
         int? currentConstitutionModifier)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        facts.ValidateStructure();
+        ValidateVersionOne(facts);
         ValidateModifier(currentConstitutionModifier);
         var entries = facts.Entries.ToDictionary(entry => entry.EntryId, StringComparer.Ordinal);
         var gainProjections = facts.HitPointGains.Select(gain =>
@@ -356,6 +356,16 @@ public sealed class FighterAdvancementLifecycle
             : null;
         return new HitPointProjection(activeEntries.Sum(entry => entry.ClassLevel), maximum,
             currentConstitutionModifier is not null, Array.AsReadOnly(gainProjections));
+    }
+
+    private static void ValidateVersionOne(FighterAdvancementFacts facts)
+    {
+        facts.ValidateStructure();
+        if (facts.Version != 1)
+        {
+            throw new InvalidSavedBuildCompositionException(
+                "The version-1 Fighter lifecycle cannot process successor advancement facts.");
+        }
     }
 
     private void ValidateClassChoices(FighterAdvancementFacts facts)

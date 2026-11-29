@@ -51,6 +51,10 @@ internal sealed class FighterAdvancementReferenceValidator
     {
         ArgumentNullException.ThrowIfNull(facts);
         facts.ValidateStructure();
+        if (facts.Version != 1)
+        {
+            throw Invalid();
+        }
 
         var classOccurrence = $"{_key.CharacterElementId}/class";
         var entries = new Dictionary<string, FighterAdvancementFacts.ClassEntry>(StringComparer.Ordinal);
