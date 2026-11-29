@@ -3,7 +3,8 @@ using Starlights.RuleSets.DND5E5.Rules;
 
 namespace Starlights.Modules.Characters.Integration.Tests.Fixtures;
 
-internal sealed class FailureInjectingCharacterRuleset : ICharacterRuleset, IPersistedCharacterCompositionDecoder
+internal sealed class FailureInjectingCharacterRuleset : ICharacterRuleset,
+    IContentBoundCharacterCompositionValidator, IPersistedCharacterCompositionDecoder
 {
     private readonly Ruleset _inner = new();
     private int _validationFailureKind;
@@ -51,6 +52,18 @@ internal sealed class FailureInjectingCharacterRuleset : ICharacterRuleset, IPer
 
     public void Validate(ICharacterComposition composition)
     {
+        ThrowConfiguredValidationFailure();
+        _inner.Validate(composition);
+    }
+
+    public void Validate(CharacterContentBinding content, ICharacterComposition composition)
+    {
+        ThrowConfiguredValidationFailure();
+        _inner.Validate(content, composition);
+    }
+
+    private void ThrowConfiguredValidationFailure()
+    {
         switch (Volatile.Read(ref _validationFailureKind))
         {
             case 1:
@@ -58,7 +71,5 @@ internal sealed class FailureInjectingCharacterRuleset : ICharacterRuleset, IPer
             case 2:
                 throw new InvalidOperationException("Injected test Ruleset validation failure.");
         }
-
-        _inner.Validate(composition);
     }
 }

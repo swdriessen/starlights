@@ -229,19 +229,23 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task Provider_ReconciliationFailsClosedBeforeAnApprovedConsumerExists()
+    public async Task Provider_DoesNotAcceptFighterSelectionWithoutTheAtomicEntryHandoff()
     {
         using var host = CreateHost();
         await host.StartAsync(testContext.CancellationToken);
         var reconciler = host.Services.GetRequiredService<CharacterCapabilityRegistry>()
             .GetRequired(F05CharacterAdvancementContent.Key).Reconciler;
-        var composition = new CharacterComposition(new BuildPart("awaiting-choices"));
+        var binding = F05CharacterAdvancementContent.Key.Content;
+        var rules = new BuildRules(ReadEmbeddedPack(), binding);
+        var before = rules.Initialize(binding);
+        const string classSelectionId = "srd521:character:default/class";
+        var candidate = rules.RecordChoice(before, classSelectionId, ["srd521:class:fighter"]);
 
         var reconcile = () => reconciler.Reconcile(
-            composition, composition, new CompositionEditContext(CompositionEditKind.CapabilityEdit, null));
+            before, candidate, new CompositionEditContext(CompositionEditKind.Choice, classSelectionId));
 
         reconcile.Should().Throw<InvalidOperationException>()
-            .WithMessage("*approved consumer is registered*");
+            .WithMessage("*initial Fighter selection requires*");
         await host.StopAsync(testContext.CancellationToken);
     }
 
@@ -321,14 +325,16 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
     }
 
     private static FighterAdvancementProperty ReadEmbeddedAdvancement()
+        => ReadEmbeddedPack().Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!;
+
+    private static ContentPack ReadEmbeddedPack()
     {
         using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
             "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05.json")!;
         using var reader = new StreamReader(stream);
         var contentReader = new ContentPackReader(new RulesetContentRegistry([new ContentPackInterpreter()]));
         var document = contentReader.Read(reader.ReadToEnd());
-        var interpreted = new ContentPackInterpreter().Interpret(document);
-        return interpreted.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!;
+        return new ContentPackInterpreter().Interpret(document);
     }
 
     private static void ReplaceAdvertisement(

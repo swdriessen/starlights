@@ -8,7 +8,8 @@ namespace Starlights.RuleSets.DND5E5.Rules;
 /// <summary>
 /// Owns DND5E5 initialization, structural validation, and persisted composition decoding.
 /// </summary>
-public sealed class Ruleset : ICharacterRuleset, IPersistedCharacterCompositionDecoder
+public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositionValidator,
+    IPersistedCharacterCompositionDecoder
 {
     private static readonly JsonSerializerOptions PersistedCompositionOptions = CreatePersistedCompositionOptions();
 
@@ -21,16 +22,52 @@ public sealed class Ruleset : ICharacterRuleset, IPersistedCharacterCompositionD
     /// <inheritdoc />
     public ICharacterComposition Initialize(CharacterContentBinding content)
     {
-        return new CharacterComposition(new BuildPart("awaiting-choices"),
-                content.PackId == "srd-5.2.1" && content.PackVersion == "0.2.0" ? BuildFacts.Empty : null);
+        var advancement = content.PackId == "srd-5.2.1-f05"
+            && content.PackVersion == "1.0.0"
+            && content.CharacterElementId == "srd521:character:default"
+                ? FighterAdvancementFacts.Empty
+                : null;
+        BuildFacts? facts = content.PackId == "srd-5.2.1" && content.PackVersion == "0.2.0"
+            ? BuildFacts.Empty
+            : advancement is null
+                ? null
+                : new BuildFacts(BuildFacts.Empty.Choices, BuildFacts.Empty.Inputs, BuildFacts.Empty.Receipts,
+                    null, null, sourceIds: ["source:srd-5.2.1"], advancement: advancement);
+        return new CharacterComposition(new BuildPart("awaiting-choices"), facts);
     }
 
     /// <inheritdoc />
     public void Validate(ICharacterComposition composition)
     {
-        if (composition is not CharacterComposition { Build.Stage: "awaiting-choices" })
+        if (composition is not CharacterComposition { Build.Stage: "awaiting-choices" } dndComposition)
         {
             throw new InvalidSavedBuildCompositionException("The saved D&D build composition is invalid.");
+        }
+
+        dndComposition.Facts?.Advancement?.ValidateStructure();
+    }
+
+    /// <inheritdoc />
+    public void Validate(CharacterContentBinding content, ICharacterComposition composition)
+    {
+        Validate(composition);
+        var dndComposition = (CharacterComposition)composition;
+        if (IsF05Binding(content))
+        {
+            if (dndComposition.Facts?.Advancement is null)
+            {
+                throw new InvalidSavedBuildCompositionException(
+                    "Saved D&D advancement facts are required for the exact F05 content binding.");
+            }
+
+            dndComposition.Facts.Advancement.ValidateStructure();
+            return;
+        }
+
+        if (IsEstablishedLegacyBinding(content) && dndComposition.Facts?.Advancement is not null)
+        {
+            throw new InvalidSavedBuildCompositionException(
+                "Saved D&D advancement facts are not supported by this established legacy content binding.");
         }
     }
 
@@ -50,8 +87,19 @@ public sealed class Ruleset : ICharacterRuleset, IPersistedCharacterCompositionD
             RespectRequiredConstructorParameters = true
         };
         options.Converters.Add(new BuildPartJsonConverter());
+        options.Converters.Add(new BuildFactsJsonConverter());
         options.Converters.Add(new BuildFactsAbilityGenerationJsonConverter());
         options.Converters.Add(new OptionOverridesJsonConverter());
         return options;
     }
+
+    private static bool IsF05Binding(CharacterContentBinding content)
+        => content.PackId == "srd-5.2.1-f05"
+            && content.PackVersion == "1.0.0"
+            && content.CharacterElementId == "srd521:character:default";
+
+    private static bool IsEstablishedLegacyBinding(CharacterContentBinding content)
+        => content.PackId == "srd-5.2.1"
+            && content.PackVersion is "0.1.0" or "0.2.0"
+            && content.CharacterElementId == "srd521:character:default";
 }

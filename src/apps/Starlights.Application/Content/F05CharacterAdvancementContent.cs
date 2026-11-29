@@ -95,6 +95,6 @@ internal static class F05CharacterAdvancementContent
         }
 
         return new CharacterAdvancementCapabilityProvider(
-            descriptor.Key, descriptor.ExpectedRawPackSha256, advancement);
+            descriptor.Key, descriptor.ExpectedRawPackSha256, advancement, content);
     }
 }

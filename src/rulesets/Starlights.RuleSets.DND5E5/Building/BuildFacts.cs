@@ -17,7 +17,8 @@ public sealed record BuildFacts
     public BuildFacts(IReadOnlyDictionary<string, IReadOnlyList<string>> choices,
         IReadOnlyDictionary<string, int> inputs, IReadOnlyList<EquipmentReceipt> receipts,
         string? armorId, string? weaponId, AbilityGeneration? abilityGeneration = null,
-        IReadOnlyDictionary<string, bool>? optionOverrides = null, IReadOnlyList<string>? sourceIds = null)
+        IReadOnlyDictionary<string, bool>? optionOverrides = null, IReadOnlyList<string>? sourceIds = null,
+        FighterAdvancementFacts? advancement = null)
     {
         // Preserve malformed nulls from rehydration so the Ruleset validator can classify them before use.
         Choices = choices is null ? null! : new ReadOnlyDictionary<string, IReadOnlyList<string>>(choices.ToDictionary(
@@ -35,6 +36,7 @@ public sealed record BuildFacts
             : new ReadOnlyDictionary<string, bool>((optionOverrides ?? new Dictionary<string, bool>())
                 .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal));
         SourceIds = sourceIds is null ? null : Array.AsReadOnly(sourceIds.ToArray());
+        Advancement = advancement;
     }
 
     /// <summary>
@@ -97,6 +99,15 @@ public sealed record BuildFacts
     /// Gets selected optional Sources; null is reserved for compatible legacy state.
     /// </summary>
     public IReadOnlyList<string>? SourceIds
+    {
+        get;
+    }
+
+    /// <summary>
+    /// Gets versioned DND-owned class and Hit Point advancement facts; absence preserves older content pins.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FighterAdvancementFacts? Advancement
     {
         get;
     }

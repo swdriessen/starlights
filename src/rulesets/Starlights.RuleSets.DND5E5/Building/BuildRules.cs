@@ -45,7 +45,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     public ICharacterComposition Initialize(CharacterContentBinding content)
     {
         var defaults = new BuildFacts(BuildFacts.Empty.Choices, BuildFacts.Empty.Inputs, BuildFacts.Empty.Receipts,
-            null, null, sourceIds: _pack.Sources.Keys.Order(StringComparer.Ordinal).ToArray());
+            null, null, sourceIds: _pack.Sources.Keys.Order(StringComparer.Ordinal).ToArray(),
+            advancement: IsF05Pin ? FighterAdvancementFacts.Empty : null);
         return InitializeAbilityAssignments(Compose(defaults));
     }
 
@@ -58,6 +59,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         }
 
         var facts = Facts(composition);
+        ValidateAdvancementPin(facts);
         new Ruleset().Validate(composition);
         var sourceIds = ResolveSourceIds(facts);
         var ownedItems = facts.Receipts.SelectMany(receipt => receipt.Items).ToArray();
@@ -69,6 +71,22 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             || facts.OptionOverrides.Keys.Any(offerId => !RootOffers().Any(offer => offer.Offer.Id == offerId)))
         {
             throw new InvalidSavedBuildCompositionException("The saved D&D build composition is invalid.");
+        }
+
+        if (facts.Advancement is { } advancement)
+        {
+            var classSelectionId = $"{Content.CharacterElementId}/class";
+            if (advancement.Entries.Any(entry => entry.ClassElementId != "srd521:class:fighter"
+                    || entry.GrantOccurrence != classSelectionId
+                    || entry.Order != 0
+                    || !_pack.Elements.TryGetValue(entry.ClassElementId, out var element)
+                    || element.Type != "class")
+                || advancement.ClassChoices.Any(choice => choice.Answers.Any(answer => !_pack.Elements.ContainsKey(answer))))
+            {
+                throw new InvalidSavedBuildCompositionException("The saved D&D Fighter advancement references unavailable pinned content.");
+            }
+
+            AdvancementLifecycle().RevalidateClassChoices(advancement);
         }
     }
 
@@ -118,7 +136,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
         without[selectionId] = answers;
         return Compose(new(without, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
-            facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts)));
+            facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts), facts.Advancement));
     }
 
     /// <inheritdoc />
@@ -133,7 +151,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
         var facts = Facts(composition);
         return Compose(new(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
-            facts.AbilityGeneration, facts.OptionOverrides, sourceIds.Order(StringComparer.Ordinal).ToArray()));
+            facts.AbilityGeneration, facts.OptionOverrides, sourceIds.Order(StringComparer.Ordinal).ToArray(),
+            facts.Advancement));
     }
 
     /// <inheritdoc />
@@ -157,7 +176,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         }
 
         return Compose(new(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
-            facts.AbilityGeneration, overrides, ResolveSourceIds(facts)));
+            facts.AbilityGeneration, overrides, ResolveSourceIds(facts), facts.Advancement));
     }
 
     /// <inheritdoc />
@@ -172,7 +191,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         }
 
         return Compose(new(facts.Choices, inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
-            facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts)));
+            facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts), facts.Advancement));
     }
 
     /// <inheritdoc />
@@ -193,7 +212,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var rolls = method == "application-rolls" && (reroll || facts.AbilityGeneration.Rolls.Count == 0)
             ? AbilityGeneration.Roll() : facts.AbilityGeneration.Rolls;
         return InitializeAbilityAssignments(Compose(new(facts.Choices, new Dictionary<string, int>(), facts.Receipts,
-            facts.ArmorId, facts.WeaponId, new(method, rolls), facts.OptionOverrides, ResolveSourceIds(facts))));
+            facts.ArmorId, facts.WeaponId, new(method, rolls), facts.OptionOverrides, ResolveSourceIds(facts),
+            facts.Advancement)));
     }
 
     private ICharacterComposition InitializeAbilityAssignments(ICharacterComposition composition)
@@ -276,7 +296,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var items = ResolvePackageItems(selectionId, view, package);
         var receipt = new EquipmentReceipt(selectionId, option.Id, package.Gold, items);
         return Compose(new(facts.Choices, facts.Inputs, [.. facts.Receipts, receipt], facts.ArmorId, facts.WeaponId,
-            facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts)));
+            facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts), facts.Advancement));
     }
 
     private static OwnedItem[] ResolvePackageItems(string selectionId, BuildView view, PackageProperty package)
@@ -310,7 +330,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         }
 
         return Compose(new(facts.Choices, facts.Inputs, facts.Receipts, armorId, weaponId, facts.AbilityGeneration,
-            facts.OptionOverrides, ResolveSourceIds(facts)));
+            facts.OptionOverrides, ResolveSourceIds(facts), facts.Advancement));
     }
 
     /// <summary>
@@ -995,7 +1015,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     {
         return new(choices ?? facts.Choices, inputs ?? facts.Inputs, receipts ?? facts.Receipts,
             armorId ?? facts.ArmorId, weaponId ?? facts.WeaponId, abilityGeneration ?? facts.AbilityGeneration,
-            optionOverrides ?? facts.OptionOverrides, sourceIds ?? facts.SourceIds);
+            optionOverrides ?? facts.OptionOverrides, sourceIds ?? facts.SourceIds, facts.Advancement);
     }
 
     private static BuildFacts WithoutDecisionAnswers(BuildFacts facts, string decisionId)
@@ -1359,6 +1379,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             throw new InvalidSavedBuildCompositionException("The saved D&D build composition is invalid.");
         }
 
+        facts.Advancement?.ValidateStructure();
         return facts;
     }
 
@@ -1376,6 +1397,31 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     private static CharacterComposition Compose(BuildFacts facts)
     {
         return new(new("awaiting-choices"), facts);
+    }
+
+    private bool IsF05Pin => content.PackId == "srd-5.2.1-f05"
+        && content.PackVersion == "1.0.0"
+        && content.CharacterElementId == "srd521:character:default";
+
+    private void ValidateAdvancementPin(BuildFacts facts)
+    {
+        if (IsF05Pin != (facts.Advancement is not null))
+        {
+            throw new InvalidSavedBuildCompositionException("Saved Fighter advancement facts do not match the exact content pin.");
+        }
+    }
+
+    private FighterAdvancementLifecycle AdvancementLifecycle()
+    {
+        var advancement = _pack.Elements.TryGetValue("srd521:class:fighter", out var fighter)
+            ? fighter.Property<FighterAdvancementProperty>()
+            : null;
+        if (advancement is null)
+        {
+            throw new InvalidSavedBuildCompositionException("The pinned Fighter advancement declaration is unavailable.");
+        }
+
+        return new FighterAdvancementLifecycle(_pack, advancement);
     }
 
     private static string Escape(string text)

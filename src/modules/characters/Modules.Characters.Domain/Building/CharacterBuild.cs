@@ -6,7 +6,15 @@ public sealed class CharacterBuild
     /// <summary>Validates state against the selected Ruleset before making it available.</summary>
     public CharacterBuild(ICharacterRuleset ruleset, CharacterContentBinding content, ICharacterComposition composition)
     {
-        ruleset.Validate(composition);
+        if (ruleset is IContentBoundCharacterCompositionValidator contentBoundValidator)
+        {
+            contentBoundValidator.Validate(content, composition);
+        }
+        else
+        {
+            ruleset.Validate(composition);
+        }
+
         RulesetId = ruleset.Id;
         Content = content;
         Composition = composition;
