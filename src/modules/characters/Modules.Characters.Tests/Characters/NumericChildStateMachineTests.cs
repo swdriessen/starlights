@@ -105,11 +105,14 @@ public sealed class NumericChildStateMachineTests
             unsupported.AllowResolvedAmounts.Should().BeFalse();
             foreach (var processing in new[] { Processing.Pending, Processing.Failed })
             {
-                var incomplete = Assess(active, Asi, FeatPrerequisiteEvaluator.State.Eligible, Support.Supported,
-                    hasIntent, IntentValidity.Valid, processing, true)!;
-                incomplete.State.Should().Be(State.Unresolved);
-                incomplete.Availability.Should().Be(Availability.Unresolved);
-                incomplete.AllowResolvedAmounts.Should().BeFalse();
+                foreach (var support in new[] { Support.Supported, Support.Unsupported, Support.Unresolved })
+                {
+                    var incomplete = Assess(active, Asi, FeatPrerequisiteEvaluator.State.Eligible, support,
+                        hasIntent, IntentValidity.Valid, processing, true)!;
+                    incomplete.State.Should().Be(State.Unresolved);
+                    incomplete.Availability.Should().Be(Availability.Unresolved);
+                    incomplete.AllowResolvedAmounts.Should().BeFalse();
+                }
             }
             var unknown = Assess(unverified, Asi, FeatPrerequisiteEvaluator.State.Unresolved, Support.Supported,
                 hasIntent, IntentValidity.Valid, Processing.Ready, true)!;

@@ -87,12 +87,20 @@ internal static class NumericChildStateMachine
             return new(State.Invalid, Availability.Unavailable, "decision.parent-not-contributing", false);
         }
 
+        // A non-ready snapshot cannot expose current edit availability, even if a pinned
+        // declaration is known unsupported. Known invalid and inactive parents above remain
+        // authoritative without relying on an old calculation.
+        if (processing != Processing.Ready)
+        {
+            return new(State.Unresolved, Availability.Unresolved, "decision.dependencies-unresolved", false);
+        }
+
         if (support == Support.Unsupported)
         {
             return new(State.Unresolved, Availability.Unavailable, "feat.dependencies-unavailable", false);
         }
 
-        if (processing != Processing.Ready || support == Support.Unresolved
+        if (support == Support.Unresolved
             || eligibility is null or FeatPrerequisiteEvaluator.State.Unresolved
             || parent.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified)
         {
