@@ -473,19 +473,21 @@ public sealed class FighterAdvancementLifecycle
         string DecisionId, int GrantingClassLevel, int Count, string? FeatCategoryScope,
         string? ParentRequiringQualification);
 
-    // Caller must independently qualify the candidate without its own effects and check
-    // implementation support before invoking this persistence operation.
+    // Caller must independently qualify the candidate without its own effects, establish
+    // this exact parent's contribution and check support in the same authoritative snapshot.
     internal FighterAdvancementFacts SetQualifiedAbilityIncrease(
         FighterAdvancementFacts facts,
         string selectionId,
         string featId,
         string childDecisionId,
         IReadOnlyList<FighterAdvancementFacts.AbilityIncrease> increases,
-        FighterFeatQualification.Result qualification)
+        FighterFeatQualification.Result qualification,
+        ClassChoiceProjection parent)
     {
         ArgumentNullException.ThrowIfNull(facts);
         ArgumentNullException.ThrowIfNull(increases);
         ArgumentNullException.ThrowIfNull(qualification);
+        ArgumentNullException.ThrowIfNull(parent);
         ValidateVersion(facts);
         if (_factVersion != 2 || qualification.CandidateId != featId || qualification.CategoryScope != "any"
             || qualification.State != FeatPrerequisiteEvaluator.State.Eligible
@@ -504,6 +506,9 @@ public sealed class FighterAdvancementLifecycle
             ?.ClassLevel;
         if (choice is null || activeLevel is null || qualification.CharacterLevel != activeLevel
             || choice.Answers.Count != 1 || choice.Answers[0] != featId
+            || !ReferenceEquals(parent.Choice, choice) || parent.State != ClassChoiceState.Active
+            || parent.Capacity is null || parent.Capacity.ExcessCount > 0
+            || !parent.ContributingAnswerIds.Contains(featId, StringComparer.Ordinal)
             || !RevalidateClassChoices(facts).Any(candidate =>
                 ReferenceEquals(candidate.Choice, choice) && candidate.State == ClassChoiceState.Unverified)
             || !_pack.Elements.TryGetValue(featId, out var element)

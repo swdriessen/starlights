@@ -17,19 +17,22 @@ public sealed class FighterQualifiedNumericEditTests
         const string con = "srd521:ability:constitution";
         const string str = "srd521:ability:strength";
         var original = lifecycle.SetQualifiedAbilityIncrease(levelFour, selection, asi, "ability-increase",
-            [new(con, 2)], qualification);
+            [new(con, 2)], qualification, Parent(lifecycle, levelFour, asi));
         original.AbilityIncreases.Should().ContainSingle()
             .Which.Increases.Should().Equal(new FighterAdvancementFacts.AbilityIncrease(con, 2));
         levelFour.AbilityIncreases.Should().BeEmpty();
+        Action staleParent = () => lifecycle.SetQualifiedAbilityIncrease(original, selection, asi, "ability-increase",
+            [new(con, 2)], qualification, Parent(lifecycle, levelFour, asi));
+        staleParent.Should().Throw<ArgumentException>();
         var edited = lifecycle.SetQualifiedAbilityIncrease(original, selection, asi, "ability-increase",
-            [new(str, 1), new(con, 1)], qualification);
+            [new(str, 1), new(con, 1)], qualification, Parent(lifecycle, original, asi));
         edited.AbilityIncreases.Should().ContainSingle()
             .Which.Increases.Should().Equal(new FighterAdvancementFacts.AbilityIncrease(str, 1),
                 new FighterAdvancementFacts.AbilityIncrease(con, 1));
         var reduced = lifecycle.SetFighterLevel(edited, entry, 3, [], null);
         reduced.AbilityIncreases.Should().BeEquivalentTo(edited.AbilityIncreases);
         Action inactive = () => lifecycle.SetQualifiedAbilityIncrease(reduced, selection, asi, "ability-increase",
-            [new(con, 2)], qualification);
+            [new(con, 2)], qualification, lifecycle.RevalidateClassChoices(reduced).Single());
         inactive.Should().Throw<ArgumentException>();
         var restored = lifecycle.SetFighterLevel(reduced, entry, 4, [], null);
         restored.AbilityIncreases.Should().BeEquivalentTo(edited.AbilityIncreases);
@@ -42,7 +45,7 @@ public sealed class FighterQualifiedNumericEditTests
             pack.Elements[grappler].Property<FeatDefinitionProperty>()!, "any", 4,
             new Dictionary<string, int?> { [str] = 13 }, new Dictionary<string, bool?>(), []);
         var replaced = lifecycle.SetQualifiedAbilityIncrease(changedParent, selection, grappler, "ability-increase",
-            [new(str, 1)], grapplerQualification);
+            [new(str, 1)], grapplerQualification, Parent(lifecycle, changedParent, grappler));
         replaced.AbilityIncreases.Should().HaveCount(2);
         replaced.AbilityIncreases.Should().Contain(item => item.FeatElementId == asi
             && item.Increases.SequenceEqual(edited.AbilityIncreases![0].Increases));
@@ -50,7 +53,7 @@ public sealed class FighterQualifiedNumericEditTests
         var returnedParent = new FighterAdvancementFacts(2, replaced.Entries, restored.ClassChoices,
             replaced.HitPointGains, replaced.AbilityIncreases);
         var reedited = lifecycle.SetQualifiedAbilityIncrease(returnedParent, selection, asi, "ability-increase",
-            [new(con, 2)], qualification);
+            [new(con, 2)], qualification, Parent(lifecycle, returnedParent, asi));
         reedited.AbilityIncreases!.Select(item => item.FeatElementId).Should().Equal(asi, grappler);
         reedited.AbilityIncreases![1].Should().BeEquivalentTo(replaced.AbilityIncreases![1]);
     }
@@ -61,21 +64,26 @@ public sealed class FighterQualifiedNumericEditTests
         var (_, lifecycle, facts, _, selection, qualification) = Fixture();
         const string asi = "srd521:general-feat:ability-score-improvement";
         const string con = "srd521:ability:constitution";
+        var parent = Parent(lifecycle, facts, asi);
         Action[] invalid =
         [
-            () => lifecycle.SetQualifiedAbilityIncrease(facts, "forged", asi, "ability-increase", [new(con, 2)], qualification),
-            () => lifecycle.SetQualifiedAbilityIncrease(facts, selection, "forged", "ability-increase", [new(con, 2)], qualification),
-            () => lifecycle.SetQualifiedAbilityIncrease(facts, selection, asi, "forged", [new(con, 2)], qualification),
-            () => lifecycle.SetQualifiedAbilityIncrease(facts, selection, asi, "ability-increase", [new("forged", 2)], qualification),
-            () => lifecycle.SetQualifiedAbilityIncrease(facts, selection, asi, "ability-increase", [new(con, 1)], qualification),
-            () => lifecycle.SetQualifiedAbilityIncrease(facts, selection, asi, "ability-increase", [new(con, 1), new(con, 1)], qualification),
+            () => lifecycle.SetQualifiedAbilityIncrease(facts, "forged", asi, "ability-increase", [new(con, 2)], qualification, parent),
+            () => lifecycle.SetQualifiedAbilityIncrease(facts, selection, "forged", "ability-increase", [new(con, 2)], qualification, parent),
+            () => lifecycle.SetQualifiedAbilityIncrease(facts, selection, asi, "forged", [new(con, 2)], qualification, parent),
+            () => lifecycle.SetQualifiedAbilityIncrease(facts, selection, asi, "ability-increase", [new("forged", 2)], qualification, parent),
+            () => lifecycle.SetQualifiedAbilityIncrease(facts, selection, asi, "ability-increase", [new(con, 1)], qualification, parent),
+            () => lifecycle.SetQualifiedAbilityIncrease(facts, selection, asi, "ability-increase", [new(con, 1), new(con, 1)], qualification, parent),
             () => lifecycle.SetQualifiedAbilityIncrease(facts, selection, asi, "ability-increase", [new(con, 2)],
                 new(asi, "any", 4, FeatPrerequisiteEvaluator.State.Unresolved,
-                    [new(FeatPrerequisiteEvaluator.State.Unresolved, "dependency")])),
+                    [new(FeatPrerequisiteEvaluator.State.Unresolved, "dependency")]), parent),
             () => lifecycle.SetQualifiedAbilityIncrease(facts, selection, asi, "ability-increase", [new(con, 2)],
-                qualification with { CandidateId = "forged" }),
+                qualification with { CandidateId = "forged" }, parent),
             () => lifecycle.SetQualifiedAbilityIncrease(facts, selection, asi, "ability-increase", [new(con, 2)],
-                qualification with { CharacterLevel = 5 })
+                qualification with { CharacterLevel = 5 }, parent),
+            () => lifecycle.SetQualifiedAbilityIncrease(facts, selection, asi, "ability-increase", [new(con, 2)],
+                qualification, parent with { ContributingAnswerIds = [] }),
+            () => lifecycle.SetQualifiedAbilityIncrease(facts, selection, asi, "ability-increase", [new(con, 2)],
+                qualification, lifecycle.RevalidateClassChoices(facts).Single())
         ];
         foreach (var action in invalid)
         {
@@ -92,7 +100,7 @@ public sealed class FighterQualifiedNumericEditTests
         const string grappler = "srd521:general-feat:grappler";
         const string con = "srd521:ability:constitution";
         var accepted = lifecycle.SetQualifiedAbilityIncrease(facts, selection, asi, "ability-increase",
-            [new(con, 2)], qualification);
+            [new(con, 2)], qualification, Parent(lifecycle, facts, asi));
         var choice = accepted.ClassChoices.Single();
         var overCapacity = new FighterAdvancementFacts(2, accepted.Entries,
             [choice with { Answers = [asi, grappler] }], accepted.HitPointGains, accepted.AbilityIncreases);
@@ -102,7 +110,7 @@ public sealed class FighterQualifiedNumericEditTests
         suppressed.ContributingAnswerIds.Should().BeEmpty();
         suppressed.Reasons.Should().Contain(reason => reason.Contains("exceed", StringComparison.Ordinal));
         Action edit = () => lifecycle.SetQualifiedAbilityIncrease(overCapacity, selection, asi, "ability-increase",
-            [new(con, 2)], qualification);
+            [new(con, 2)], qualification, suppressed);
         edit.Should().Throw<ArgumentException>();
         overCapacity.AbilityIncreases.Should().BeEquivalentTo(accepted.AbilityIncreases);
         var dormant = lifecycle.SetFighterLevel(overCapacity, entry, 3, [], null);
@@ -115,8 +123,18 @@ public sealed class FighterQualifiedNumericEditTests
         lifecycle.RevalidateClassChoices(capacityRestored).Single().State
             .Should().Be(FighterAdvancementLifecycle.ClassChoiceState.Unverified);
         var revalidated = lifecycle.SetQualifiedAbilityIncrease(capacityRestored, selection, asi, "ability-increase",
-            [new(con, 2)], qualification);
+            [new(con, 2)], qualification, Parent(lifecycle, capacityRestored, asi));
         revalidated.AbilityIncreases.Should().BeEquivalentTo(accepted.AbilityIncreases);
+    }
+
+    private static FighterAdvancementLifecycle.ClassChoiceProjection Parent(
+        FighterAdvancementLifecycle lifecycle, FighterAdvancementFacts facts, string feat)
+    {
+        var structural = lifecycle.RevalidateClassChoices(facts).Single();
+        var state = FighterAdvancementLifecycle.ClassChoiceState.Active;
+        var contributing = FighterAdvancementLifecycle.ProjectContributingAnswerIds(
+            state, structural.Capacity, structural.Choice.Answers, [feat]);
+        return structural with { State = state, ContributingAnswerIds = contributing };
     }
 
     private static (ContentPack Pack, FighterAdvancementLifecycle Lifecycle, FighterAdvancementFacts Facts,
