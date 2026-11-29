@@ -27,11 +27,14 @@ not grant Git, network, publication or deployment authority.
    and required trailers. Do not amend, reset, clean, force, rewrite history
    or perform destructive operations without explicit authorization. Keep
    credentials out of tracked files, command arguments and logs.
-4. **Integrate:** After writers stop, assemble authorized branches in
-   dependency order; for a shared checkout identify the combined snapshot
-   without inventing a merge. Resolve application conflicts only within the
-   assigned implementation scope; otherwise route them to the owning
-   implementer. Record the integrated commit and included uncommitted changes.
+4. **Integrate:** Serialize authorized integrations in the target checkout;
+   stop writers affecting the source and target snapshots before each
+   integration. Other workers may continue in isolated worktrees. Assemble
+   ready branches in dependency order; for a shared checkout identify the
+   combined snapshot without inventing a merge. Resolve application conflicts
+   only within the assigned implementation scope; otherwise route them to the
+   owning implementer. Record the integrated commit and included uncommitted
+   changes so dependent work can start from the correct snapshot.
 5. **Deliver:** Distinguish local checks from remote CI. Before an authorized
    ready PR or release merge, verify that independent QA covers the exact
    included snapshot; request re-verification if it differs. An authorized

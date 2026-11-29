@@ -38,12 +38,18 @@ parallelism helps. Independent reviewers must not review their own work.
    sequence shared contracts and conflicting work. Give each worker the request,
    acceptance criteria, scope, checkout, permissions and verification needed.
    When authorized, commit cohesive working increments frequently after focused
-   checks. Reuse a worker for repairs to its own assignment.
-4. **Integrate and verify:** Stop writers and use
+   checks. Reuse a worker for repairs to its own assignment. For parallel work,
+   start ready tasks first and revisit the dependency plan as work completes.
+   Integrate a finished prerequisite after its required checks and gates pass,
+   then start newly unblocked tasks from an integration snapshot containing all
+   their prerequisites. Failed or blocked prerequisites do not unlock work;
+   independent isolated work can continue.
+4. **Integrate and verify:** Use
    [starlights-git-ops](../../.agents/skills/starlights-git-ops/SKILL.md) for
-   authorized integration. Identify committed, staged, unstaged and untracked
-   changes in the stable snapshot, distinguishing assigned scope from unrelated
-   work without losing either. Assign `starlights-reviewer` an
+   authorized rolling integration, serialized in the integration checkout.
+   Before final QA, stop writers affecting the snapshot and identify committed,
+   staged, unstaged and untracked changes in it, distinguishing assigned scope
+   from unrelated work without losing either. Assign `starlights-reviewer` an
    independent review of the actual combined changes and original acceptance
    checklist, including any applicable architecture comparison. The reviewer
    owns the final build, full .NET suite, applicable frontend build and lint,

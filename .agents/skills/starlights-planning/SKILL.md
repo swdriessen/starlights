@@ -17,8 +17,11 @@ approval or permission to implement.
    preliminary items as such.
 3. **Plan work:** Map criteria to tasks or integrated verification.
    Identify owners, paths, dependencies, focused checks, resource isolation,
-   completion evidence and blockers. Include required architecture probes,
-   final build, full test suite and integrated QA as applicable.
+   completion evidence and blockers. For parallel work, identify the initial
+   ready tasks, the prerequisites and integration evidence that unlock each
+   dependent task, and any shared ownership or resources requiring sequencing.
+   Include required architecture probes, final build, full test suite and
+   integrated QA as applicable.
 4. **Check and report:** Use identifiers when needed for coordination.
    Check dependencies for unknowns and cycles, identify safe
    parallelism and report uncovered outcomes and blockers. Save only assigned

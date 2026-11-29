@@ -66,6 +66,10 @@ unallocated outcomes. An epic, feature, story or task needs an ID only when
 useful for coordination; do not manufacture a hierarchy for a small change.
 A story pass is not completion of the parent feature. Keep outstanding outcomes
 visible and perform integrated verification for the complete requested scope.
+For parallel work, integrate checked prerequisites as they finish and start
+newly unblocked work from an integration snapshot containing its dependencies.
+Keep unrelated workers isolated and serialize integration into the target
+checkout; preserve the stable-snapshot requirements for final QA.
 
 ### Current status and recovery
 
