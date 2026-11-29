@@ -463,7 +463,10 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                     && !HasImplementedFeat(occurrence.Element))
                 .Select(occurrence => Reason("feat.dependencies-unavailable",
                     "This feat's required mechanics are not available.",
-                    new("element", occurrence.Element.Id, occurrence.Path)));
+                    new("element", occurrence.Element.Id, occurrence.Path)))
+                .Concat(projectedSelections.SelectMany(selection => selection.AnswerStatuses)
+                    .SelectMany(answer => answer.Reasons)
+                    .Where(reason => reason.Code == "feat.dependencies-unavailable"));
             readinessIssues = Array.AsReadOnly(readinessIssues.Concat(unsupported).ToArray());
         }
         var sources = _pack.Sources.Values.OrderBy(source => source.Id, StringComparer.Ordinal)
@@ -564,7 +567,9 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                     var answerPreview = EvaluateSnapshot(Compose(answerPreviewFacts), answerPreviewFacts);
                     var candidateEligibility = EvaluateCandidate(option, selection, answerPreview, answerPreviewFacts,
                         ruleEligibility, includeAlreadyApplied: true);
-                    if (candidateEligibility.State == EligibilityState.Eligible)
+                    if (candidateEligibility.State == EligibilityState.Eligible
+                        && (F05FactVersion != 2 || option.Property<FeatDefinitionProperty>() is null
+                            || HasImplementedFeat(option)))
                     {
                         accepted.Add(answerId);
                     }
@@ -774,9 +779,21 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 var answerPreview = EvaluateSnapshot(Compose(answerPreviewFacts), answerPreviewFacts);
                 var eligibility = EvaluateCandidate(definition, selection, answerPreview, answerPreviewFacts,
                     decisionEligibility, includeAlreadyApplied: true);
-                result.Add(eligibility.State == EligibilityState.Eligible
-                    ? new(selection.Id, answerId, AnswerState.Active, [])
-                    : new(selection.Id, answerId, AnswerState.Invalid, eligibility.Reasons));
+                if (eligibility.State != EligibilityState.Eligible)
+                {
+                    result.Add(new(selection.Id, answerId, AnswerState.Invalid, eligibility.Reasons));
+                }
+                else if (F05FactVersion == 2 && definition.Property<FeatDefinitionProperty>() is not null
+                    && !HasImplementedFeat(definition))
+                {
+                    result.Add(new(selection.Id, answerId, AnswerState.Invalid,
+                        [Reason("feat.dependencies-unavailable",
+                            "This feat's required mechanics are not available.", subject)]));
+                }
+                else
+                {
+                    result.Add(new(selection.Id, answerId, AnswerState.Active, []));
+                }
             }
             else
             {
