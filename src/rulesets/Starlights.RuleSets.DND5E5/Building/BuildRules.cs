@@ -704,6 +704,25 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     private EligibilityResult QualifySuccessorFeat(ContentElement candidate, FeatDefinitionProperty feat,
         BuildView preview, BuildFacts facts)
     {
+        var qualification = QualifySuccessorFeatCandidate(candidate, feat, "any", preview, facts);
+        if (qualification.State == FeatPrerequisiteEvaluator.State.Eligible)
+        {
+            return EligibilityResult.Eligible;
+        }
+
+        var state = qualification.State == FeatPrerequisiteEvaluator.State.Unmet
+            ? EligibilityState.Unmet : EligibilityState.Unresolved;
+        return new(state, Array.AsReadOnly(qualification.Reasons.Select(reason => Reason(reason.Code,
+            reason.State == FeatPrerequisiteEvaluator.State.Unmet
+                ? "The feat's requirements are not met."
+                : "The feat's requirements cannot yet be verified.",
+            new("element", candidate.Id, null))).ToArray()));
+    }
+
+    private FighterFeatQualification.Result QualifySuccessorFeatCandidate(
+        ContentElement candidate, FeatDefinitionProperty feat, string categoryScope,
+        BuildView preview, BuildFacts facts)
+    {
         var entries = facts.Advancement?.Entries.Where(entry => entry.Active).ToArray() ?? [];
         int? characterLevel = entries.Length == 1
             && preview.Occurrences.Any(occurrence => occurrence.Element.Id == entries[0].ClassElementId
@@ -744,20 +763,54 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             }
         }
 
-        var qualification = FighterFeatQualification.Evaluate(candidate.Id, feat, "any", characterLevel,
+        return FighterFeatQualification.Evaluate(candidate.Id, feat, categoryScope, characterLevel,
             abilities, features, otherFeats);
-        if (qualification.State == FeatPrerequisiteEvaluator.State.Eligible)
+    }
+
+    // Qualifies an actual active advancement opportunity against a preview without the
+    // candidate or the old answer at that occurrence. This does not claim implementation
+    // support, promote a retained parent to contributing, or perform a write.
+    internal FighterFeatQualification.Result? QualifyClassAdvancementCandidate(
+        ICharacterComposition composition, string selectionId, string candidateId)
+    {
+        ArgumentNullException.ThrowIfNull(composition);
+        ArgumentException.ThrowIfNullOrWhiteSpace(selectionId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(candidateId);
+        var facts = Facts(composition);
+        if (F05FactVersion != 2 || facts.Advancement is not { Version: 2 } advancement
+            || !FighterChoiceIdentity.TryReadSelection(selectionId, out var origin) || origin is null
+            || !_pack.Elements.TryGetValue(candidateId, out var candidate)
+            || candidate.Property<FeatDefinitionProperty>() is not { } feat
+            || candidate.SourceId is null || !ResolveSourceIds(facts).Contains(candidate.SourceId, StringComparer.Ordinal))
         {
-            return EligibilityResult.Eligible;
+            return null;
         }
 
-        var state = qualification.State == FeatPrerequisiteEvaluator.State.Unmet
-            ? EligibilityState.Unmet : EligibilityState.Unresolved;
-        return new(state, Array.AsReadOnly(qualification.Reasons.Select(reason => Reason(reason.Code,
-            reason.State == FeatPrerequisiteEvaluator.State.Unmet
-                ? "The feat's requirements are not met."
-                : "The feat's requirements cannot yet be verified.",
-            new("element", candidate.Id, null))).ToArray()));
+        var opportunity = AdvancementLifecycle().ProjectClassOpportunities(advancement)
+            .SingleOrDefault(item => item.SelectionId == selectionId && item.DecisionId == "advancement"
+                && item.FeatCategoryScope == "any");
+        var entry = advancement.Entries.SingleOrDefault(item => item.Active
+            && item.EntryId == origin.EntryId.ToString("D"));
+        var proposed = new FighterAdvancementFacts.ClassChoice(origin.EntryId.ToString("D"),
+            origin.GrantPath, origin.DecisionId, [candidateId]);
+        if (opportunity is null || entry is null
+            || !FighterAdvancementReferenceValidator.IsChoiceReferenceSupported(_pack,
+                _pack.Elements[entry.ClassElementId].Property<FighterAdvancementProperty>()!, proposed))
+        {
+            return null;
+        }
+
+        var previewAdvancement = new FighterAdvancementFacts(
+            advancement.Version, advancement.Entries,
+            advancement.ClassChoices.Where(choice => choice.EntryId != proposed.EntryId
+                || choice.DecisionId != proposed.DecisionId
+                || !choice.GrantPath.SequenceEqual(proposed.GrantPath, StringComparer.Ordinal)).ToArray(),
+            advancement.HitPointGains, advancement.AbilityIncreases);
+        var previewFacts = new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts,
+            facts.ArmorId, facts.WeaponId, facts.AbilityGeneration, facts.OptionOverrides,
+            facts.SourceIds, previewAdvancement);
+        var preview = View(Compose(previewFacts));
+        return QualifySuccessorFeatCandidate(candidate, feat, "any", preview, previewFacts);
     }
 
     private EligibilityResult EvaluateRequirement(RequirementDeclaration? requirement, BuildView view,

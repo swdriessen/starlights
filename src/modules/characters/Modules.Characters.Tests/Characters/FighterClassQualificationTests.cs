@@ -1,0 +1,120 @@
+using AwesomeAssertions;
+using Starlights.Modules.Characters.Domain.Building;
+using Starlights.Modules.Characters.Domain.Characters;
+using Starlights.RuleSets.Core.Content;
+using Starlights.RuleSets.DND5E5.Building;
+using Starlights.RuleSets.DND5E5.Content;
+using Starlights.RuleSets.DND5E5.Rules;
+
+namespace Starlights.Modules.Characters.Tests.Characters;
+
+[TestClass]
+public sealed class FighterClassQualificationTests
+{
+    [TestMethod]
+    public void ActualOpportunityQualifiesWithoutItsOwnNumericChildOrReplacedAnswer()
+    {
+        var (character, rules, provider, entry, selection) = Fixture();
+        const string asi = "srd521:general-feat:ability-score-improvement";
+        const string grappler = "srd521:general-feat:grappler";
+        const string strength = "srd521:ability:strength";
+        var composition = character.Build!.Composition;
+        var asiResult = rules.QualifyClassAdvancementCandidate(composition, selection, asi)!;
+        asiResult.State.Should().Be(FeatPrerequisiteEvaluator.State.Eligible);
+        asiResult.CharacterLevel.Should().Be(4);
+        rules.QualifyClassAdvancementCandidate(composition, selection, grappler)!.State
+            .Should().Be(FeatPrerequisiteEvaluator.State.Unmet);
+
+        var original = (CharacterComposition)composition;
+        var facts = BuildRules.Facts(original);
+        var advancement = facts.Advancement!;
+        string[] path = ["srd521:class:fighter", "class-level:4"];
+        var retained = new FighterAdvancementFacts(2, advancement.Entries,
+            [new(entry.ToString("D"), path, "advancement", [grappler])], advancement.HitPointGains,
+            [new(entry.ToString("D"), path, "advancement", grappler, "ability-increase", [new(strength, 1)])]);
+        var changed = new CharacterComposition(original.Build,
+            new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
+                facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, retained));
+        rules.Validate(changed);
+        rules.QualifyClassAdvancementCandidate(changed, selection, grappler)!.State
+            .Should().Be(FeatPrerequisiteEvaluator.State.Unmet);
+        rules.QualifyClassAdvancementCandidate(changed, selection, asi)!.State
+            .Should().Be(FeatPrerequisiteEvaluator.State.Eligible);
+        retained.AbilityIncreases.Should().ContainSingle();
+
+        var reduced = provider.Apply(changed, new FighterLevelCommand(entry, 3, []));
+        rules.QualifyClassAdvancementCandidate(reduced, selection, asi).Should().BeNull();
+        var restored = provider.Apply(reduced, new FighterLevelCommand(entry, 4, []));
+        rules.QualifyClassAdvancementCandidate(restored, selection, grappler)!.State
+            .Should().Be(FeatPrerequisiteEvaluator.State.Unmet);
+        rules.QualifyClassAdvancementCandidate(restored, "forged", asi).Should().BeNull();
+        rules.QualifyClassAdvancementCandidate(restored, selection, "forged").Should().BeNull();
+    }
+
+    [TestMethod]
+    public void OtherRetainedNumericOccurrenceIsUnresolvedNotAFalseAbilityWinner()
+    {
+        var (character, rules, provider, entry, selection) = Fixture();
+        const string asi = "srd521:general-feat:ability-score-improvement";
+        const string grappler = "srd521:general-feat:grappler";
+        character.ApplyCompositionEdit(rules, provider,
+            new FighterLevelCommand(entry, 6,
+                [new(5, FighterAdvancementFacts.HitPointGainMethod.Fixed),
+                 new(6, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), provider);
+        var original = (CharacterComposition)character.Build!.Composition;
+        var facts = BuildRules.Facts(original);
+        var advancement = facts.Advancement!;
+        string[] otherPath = ["srd521:class:fighter", "class-level:6"];
+        var retained = new FighterAdvancementFacts(2, advancement.Entries,
+            [new(entry.ToString("D"), otherPath, "advancement", [asi])], advancement.HitPointGains, []);
+        var changed = new CharacterComposition(original.Build,
+            new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
+                facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, retained));
+        rules.QualifyClassAdvancementCandidate(changed, selection, grappler)!.State
+            .Should().Be(FeatPrerequisiteEvaluator.State.Unresolved);
+        rules.QualifyClassAdvancementCandidate(changed, selection, asi)!.State
+            .Should().Be(FeatPrerequisiteEvaluator.State.Eligible);
+    }
+
+    [TestMethod]
+    public void CandidateRepeatabilityUsesOtherActuallyAcquiredFeatOccurrences()
+    {
+        var (character, rules, provider, _, selection) = Fixture();
+        const string human = "srd521:species:human";
+        const string alert = "srd521:origin-feat:alert";
+        character.RecordChoice(rules, "srd521:character:default/species", [human], provider);
+        character.RecordChoice(rules, $"srd521:character:default/species/{human}/versatile", [alert], provider);
+        var qualification = rules.QualifyClassAdvancementCandidate(character.Build!.Composition, selection, alert)!;
+        qualification.State.Should().Be(FeatPrerequisiteEvaluator.State.Unmet);
+        qualification.Reasons.Should().Contain(reason => reason.Code == "feat.repeatability-unmet");
+        rules.QualifyClassAdvancementCandidate(character.Build.Composition, selection, "srd521:origin-feat:skilled")!
+            .State.Should().Be(FeatPrerequisiteEvaluator.State.Eligible);
+    }
+
+    private static (Character Character, BuildRules Rules, CharacterAdvancementCapabilityProvider Provider,
+        Guid Entry, string Selection) Fixture()
+    {
+        using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
+            "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05-1.1.0.json")!;
+        var interpreter = new ContentPackInterpreter();
+        var pack = interpreter.Interpret(new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(stream));
+        var binding = new CharacterContentBinding("srd-5.2.1-f05", "1.1.0", "srd521:character:default");
+        var key = new CharacterCapabilityKey("DND5E5", binding.PackId, binding.PackVersion,
+            binding.CharacterElementId, "character-advancement", 1);
+        var provider = new CharacterAdvancementCapabilityProvider(key, pack.RawPackSha256,
+            pack.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!, pack);
+        var rules = new BuildRules(pack, binding);
+        var character = Character.Create(Guid.NewGuid(), "Fighter",
+            new CharacterBuild(rules, binding, rules.Initialize(binding)));
+        character.ChangeAbilityGeneration(rules, "physical-dice", false, provider);
+        character.AssignAbilityScores(rules,
+            new Dictionary<string, int> { ["strength"] = 12, ["dexterity"] = 12, ["constitution"] = 10 }, provider);
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        var entry = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry, 4,
+            Enumerable.Range(2, 3).Select(level => new FighterAdvancementLifecycle.FixedGainIntent(
+                level, FighterAdvancementFacts.HitPointGainMethod.Fixed)).ToArray()), provider);
+        return (character, rules, provider, entry,
+            FighterChoiceIdentity.Selection(entry, ["srd521:class:fighter", "class-level:4"], "advancement"));
+    }
+}
