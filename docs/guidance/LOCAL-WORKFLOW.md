@@ -75,7 +75,7 @@ checkout; preserve the stable-snapshot requirements for final QA.
 
 Keep a concise `status.md` with an approximate full-request completion
 indicator and its basis, or `unknown` when an estimate is not defensible.
-Follow it with compact `Agent | Status | Current work` and
+Follow it with compact `Agent | Model | Status | Current work` and
 `Work code | Name | Size | Status` tables. Include every planned user story;
 show its planner-estimated total relative effort (XS, S, M, L or XL), or
 `unknown` if not defensible. Use `—` for non-story rows without an estimate.
@@ -84,9 +84,11 @@ or blocked; size is not a progress percentage or duration. Update estimates
 when material evidence changes and record the reason. Use status icons and
 text: ✅ completed,
 ⏳ active, ⏸️ pending, ❌ failed, 🚫 blocked, ⚠️ partial, ❔ unknown,
-⏹️ stopped. Identify concurrent executions and distinguish story completion
-from feature acceptance; do not mark unverified work passed or claim 100%
-before required verification.
+⏹️ stopped. Identify concurrent executions and report the model for each
+execution only when the runtime exposes it; otherwise use `unknown`. Do not
+infer a model from an agent role, configuration or previous execution.
+Distinguish story completion from feature acceptance; do not mark unverified
+work passed or claim 100% before required verification.
 
 Record current assignment owners, checkouts, permissions, checks, review
 verdicts and blockers sufficiently to resume safely. Update at meaningful

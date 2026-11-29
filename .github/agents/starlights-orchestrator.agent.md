@@ -61,7 +61,9 @@ parallelism helps. Independent reviewers must not review their own work.
 5. **Report:** Keep the compact status, recovery and permission information
    described in [local workflow](../../docs/guidance/LOCAL-WORKFLOW.md),
    including each story's planned size and evidence-based progress. Revisit
-   estimates with the planning skill when material evidence changes.
+   estimates with the planning skill when material evidence changes. Record
+   each agent execution's actual model when exposed by the runtime; otherwise
+   report `unknown` without inferring it or changing model selection.
    Add a brief timeline TL;DR when the full feature is finished, not a running
    action list while implementing.
    Report delivered scope, checks, review verdict and unresolved work. A
