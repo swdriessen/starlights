@@ -14,7 +14,10 @@ approval or permission to implement.
 2. **Decompose:** For broad work, identify bounded, verifiable vertical stories
    and their dependencies. Map every requested outcome or flag it as
    unallocated. Record exclusions, open questions and evidence gaps; mark
-   preliminary items as such.
+   preliminary items as such. Estimate each story's total relative effort as
+   XS, S, M, L or XL, considering scope, complexity and uncertainty; explain
+   the basis and mark it unknown when evidence is insufficient. Revisit
+   estimates when material evidence changes, recording the reason.
 3. **Plan work:** Map criteria to tasks or integrated verification.
    Identify owners, paths, dependencies, focused checks, resource isolation,
    completion evidence and blockers. For parallel work, identify the initial

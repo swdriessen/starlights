@@ -59,7 +59,9 @@ parallelism helps. Independent reviewers must not review their own work.
    recheck affected changes; repeat the full suite if the repair invalidates
    its results. Do not report skipped or blocked checks as passed.
 5. **Report:** Keep the compact status, recovery and permission information
-   described in [local workflow](../../docs/guidance/LOCAL-WORKFLOW.md).
+   described in [local workflow](../../docs/guidance/LOCAL-WORKFLOW.md),
+   including each story's planned size and evidence-based progress. Revisit
+   estimates with the planning skill when material evidence changes.
    Add a brief timeline TL;DR when the full feature is finished, not a running
    action list while implementing.
    Report delivered scope, checks, review verdict and unresolved work. A
