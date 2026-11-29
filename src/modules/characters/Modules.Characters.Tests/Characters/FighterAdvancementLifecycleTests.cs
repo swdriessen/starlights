@@ -201,6 +201,48 @@ public sealed class FighterAdvancementLifecycleTests
     }
 
     [TestMethod]
+    public void SyntheticSuccessorRestoredNumericIntentKeepsNewHitPointGainPendingUntilModifierIsKnown()
+    {
+        var pack = ReadSyntheticSuccessorPack();
+        var binding = new CharacterContentBinding("srd-5.2.1-f05", "1.1.0", "srd521:character:default");
+        var key = new CharacterCapabilityKey("DND5E5", binding.PackId, binding.PackVersion,
+            binding.CharacterElementId, "character-advancement", 1);
+        var provider = new CharacterAdvancementCapabilityProvider(key, pack.RawPackSha256,
+            pack.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!, pack);
+        var rules = new BuildRules(pack, binding);
+        var character = Character.Create(Guid.NewGuid(), "Synthetic", new CharacterBuild(rules, binding, rules.Initialize(binding)));
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        var entryId = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
+        character.ApplyCompositionEdit(rules, provider,
+            new FighterLevelCommand(entryId, 4, [Fixed(2), Fixed(3), Fixed(4)]), provider);
+        var levelFour = character.Build!.Composition;
+        var original = BuildRules.Facts(levelFour).Advancement!;
+        var path = new[] { "srd521:class:fighter", "class-level:4" };
+        var choice = new FighterAdvancementFacts.ClassChoice(entryId.ToString("D"), path, "advancement",
+            ["synthetic:general-feat:asi"]);
+        var numeric = new FighterAdvancementFacts.AbilityIncreaseDecision(entryId.ToString("D"), path, "advancement",
+            "synthetic:general-feat:asi", "ability-increase", [new("srd521:ability:constitution", 2)]);
+        var retained = new FighterAdvancementFacts(2, original.Entries, [choice], original.HitPointGains, [numeric]);
+        var reduced = provider.Apply(WithAdvancement(levelFour, retained), new FighterLevelCommand(entryId, 3, []));
+        var restored = provider.Apply(reduced, new FighterLevelCommand(entryId, 5, [Fixed(5)]));
+        var restoredFacts = BuildRules.Facts(restored).Advancement!;
+        restoredFacts.HitPointGains.Single(gain => gain.ClassLevel == 5).State
+            .Should().Be(FighterAdvancementFacts.HitPointGainState.Pending);
+        restoredFacts.AbilityIncreases.Should().ContainSingle().Which.Should().BeEquivalentTo(numeric);
+        var reconciled = provider.Reconcile(restored, restored, new(CompositionEditKind.AbilityInput, null));
+        BuildRules.Facts(reconciled).Advancement!.HitPointGains.Single(gain => gain.ClassLevel == 5).State
+            .Should().Be(FighterAdvancementFacts.HitPointGainState.Pending);
+
+        var replaced = new FighterAdvancementFacts(2, restoredFacts.Entries,
+            [choice with { Answers = ["srd521:origin-feat:alert"] }], restoredFacts.HitPointGains, [numeric]);
+        var resolved = provider.Apply(WithAdvancement(restored, replaced), new FighterLevelCommand(entryId, 5, []));
+        var gain = BuildRules.Facts(resolved).Advancement!.HitPointGains.Single(gain => gain.ClassLevel == 5);
+        gain.State.Should().Be(FighterAdvancementFacts.HitPointGainState.Accepted);
+        gain.ConstitutionModifierAtGain.Should().NotBeNull();
+        BuildRules.Facts(resolved).Advancement!.AbilityIncreases.Should().ContainSingle();
+    }
+
+    [TestMethod]
     public void FixedGains_RetainIdentityAcrossPendingConstitutionReductionAndRestoration()
     {
         var lifecycle = CreateLifecycle();

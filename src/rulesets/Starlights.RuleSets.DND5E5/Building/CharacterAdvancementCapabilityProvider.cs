@@ -185,13 +185,18 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         var lifecycle = _lifecycle ?? throw new InvalidOperationException("The F05 provider has no Fighter lifecycle.");
         var rules = new BuildRules(pack, Key.Content);
         var facts = BuildRules.Facts(before);
+        // First build the complete target-level candidate without accepting any pending gain.
+        // A restored feat can change Constitution, so the pre-edit view is not authoritative.
         var advancement = lifecycle.SetFighterLevel(
             facts.Advancement!, command.EntryId.ToString("D"), command.TargetClassLevel,
-            command.NewGains, CurrentConstitutionModifier(rules, before));
-        var candidateFacts = new BuildFacts(
+            command.NewGains, null);
+        BuildFacts Copy(FighterAdvancementFacts value) => new(
             facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
-            facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, advancement);
-        var candidate = new CharacterComposition(((CharacterComposition)before).Build, candidateFacts);
+            facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, value);
+        var candidate = new CharacterComposition(((CharacterComposition)before).Build, Copy(advancement));
+        advancement = lifecycle.SetFighterLevel(advancement, command.EntryId.ToString("D"),
+            command.TargetClassLevel, [], CurrentConstitutionModifier(rules, candidate));
+        candidate = new CharacterComposition(((CharacterComposition)before).Build, Copy(advancement));
         ValidateAdvancementBuild(candidate);
         return candidate;
     }
@@ -282,8 +287,26 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         return reconciled;
     }
 
-    private static int? CurrentConstitutionModifier(BuildRules rules, ICharacterComposition composition)
+    private int? CurrentConstitutionModifier(BuildRules rules, ICharacterComposition composition)
     {
+        var advancement = BuildRules.Facts(composition).Advancement;
+        if (advancement is { Version: 2, AbilityIncreases.Count: > 0 })
+        {
+            var lifecycle = _lifecycle ?? throw new InvalidOperationException("The F05 provider has no Fighter lifecycle.");
+            // Until the successor qualification and numeric projection are integrated, an active
+            // retained numeric child makes the candidate modifier unresolved, not its old baseline.
+            if (lifecycle.RevalidateClassChoices(advancement).Any(projection =>
+                    projection.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified
+                    && advancement.AbilityIncreases.Any(numeric =>
+                        numeric.EntryId == projection.Choice.EntryId
+                        && numeric.DecisionId == projection.Choice.DecisionId
+                        && numeric.GrantPath.SequenceEqual(projection.Choice.GrantPath, StringComparer.Ordinal)
+                        && projection.Choice.Answers.Contains(numeric.FeatElementId, StringComparer.Ordinal))))
+            {
+                return null;
+            }
+        }
+
         var constitution = rules.View(composition).Abilities
             .SingleOrDefault(ability => ability.Id == "constitution");
         return constitution is { IsFallback: false, Issue: null, Modifier: not null, CalculationIssues.Count: 0 }
