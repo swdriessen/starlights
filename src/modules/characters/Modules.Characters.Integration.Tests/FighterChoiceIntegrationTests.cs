@@ -148,6 +148,30 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task CommonBuildProjection_UsesOneOwnerScopedReadForTheReturnedRevision()
+    {
+        await _factory.DisposeAsync();
+        var counter = new ReadCounter();
+        _factory = new(_directory, configure: services =>
+        {
+            services.RemoveAll<ICharacterEditStore>();
+            services.AddScoped<ICharacterEditStore>(provider =>
+                new CountingStore(ActivatorUtilities.CreateInstance<CharacterEditStore>(provider), counter));
+        });
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var owner = await SignIn("owner");
+        var id = await Create(owner);
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var before = counter.Reads;
+        using var response = await owner.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var build = await response.Content.ReadFromJsonAsync<CharacterBuildResponse>(testContext.CancellationToken);
+        build!.Revision.Should().Be(1);
+        build.Content.PackVersion.Should().Be("1.0.0");
+        (counter.Reads - before).Should().Be(1);
+    }
+
+    [TestMethod]
     public async Task CapabilityCoordinator_PreservesOwnerReceiptAndRevisionSemantics()
     {
         using var owner = await SignIn("owner");
@@ -797,6 +821,33 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     private AcceptanceGate? _gate;
+
+    private sealed class ReadCounter
+    {
+        private int _reads;
+        public int Reads => Volatile.Read(ref _reads);
+        public void Increment() => Interlocked.Increment(ref _reads);
+    }
+
+    private sealed class CountingStore(ICharacterEditStore inner, ReadCounter counter) : ICharacterEditStore
+    {
+        public Task<CharacterEditState?> ReadAsync(Guid characterId, Guid ownerId, CancellationToken cancellationToken)
+        {
+            counter.Increment();
+            return inner.ReadAsync(characterId, ownerId, cancellationToken);
+        }
+
+        public Task<CharacterAcceptedOperation?> FindOperationAsync(Guid characterId, Guid ownerId, Guid operationId, CancellationToken cancellationToken)
+            => inner.FindOperationAsync(characterId, ownerId, operationId, cancellationToken);
+
+        public Task<bool> AcceptAsync(Character character, long expectedRevision, Guid operationId, string fingerprint, CancellationToken cancellationToken)
+            => inner.AcceptAsync(character, expectedRevision, operationId, fingerprint, cancellationToken);
+
+        public Task CompleteAsync(Guid characterId, long revision, Guid operationId, string? sheet, string? failure, CancellationToken cancellationToken)
+            => inner.CompleteAsync(characterId, revision, operationId, sheet, failure, cancellationToken);
+
+        public Task FailInterruptedAsync(CancellationToken cancellationToken) => inner.FailInterruptedAsync(cancellationToken);
+    }
 
     private sealed class SnapshotGate
     {

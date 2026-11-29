@@ -149,6 +149,58 @@ public sealed class FighterAdvancementLifecycleTests
     }
 
     [TestMethod]
+    public void SyntheticSuccessorProviderStartsAndEditsV2WithoutRegisteringItsBinding()
+    {
+        var pack = ReadSyntheticSuccessorPack();
+        var binding = new CharacterContentBinding("srd-5.2.1-f05", "1.1.0", "srd521:character:default");
+        var key = new CharacterCapabilityKey("DND5E5", binding.PackId, binding.PackVersion,
+            binding.CharacterElementId, "character-advancement", 1);
+        var declaration = pack.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!;
+        // The digest belongs only to these synthetic bytes; no host registration is made.
+        var provider = new CharacterAdvancementCapabilityProvider(key, pack.RawPackSha256, declaration, pack);
+        var rules = new BuildRules(pack, binding);
+        var initial = rules.Initialize(binding);
+        rules.Validate(initial);
+        provider.ValidatePersistedComposition(initial);
+        BuildRules.Facts(initial).Advancement!.Version.Should().Be(2);
+        BuildRules.Facts(initial).Advancement!.AbilityIncreases.Should().BeEmpty();
+
+        var character = Character.Create(Guid.NewGuid(), "Synthetic", new CharacterBuild(rules, binding, initial));
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        var entryId = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
+        character.ApplyCompositionEdit(rules, provider,
+            new FighterLevelCommand(entryId, 4, [Fixed(2), Fixed(3), Fixed(4)]), provider);
+        var saved = character.Build!.Composition;
+        var advancement = BuildRules.Facts(saved).Advancement!;
+        advancement.Entries.Single().ClassLevel.Should().Be(4);
+        advancement.HitPointGains.Should().HaveCount(4);
+        var roundTrip = new Ruleset().DeserializePersistedComposition(JsonSerializer.Serialize((CharacterComposition)saved));
+        rules.Validate(roundTrip);
+        provider.ValidatePersistedComposition(roundTrip);
+        BuildRules.Facts(roundTrip).Advancement.Should().BeEquivalentTo(advancement);
+
+        var numeric = new FighterAdvancementFacts.AbilityIncreaseDecision(entryId.ToString("D"),
+            ["srd521:class:fighter", "class-level:4"], "advancement",
+            "synthetic:general-feat:asi", "ability-increase", [new("srd521:ability:constitution", 2)]);
+        FighterAdvancementFacts WithNumeric(FighterAdvancementFacts.AbilityIncreaseDecision decision)
+            => new(2, advancement.Entries, [], advancement.HitPointGains, [decision]);
+        provider.ValidatePersistedComposition(WithAdvancement(saved, WithNumeric(numeric)));
+        Action forgedChild = () => provider.ValidatePersistedComposition(
+            WithAdvancement(saved, WithNumeric(numeric with { ChildDecisionId = "forged" })));
+        forgedChild.Should().Throw<InvalidSavedBuildCompositionException>();
+
+        Action wrongDigest = () => new CharacterAdvancementCapabilityProvider(key, new string('A', 64), declaration, pack);
+        wrongDigest.Should().Throw<CompositionContentValidatorConfigurationException>();
+        Action missingPack = () => new CharacterAdvancementCapabilityProvider(key, pack.RawPackSha256, declaration);
+        missingPack.Should().Throw<InvalidOperationException>();
+        Action unregistered = () => new Ruleset().Validate(binding, roundTrip);
+        unregistered.Should().Throw<InvalidSavedBuildCompositionException>();
+        Action wrongFactsVersion = () => provider.ValidatePersistedComposition(WithAdvancement(
+            saved, new FighterAdvancementFacts(1, advancement.Entries, [], advancement.HitPointGains)));
+        wrongFactsVersion.Should().Throw<InvalidSavedBuildCompositionException>();
+    }
+
+    [TestMethod]
     public void FixedGains_RetainIdentityAcrossPendingConstitutionReductionAndRestoration()
     {
         var lifecycle = CreateLifecycle();

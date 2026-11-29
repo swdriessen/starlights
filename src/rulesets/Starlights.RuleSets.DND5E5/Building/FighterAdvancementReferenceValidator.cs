@@ -9,7 +9,6 @@ internal sealed class FighterAdvancementReferenceValidator
 {
     private const string FighterElementId = "srd521:class:fighter";
     private const string F05PackId = "srd-5.2.1-f05";
-    private const string F05PackVersion = "1.0.0";
     private const string ExpectedF05RawPackSha256 =
         "0739FCA0A30F7D2051252E102D0EEFE786D4A1E15920F5AA56E647CACC7F380D";
 
@@ -25,13 +24,14 @@ internal sealed class FighterAdvancementReferenceValidator
     {
         if (key.RulesetId != "DND5E5"
             || key.PackId != F05PackId
-            || key.PackVersion != F05PackVersion
+            || key.PackVersion is not ("1.0.0" or "1.1.0")
             || key.CharacterElementId != "srd521:character:default"
             || key.CapabilityId != "character-advancement"
             || key.ContractVersion != 1
-            || expectedRawPackSha256 != ExpectedF05RawPackSha256
+            || (key.PackVersion == "1.0.0" && expectedRawPackSha256 != ExpectedF05RawPackSha256)
+            || !IsSha256(expectedRawPackSha256)
             || pack.PackId != F05PackId
-            || pack.Version != F05PackVersion
+            || pack.Version != key.PackVersion
             || !StringComparer.Ordinal.Equals(pack.RawPackSha256, expectedRawPackSha256)
             || !pack.Elements.TryGetValue(FighterElementId, out var fighter)
             || fighter.Type != "class"
@@ -51,7 +51,7 @@ internal sealed class FighterAdvancementReferenceValidator
     {
         ArgumentNullException.ThrowIfNull(facts);
         facts.ValidateStructure();
-        if (facts.Version != 1)
+        if (facts.Version != (_key.PackVersion == "1.0.0" ? 1 : 2))
         {
             throw Invalid();
         }
@@ -81,7 +81,16 @@ internal sealed class FighterAdvancementReferenceValidator
                 throw Invalid();
             }
         }
+
+        if (facts.Version == 2)
+        {
+            ValidateSuccessorNumericReferences(_pack, _advancement, facts);
+        }
     }
+
+    internal static bool IsSha256(string? value)
+        => value is { Length: 64 } && value.All(character =>
+            character is >= '0' and <= '9' or >= 'A' and <= 'F');
 
     internal static bool IsChoiceReferenceSupported(
         ContentPack pack,

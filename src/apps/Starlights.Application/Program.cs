@@ -21,6 +21,7 @@ using Starlights.Platform.Eventing.EventPublisher;
 using Starlights.Platform.Hosting;
 using Starlights.Application.Content;
 using Starlights.RuleSets.DND5E5.Endpoints.Advancement;
+using Starlights.RuleSets.DND5E5.Endpoints.Building;
 
 namespace Starlights.Application;
 
@@ -71,6 +72,7 @@ public sealed class Program
             return catalog;
         });
         builder.Services.AddCharacterWorkflows();
+        builder.Services.AddDndBuildProjection();
         builder.Services.AddDndAdvancementOptions();
 
         // add the platform services and its modules

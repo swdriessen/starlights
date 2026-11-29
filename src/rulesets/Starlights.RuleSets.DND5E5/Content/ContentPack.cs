@@ -28,6 +28,7 @@ public sealed class ContentPack
             ("weapon-mastery", ParseWeaponMastery),
             ("standard-array", ParseStandardArray),
             ("starting-package", ParseStartingPackage),
+            ("tool-proficiency", ParseToolProficiency),
             ("feat-definition", FeatDefinitionProperty.Parse),
             ("fighter-advancement", FighterAdvancementProperty.Parse));
 
@@ -125,6 +126,11 @@ public sealed class ContentPack
                     {
                         throw Invalid();
                     }
+                    if (property is ToolProficiencyProperty
+                        && (!isF05SuccessorIdentity || commonElement.Type is not ("tool" or "gaming-set")))
+                    {
+                        throw Invalid();
+                    }
 
                     properties.Add(property);
                 }
@@ -142,6 +148,10 @@ public sealed class ContentPack
 
             var rules = rawRules.EnumerateArray().Select(ParseRule).ToArray();
             if (rules.Select(rule => rule.Id).Distinct(StringComparer.Ordinal).Count() != rules.Length)
+            {
+                throw Invalid();
+            }
+            if (properties.OfType<ToolProficiencyProperty>().Any() && rules.Length != 0)
             {
                 throw Invalid();
             }
@@ -710,6 +720,17 @@ public sealed class ContentPack
     {
         Fields(raw, "kind", "weapon");
         return new WeaponMasteryProperty(Text(raw, "weapon"));
+    }
+
+    private static IElementProperty ParseToolProficiency(JsonElement raw)
+    {
+        Fields(raw, "kind");
+        if (raw.EnumerateObject().Count() != 1 || Text(raw, "kind") != "tool-proficiency")
+        {
+            throw Invalid();
+        }
+
+        return new ToolProficiencyProperty();
     }
 
     private static IElementProperty ParseStandardArray(JsonElement raw)

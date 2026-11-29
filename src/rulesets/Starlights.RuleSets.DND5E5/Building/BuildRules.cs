@@ -29,6 +29,45 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         return _pack.Elements[id];
     }
 
+    /// <summary>
+    /// Evaluates an ordinary tool check. The caller supplies the applicable Ability and, if relevant,
+    /// the skill; this does not infer a check from a tool's name or implement Expertise.
+    /// </summary>
+    public ToolCheckResult EvaluateToolCheck(ICharacterComposition composition, string toolId,
+        string abilityId, string? applicableSkillId = null)
+    {
+        if (!_pack.Elements.TryGetValue(toolId, out var tool)
+            || tool.Property<ToolProficiencyProperty>() is null
+            || !_pack.Elements.TryGetValue(abilityId, out var ability)
+            || ability.Property<AbilityProperty>() is not { } abilityDefinition
+            || (applicableSkillId is not null
+                && (!_pack.Elements.TryGetValue(applicableSkillId, out var skill) || skill.Type != "skill")))
+        {
+            throw new ArgumentException("The check must reference pinned tool, Ability and applicable skill definitions.");
+        }
+
+        var view = View(composition);
+        var toolSources = view.ToolProficiencies.SingleOrDefault(proficiency => proficiency.ElementId == toolId)?.Sources ?? [];
+        var skillSources = applicableSkillId is null ? [] : view.Occurrences
+            .Where(occurrence => occurrence.Element.Id == applicableSkillId)
+            .Select(occurrence => occurrence.Path).Distinct(StringComparer.Ordinal).ToArray();
+        var toolProficient = toolSources.Count > 0;
+        var skillProficient = skillSources.Length > 0;
+        var score = view.Abilities.SingleOrDefault(result => result.Id == abilityDefinition.Prefix);
+        // Higher-level Ability and proficiency contributions have not yet been integrated into this snapshot.
+        var activeEntries = Facts(composition).Advancement?.Entries.Where(entry => entry.Active).ToArray() ?? [];
+        var advancementUnresolved = activeEntries.Length != 1 || activeEntries[0].ClassLevel != 1
+            || !view.Occurrences.Any(occurrence => occurrence.Element.Id == activeEntries[0].ClassElementId
+                && occurrence.Path == $"{activeEntries[0].GrantOccurrence}/{activeEntries[0].ClassElementId}");
+        var modifier = !advancementUnresolved && score is { IsFallback: false } ? score.Modifier : null;
+        var proficiency = view.Statistics.SingleOrDefault(statistic => statistic.Id == "proficiency-bonus")?.Value;
+        int? bonus = modifier is null || ((toolProficient || skillProficient) && proficiency is null)
+            ? null
+            : modifier + (toolProficient || skillProficient ? proficiency : 0);
+        return new(bonus, toolProficient, skillProficient, toolProficient && skillProficient,
+            Array.AsReadOnly(toolSources.Concat(skillSources).ToArray()));
+    }
+
     /// <inheritdoc />
     public string Id => "DND5E5";
 
@@ -46,7 +85,12 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     {
         var defaults = new BuildFacts(BuildFacts.Empty.Choices, BuildFacts.Empty.Inputs, BuildFacts.Empty.Receipts,
             null, null, sourceIds: _pack.Sources.Keys.Order(StringComparer.Ordinal).ToArray(),
-            advancement: IsF05Pin ? FighterAdvancementFacts.Empty : null);
+            advancement: F05FactVersion switch
+            {
+                1 => FighterAdvancementFacts.Empty,
+                2 => FighterAdvancementFacts.EmptySuccessor,
+                _ => null
+            });
         return InitializeAbilityAssignments(Compose(defaults));
     }
 
@@ -613,12 +657,16 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 new("source", sourceId, null)));
         }
 
-        if (includeAlreadyApplied && preview.Occurrences.Any(occurrence => occurrence.Element.Id == candidate.Id))
+        var existing = preview.Occurrences.FirstOrDefault(occurrence => occurrence.Element.Id == candidate.Id
+            && !(F05FactVersion == 2 && candidate.Type == "skill"
+                && (selection.SelectionRule?.IsProficiencyChoice == true || IsProficiencyChoiceOccurrence(occurrence.Path))));
+        if (includeAlreadyApplied && candidate.Property<ToolProficiencyProperty>() is null
+            && !IsRepeatableTrainingFeat(candidate)
+            && existing.Element is not null)
         {
-            var applied = preview.Occurrences.First(occurrence => occurrence.Element.Id == candidate.Id);
             return Result(EligibilityState.Unmet, Reason("candidate.already-applied",
                 "The candidate is already applied through another origin.",
-                new("element", candidate.Id, applied.Path)));
+                new("element", candidate.Id, existing.Path)));
         }
 
         return EvaluateRequirement(candidate.Requirement, preview, facts,
@@ -1108,6 +1156,31 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                     }
                 }
             }
+            if (element.Property<FeatDefinitionProperty>() is { Prerequisite.Kind: "none", AbilityIncrease: null } feat
+                && feat.Effects.All(effect => effect is FeatDefinitionProperty.ProficiencyChoice))
+            {
+                foreach (var effect in feat.Effects.OfType<FeatDefinitionProperty.ProficiencyChoice>())
+                {
+                    var origin = ProficiencyChoiceIdentity(path, effect.Id);
+                    var optionIds = _pack.Elements.Values.Where(candidate =>
+                            (effect.Types.Contains("skill", StringComparer.Ordinal) && candidate.Type == "skill")
+                            || (effect.Types.Contains("tool", StringComparer.Ordinal)
+                                && candidate.Property<ToolProficiencyProperty>() is not null))
+                        .Select(candidate => candidate.Id).ToArray();
+                    var rule = new ContentRule(effect.Id, "selection", null, null,
+                        Array.AsReadOnly(optionIds), effect.Count, null, false) { IsProficiencyChoice = true };
+                    decisions.Add((origin, element, rule, path));
+                    if (facts.Choices.TryGetValue(origin, out var answers))
+                    {
+                        foreach (var answer in (answers.Count <= rule.Count ? answers : [])
+                            .Where(answer => _pack.Elements.TryGetValue(answer, out var candidate)
+                                && ContentPack.Matches(rule, candidate)))
+                        {
+                            Apply(answer, $"{origin}/{answer}", depth + 1, origin);
+                        }
+                    }
+                }
+            }
         }
         Apply(Content.CharacterElementId, Content.CharacterElementId, 0);
         foreach (var offer in RootOffers())
@@ -1120,7 +1193,11 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         }
         foreach (var occurrence in occurrences.Where(occurrence => occurrence.Decision is not null))
         {
-            if (occurrences.Any(other => other.Element.Id == occurrence.Element.Id && other.Path != occurrence.Path))
+            if (occurrence.Element.Property<ToolProficiencyProperty>() is null
+                && !IsRepeatableTrainingFeat(occurrence.Element)
+                && occurrences.Any(other => other.Element.Id == occurrence.Element.Id && other.Path != occurrence.Path
+                    && !(F05FactVersion == 2 && occurrence.Element.Type == "skill"
+                        && (IsProficiencyChoiceOccurrence(occurrence.Path) || IsProficiencyChoiceOccurrence(other.Path)))))
             {
                 excluded.Add(occurrence.Path);
             }
@@ -1138,8 +1215,11 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             var answers = facts.Choices.GetValueOrDefault(decision.Id) ?? [];
             var options = _pack.Elements.Values.Where(candidate => ContentPack.Matches(decision.Rule, candidate)
                 && candidate.SourceId is not null && selectedSources.Contains(candidate.SourceId)
-                && !occurrences.Any(occurrence => occurrence.Element.Id == candidate.Id
-                    && !occurrence.Path.StartsWith(decision.Id + "/", StringComparison.Ordinal))).ToArray();
+                && (candidate.Property<ToolProficiencyProperty>() is not null || IsRepeatableTrainingFeat(candidate)
+                    || !occurrences.Any(occurrence => occurrence.Element.Id == candidate.Id
+                        && !occurrence.Path.StartsWith(decision.Id + "/", StringComparison.Ordinal)
+                        && !(F05FactVersion == 2 && candidate.Type == "skill"
+                            && (decision.Rule.IsProficiencyChoice || IsProficiencyChoiceOccurrence(occurrence.Path)))))).ToArray();
             return new Selection(decision.Id, $"{decision.Element.Name}: {decision.Rule.Id.Replace('-', ' ')}",
                 decision.Rule.Count, answers, Array.AsReadOnly(options), options.Any(option => option.Property<PackageProperty>() is not null),
                 decision.OriginId)
@@ -1172,11 +1252,14 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                     : $"{occurrence.Path}/fallback/{(ability.DefaultInput.HasValue ? "declared-default" : "zero")}");
             Add($"{ability.Prefix}.modifier", ability.Modifier, $"{occurrence.Path}/modifier");
         }
+        var appliedSkillRules = new HashSet<(string ElementId, string RuleId)>();
         foreach (var occurrence in occurrences)
         {
             foreach (var rule in occurrence.Element.Rules.Where(rule => rule.Kind == "statistic" && (!rule.RequiresArmor || facts.ArmorId is not null)))
             {
-                Add(rule.Target!, rule.Value!, $"{occurrence.Path}/{rule.Id}");
+                var duplicateSkill = F05FactVersion == 2 && occurrence.Element.Type == "skill"
+                    && !appliedSkillRules.Add((occurrence.Element.Id, rule.Id));
+                Add(rule.Target!, duplicateSkill ? "0" : rule.Value!, $"{occurrence.Path}/{rule.Id}");
             }
         }
 
@@ -1289,7 +1372,16 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             }
         }
         var presentationReady = true;
-        var entries = occurrences.SelectMany(occurrence => occurrence.Element.Entries.Select(entry =>
+        var toolProficiencies = occurrences
+            .Where(occurrence => occurrence.Element.Property<ToolProficiencyProperty>() is not null)
+            .GroupBy(occurrence => occurrence.Element.Id, StringComparer.Ordinal)
+            .Select(group => new ToolProficiency(group.Key, group.First().Element.Name,
+                Array.AsReadOnly(group.Select(occurrence => occurrence.Path).Distinct(StringComparer.Ordinal).ToArray())))
+            .ToArray();
+        var presentedTools = new HashSet<string>(StringComparer.Ordinal);
+        var entries = occurrences.Where(occurrence => occurrence.Element.Property<ToolProficiencyProperty>() is null
+                || presentedTools.Add(occurrence.Element.Id))
+            .SelectMany(occurrence => occurrence.Element.Entries.Select(entry =>
         {
             string? Replace(string? template)
             {
@@ -1318,7 +1410,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             }
 
             return new SheetEntry(Replace(entry.Name)!, Replace(entry.Description), Replace(entry.Usage), $"{occurrence.Path}/sheet/{entry.Id}");
-        })).ToArray();
+        })).Concat(toolProficiencies.Select(proficiency => new SheetEntry(proficiency.Name,
+            "Tool proficiency", null, $"{proficiency.Sources[0]}/tool-proficiency"))).ToArray();
         var complete = inputIssue is null && abilities.All(ability => ability.Input.HasValue) && selections.All(selection =>
             selection.Answers.Count == selection.Count && selection.Answers.All(answer => selection.Options.Any(option => option.Id == answer)));
         var ready = statistics.All(statistic => statistic.Value.HasValue) && presentationReady;
@@ -1336,9 +1429,29 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             attacks.AsReadOnly(), Array.AsReadOnly(entries), complete, ready, inputOptions, pointsSpent,
             [], [], [], [], [], [])
         {
-            Occurrences = Array.AsReadOnly(occurrences.Select(occurrence => (occurrence.Path, occurrence.Element)).ToArray())
+            Occurrences = Array.AsReadOnly(occurrences.Select(occurrence => (occurrence.Path, occurrence.Element)).ToArray()),
+            ToolProficiencies = Array.AsReadOnly(toolProficiencies)
         };
     }
+
+    private static string ProficiencyChoiceIdentity(string occurrencePath, string effectId)
+    {
+        static string Encode(string value) => Convert.ToBase64String(new System.Text.UTF8Encoding(false, true).GetBytes(value))
+            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        return $"dnd5e5-p1.{Encode(occurrencePath)}.{Encode(effectId)}";
+    }
+
+    private static bool IsProficiencyChoiceOccurrence(string path)
+        => path.StartsWith("dnd5e5-p1.", StringComparison.Ordinal);
+
+    private bool IsRepeatableTrainingFeat(ContentElement element)
+        => F05FactVersion == 2
+            && element.Property<FeatDefinitionProperty>() is
+            {
+                Repeat.Kind: "repeatable", Prerequisite.Kind: "none", AbilityIncrease: null
+            } feat
+            && feat.Effects.Count > 0
+            && feat.Effects.All(effect => effect is FeatDefinitionProperty.ProficiencyChoice);
 
     /// <summary>
     /// Reads protected facts from the supported composition.
@@ -1399,14 +1512,15 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         return new(new("awaiting-choices"), facts);
     }
 
-    private bool IsF05Pin => content.PackId == "srd-5.2.1-f05"
-        && content.PackVersion == "1.0.0"
-        && content.CharacterElementId == "srd521:character:default";
+    private int? F05FactVersion => content.PackId == "srd-5.2.1-f05"
+        && content.CharacterElementId == "srd521:character:default"
+            ? content.PackVersion switch { "1.0.0" => 1, "1.1.0" => 2, _ => null }
+            : null;
 
     private void ValidateAdvancementPin(BuildFacts facts)
     {
-        if (IsF05Pin != (facts.Advancement is not null)
-            || (IsF05Pin && facts.Advancement?.Version != 1))
+        if (F05FactVersion.HasValue != (facts.Advancement is not null)
+            || (F05FactVersion.HasValue && facts.Advancement?.Version != F05FactVersion))
         {
             throw new InvalidSavedBuildCompositionException("Saved Fighter advancement facts do not match the exact content pin.");
         }
