@@ -116,7 +116,9 @@ public sealed record FighterAdvancementFacts
                 && gain.Role == HitPointGainRole.ClassLevelGain
                 && gain.Method == HitPointGainMethod.Fixed
                 && gain.RawInput == 6;
-            var accepted = gain.State == HitPointGainState.Accepted
+            var legalGain = validStartingGain || validClassLevelGain;
+            var accepted = legalGain
+                && gain.State == HitPointGainState.Accepted
                 && gain.ConstitutionModifierAtGain is not null
                 && gain.ConstitutionModifierAtGain is >= -5 and <= 10
                 && gain.AcceptedBase is not null
@@ -124,8 +126,7 @@ public sealed record FighterAdvancementFacts
             var pending = gain.State == HitPointGainState.Pending
                 && gain.ConstitutionModifierAtGain is null
                 && gain.AcceptedBase is null;
-            if ((!validStartingGain && !validClassLevelGain)
-                || (!accepted && !pending))
+            if (!legalGain || (!accepted && !pending))
             {
                 throw Invalid();
             }
