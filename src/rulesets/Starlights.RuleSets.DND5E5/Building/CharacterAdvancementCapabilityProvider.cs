@@ -29,7 +29,6 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         ContentPack? pack = null)
     {
         // The successor's expected digest must come from its trusted host descriptor, never the pack.
-        // No successor descriptor or provider is registered until the reviewed resource exists.
         if (key.RulesetId != "DND5E5"
             || key.PackId != "srd-5.2.1-f05"
             || key.PackVersion is not ("1.0.0" or "1.1.0")

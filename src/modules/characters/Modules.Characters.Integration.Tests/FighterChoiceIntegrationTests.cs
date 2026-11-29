@@ -102,6 +102,76 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task SuccessorCoordinatorPersistsAndRestoresFixedGainsWithoutPresentingBaselineAsCurrent()
+    {
+        using var owner = await SignIn("owner");
+        var id = await CreateSuccessor(owner);
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var initial = await ReadStored(id);
+        var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(initial.Composition));
+        var entryId = Guid.Parse(facts.Advancement!.Entries.Single().EntryId);
+        using (var response = await owner.GetAsync(
+            OptionsPath(id, entryId.ToString("D"), 3, 1).Replace("expectedPackVersion=1.0.0", "expectedPackVersion=1.1.0"),
+            testContext.CancellationToken))
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            using var options = JsonDocument.Parse(await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+            options.RootElement.GetProperty("sourceContent").GetProperty("packVersion").GetString().Should().Be("1.1.0");
+            options.RootElement.GetProperty("requiredNewGains").GetArrayLength().Should().Be(2);
+        }
+        Guid ownerId;
+        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            .CreateDbContextAsync(testContext.CancellationToken))
+        {
+            ownerId = (await context.Set<Character>().SingleAsync(
+                character => character.Id == new CharacterId(id), testContext.CancellationToken)).OwnerId;
+        }
+        using var scope = _factory.Services.CreateScope();
+        var accessor = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>();
+        var previous = accessor.HttpContext;
+        accessor.HttpContext = OwnedContext(ownerId);
+        try
+        {
+            var coordinator = scope.ServiceProvider.GetRequiredService<ICharacterCapabilityEditCoordinator>();
+            var content = new CharacterContentBinding("srd-5.2.1-f05", "1.1.0", "srd521:character:default");
+            var request = new SyntheticLevelRequest(1, Guid.NewGuid(), content, entryId, 3,
+                [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed),
+                 new(3, FighterAdvancementFacts.HitPointGainMethod.Fixed)]);
+            (await coordinator.EditAsync(id, request, request.Command, testContext.CancellationToken))!
+                .AcceptedRevision.Should().Be(2);
+            var saved = await ReadStored(id);
+            var savedFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition)).Advancement!;
+            savedFacts.Version.Should().Be(2);
+            savedFacts.Entries.Single().ClassLevel.Should().Be(3);
+            savedFacts.HitPointGains.Should().HaveCount(3);
+            saved.Sheet.Should().BeNull();
+            var lower = request with { ExpectedRevision = 2, OperationId = Guid.NewGuid(), TargetClassLevel = 1, NewGains = [] };
+            (await coordinator.EditAsync(id, lower, lower.Command, testContext.CancellationToken))!
+                .AcceptedRevision.Should().Be(3);
+            var restore = lower with { ExpectedRevision = 3, OperationId = Guid.NewGuid(), TargetClassLevel = 3 };
+            (await coordinator.EditAsync(id, restore, restore.Command, testContext.CancellationToken))!
+                .AcceptedRevision.Should().Be(4);
+            var restored = await ReadStored(id);
+            BuildRules.Facts(new Ruleset().DeserializePersistedComposition(restored.Composition)).Advancement!
+                .HitPointGains.Select(gain => gain.GainId).Should().Equal(savedFacts.HitPointGains.Select(gain => gain.GainId));
+            var replay = await coordinator.EditAsync(id, request, request.Command, testContext.CancellationToken);
+            replay!.AcceptedRevision.Should().Be(2);
+            replay.State.Revision.Should().Be(4);
+            (await ReadStored(id)).Should().Be(restored);
+        }
+        finally
+        {
+            accessor.HttpContext = previous;
+        }
+        using var current = await owner.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
+        var build = await current.Content.ReadFromJsonAsync<CharacterBuildResponse>(testContext.CancellationToken);
+        build!.Revision.Should().Be(4);
+        build.SheetReady.Should().BeFalse();
+        build.Sheet.Should().BeNull();
+        build.ReadinessIssues.Should().Contain(issue => issue.Code == "advancement.calculation-unavailable");
+    }
+
+    [TestMethod]
     public async Task PendingChoice_ReplaysBeforeRevisionAndResolvesOnRealConstitution()
     {
         using var owner = await SignIn("owner");

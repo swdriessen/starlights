@@ -126,7 +126,7 @@ public static class AdvancementOptionsEndpoints
             && build.Content.PackVersion is "1.0.0" or "1.1.0"
             && build.Content.CharacterElementId == F05Key.CharacterElementId)
         {
-            // Resolve only the saved exact pin. A successor is not advertised or registered here.
+            // Resolve only the saved exact pin, never a requested replacement binding.
             var savedKey = new CharacterCapabilityKey(build.RulesetId, build.Content.PackId,
                 build.Content.PackVersion, build.Content.CharacterElementId, F05Key.CapabilityId, F05Key.ContractVersion);
             var validator = resolver.ResolveRequired(savedKey, build.Composition.GetType());
