@@ -13,7 +13,7 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 public sealed class F05SuccessorContentArtifactTests
 {
     private const string OldDigest = "0739FCA0A30F7D2051252E102D0EEFE786D4A1E15920F5AA56E647CACC7F380D";
-    private const string SuccessorDigest = "6725330506547066FB1497BCFB99981C16DD3446F1F2D749C8DE85368C302113";
+    private const string SuccessorDigest = "F71B71F81E55BE47B72C326DC2AFC2176563427EF26507E91A5E1F91418FD1A4";
     private const string ContentDirectory = "src/rulesets/Starlights.RuleSets.DND5E5/Content";
     private const string SuccessorFile = "srd-5.2.1-f05-1.1.0.json";
 
@@ -153,9 +153,12 @@ public sealed class F05SuccessorContentArtifactTests
         var pack = ReadPack();
         var tools = pack.Elements.Values.Where(element => element.Type == "tool").ToArray();
         tools.Should().HaveCount(37);
+        pack.Elements.Values.Count(element => element.Property<ToolProficiencyProperty>() is not null).Should().Be(37);
 
         foreach (var tool in tools)
         {
+            tool.Property<ToolProficiencyProperty>().Should().NotBeNull();
+            tool.Rules.Should().BeEmpty();
             tool.Entries.Should().ContainSingle();
             var entry = tool.Entries.Single();
             entry.Id.Should().Be("tool");
@@ -197,10 +200,18 @@ public sealed class F05SuccessorContentArtifactTests
         foreach (var id in ids)
         {
             var composition = rules.RecordChoice(rules.Initialize(binding), background, ["srd521:background:soldier"]);
+            rules.View(composition).ToolProficiencies.Should().BeEmpty();
             composition = rules.RecordChoice(composition, selection, [id]);
             var entryName = $"{rules.Element(id).Name} proficiency";
-            rules.View(composition).Entries.Should().ContainSingle(entry =>
+            var view = rules.View(composition);
+            var proficiency = view.ToolProficiencies.Should().ContainSingle().Subject;
+            proficiency.ElementId.Should().Be(id);
+            proficiency.Name.Should().Be(rules.Element(id).Name);
+            proficiency.Sources.Should().Equal($"{selection}/{id}");
+            view.Entries.Should().ContainSingle(entry =>
                 entry.Name == entryName && entry.Description!.Contains("Proficiency Bonus", StringComparison.Ordinal));
+            view.Entries.Should().ContainSingle(entry =>
+                entry.Name == rules.Element(id).Name && entry.Description == "Tool proficiency");
         }
     }
 
@@ -209,6 +220,11 @@ public sealed class F05SuccessorContentArtifactTests
     {
         var oldBytes = File.ReadAllBytes(ContentPath("srd-5.2.1-f05.json"));
         Convert.ToHexString(SHA256.HashData(oldBytes)).Should().Be(OldDigest);
+        using var oldStream = new MemoryStream(oldBytes);
+        var interpreter = new ContentPackInterpreter();
+        var oldDocument = new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(oldStream);
+        var oldPack = interpreter.Interpret(oldDocument);
+        oldPack.Elements["srd521:gaming-set:dice"].Property<ToolProficiencyProperty>().Should().BeNull();
         var oldRoot = JsonNode.Parse(oldBytes)!.AsObject();
         var newRoot = JsonNode.Parse(File.ReadAllBytes(ContentPath(SuccessorFile)))!.AsObject();
         var newer = newRoot["elements"]!.AsArray().ToDictionary(
