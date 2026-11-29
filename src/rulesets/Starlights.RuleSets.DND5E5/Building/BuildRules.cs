@@ -1899,7 +1899,9 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         }).ToArray();
         var attacks = new List<Attack>();
         var weaponItem = facts.Receipts.SelectMany(receipt => receipt.Items).SingleOrDefault(item => item.Id == facts.WeaponId);
-        if (weaponItem is not null)
+        var unresolvedWeaponProfile = weaponItem is not null
+            && _pack.Elements[weaponItem.ElementId].Property<WeaponProfileProperty>() is not null;
+        if (weaponItem is not null && !unresolvedWeaponProfile)
         {
             var element = _pack.Elements[weaponItem.ElementId];
             var weapon = element.Property<WeaponProperty>()!;
@@ -1913,7 +1915,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                         ? weapon.Mastery : null));
             }
         }
-        var presentationReady = true;
+        var presentationReady = !unresolvedWeaponProfile;
         var toolProficiencies = occurrences
             .Where(occurrence => occurrence.Element.Property<ToolProficiencyProperty>() is not null)
             .GroupBy(occurrence => occurrence.Element.Id, StringComparer.Ordinal)

@@ -9,7 +9,8 @@ namespace Starlights.RuleSets.DND5E5.Building;
 /// </summary>
 public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilityProvider,
     ICharacterCompositionReconciler, IPersistedCompositionContentValidator,
-    ICharacterCompositionEdit<FighterLevelCommand>, ICharacterCompositionEdit<FighterAbilityIncreaseCommand>
+    ICharacterCompositionEdit<FighterLevelCommand>, ICharacterCompositionEdit<FighterAbilityIncreaseCommand>,
+    ICharacterCompositionEdit<FighterWieldCommand>, ICharacterCompositionEdit<FighterClearWieldIntentCommand>
 {
     private readonly ContentPack? _pack;
     private readonly FighterAdvancementLifecycle? _lifecycle;
@@ -310,6 +311,83 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         var candidate = new CharacterComposition(((CharacterComposition)before).Build,
             new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
                 facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, updated, facts.WieldIntents));
+        ValidateAdvancementBuild(candidate);
+        return candidate;
+    }
+
+    /// <inheritdoc />
+    public ICharacterComposition Apply(ICharacterComposition before, FighterWieldCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(command);
+        ValidateAdvancementBuild(before);
+        if (Key.PackVersion != "1.2.0")
+        {
+            throw new FighterWieldEditException(false);
+        }
+
+        var facts = BuildRules.Facts(before);
+        if (command.WeaponOwnedItemId is null)
+        {
+            if (command.HandIds is not null)
+            {
+                throw new FighterWieldEditException(true);
+            }
+            return WithWield(before, facts, null, facts.WieldIntents!);
+        }
+        if (string.IsNullOrWhiteSpace(command.WeaponOwnedItemId)
+            || command.HandIds is { Count: 0 }
+            || command.HandIds?.Any(string.IsNullOrWhiteSpace) == true
+            || command.HandIds is not null && command.HandIds.Distinct(StringComparer.Ordinal).Count() != command.HandIds.Count)
+        {
+            throw new FighterWieldEditException(true);
+        }
+
+        var rules = new BuildRules(_pack!, Key.Content);
+        var offer = FighterWieldOffers.Project(rules, before).SingleOrDefault(item =>
+            item.OwnedItemId == command.WeaponOwnedItemId);
+        if (offer is not { State: "available", Choices: not null })
+        {
+            throw new FighterWieldEditException(false);
+        }
+        var choice = command.HandIds is null
+            ? offer.AutomaticHandIds is null ? null : offer.Choices.Single(item =>
+                item.HandIds.SequenceEqual(offer.AutomaticHandIds, StringComparer.Ordinal))
+            : offer.Choices.SingleOrDefault(item => item.HandIds.Count == command.HandIds.Count
+                && item.HandIds.ToHashSet(StringComparer.Ordinal).SetEquals(command.HandIds));
+        if (choice is null)
+        {
+            throw new FighterWieldEditException(false);
+        }
+
+        var retained = facts.WieldIntents!.Where(item => item.OwnedItemId != command.WeaponOwnedItemId)
+            .Concat([new WieldIntent(command.WeaponOwnedItemId, choice.HandIds)]).ToArray();
+        return WithWield(before, facts, command.WeaponOwnedItemId, retained);
+    }
+
+    /// <inheritdoc />
+    public ICharacterComposition Apply(ICharacterComposition before, FighterClearWieldIntentCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(command);
+        ValidateAdvancementBuild(before);
+        var facts = BuildRules.Facts(before);
+        if (Key.PackVersion != "1.2.0" || string.IsNullOrWhiteSpace(command.OwnedItemId)
+            || facts.WieldIntents?.Any(item => item.OwnedItemId == command.OwnedItemId) != true)
+        {
+            throw new FighterWieldEditException(false);
+        }
+        return WithWield(before, facts, facts.WeaponId,
+            facts.WieldIntents.Where(item => item.OwnedItemId != command.OwnedItemId).ToArray());
+    }
+
+    private ICharacterComposition WithWield(ICharacterComposition before, BuildFacts facts,
+        string? weaponId, IReadOnlyList<WieldIntent> intents)
+    {
+        var candidate = new CharacterComposition(((CharacterComposition)before).Build,
+            new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, weaponId,
+                facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, facts.Advancement, intents));
+        new BuildRules(_pack!, Key.Content).Validate(candidate);
         ValidateAdvancementBuild(candidate);
         return candidate;
     }
