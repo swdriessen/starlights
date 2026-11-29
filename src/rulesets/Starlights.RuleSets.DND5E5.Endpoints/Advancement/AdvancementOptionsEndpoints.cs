@@ -121,9 +121,15 @@ public static class AdvancementOptionsEndpoints
         }
 
         CharacterAdvancementCapabilityProvider? provider = null;
-        if (build.RulesetId == F05Key.RulesetId && build.Content == F05Key.Content)
+        if (build.RulesetId == F05Key.RulesetId
+            && build.Content.PackId == F05Key.PackId
+            && build.Content.PackVersion is "1.0.0" or "1.1.0"
+            && build.Content.CharacterElementId == F05Key.CharacterElementId)
         {
-            var validator = resolver.ResolveRequired(F05Key, build.Composition.GetType());
+            // Resolve only the saved exact pin. A successor is not advertised or registered here.
+            var savedKey = new CharacterCapabilityKey(build.RulesetId, build.Content.PackId,
+                build.Content.PackVersion, build.Content.CharacterElementId, F05Key.CapabilityId, F05Key.ContractVersion);
+            var validator = resolver.ResolveRequired(savedKey, build.Composition.GetType());
             provider = validator as CharacterAdvancementCapabilityProvider
                 ?? throw new InvalidOperationException("The exact F05 capability does not expose its DND provider.");
             if (!StringComparer.Ordinal.Equals(catalog.GetContentPackDocument(build.Content).RawPackSha256,

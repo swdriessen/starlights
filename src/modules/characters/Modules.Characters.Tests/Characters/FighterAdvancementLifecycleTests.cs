@@ -174,6 +174,11 @@ public sealed class FighterAdvancementLifecycleTests
         var advancement = BuildRules.Facts(saved).Advancement!;
         advancement.Entries.Single().ClassLevel.Should().Be(4);
         advancement.HitPointGains.Should().HaveCount(4);
+        var options = provider.ReadFixedGainOptions(saved, entryId, 6);
+        options.Should().NotBeNull();
+        options!.RequiredNewGains.Select(gain => gain.ClassLevel).Should().Equal(5, 6);
+        options.RequiredNewGains.Should().OnlyContain(gain => gain.RawInput == 6);
+        provider.ReadFixedGainOptions(saved, Guid.NewGuid(), 6).Should().BeNull();
         var roundTrip = new Ruleset().DeserializePersistedComposition(JsonSerializer.Serialize((CharacterComposition)saved));
         rules.Validate(roundTrip);
         provider.ValidatePersistedComposition(roundTrip);
