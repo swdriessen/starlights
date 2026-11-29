@@ -73,6 +73,43 @@ public sealed class FighterAdvancementLifecycleTests
     }
 
     [TestMethod]
+    public void SyntheticSuccessorRetainsUnverifiedNumericIntentAcrossLevelReductionAndRestore()
+    {
+        var pack = ReadSyntheticSuccessorPack();
+        var lifecycle = CreateLifecycle(pack);
+        var empty = new FighterAdvancementFacts(2, [], [], [], []);
+        var started = lifecycle.StartFighter(empty, Guid.Parse("11111111-1111-4111-8111-111111111111"),
+            "srd521:character:default/class", null);
+        var levelFour = lifecycle.SetFighterLevel(started, started.Entries[0].EntryId, 4,
+            [Fixed(2), Fixed(3), Fixed(4)], null);
+        var path = new[] { "srd521:class:fighter", "class-level:4" };
+        var choice = new FighterAdvancementFacts.ClassChoice(
+            started.Entries[0].EntryId, path, "advancement", ["synthetic:general-feat:asi"]);
+        var numeric = new FighterAdvancementFacts.AbilityIncreaseDecision(
+            started.Entries[0].EntryId, path, "advancement", "synthetic:general-feat:asi",
+            "ability-increase", [new("srd521:ability:constitution", 2)]);
+        var facts = new FighterAdvancementFacts(2, levelFour.Entries, [choice], levelFour.HitPointGains, [numeric]);
+        var gainId = facts.HitPointGains.Single(gain => gain.ClassLevel == 4).GainId;
+
+        lifecycle.RevalidateClassChoices(facts).Single().State
+            .Should().Be(FighterAdvancementLifecycle.ClassChoiceState.Unverified);
+        var reduced = lifecycle.SetFighterLevel(facts, started.Entries[0].EntryId, 3, [], null);
+        reduced.AbilityIncreases.Should().BeEquivalentTo(facts.AbilityIncreases);
+        lifecycle.RevalidateClassChoices(reduced).Single().State
+            .Should().Be(FighterAdvancementLifecycle.ClassChoiceState.Dormant);
+        var restored = lifecycle.SetFighterLevel(reduced, started.Entries[0].EntryId, 4, [], 2);
+        restored.AbilityIncreases.Should().BeEquivalentTo(facts.AbilityIncreases);
+        restored.HitPointGains.Single(gain => gain.ClassLevel == 4).GainId.Should().Be(gainId);
+        restored.HitPointGains.Select(gain => gain.AcceptedBase).Should().Equal(12, 8, 8, 8);
+        lifecycle.RevalidateClassChoices(restored).Single().State
+            .Should().Be(FighterAdvancementLifecycle.ClassChoiceState.Unverified);
+        Action wrongVersion = () => lifecycle.SetFighterLevel(
+            new FighterAdvancementFacts(1, started.Entries, [], started.HitPointGains),
+            started.Entries[0].EntryId, 1, [], null);
+        wrongVersion.Should().Throw<InvalidSavedBuildCompositionException>();
+    }
+
+    [TestMethod]
     public void FixedGains_RetainIdentityAcrossPendingConstitutionReductionAndRestoration()
     {
         var lifecycle = CreateLifecycle();
@@ -549,5 +586,20 @@ public sealed class FighterAdvancementLifecycleTests
         var contentReader = new ContentPackReader(new RulesetContentRegistry([new ContentPackInterpreter()]));
         var document = contentReader.Read(reader.ReadToEnd());
         return new ContentPackInterpreter().Interpret(document);
+    }
+
+    private static ContentPack ReadSyntheticSuccessorPack()
+    {
+        using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
+            "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05.json")!;
+        using var reader = new StreamReader(stream);
+        var json = reader.ReadToEnd()
+            .Replace("\"version\": \"1.0.0\"", "\"version\": \"1.1.0\"", StringComparison.Ordinal)
+            .Replace(
+                "    { \"id\": \"srd521:origin-feat:alert\"",
+                "    { \"id\": \"synthetic:general-feat:asi\", \"name\": \"Synthetic ASI\", \"type\": \"general-feat\", \"ruleset\": \"DND5E5\", \"source\": \"source:srd-5.2.1\", \"rules\": [] },\n    { \"id\": \"srd521:origin-feat:alert\"",
+                StringComparison.Ordinal);
+        var contentReader = new ContentPackReader(new RulesetContentRegistry([new ContentPackInterpreter()]));
+        return new ContentPackInterpreter().Interpret(contentReader.Read(json));
     }
 }

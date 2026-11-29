@@ -286,7 +286,7 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
             : null;
     }
 
-    private static bool SameAdvancementIntent(
+    internal static bool SameAdvancementIntent(
         FighterAdvancementFacts? left,
         FighterAdvancementFacts? right)
     {
@@ -303,6 +303,25 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
                 pair.First.EntryId == pair.Second.EntryId
                 && pair.First.DecisionId == pair.Second.DecisionId
                 && pair.First.GrantPath.SequenceEqual(pair.Second.GrantPath, StringComparer.Ordinal)
-                && pair.First.Answers.SequenceEqual(pair.Second.Answers, StringComparer.Ordinal));
+                && pair.First.Answers.SequenceEqual(pair.Second.Answers, StringComparer.Ordinal))
+            && SameAbilityIncreases(left.AbilityIncreases, right.AbilityIncreases);
+    }
+
+    private static bool SameAbilityIncreases(
+        IReadOnlyList<FighterAdvancementFacts.AbilityIncreaseDecision>? left,
+        IReadOnlyList<FighterAdvancementFacts.AbilityIncreaseDecision>? right)
+    {
+        if (left is null || right is null)
+        {
+            return left is null && right is null;
+        }
+
+        return left.Count == right.Count && left.Zip(right).All(pair =>
+            pair.First.EntryId == pair.Second.EntryId
+            && pair.First.DecisionId == pair.Second.DecisionId
+            && pair.First.FeatElementId == pair.Second.FeatElementId
+            && pair.First.ChildDecisionId == pair.Second.ChildDecisionId
+            && pair.First.GrantPath.SequenceEqual(pair.Second.GrantPath, StringComparer.Ordinal)
+            && pair.First.Increases.SequenceEqual(pair.Second.Increases));
     }
 }

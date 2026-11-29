@@ -11,6 +11,7 @@ public sealed class FighterAdvancementLifecycle
     private const string FighterElementId = "srd521:class:fighter";
     private readonly ContentPack _pack;
     private readonly FighterAdvancementProperty _advancement;
+    private readonly int _factVersion;
 
     /// <summary>
     /// Creates the lifecycle for one validated, pinned Fighter declaration.
@@ -23,13 +24,14 @@ public sealed class FighterAdvancementLifecycle
             || fighter.Property<FighterAdvancementProperty>() is not { } pinned
             || !pinned.HasSameDeclarationAs(advancement)
             || pack.PackId != "srd-5.2.1-f05"
-            || pack.Version != "1.0.0")
+            || pack.Version is not ("1.0.0" or "1.1.0"))
         {
             throw new InvalidOperationException("The Fighter advancement lifecycle requires the exact pinned F05 declaration.");
         }
 
         _pack = pack;
         _advancement = pinned;
+        _factVersion = pack.Version == "1.0.0" ? 1 : 2;
     }
 
     /// <summary>
@@ -42,7 +44,7 @@ public sealed class FighterAdvancementLifecycle
         int? currentConstitutionModifier)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        ValidateVersionOne(facts);
+        ValidateVersion(facts);
         ValidateModifier(currentConstitutionModifier);
         if (entryId == Guid.Empty || string.IsNullOrWhiteSpace(grantOccurrence) || facts.Entries.Count != 0)
         {
@@ -53,7 +55,8 @@ public sealed class FighterAdvancementLifecycle
         var entry = new FighterAdvancementFacts.ClassEntry(id, FighterElementId, grantOccurrence, 0, 1, true);
         var startingGain = CreateGain(id, 1, FighterAdvancementFacts.HitPointGainRole.PrimaryStarting,
             FighterAdvancementFacts.HitPointGainMethod.Starting, _advancement.HitPointDie, currentConstitutionModifier);
-        var result = new FighterAdvancementFacts(1, [entry], facts.ClassChoices, [startingGain]);
+        var result = new FighterAdvancementFacts(
+            facts.Version, [entry], facts.ClassChoices, [startingGain], facts.AbilityIncreases);
         result.ValidateStructure();
         return result;
     }
@@ -71,7 +74,7 @@ public sealed class FighterAdvancementLifecycle
     {
         ArgumentNullException.ThrowIfNull(facts);
         ArgumentNullException.ThrowIfNull(newGains);
-        ValidateVersionOne(facts);
+        ValidateVersion(facts);
         ValidateModifier(currentConstitutionModifier);
         if (targetClassLevel is < 1 or > 20)
         {
@@ -139,7 +142,8 @@ public sealed class FighterAdvancementLifecycle
             };
         }).ToArray();
 
-        var result = new FighterAdvancementFacts(1, entries, facts.ClassChoices, resolvedGains);
+        var result = new FighterAdvancementFacts(
+            facts.Version, entries, facts.ClassChoices, resolvedGains, facts.AbilityIncreases);
         result.ValidateStructure();
         ValidateClassChoices(result);
         return result;
@@ -152,7 +156,7 @@ public sealed class FighterAdvancementLifecycle
     public IReadOnlyList<ClassChoiceProjection> RevalidateClassChoices(FighterAdvancementFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        ValidateVersionOne(facts);
+        ValidateVersion(facts);
         var entries = facts.Entries.ToDictionary(entry => entry.EntryId, StringComparer.Ordinal);
         return Array.AsReadOnly(facts.ClassChoices.Select(choice =>
         {
@@ -329,7 +333,7 @@ public sealed class FighterAdvancementLifecycle
         int? currentConstitutionModifier)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        ValidateVersionOne(facts);
+        ValidateVersion(facts);
         ValidateModifier(currentConstitutionModifier);
         var entries = facts.Entries.ToDictionary(entry => entry.EntryId, StringComparer.Ordinal);
         var gainProjections = facts.HitPointGains.Select(gain =>
@@ -358,13 +362,13 @@ public sealed class FighterAdvancementLifecycle
             currentConstitutionModifier is not null, Array.AsReadOnly(gainProjections));
     }
 
-    private static void ValidateVersionOne(FighterAdvancementFacts facts)
+    private void ValidateVersion(FighterAdvancementFacts facts)
     {
         facts.ValidateStructure();
-        if (facts.Version != 1)
+        if (facts.Version != _factVersion)
         {
             throw new InvalidSavedBuildCompositionException(
-                "The version-1 Fighter lifecycle cannot process successor advancement facts.");
+                "The Fighter lifecycle cannot process facts from another content version.");
         }
     }
 

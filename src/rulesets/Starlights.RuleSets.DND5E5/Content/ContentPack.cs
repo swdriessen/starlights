@@ -15,7 +15,6 @@ public sealed class ContentPack
     private const string ReferenceSourceId = "source:srd-5.2.1";
     private const string ReferenceSourceName = "SRD 5.2.1";
     private const string F05PackId = "srd-5.2.1-f05";
-    private const string F05PackVersion = "1.0.0";
     private const string F05FighterElementId = "srd521:class:fighter";
 
     private static readonly IReadOnlyDictionary<string, Func<JsonElement, IElementProperty>> ElementDeclarationHandlers =
@@ -55,7 +54,8 @@ public sealed class ContentPack
 
         document.ValidateInterpretationEnvelope();
         var isReferencePackIdentity = document.Id == ReferencePackId && document.Version == ReferencePackVersion;
-        var isF05PackIdentity = document.Id == F05PackId && document.Version == F05PackVersion;
+        // Interpretation alone does not register a binding or establish its trusted digest.
+        var isF05PackIdentity = document.Id == F05PackId && document.Version is "1.0.0" or "1.1.0";
         if (isReferencePackIdentity && document.RawPackSha256 != ReferencePackSha256)
         {
             throw new InvalidOperationException("The published reference content identity has conflicting bytes.");

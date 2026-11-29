@@ -115,7 +115,8 @@ internal sealed class FighterAdvancementReferenceValidator
             {
                 return choice.Answers.All(answer =>
                     pack.Elements.TryGetValue(answer, out var element)
-                    && element.Type is "origin-feat" or "fighting-style");
+                    && (element.Type is "origin-feat" or "fighting-style"
+                        || pack.Version == "1.1.0" && element.Type is "general-feat" or "epic-boon"));
             }
 
             return false;

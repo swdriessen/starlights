@@ -82,6 +82,20 @@ public sealed class FighterNumericIntentTests
         wrongVersion.Should().Throw<InvalidSavedBuildCompositionException>();
     }
 
+    [TestMethod]
+    public void GenericReconciliationDetectsChangedNumericIntent()
+    {
+        var original = MakeFacts(2, [Decision([new("srd521:ability:strength", 2)])]);
+        var identical = MakeFacts(2, [Decision([new("srd521:ability:strength", 2)])]);
+        var changed = MakeFacts(2, [Decision([new("srd521:ability:constitution", 2)])]);
+        var removed = MakeFacts(2, []);
+        CharacterAdvancementCapabilityProvider.SameAdvancementIntent(original, identical).Should().BeTrue();
+        CharacterAdvancementCapabilityProvider.SameAdvancementIntent(original, changed).Should().BeFalse();
+        CharacterAdvancementCapabilityProvider.SameAdvancementIntent(original, removed).Should().BeFalse();
+        CharacterAdvancementCapabilityProvider.SameAdvancementIntent(MakeFacts(1, null), MakeFacts(2, []))
+            .Should().BeFalse();
+    }
+
     private static FighterAdvancementFacts.AbilityIncreaseDecision Decision(
         IReadOnlyList<FighterAdvancementFacts.AbilityIncrease> increases)
         => new(EntryId, ["srd521:class:fighter", "class-level:4"], "advancement",
