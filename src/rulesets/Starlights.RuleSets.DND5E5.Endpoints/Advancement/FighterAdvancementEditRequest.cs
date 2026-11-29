@@ -17,12 +17,10 @@ public sealed record FighterAdvancementEditRequest(
     internal bool TryCreateCommand(out FighterLevelCommand? command)
     {
         command = null;
-        if (ExpectedRevision is < 0 or long.MaxValue || ExpectedContent is null
-            || OperationId == Guid.Empty || EntryId == Guid.Empty
-            || TargetClassLevel is < 1 or > 20 || NewGains is null
-            || NewGains.Any(gain => gain is null || gain.ClassLevel is < 2 or > 20
-                || gain.Method != FixedGainMethod.Fixed)
-            || NewGains.Select(gain => gain.ClassLevel).Distinct().Count() != NewGains.Count)
+        // Keep semantic validation inside the coordinator/provider acceptance path.
+        // A well-formed changed payload with a reused operation ID must reach receipt
+        // comparison before target level, entry or gain eligibility are evaluated.
+        if (NewGains is null || NewGains.Any(gain => gain is null || gain.Method != FixedGainMethod.Fixed))
         {
             return false;
         }

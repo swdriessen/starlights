@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Reflection;
 using AwesomeAssertions;
+using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Endpoints.Advancement;
 
 namespace Starlights.Modules.Characters.Tests.Characters;
@@ -57,5 +59,24 @@ public sealed class FighterAdvancementWireTests
             Action deserialize = () => JsonSerializer.Deserialize<FighterAdvancementEditRequest>(json, Options);
             deserialize.Should().Throw<JsonException>();
         }
+    }
+
+    [TestMethod]
+    public void CommandMappingLeavesSemanticConflictsForReceiptFirstCoordination()
+    {
+        var parsed = JsonSerializer.Deserialize<FighterAdvancementEditRequest>(Request, Options)! with
+        {
+            EntryId = Guid.Empty,
+            TargetClassLevel = 21,
+            NewGains = [new(2, FixedGainMethod.Fixed), new(2, FixedGainMethod.Fixed)]
+        };
+        var mapper = typeof(FighterAdvancementEditRequest).GetMethod("TryCreateCommand",
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        object?[] arguments = [null];
+        mapper.Invoke(parsed, arguments).Should().Be(true);
+        var command = arguments[0].Should().BeOfType<FighterLevelCommand>().Subject;
+        command.EntryId.Should().BeEmpty();
+        command.TargetClassLevel.Should().Be(21);
+        command.NewGains.Select(gain => gain.ClassLevel).Should().Equal(2, 2);
     }
 }
