@@ -400,6 +400,67 @@ public sealed class FighterAdvancementLifecycle
             Array.AsReadOnly(grants));
     }
 
+    // Caller must independently qualify the candidate without its own effects and check
+    // implementation support before invoking this persistence operation.
+    internal FighterAdvancementFacts SetQualifiedAbilityIncrease(
+        FighterAdvancementFacts facts,
+        string selectionId,
+        string featId,
+        string childDecisionId,
+        IReadOnlyList<FighterAdvancementFacts.AbilityIncrease> increases,
+        FighterFeatQualification.Result qualification)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        ArgumentNullException.ThrowIfNull(increases);
+        ArgumentNullException.ThrowIfNull(qualification);
+        ValidateVersion(facts);
+        if (_factVersion != 2 || qualification.CandidateId != featId || qualification.CategoryScope != "any"
+            || qualification.State != FeatPrerequisiteEvaluator.State.Eligible
+            || qualification.Reasons.Count != 0
+            || !FighterChoiceIdentity.TryReadSelection(selectionId, out var origin)
+            || origin is null || string.IsNullOrWhiteSpace(featId) || string.IsNullOrWhiteSpace(childDecisionId))
+        {
+            throw new ArgumentException("The selected numeric feat decision is unavailable.");
+        }
+
+        var choice = facts.ClassChoices.SingleOrDefault(candidate =>
+            candidate.EntryId == origin.EntryId.ToString("D")
+            && candidate.DecisionId == origin.DecisionId
+            && candidate.GrantPath.SequenceEqual(origin.GrantPath, StringComparer.Ordinal));
+        var activeLevel = facts.Entries.SingleOrDefault(entry => entry.EntryId == origin.EntryId.ToString("D") && entry.Active)
+            ?.ClassLevel;
+        if (choice is null || activeLevel is null || qualification.CharacterLevel != activeLevel
+            || choice.Answers.Count != 1 || choice.Answers[0] != featId
+            || !RevalidateClassChoices(facts).Any(candidate =>
+                ReferenceEquals(candidate.Choice, choice) && candidate.State == ClassChoiceState.Unverified)
+            || !_pack.Elements.TryGetValue(featId, out var element)
+            || element.Property<FeatDefinitionProperty>()?.AbilityIncrease is not { } numeric
+            || numeric.Id != childDecisionId
+            || increases.Any(increase => increase is null
+                || !numeric.AbilityIds.Contains(increase.AbilityElementId, StringComparer.Ordinal))
+            || increases.Select(increase => increase.AbilityElementId).Distinct(StringComparer.Ordinal).Count() != increases.Count
+            || !numeric.Options.Any(option => option.Count == increases.Count
+                && increases.All(increase => increase.Amount == option.Amount)))
+        {
+            throw new ArgumentException("The selected numeric feat decision is invalid or inactive.");
+        }
+
+        var replacement = new FighterAdvancementFacts.AbilityIncreaseDecision(
+            choice.EntryId, choice.GrantPath, choice.DecisionId, featId, childDecisionId,
+            Array.AsReadOnly(increases.ToArray()));
+        var retained = facts.AbilityIncreases!.Where(existing =>
+                !(existing.EntryId == choice.EntryId
+                    && existing.GrantPath.SequenceEqual(choice.GrantPath, StringComparer.Ordinal)
+                    && existing.DecisionId == choice.DecisionId
+                    && existing.FeatElementId == featId
+                    && existing.ChildDecisionId == childDecisionId))
+            .Append(replacement).ToArray();
+        var result = new FighterAdvancementFacts(
+            facts.Version, facts.Entries, facts.ClassChoices, facts.HitPointGains, retained);
+        ValidateVersion(result);
+        return result;
+    }
+
     private void ValidateVersion(FighterAdvancementFacts facts)
     {
         facts.ValidateStructure();

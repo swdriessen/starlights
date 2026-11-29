@@ -66,12 +66,13 @@ internal static class FighterFeatQualification
         var state = reasons.Any(reason => reason.State == FeatPrerequisiteEvaluator.State.Unmet)
             ? FeatPrerequisiteEvaluator.State.Unmet
             : reasons.Count > 0 ? FeatPrerequisiteEvaluator.State.Unresolved : FeatPrerequisiteEvaluator.State.Eligible;
-        return new(state, Array.AsReadOnly(reasons.ToArray()));
+        return new(candidateId, categoryScope, characterLevel, state, Array.AsReadOnly(reasons.ToArray()));
     }
 
     internal sealed record AcquiredFeat(string ElementId, bool? Active);
 
     internal sealed record Reason(FeatPrerequisiteEvaluator.State State, string Code);
 
-    internal sealed record Result(FeatPrerequisiteEvaluator.State State, IReadOnlyList<Reason> Reasons);
+    internal sealed record Result(string CandidateId, string CategoryScope, int? CharacterLevel,
+        FeatPrerequisiteEvaluator.State State, IReadOnlyList<Reason> Reasons);
 }

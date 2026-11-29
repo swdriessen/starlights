@@ -12,7 +12,7 @@ public sealed class FighterNumericIntentTests
     private const string EntryId = "11111111-1111-4111-8111-111111111111";
 
     [TestMethod]
-    public void VersionTwoCopiesAndRoundTripsTypedIntentWithoutAcceptingAnUnregisteredPin()
+    public void VersionTwoCopiesAndRoundTripsTypedIntentWithoutAcceptingTheHistoricalPin()
     {
         var path = new List<string> { "srd521:class:fighter", "class-level:4" };
         var increases = new List<FighterAdvancementFacts.AbilityIncrease>
@@ -35,8 +35,10 @@ public sealed class FighterNumericIntentTests
         var roundTrip = decoded.Facts!.Advancement!;
         roundTrip.ValidateStructure();
         roundTrip.AbilityIncreases![0].Increases.Select(increase => increase.Amount).Should().Equal(1, 1);
-        Action validate = () => new Ruleset().Validate(
+        new Ruleset().Validate(
             new CharacterContentBinding("srd-5.2.1-f05", "1.1.0", "srd521:character:default"), decoded);
+        Action validate = () => new Ruleset().Validate(
+            new CharacterContentBinding("srd-5.2.1-f05", "1.0.0", "srd521:character:default"), decoded);
         validate.Should().Throw<InvalidSavedBuildCompositionException>();
     }
 
