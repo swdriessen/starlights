@@ -12,5 +12,9 @@ public static class DndBuildProjectionRegistration
     /// Adds the projection without registering an advancement content binding.
     /// </summary>
     public static void AddDndBuildProjection(this IServiceCollection services)
-        => services.AddSingleton<ICharacterBuildSnapshotProjector, DndCharacterBuildSnapshotProjector>();
+    {
+        services.AddSingleton<ICharacterBuildPolicyResolver, DndBuildPolicyResolver>();
+        services.AddSingleton<ICharacterBuildSnapshotProjector, DndCharacterBuildSnapshotProjector>();
+        services.AddSingleton<ICharacterSheetCalculation, DndCharacterSheetCalculation>();
+    }
 }

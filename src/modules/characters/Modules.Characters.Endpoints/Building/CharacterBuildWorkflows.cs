@@ -7,12 +7,10 @@ using Starlights.Modules.Characters.Domain;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
 using Starlights.Platform.Hosting;
-using Starlights.RuleSets.DND5E5.Building;
-using Starlights.RuleSets.DND5E5.Content;
 
 namespace Starlights.Modules.Characters.Endpoints.Building;
 
-internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditStore store, CharacterMechanics mechanics,
+internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditStore store, ICharacterBuildPolicyResolver mechanics,
     ICharacterSheetCalculation calculation, ICharacterBuildNotifications notifications, ILogger<CharacterBuildWorkflows> logger,
     IEnumerable<ICharacterCompositionReconcilerResolver> reconcilerResolvers,
     ICharacterOwnedSnapshotReader snapshots, ICharacterBuildSnapshotProjector projector)
@@ -34,9 +32,9 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
         var build = character.Build
             ?? throw new CharacterBuildUnsupportedException();
         var rules = mechanics.ValidatePinnedState(build.RulesetId, build.Content, build.Composition);
-        var initialStage = mechanics.View(rules, build.Composition).Stages.FirstOrDefault()
+        var initialStage = projector.Summarize(rules, build.Composition).StageIds.FirstOrDefault()
             ?? throw new CharacterBuildUnsupportedException();
-        character.EnsureNavigation(initialStage.Id);
+        character.EnsureNavigation(initialStage);
         if (request.ExpectedRevision < 0 || request.ExpectedRevision == long.MaxValue || request.OperationId == Guid.Empty)
             throw new CharacterRequestException("A valid expected revision and operation identity are required.");
         var fingerprint = Fingerprint(request);
@@ -61,7 +59,7 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
                 case RecordCharacterChoiceRequest choice when !string.IsNullOrWhiteSpace(choice.SelectionId) && choice.Answers is not null:
                     character.RecordChoice(rules, choice.SelectionId, choice.Answers, reconciler); break;
                 case SaveCharacterNavigationRequest navigation when !string.IsNullOrWhiteSpace(navigation.LastStageId):
-                    if (!mechanics.View(rules, build.Composition).Stages.Any(stage => stage.Id == navigation.LastStageId))
+                    if (!projector.Summarize(rules, build.Composition).StageIds.Contains(navigation.LastStageId, StringComparer.Ordinal))
                         throw new CharacterRequestException("The selected build stage is unavailable.");
                     character.SetLastStage(navigation.LastStageId);
                     break;
@@ -77,11 +75,13 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
                 case AssignCharacterAbilitiesRequest abilities when abilities.Inputs is not null:
                     character.AssignAbilityScores(rules, abilities.Inputs, reconciler); break;
                 case ChangeCharacterAbilityGenerationRequest generation when !string.IsNullOrWhiteSpace(generation.Method):
-                    var facts = BuildRules.Facts(character.Build!.Composition);
-                    if ((generation.Reroll || generation.Method != facts.AbilityGeneration.Method && facts.Inputs.Count > 0)
+                    if (rules is not ICharacterAbilityGenerationRules generationRules)
+                        throw new CharacterBuildUnsupportedException();
+                    if (projector.RequiresAbilityReplacementConfirmation(
+                            rules, character.Build!.Composition, generation.Method, generation.Reroll)
                         && !generation.ConfirmReplacement)
                         throw new CharacterRequestException("Confirm replacing the current ability assignments or rolled results.");
-                    character.ChangeAbilityGeneration(rules, generation.Method, generation.Reroll, reconciler); break;
+                    character.ChangeAbilityGeneration(generationRules, generation.Method, generation.Reroll, reconciler); break;
                 case ClaimCharacterEquipmentRequest claim when !string.IsNullOrWhiteSpace(claim.SelectionId):
                     character.ClaimEquipment(rules, claim.SelectionId, reconciler); break;
                 case EquipCharacterRequest equipment:
@@ -163,9 +163,9 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
             throw new CharacterCapabilityEditConflictException("character.capability-unavailable");
         }
 
-        var initialStage = mechanics.View(rules, build.Composition).Stages.FirstOrDefault()
+        var initialStage = projector.Summarize(rules, build.Composition).StageIds.FirstOrDefault()
             ?? throw new CharacterBuildUnsupportedException();
-        character.EnsureNavigation(initialStage.Id);
+        character.EnsureNavigation(initialStage);
         character.ApplyCompositionEdit(rules, edit, command, reconciler);
         if (!await store.AcceptAsync(character, request.ExpectedRevision, request.OperationId, fingerprint, cancellationToken))
         {
@@ -191,7 +191,7 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
     }
 
     private async Task CompleteAcceptedAsync(Guid characterId, Guid operationId, long revision,
-        Character character, BuildRules rules)
+        Character character, ICharacterBuildRules rules)
     {
         // After the atomic acceptance boundary, browser disconnect/sign-out cannot cancel the calculation or its durable outcome.
         await NotifySafelyAsync(characterId, OwnerId, revision, "pending");
@@ -199,11 +199,10 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
         try
         {
             var composition = character.Build!.Composition;
-            var facts = BuildRules.Facts(composition);
-            var view = await calculation.CalculateAsync(rules, composition);
-            if (mechanics.CanCacheSheet(view, facts))
+            var calculated = await calculation.CalculateAsync(rules, composition);
+            if (calculated is not null)
             {
-                sheet = JsonSerializer.Serialize(Sheet(view, facts));
+                sheet = JsonSerializer.Serialize(calculated);
             }
         }
         catch (Exception)
@@ -227,20 +226,6 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
         var rules = mechanics.ValidatePinnedState(build.RulesetId, build.Content, build.Composition);
         return projector.Project(state, rules);
     }
-
-    private static CharacterReasonResponse Reason(EligibilityReason reason)
-        => new(reason.Code, reason.Message, new(reason.Subject.Kind, reason.Subject.Id, reason.Subject.OriginId),
-            reason.Dependencies.Select(dependency => new CharacterReasonSubjectResponse(
-                dependency.Kind, dependency.Id, dependency.OriginId)).ToArray());
-
-    private static CharacterSheetResponse Sheet(BuildView view, BuildFacts facts) => new(
-        view.Statistics.Select(statistic => new CharacterStatisticResponse(statistic.Id, statistic.Name, statistic.Value, statistic.Sources)
-        {
-            Issues = statistic.CalculationIssues.Select(Reason).ToArray()
-        }).ToArray(),
-        view.Attacks.Select(attack => new CharacterAttackResponse(attack.Name, attack.ToHit, attack.Damage, attack.Mastery)).ToArray(),
-        view.Entries.Select(entry => new CharacterSheetEntryResponse(entry.Name, entry.Description, entry.Usage, entry.Id)).ToArray(),
-        facts.Receipts.Sum(receipt => receipt.Gold));
 
     private static string Fingerprint(ICharacterEditRequest request)
     {

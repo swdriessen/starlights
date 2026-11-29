@@ -11,13 +11,26 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
 {
     public CharacterBuildResponse Project(CharacterEditState state, ICharacterBuildRules rules)
     {
-        if (rules is not BuildRules dnd)
-        {
-            throw new UnsupportedCharacterBuildException("The selected build policy is not supported by this projection.");
-        }
-
-        return ProjectSnapshot(state, dnd).Response;
+        return ProjectSnapshot(state, DndRules(rules)).Response;
     }
+
+    public CharacterBuildSummary Summarize(ICharacterBuildRules rules, ICharacterComposition composition)
+    {
+        var view = DndRules(rules).View(composition);
+        return new(Array.AsReadOnly(view.Stages.Select(stage => stage.Id).ToArray()), view.BuildComplete);
+    }
+
+    public bool RequiresAbilityReplacementConfirmation(ICharacterBuildRules rules, ICharacterComposition composition,
+        string method, bool reroll)
+    {
+        _ = DndRules(rules);
+        var facts = BuildRules.Facts(composition);
+        return reroll || method != facts.AbilityGeneration.Method && facts.Inputs.Count > 0;
+    }
+
+    private static BuildRules DndRules(ICharacterBuildRules rules)
+        => rules as BuildRules
+            ?? throw new UnsupportedCharacterBuildException("The selected build policy is not supported by this projection.");
 
     internal static (CharacterBuildResponse Response, BuildView View) ProjectSnapshot(
         CharacterEditState state, BuildRules rules)
@@ -125,7 +138,7 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
         return (response, view);
     }
 
-    private static bool HasUnresolvedAdvancement(BuildView view, BuildFacts facts)
+    internal static bool HasUnresolvedAdvancement(BuildView view, BuildFacts facts)
     {
         var advancement = facts.Advancement;
         if (advancement is null || !advancement.Entries.Any(entry => entry.Active))
@@ -150,7 +163,7 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
         => new(answer.DecisionId, answer.AnswerId, answer.State.ToString().ToLowerInvariant(),
             answer.Reasons.Select(Reason).ToArray());
 
-    private static CharacterSheetResponse Sheet(BuildView view, BuildFacts facts) => new(
+    internal static CharacterSheetResponse Sheet(BuildView view, BuildFacts facts) => new(
         view.Statistics.Select(statistic => new CharacterStatisticResponse(statistic.Id, statistic.Name, statistic.Value, statistic.Sources)
         {
             Issues = statistic.CalculationIssues.Select(Reason).ToArray()
