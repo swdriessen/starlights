@@ -1566,6 +1566,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 || presentedTools.Add(occurrence.Element.Id))
             .SelectMany(occurrence => occurrence.Element.Entries.Select(entry =>
         {
+            var entryResolved = true;
             string? Replace(string? template)
             {
                 return template is null ? null : System.Text.RegularExpressions.Regex.Replace(template, @"\{\{([a-z][a-z0-9-]*)\}\}", match =>
@@ -1588,13 +1589,25 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 }
 
                 presentationReady = false;
+                entryResolved = false;
                 return "Unavailable";
             });
             }
 
-            return new SheetEntry(Replace(entry.Name)!, Replace(entry.Description), Replace(entry.Usage), $"{occurrence.Path}/sheet/{entry.Id}");
+            var id = $"{occurrence.Path}/sheet/{entry.Id}";
+            var name = Replace(entry.Name)!;
+            var description = Replace(entry.Description);
+            var usage = Replace(entry.Usage);
+            return new SheetEntry(name, description, usage, id)
+            {
+                Sources = [occurrence.Path],
+                CalculationIssues = entryResolved ? [] :
+                    [Reason("calculation.unresolved", "The reminder depends on an unresolved current calculation.",
+                        new("entry", id, occurrence.Path))]
+            };
         })).Concat(toolProficiencies.Select(proficiency => new SheetEntry(proficiency.Name,
-            "Tool proficiency", null, $"{proficiency.Sources[0]}/tool-proficiency"))).ToArray();
+            "Tool proficiency", null, $"{proficiency.Sources[0]}/tool-proficiency")
+            { Sources = proficiency.Sources })).ToArray();
         var complete = inputIssue is null && abilities.All(ability => ability.Input.HasValue) && selections.All(selection =>
             selection.Answers.Count == selection.Count && selection.Answers.All(answer => selection.Options.Any(option => option.Id == answer)));
         var ready = statistics.All(statistic => statistic.Value.HasValue) && presentationReady;

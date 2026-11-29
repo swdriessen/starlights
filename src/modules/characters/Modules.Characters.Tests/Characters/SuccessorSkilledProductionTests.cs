@@ -50,6 +50,10 @@ public sealed class SuccessorSkilledProductionTests
         after.Statistics.Single(stat => stat.Id == "athletics").Value
             .Should().Be(before.Statistics.Single(stat => stat.Id == "athletics").Value);
         after.ToolProficiencies.Single(proficiency => proficiency.ElementId == dice).Sources.Should().HaveCount(2);
+        var tool = after.ToolProficiencies.Single(proficiency => proficiency.ElementId == dice);
+        var displayedTool = after.Entries.Single(entry => entry.Name == tool.Name && entry.Description == "Tool proficiency");
+        displayedTool.Sources.Should().Equal(tool.Sources);
+        displayedTool.CalculationIssues.Should().BeEmpty();
         var serialized = JsonSerializer.Serialize((CharacterComposition)character.Build.Composition);
         var reopened = new Ruleset().DeserializePersistedComposition(serialized);
         rules.Validate(reopened);
