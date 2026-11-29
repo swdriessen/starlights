@@ -47,6 +47,12 @@ public sealed class FighterQualifiedNumericEditTests
         replaced.AbilityIncreases.Should().Contain(item => item.FeatElementId == asi
             && item.Increases.SequenceEqual(edited.AbilityIncreases![0].Increases));
         replaced.AbilityIncreases.Should().Contain(item => item.FeatElementId == grappler);
+        var returnedParent = new FighterAdvancementFacts(2, replaced.Entries, restored.ClassChoices,
+            replaced.HitPointGains, replaced.AbilityIncreases);
+        var reedited = lifecycle.SetQualifiedAbilityIncrease(returnedParent, selection, asi, "ability-increase",
+            [new(con, 2)], qualification);
+        reedited.AbilityIncreases!.Select(item => item.FeatElementId).Should().Equal(asi, grappler);
+        reedited.AbilityIncreases![1].Should().BeEquivalentTo(replaced.AbilityIncreases![1]);
     }
 
     [TestMethod]

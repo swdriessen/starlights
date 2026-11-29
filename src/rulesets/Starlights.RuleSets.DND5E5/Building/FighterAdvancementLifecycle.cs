@@ -448,13 +448,21 @@ public sealed class FighterAdvancementLifecycle
         var replacement = new FighterAdvancementFacts.AbilityIncreaseDecision(
             choice.EntryId, choice.GrantPath, choice.DecisionId, featId, childDecisionId,
             Array.AsReadOnly(increases.ToArray()));
-        var retained = facts.AbilityIncreases!.Where(existing =>
-                !(existing.EntryId == choice.EntryId
-                    && existing.GrantPath.SequenceEqual(choice.GrantPath, StringComparer.Ordinal)
-                    && existing.DecisionId == choice.DecisionId
-                    && existing.FeatElementId == featId
-                    && existing.ChildDecisionId == childDecisionId))
-            .Append(replacement).ToArray();
+        var retained = facts.AbilityIncreases!.ToList();
+        var existingIndex = retained.FindIndex(existing =>
+            existing.EntryId == choice.EntryId
+            && existing.GrantPath.SequenceEqual(choice.GrantPath, StringComparer.Ordinal)
+            && existing.DecisionId == choice.DecisionId
+            && existing.FeatElementId == featId
+            && existing.ChildDecisionId == childDecisionId);
+        if (existingIndex < 0)
+        {
+            retained.Add(replacement);
+        }
+        else
+        {
+            retained[existingIndex] = replacement;
+        }
         var result = new FighterAdvancementFacts(
             facts.Version, facts.Entries, facts.ClassChoices, facts.HitPointGains, retained);
         ValidateVersion(result);
