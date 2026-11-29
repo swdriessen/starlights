@@ -186,6 +186,11 @@ public sealed class FighterAdvancementLifecycle
                     state = ClassChoiceState.Dormant;
                     reason = "The granting class level or required parent subclass is not currently active.";
                 }
+                else if (_factVersion == 2 && capacity is { ExcessCount: > 0 })
+                {
+                    state = ClassChoiceState.Invalid;
+                    reason = "The retained answers exceed this Selection's declared count.";
+                }
                 else
                 {
                     state = ClassChoiceState.Unverified;
@@ -194,7 +199,7 @@ public sealed class FighterAdvancementLifecycle
             }
 
             var reasons = new List<string> { reason };
-            if (capacity is { ExcessCount: > 0 })
+            if (capacity is { ExcessCount: > 0 } && state != ClassChoiceState.Invalid)
             {
                 reasons.Add("The retained answers exceed this Selection's declared count.");
             }

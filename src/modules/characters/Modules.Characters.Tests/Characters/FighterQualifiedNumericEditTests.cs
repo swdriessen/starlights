@@ -84,6 +84,41 @@ public sealed class FighterQualifiedNumericEditTests
         facts.AbilityIncreases.Should().BeEmpty();
     }
 
+    [TestMethod]
+    public void OverCapacityParentSuppressesNumericIntentUntilCapacityIsRestored()
+    {
+        var (_, lifecycle, facts, entry, selection, qualification) = Fixture();
+        const string asi = "srd521:general-feat:ability-score-improvement";
+        const string grappler = "srd521:general-feat:grappler";
+        const string con = "srd521:ability:constitution";
+        var accepted = lifecycle.SetQualifiedAbilityIncrease(facts, selection, asi, "ability-increase",
+            [new(con, 2)], qualification);
+        var choice = accepted.ClassChoices.Single();
+        var overCapacity = new FighterAdvancementFacts(2, accepted.Entries,
+            [choice with { Answers = [asi, grappler] }], accepted.HitPointGains, accepted.AbilityIncreases);
+        var suppressed = lifecycle.RevalidateClassChoices(overCapacity).Single();
+        suppressed.State.Should().Be(FighterAdvancementLifecycle.ClassChoiceState.Invalid);
+        suppressed.Capacity!.ExcessCount.Should().Be(1);
+        suppressed.ContributingAnswerIds.Should().BeEmpty();
+        suppressed.Reasons.Should().Contain(reason => reason.Contains("exceed", StringComparison.Ordinal));
+        Action edit = () => lifecycle.SetQualifiedAbilityIncrease(overCapacity, selection, asi, "ability-increase",
+            [new(con, 2)], qualification);
+        edit.Should().Throw<ArgumentException>();
+        overCapacity.AbilityIncreases.Should().BeEquivalentTo(accepted.AbilityIncreases);
+        var dormant = lifecycle.SetFighterLevel(overCapacity, entry, 3, [], null);
+        lifecycle.RevalidateClassChoices(dormant).Single().State
+            .Should().Be(FighterAdvancementLifecycle.ClassChoiceState.Dormant);
+        dormant.AbilityIncreases.Should().BeEquivalentTo(accepted.AbilityIncreases);
+        var activeAgain = lifecycle.SetFighterLevel(dormant, entry, 4, [], null);
+        var capacityRestored = new FighterAdvancementFacts(2, activeAgain.Entries, [choice],
+            activeAgain.HitPointGains, activeAgain.AbilityIncreases);
+        lifecycle.RevalidateClassChoices(capacityRestored).Single().State
+            .Should().Be(FighterAdvancementLifecycle.ClassChoiceState.Unverified);
+        var revalidated = lifecycle.SetQualifiedAbilityIncrease(capacityRestored, selection, asi, "ability-increase",
+            [new(con, 2)], qualification);
+        revalidated.AbilityIncreases.Should().BeEquivalentTo(accepted.AbilityIncreases);
+    }
+
     private static (ContentPack Pack, FighterAdvancementLifecycle Lifecycle, FighterAdvancementFacts Facts,
         string Entry, string Selection, FighterFeatQualification.Result Qualification) Fixture()
     {
