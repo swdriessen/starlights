@@ -2,7 +2,9 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AwesomeAssertions;
+using Starlights.Modules.Characters.Domain.Building;
 using Starlights.RuleSets.Core.Content;
+using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Content;
 
 namespace Starlights.Modules.Characters.Tests.Characters;
@@ -11,6 +13,7 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 public sealed class F05SuccessorContentArtifactTests
 {
     private const string OldDigest = "0739FCA0A30F7D2051252E102D0EEFE786D4A1E15920F5AA56E647CACC7F380D";
+    private const string SuccessorDigest = "6725330506547066FB1497BCFB99981C16DD3446F1F2D749C8DE85368C302113";
     private const string ContentDirectory = "src/rulesets/Starlights.RuleSets.DND5E5/Content";
     private const string SuccessorFile = "srd-5.2.1-f05-1.1.0.json";
 
@@ -24,7 +27,9 @@ public sealed class F05SuccessorContentArtifactTests
 
         pack.PackId.Should().Be("srd-5.2.1-f05");
         pack.Version.Should().Be("1.1.0");
-        pack.RawPackSha256.Should().Be(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(ContentPath(SuccessorFile)))));
+        pack.RawPackSha256.Should().Be(SuccessorDigest);
+        Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(ContentPath(SuccessorFile))))
+            .Should().Be(SuccessorDigest);
         pack.Elements.Values.Should().OnlyContain(element => element.SourceId == "source:srd-5.2.1");
 
         var feats = pack.Elements.Values.Where(element => element.Property<FeatDefinitionProperty>() is not null).ToArray();
@@ -137,9 +142,66 @@ public sealed class F05SuccessorContentArtifactTests
         pack.Elements["srd521:origin-feat:alert"].Entries.Single().Description
             .Should().Contain("same combat").And.Contain("neither of you is Incapacitated");
         pack.Elements["srd521:fighting-style:great-weapon-fighting"].Entries.Single().Description
-            .Should().Contain("two hands").And.Contain("Two-Handed or Versatile");
+            .Should().Contain("damage for an attack").And.Contain("two hands").And.Contain("Two-Handed or Versatile");
         pack.Elements["srd521:epic-boon:dimensional-travel"].Entries.Single().Description
             .Should().Contain("unoccupied space you can see");
+    }
+
+    [TestMethod]
+    public void SoldierAndSkilledToolCandidatesHaveSourceGroundedProficiencyEntries()
+    {
+        var pack = ReadPack();
+        var tools = pack.Elements.Values.Where(element => element.Type == "tool").ToArray();
+        tools.Should().HaveCount(37);
+
+        foreach (var tool in tools)
+        {
+            tool.Entries.Should().ContainSingle();
+            var entry = tool.Entries.Single();
+            entry.Id.Should().Be("tool");
+            entry.Name.Should().Be($"{tool.Name} proficiency");
+            entry.Description.Should().Contain("Proficiency Bonus").And.Contain("ability checks using this tool")
+                .And.Contain("proficiency in a skill used with the check").And.Contain("Advantage");
+        }
+
+        var soldier = pack.Elements["srd521:background:soldier"];
+        var gamingSet = soldier.Rules.Single(rule => rule.Id == "gaming-set");
+        tools.Where(tool => ContentPack.Matches(gamingSet, tool)).Select(tool => tool.Id).Should().BeEquivalentTo(
+            "srd521:gaming-set:dice", "srd521:gaming-set:dragonchess",
+            "srd521:gaming-set:playing-cards", "srd521:gaming-set:three-dragon-ante");
+        pack.Elements["srd521:soldier-package:a"].Property<PackageProperty>()!.Items
+            .Should().ContainSingle(item =>
+                item.TargetSelection == "srd521:character:default/background/srd521:background:soldier/gaming-set"
+                && item.Quantity == 1);
+
+        var skilled = pack.Elements["srd521:origin-feat:skilled"].Property<FeatDefinitionProperty>()!;
+        var choice = skilled.Effects.OfType<FeatDefinitionProperty.ProficiencyChoice>().Single();
+        choice.Count.Should().Be(3);
+        choice.Types.Should().Equal("skill", "tool");
+        tools.Should().OnlyContain(tool => choice.Types.Contains(tool.Type));
+    }
+
+    [TestMethod]
+    public void SoldierGamingSetChoicesProjectTheirOwnProficiencyReminderInTheGenericEvaluator()
+    {
+        var binding = new CharacterContentBinding("srd-5.2.1-f05", "1.1.0", "srd521:character:default");
+        var rules = new BuildRules(ReadPack(), binding);
+        var background = $"{binding.CharacterElementId}/background";
+        var selection = $"{background}/srd521:background:soldier/gaming-set";
+        string[] ids =
+        [
+            "srd521:gaming-set:dice", "srd521:gaming-set:dragonchess",
+            "srd521:gaming-set:playing-cards", "srd521:gaming-set:three-dragon-ante"
+        ];
+
+        foreach (var id in ids)
+        {
+            var composition = rules.RecordChoice(rules.Initialize(binding), background, ["srd521:background:soldier"]);
+            composition = rules.RecordChoice(composition, selection, [id]);
+            var entryName = $"{rules.Element(id).Name} proficiency";
+            rules.View(composition).Entries.Should().ContainSingle(entry =>
+                entry.Name == entryName && entry.Description!.Contains("Proficiency Bonus", StringComparison.Ordinal));
+        }
     }
 
     [TestMethod]
