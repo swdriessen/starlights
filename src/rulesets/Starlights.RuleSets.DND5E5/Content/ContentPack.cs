@@ -28,6 +28,7 @@ public sealed class ContentPack
             ("weapon-mastery", ParseWeaponMastery),
             ("standard-array", ParseStandardArray),
             ("starting-package", ParseStartingPackage),
+            ("feat-definition", FeatDefinitionProperty.Parse),
             ("fighter-advancement", FighterAdvancementProperty.Parse));
 
     private static readonly IReadOnlyDictionary<string, Func<JsonElement, ContentRule>> RuleHandlers =
@@ -56,6 +57,7 @@ public sealed class ContentPack
         var isReferencePackIdentity = document.Id == ReferencePackId && document.Version == ReferencePackVersion;
         // Interpretation alone does not register a binding or establish its trusted digest.
         var isF05PackIdentity = document.Id == F05PackId && document.Version is "1.0.0" or "1.1.0";
+        var isF05SuccessorIdentity = document.Id == F05PackId && document.Version == "1.1.0";
         if (isReferencePackIdentity && document.RawPackSha256 != ReferencePackSha256)
         {
             throw new InvalidOperationException("The published reference content identity has conflicting bytes.");
@@ -116,6 +118,10 @@ public sealed class ContentPack
                     if (property is FighterAdvancementProperty
                         && (!isF05PackIdentity || commonElement.Id != F05FighterElementId
                             || commonElement.Type != "class"))
+                    {
+                        throw Invalid();
+                    }
+                    if (property is FeatDefinitionProperty && !isF05SuccessorIdentity)
                     {
                         throw Invalid();
                     }
@@ -223,6 +229,7 @@ public sealed class ContentPack
             .Select(ability => ability.Prefix).ToHashSet(StringComparer.Ordinal);
         foreach (var element in elements.Values)
         {
+            element.Property<FeatDefinitionProperty>()?.ValidateReferences(element.Type, elements);
             ValidateRequirementReferences(element.Requirement, abilityPrefixes, elements);
             var offeredOptionIds = new HashSet<string>(StringComparer.Ordinal);
             var offeredOptionTargets = new HashSet<string>(StringComparer.Ordinal);
