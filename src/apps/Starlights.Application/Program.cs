@@ -107,6 +107,7 @@ public sealed class Program
         app.MapFileManagement();
         app.MapCharacters();
         app.MapDndAdvancementOptions();
+        app.MapDndF05Build();
         _ = app.Services.GetRequiredService<CharacterContentCatalog>();
         app.MapDefaultEndpoints();
 

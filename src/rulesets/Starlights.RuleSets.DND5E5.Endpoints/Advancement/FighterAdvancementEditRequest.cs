@@ -14,6 +14,18 @@ public sealed record FighterAdvancementEditRequest(
     [property: JsonRequired] int TargetClassLevel,
     [property: JsonRequired] IReadOnlyList<FighterFixedGainRequest> NewGains) : ICharacterCapabilityEditRequest
 {
+    // The coordinator reads the operation identity before receipt lookup and the
+    // revision afterwards. Keep the public raw wire fields unchanged for the
+    // canonical fingerprint, while allowing this DND adapter to map these two
+    // validation failures to its own typed 400 without changing the neutral seam.
+    Guid ICharacterEditRequest.OperationId
+        => OperationId != Guid.Empty ? OperationId
+            : throw new ArgumentException("A valid operation identity is required.", "request");
+
+    long ICharacterEditRequest.ExpectedRevision
+        => ExpectedRevision is >= 0 and < long.MaxValue ? ExpectedRevision
+            : throw new ArgumentException("A valid expected revision is required.", "request");
+
     internal bool TryCreateCommand(out FighterLevelCommand? command)
     {
         command = null;

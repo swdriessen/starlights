@@ -1017,9 +1017,12 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             var statuses = answers.Select(answer =>
             {
                 var result = evaluated.SingleOrDefault(item => item.Element.Id == answer)?.Eligibility;
-                var reasons = result is { State: not EligibilityState.Eligible }
-                    ? result.Reasons
-                    : [Reason("feat.dependencies-unavailable",
+                var reasons = result is null
+                    ? [Reason("answer.not-offered", "The retained answer is not offered by this Selection.",
+                        new("element", answer, opportunity.SelectionId))]
+                    : result.State != EligibilityState.Eligible
+                        ? result.Reasons
+                        : [Reason("feat.dependencies-unavailable",
                         "This class-granted choice is not yet implemented.",
                         new("element", answer, opportunity.SelectionId))];
                 return new RecordedAnswer(opportunity.SelectionId, answer, AnswerState.Invalid, reasons);
@@ -1846,6 +1849,26 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         => element.Id is "srd521:origin-feat:alert" or "srd521:origin-feat:savage-attacker"
             or "srd521:fighting-style:defense" or "srd521:fighting-style:great-weapon-fighting"
             || IsTrainingFeat(element);
+
+    /// <summary>
+    /// Reports whether this exact offered option has an implemented choice path.
+    /// Eligibility is evaluated independently in the current build view.
+    /// </summary>
+    public bool IsChoiceImplemented(string selectionId, string optionId)
+    {
+        var element = Element(optionId);
+        if (F05FactVersion != 2)
+        {
+            return true;
+        }
+
+        if (FighterChoiceIdentity.TryReadSelection(selectionId, out _))
+        {
+            return false;
+        }
+
+        return element.Property<FeatDefinitionProperty>() is null || HasImplementedFeat(element);
+    }
 
     /// <summary>
     /// Reads protected facts from the supported composition.
