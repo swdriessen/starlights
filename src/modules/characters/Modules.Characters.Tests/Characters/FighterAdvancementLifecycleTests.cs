@@ -6,6 +6,7 @@ using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Content;
 using Starlights.RuleSets.DND5E5.Rules;
+using Starlights.RuleSets.DND5E5.Endpoints.Building;
 
 namespace Starlights.Modules.Characters.Tests.Characters;
 
@@ -245,6 +246,24 @@ public sealed class FighterAdvancementLifecycleTests
         gain.State.Should().Be(FighterAdvancementFacts.HitPointGainState.Accepted);
         gain.ConstitutionModifierAtGain.Should().NotBeNull();
         BuildRules.Facts(resolved).Advancement!.AbilityIncreases.Should().ContainSingle();
+    }
+
+    [TestMethod]
+    public async Task SuccessorHigherLevelDoesNotCacheAnIncompleteBaselineAsAReadySheet()
+    {
+        var pack = ReadSyntheticSuccessorPack();
+        var binding = new CharacterContentBinding("srd-5.2.1-f05", "1.1.0", "srd521:character:default");
+        var provider = new CharacterAdvancementCapabilityProvider(
+            new("DND5E5", binding.PackId, binding.PackVersion, binding.CharacterElementId, "character-advancement", 1),
+            pack.RawPackSha256, pack.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!, pack);
+        var rules = new BuildRules(pack, binding);
+        var character = Character.Create(Guid.NewGuid(), "Synthetic", new CharacterBuild(rules, binding, rules.Initialize(binding)));
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        var calculator = new DndCharacterSheetCalculation();
+        (await calculator.CalculateAsync(rules, character.Build!.Composition)).Should().NotBeNull();
+        var entryId = Guid.Parse(BuildRules.Facts(character.Build.Composition).Advancement!.Entries.Single().EntryId);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 2, [Fixed(2)]), provider);
+        (await calculator.CalculateAsync(rules, character.Build!.Composition)).Should().BeNull();
     }
 
     [TestMethod]

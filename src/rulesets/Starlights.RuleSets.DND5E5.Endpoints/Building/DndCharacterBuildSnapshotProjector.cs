@@ -81,7 +81,13 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
             ?? throw new UnsupportedCharacterBuildException("The selected build has no navigation stage."));
         var navigationAvailable = view.Stages.Any(stage => stage.Id == navigation.LastStageId);
         var readinessIssues = view.ReadinessIssues.Select(Reason).ToList();
-        if (unresolvedAdvancement)
+        if (HasUnimplementedSuccessorCalculation(facts))
+        {
+            readinessIssues.Add(new("advancement.calculation-unavailable",
+                "The current successor advancement calculation is not yet available.",
+                new("capability", "character-advancement", null), []));
+        }
+        if (HasUnresolvedConstitution(view, facts))
         {
             readinessIssues.Add(new("constitution-unresolved", "Constitution is needed to calculate starting Hit Points.",
                 new("statistic", "hit-points", null), [new("ability", "constitution", null)]));
@@ -112,8 +118,10 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
                 offer.EffectiveEnabled, offer.DefaultSource, offer.OriginId,
                 offer.Decisions.Select(decision => new CharacterDecisionSummaryResponse(decision.Id, decision.Name, decision.Count)).ToArray(),
                 offer.Mechanics.Select(mechanic => new CharacterMechanicSummaryResponse(mechanic.Id, mechanic.Kind, mechanic.Summary)).ToArray())).ToArray())).ToArray();
+        var currentAbilitiesAvailable = ready && !HasUnimplementedSuccessorCalculation(facts);
         var responseAbilities = view.Abilities.Select(ability => new CharacterAbilityResponse(ability.Id, ability.Name, ability.Input,
-            ready ? ability.Score : null, ready ? ability.Modifier : null, ready ? ability.OrdinaryScore : null,
+            currentAbilitiesAvailable ? ability.Score : null, currentAbilitiesAvailable ? ability.Modifier : null,
+            currentAbilitiesAvailable ? ability.OrdinaryScore : null,
             ability.Maximum, ability.IsFallback, ability.Issue, ability.Sources)
         {
             Issues = ability.CalculationIssues.Select(Reason).ToArray()
@@ -139,6 +147,13 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
     }
 
     internal static bool HasUnresolvedAdvancement(BuildView view, BuildFacts facts)
+        => HasUnimplementedSuccessorCalculation(facts) || HasUnresolvedConstitution(view, facts);
+
+    private static bool HasUnimplementedSuccessorCalculation(BuildFacts facts)
+        => facts.Advancement is { Version: 2 } advancement
+            && advancement.Entries.Any(entry => entry.Active && entry.ClassLevel > 1);
+
+    private static bool HasUnresolvedConstitution(BuildView view, BuildFacts facts)
     {
         var advancement = facts.Advancement;
         if (advancement is null || !advancement.Entries.Any(entry => entry.Active))
