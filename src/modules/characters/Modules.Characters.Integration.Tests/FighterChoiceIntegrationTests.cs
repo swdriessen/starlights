@@ -338,6 +338,16 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             Func<Task> reuse = async () => await coordinator.EditAsync(id, changed, changed.Command, testContext.CancellationToken);
             (await reuse.Should().ThrowAsync<CharacterCapabilityEditConflictException>()).Which.Code
                 .Should().Be("character.operation-id-reuse");
+            var invalidReuse = request with { ExpectedRevision = -1 };
+            Func<Task> reuseWithInvalidRevision = async () => await coordinator.EditAsync(
+                id, invalidReuse, invalidReuse.Command, testContext.CancellationToken);
+            (await reuseWithInvalidRevision.Should().ThrowAsync<CharacterCapabilityEditConflictException>()).Which.Code
+                .Should().Be("character.operation-id-reuse");
+            var nullPinReuse = request with { ExpectedContent = null! };
+            Func<Task> reuseWithNullPin = async () => await coordinator.EditAsync(
+                id, nullPinReuse, nullPinReuse.Command, testContext.CancellationToken);
+            (await reuseWithNullPin.Should().ThrowAsync<CharacterCapabilityEditConflictException>()).Which.Code
+                .Should().Be("character.operation-id-reuse");
             var stale = lowered with { OperationId = Guid.NewGuid() };
             Func<Task> staleEdit = async () => await coordinator.EditAsync(id, stale, stale.Command, testContext.CancellationToken);
             (await staleEdit.Should().ThrowAsync<CharacterCapabilityEditConflictException>()).Which.Code

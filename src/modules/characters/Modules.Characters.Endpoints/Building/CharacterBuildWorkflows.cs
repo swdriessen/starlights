@@ -122,10 +122,9 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
         var character = state.Character;
         var build = character.Build ?? throw new CharacterBuildUnsupportedException();
         var rules = mechanics.ValidatePinnedState(build.RulesetId, build.Content, build.Composition);
-        if (request.ExpectedContent is null || request.ExpectedRevision < 0
-            || request.ExpectedRevision == long.MaxValue || request.OperationId == Guid.Empty)
+        if (request.OperationId == Guid.Empty)
         {
-            throw new CharacterRequestException("A valid expected revision and operation identity are required.");
+            throw new CharacterRequestException("A valid operation identity is required.");
         }
 
         var fingerprint = Fingerprint(request);
@@ -139,6 +138,12 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
 
             var current = await snapshots.ReadAsync(characterId, cancellationToken);
             return CapabilityResult(current, receipt.AcceptedRevision);
+        }
+
+        if (request.ExpectedContent is null || request.ExpectedRevision < 0
+            || request.ExpectedRevision == long.MaxValue)
+        {
+            throw new CharacterRequestException("A valid expected revision and content binding are required.");
         }
 
         if (build.Content != request.ExpectedContent)
