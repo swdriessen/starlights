@@ -6,6 +6,7 @@ using Starlights.Modules.Characters.Domain.Building;
 using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Content;
+using Starlights.RuleSets.DND5E5.Rules;
 
 namespace Starlights.Modules.Characters.Tests.Characters;
 
@@ -16,6 +17,24 @@ public sealed class F05SuccessorContentArtifactTests
     private const string SuccessorDigest = "F71B71F81E55BE47B72C326DC2AFC2176563427EF26507E91A5E1F91418FD1A4";
     private const string ContentDirectory = "src/rulesets/Starlights.RuleSets.DND5E5/Content";
     private const string SuccessorFile = "srd-5.2.1-f05-1.1.0.json";
+
+    [TestMethod]
+    public void EmbeddedSuccessorMatchesReviewedSourceAndStrictReaderDigest()
+    {
+        var source = File.ReadAllBytes(ContentPath(SuccessorFile));
+        using var resource = typeof(Ruleset).Assembly.GetManifestResourceStream(
+            "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05-1.1.0.json");
+        resource.Should().NotBeNull();
+        using var buffer = new MemoryStream();
+        resource!.CopyTo(buffer);
+        buffer.ToArray().Should().Equal(source);
+        Convert.ToHexString(SHA256.HashData(buffer.ToArray())).Should().Be(SuccessorDigest);
+        buffer.Position = 0;
+        var interpreter = new ContentPackInterpreter();
+        var document = new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(buffer);
+        document.RawPackSha256.Should().Be(SuccessorDigest);
+        interpreter.Interpret(document).RawPackSha256.Should().Be(SuccessorDigest);
+    }
 
     [TestMethod]
     public void StrictReaderAndInterpreterLoadTheSourceArtifactWithAllSeventeenTypedFeats()
