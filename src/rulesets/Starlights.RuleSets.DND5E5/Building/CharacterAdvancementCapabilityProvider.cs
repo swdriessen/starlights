@@ -173,10 +173,10 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
     {
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(command);
-        ArgumentNullException.ThrowIfNull(command.NewGains);
-        if (command.EntryId == Guid.Empty)
+        if (command.EntryId == Guid.Empty || command.TargetClassLevel is < 1 or > 20
+            || command.NewGains is null)
         {
-            throw new ArgumentException("A valid Fighter entry is required.", nameof(command));
+            throw new FighterLevelEditException(FighterLevelEditException.FailureKind.InvalidInput);
         }
 
         ValidateAdvancementBuild(before);
@@ -184,11 +184,25 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         var lifecycle = _lifecycle ?? throw new InvalidOperationException("The F05 provider has no Fighter lifecycle.");
         var rules = new BuildRules(pack, Key.Content);
         var facts = BuildRules.Facts(before);
+        if (!facts.Advancement!.Entries.Any(entry => entry.EntryId == command.EntryId.ToString("D")
+                && entry.Active && entry.ClassElementId == "srd521:class:fighter"))
+        {
+            throw new FighterLevelEditException(FighterLevelEditException.FailureKind.EntryUnavailable);
+        }
+
         // First build the complete target-level candidate without accepting any pending gain.
         // A restored feat can change Constitution, so the pre-edit view is not authoritative.
-        var advancement = lifecycle.SetFighterLevel(
-            facts.Advancement!, command.EntryId.ToString("D"), command.TargetClassLevel,
-            command.NewGains, null);
+        FighterAdvancementFacts advancement;
+        try
+        {
+            advancement = lifecycle.SetFighterLevel(
+                facts.Advancement, command.EntryId.ToString("D"), command.TargetClassLevel,
+                command.NewGains, null);
+        }
+        catch (ArgumentException)
+        {
+            throw new FighterLevelEditException(FighterLevelEditException.FailureKind.InvalidInput);
+        }
         BuildFacts Copy(FighterAdvancementFacts value) => new(
             facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
             facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, value);

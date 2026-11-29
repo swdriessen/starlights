@@ -332,7 +332,13 @@ public sealed class FighterAdvancementLifecycleTests
 
         Action missingGain = () => character.ApplyCompositionEdit(rules, provider,
             new FighterLevelCommand(entry, 3, [Fixed(2)]), provider);
-        missingGain.Should().Throw<ArgumentException>();
+        missingGain.Should().Throw<FighterLevelEditException>().Which.Kind
+            .Should().Be(FighterLevelEditException.FailureKind.InvalidInput);
+        character.Build.Should().BeSameAs(before);
+        Action unsupportedMethod = () => character.ApplyCompositionEdit(rules, provider,
+            new FighterLevelCommand(entry, 2, [new(2, (FighterAdvancementFacts.HitPointGainMethod)99)]), provider);
+        unsupportedMethod.Should().Throw<FighterLevelEditException>().Which.Kind
+            .Should().Be(FighterLevelEditException.FailureKind.InvalidInput);
         character.Build.Should().BeSameAs(before);
         character.ApplyCompositionEdit(rules, provider,
             new FighterLevelCommand(entry, 3, [Fixed(2), Fixed(3)]), provider);
@@ -360,7 +366,8 @@ public sealed class FighterAdvancementLifecycleTests
         var savedBuild = character.Build;
         Action wrongEntry = () => character.ApplyCompositionEdit(rules, provider,
             new FighterLevelCommand(Guid.NewGuid(), 3, []), provider);
-        wrongEntry.Should().Throw<ArgumentException>();
+        wrongEntry.Should().Throw<FighterLevelEditException>().Which.Kind
+            .Should().Be(FighterLevelEditException.FailureKind.EntryUnavailable);
         character.Build.Should().BeSameAs(savedBuild);
     }
 

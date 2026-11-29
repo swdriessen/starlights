@@ -323,6 +323,36 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
                 new(3, FighterAdvancementFacts.HitPointGainMethod.Fixed)
             ];
             var request = new SyntheticLevelRequest(1, Guid.NewGuid(), content, entryId, 3, gains);
+            var invalidRequests = new[]
+            {
+                request with { OperationId = Guid.NewGuid(), TargetClassLevel = 0 },
+                request with { OperationId = Guid.NewGuid(), EntryId = Guid.Empty },
+                request with { OperationId = Guid.NewGuid(), NewGains = [gains[0]] },
+                request with { OperationId = Guid.NewGuid(), NewGains = [gains[0], gains[0]] }
+            };
+            foreach (var invalid in invalidRequests)
+            {
+                Func<Task> edit = async () => await coordinator.EditAsync(
+                    id, invalid, invalid.Command, testContext.CancellationToken);
+                (await edit.Should().ThrowAsync<FighterLevelEditException>()).Which.Kind
+                    .Should().Be(FighterLevelEditException.FailureKind.InvalidInput);
+                (await ReadStored(id)).Should().Be(initial);
+            }
+
+            var missingEntry = request with { OperationId = Guid.NewGuid(), EntryId = Guid.NewGuid() };
+            Func<Task> unavailable = async () => await coordinator.EditAsync(
+                id, missingEntry, missingEntry.Command, testContext.CancellationToken);
+            (await unavailable.Should().ThrowAsync<FighterLevelEditException>()).Which.Kind
+                .Should().Be(FighterLevelEditException.FailureKind.EntryUnavailable);
+            (await ReadStored(id)).Should().Be(initial);
+
+            var staleInvalid = invalidRequests[0] with { ExpectedRevision = 0 };
+            Func<Task> staleBeforeValidation = async () => await coordinator.EditAsync(
+                id, staleInvalid, staleInvalid.Command, testContext.CancellationToken);
+            (await staleBeforeValidation.Should().ThrowAsync<CharacterCapabilityEditConflictException>()).Which.Code
+                .Should().Be("character.stale-revision");
+            (await ReadStored(id)).Should().Be(initial);
+
             var accepted = await coordinator.EditAsync(id, request, request.Command, testContext.CancellationToken);
             accepted.Should().NotBeNull();
             accepted!.AcceptedRevision.Should().Be(2);
