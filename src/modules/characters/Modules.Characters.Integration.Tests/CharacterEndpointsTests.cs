@@ -301,7 +301,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         options.Should().ContainSingle(option => option.Content.PackId == "srd-5.2.1")
             .Which.Content.PackVersion.Should().Be("0.2.0");
         options.Should().ContainSingle(option => option.Content.PackId == "srd-5.2.1-f05")
-            .Which.Content.PackVersion.Should().Be("1.0.0");
+            .Which.Content.PackVersion.Should().Be("1.1.0");
         var routes = _factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .SelectMany(endpoint => endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods
                 .Select(method => $"{method} {endpoint.RoutePattern.RawText}") ?? [])
