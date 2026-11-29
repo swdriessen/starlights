@@ -362,6 +362,44 @@ public sealed class FighterAdvancementLifecycle
             currentConstitutionModifier is not null, Array.AsReadOnly(gainProjections));
     }
 
+    /// <summary>
+    /// Projects automatic Fighter progression from the active entry and its pinned declarations.
+    /// Subclass and selected feat effects are deliberately excluded until qualified independently.
+    /// </summary>
+    public FighterProgressionProjection? ProjectFighterProgression(FighterAdvancementFacts facts)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        ValidateVersion(facts);
+        var entry = facts.Entries.SingleOrDefault(candidate => candidate.Active);
+        if (entry is null)
+        {
+            return null;
+        }
+
+        if (entry.ClassElementId != FighterElementId)
+        {
+            throw new InvalidSavedBuildCompositionException("The active class entry is not the pinned Fighter.");
+        }
+
+        var levels = _advancement.ClassLevels.Where(level => level.Level <= entry.ClassLevel)
+            .OrderBy(level => level.Level).ToArray();
+        var current = levels.Single(level => level.Level == entry.ClassLevel);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var grants = levels.SelectMany(level => level.Grants
+                .Where(seen.Add)
+                .Select(grant => new FighterProgressionGrant(grant, level.Level)))
+            .ToArray();
+        return new FighterProgressionProjection(
+            entry.EntryId,
+            entry.ClassLevel,
+            current.WeaponMasteryChoices,
+            current.SecondWindUses,
+            levels.LastOrDefault(level => level.ActionSurgeUses is not null)?.ActionSurgeUses,
+            levels.LastOrDefault(level => level.ExtraAttackCount is not null)?.ExtraAttackCount,
+            levels.LastOrDefault(level => level.IndomitableUses is not null)?.IndomitableUses,
+            Array.AsReadOnly(grants));
+    }
+
     private void ValidateVersion(FighterAdvancementFacts facts)
     {
         facts.ValidateStructure();
@@ -528,4 +566,18 @@ public sealed class FighterAdvancementLifecycle
         int? MaximumHitPoints,
         bool ConstitutionResolved,
         IReadOnlyList<HitPointGainProjection> Gains);
+
+    /// <summary>An automatic feature and the first Fighter level that grants it.</summary>
+    public sealed record FighterProgressionGrant(string ElementId, int GrantingClassLevel);
+
+    /// <summary>Active Fighter-specific counts and automatic grants from one exact pinned progression.</summary>
+    public sealed record FighterProgressionProjection(
+        string EntryId,
+        int ClassLevel,
+        int WeaponMasteryChoices,
+        int SecondWindUses,
+        int? ActionSurgeUses,
+        int? ExtraAttackCount,
+        int? IndomitableUses,
+        IReadOnlyList<FighterProgressionGrant> Grants);
 }

@@ -1,0 +1,82 @@
+using AwesomeAssertions;
+using Starlights.RuleSets.Core.Content;
+using Starlights.RuleSets.DND5E5.Building;
+using Starlights.RuleSets.DND5E5.Content;
+using Starlights.RuleSets.DND5E5.Rules;
+
+namespace Starlights.Modules.Characters.Tests.Characters;
+
+[TestClass]
+public sealed class FighterProgressionProjectionTests
+{
+    [TestMethod]
+    public void AutomaticProgressionFollowsPinnedLevelsAndReusesOriginalGrantOccurrence()
+    {
+        using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
+            "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05-1.1.0.json")!;
+        var interpreter = new ContentPackInterpreter();
+        var pack = interpreter.Interpret(new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(stream));
+        var lifecycle = new FighterAdvancementLifecycle(
+            pack, pack.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!);
+        lifecycle.ProjectFighterProgression(FighterAdvancementFacts.EmptySuccessor).Should().BeNull();
+        var started = lifecycle.StartFighter(FighterAdvancementFacts.EmptySuccessor, Guid.NewGuid(),
+            "srd521:character:default/class", 0);
+        var id = started.Entries.Single().EntryId;
+        var twenty = lifecycle.SetFighterLevel(started, id, 20,
+            Enumerable.Range(2, 19).Select(level => new FighterAdvancementLifecycle.FixedGainIntent(
+                level, FighterAdvancementFacts.HitPointGainMethod.Fixed)).ToArray(), 0);
+
+        var highest = lifecycle.ProjectFighterProgression(twenty)!;
+        highest.ClassLevel.Should().Be(20);
+        highest.WeaponMasteryChoices.Should().Be(6);
+        highest.SecondWindUses.Should().Be(4);
+        highest.ActionSurgeUses.Should().Be(2);
+        highest.ExtraAttackCount.Should().Be(4);
+        highest.IndomitableUses.Should().Be(3);
+        highest.Grants.Should().OnlyHaveUniqueItems(grant => grant.ElementId);
+        highest.Grants.Should().ContainSingle(grant =>
+            grant.ElementId == "srd521:feature:indomitable" && grant.GrantingClassLevel == 9);
+
+        var two = lifecycle.SetFighterLevel(twenty, id, 2, [], 0);
+        var reduced = lifecycle.ProjectFighterProgression(two)!;
+        reduced.Grants.Select(grant => grant.ElementId).Should().BeEquivalentTo(
+            "srd521:feature:action-surge", "srd521:feature:tactical-mind");
+        reduced.ActionSurgeUses.Should().Be(1);
+        reduced.ExtraAttackCount.Should().BeNull();
+        reduced.IndomitableUses.Should().BeNull();
+
+        var restored = lifecycle.SetFighterLevel(two, id, 20, [], 0);
+        lifecycle.ProjectFighterProgression(restored).Should().BeEquivalentTo(highest);
+        restored.HitPointGains.Select(gain => gain.GainId)
+            .Should().Equal(twenty.HitPointGains.Select(gain => gain.GainId));
+    }
+
+    [TestMethod]
+    [DataRow(1, 3, 2, null, null, null)]
+    [DataRow(5, 4, 3, 1, 2, null)]
+    [DataRow(10, 5, 4, 1, 2, 1)]
+    [DataRow(13, 5, 4, 1, 3, 2)]
+    [DataRow(17, 6, 4, 2, 3, 3)]
+    [DataRow(20, 6, 4, 2, 4, 3)]
+    public void CountsUseTheCurrentLevelDeclarationAndLatestPriorThreshold(
+        int level, int mastery, int wind, int? surge, int? attacks, int? indomitable)
+    {
+        using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
+            "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05-1.1.0.json")!;
+        var interpreter = new ContentPackInterpreter();
+        var pack = interpreter.Interpret(new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(stream));
+        var lifecycle = new FighterAdvancementLifecycle(
+            pack, pack.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!);
+        var started = lifecycle.StartFighter(FighterAdvancementFacts.EmptySuccessor, Guid.NewGuid(),
+            "srd521:character:default/class", null);
+        var advanced = lifecycle.SetFighterLevel(started, started.Entries.Single().EntryId, level,
+            Enumerable.Range(2, level - 1).Select(value => new FighterAdvancementLifecycle.FixedGainIntent(
+                value, FighterAdvancementFacts.HitPointGainMethod.Fixed)).ToArray(), null);
+        var result = lifecycle.ProjectFighterProgression(advanced)!;
+        result.WeaponMasteryChoices.Should().Be(mastery);
+        result.SecondWindUses.Should().Be(wind);
+        result.ActionSurgeUses.Should().Be(surge);
+        result.ExtraAttackCount.Should().Be(attacks);
+        result.IndomitableUses.Should().Be(indomitable);
+    }
+}
