@@ -46,7 +46,12 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     {
         var defaults = new BuildFacts(BuildFacts.Empty.Choices, BuildFacts.Empty.Inputs, BuildFacts.Empty.Receipts,
             null, null, sourceIds: _pack.Sources.Keys.Order(StringComparer.Ordinal).ToArray(),
-            advancement: IsF05Pin ? FighterAdvancementFacts.Empty : null);
+            advancement: F05FactVersion switch
+            {
+                1 => FighterAdvancementFacts.Empty,
+                2 => FighterAdvancementFacts.EmptySuccessor,
+                _ => null
+            });
         return InitializeAbilityAssignments(Compose(defaults));
     }
 
@@ -1399,14 +1404,15 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         return new(new("awaiting-choices"), facts);
     }
 
-    private bool IsF05Pin => content.PackId == "srd-5.2.1-f05"
-        && content.PackVersion == "1.0.0"
-        && content.CharacterElementId == "srd521:character:default";
+    private int? F05FactVersion => content.PackId == "srd-5.2.1-f05"
+        && content.CharacterElementId == "srd521:character:default"
+            ? content.PackVersion switch { "1.0.0" => 1, "1.1.0" => 2, _ => null }
+            : null;
 
     private void ValidateAdvancementPin(BuildFacts facts)
     {
-        if (IsF05Pin != (facts.Advancement is not null)
-            || (IsF05Pin && facts.Advancement?.Version != 1))
+        if (F05FactVersion.HasValue != (facts.Advancement is not null)
+            || (F05FactVersion.HasValue && facts.Advancement?.Version != F05FactVersion))
         {
             throw new InvalidSavedBuildCompositionException("Saved Fighter advancement facts do not match the exact content pin.");
         }

@@ -67,6 +67,9 @@ public sealed record FighterAdvancementFacts
     /// <summary>Creates a new, empty version-1 advancement record.</summary>
     public static FighterAdvancementFacts Empty => new(1, [], [], []);
 
+    /// <summary>Creates new, empty version-2 advancement facts for the successor binding.</summary>
+    public static FighterAdvancementFacts EmptySuccessor => new(2, [], [], [], []);
+
     /// <summary>
     /// Validates schema and cross-record invariants that do not require the pinned content pack.
     /// </summary>

@@ -28,13 +28,18 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         FighterAdvancementProperty advancement,
         ContentPack? pack = null)
     {
+        // The successor's expected digest must come from its trusted host descriptor, never the pack.
+        // No successor descriptor or provider is registered until the reviewed resource exists.
         if (key.RulesetId != "DND5E5"
             || key.PackId != "srd-5.2.1-f05"
-            || key.PackVersion != "1.0.0"
+            || key.PackVersion is not ("1.0.0" or "1.1.0")
             || key.CharacterElementId != "srd521:character:default"
             || key.CapabilityId != "character-advancement"
             || key.ContractVersion != 1
-            || expectedRawPackSha256 != "0739FCA0A30F7D2051252E102D0EEFE786D4A1E15920F5AA56E647CACC7F380D"
+            || !FighterAdvancementReferenceValidator.IsSha256(expectedRawPackSha256)
+            || (key.PackVersion == "1.0.0"
+                && expectedRawPackSha256 != "0739FCA0A30F7D2051252E102D0EEFE786D4A1E15920F5AA56E647CACC7F380D")
+            || (key.PackVersion == "1.1.0" && pack is null)
             || advancement.ClassLevels.Count != 20
             || advancement.Subclasses.Count != 1)
         {
