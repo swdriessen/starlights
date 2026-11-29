@@ -52,6 +52,56 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task SuccessorCreationAndHistoricalPinReopenStayExact()
+    {
+        using var owner = await SignIn("owner");
+        var oldId = await Create(owner);
+        var id = await CreateSuccessor(owner);
+        var initial = await ReadStored(id);
+        var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(initial.Composition));
+        facts.Advancement!.Version.Should().Be(2);
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var successor = await ReadStored(id);
+        BuildRules.Facts(new Ruleset().DeserializePersistedComposition(successor.Composition))
+            .Advancement!.Version.Should().Be(2);
+        var oldBefore = await ReadStored(oldId);
+
+        await _factory.DisposeAsync();
+        _factory = new(_directory);
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var reopened = await SignIn("owner");
+        using var oldResponse = await reopened.GetAsync($"/api/characters/{oldId}/build", testContext.CancellationToken);
+        using var newResponse = await reopened.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
+        oldResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        newResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await oldResponse.Content.ReadFromJsonAsync<CharacterBuildResponse>(testContext.CancellationToken))!
+            .Content.PackVersion.Should().Be("1.0.0");
+        (await newResponse.Content.ReadFromJsonAsync<CharacterBuildResponse>(testContext.CancellationToken))!
+            .Content.PackVersion.Should().Be("1.1.0");
+        (await ReadStored(oldId)).Should().Be(oldBefore);
+        (await ReadStored(id)).Should().Be(successor);
+    }
+
+    [TestMethod]
+    public async Task SuccessorMagicInitiateIsVisibleButRejectedWithoutMutation()
+    {
+        using var owner = await SignIn("owner");
+        var id = await CreateSuccessor(owner);
+        var species = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            0, Guid.NewGuid(), "srd521:character:default/species", ["srd521:species:human"]));
+        var selection = species.Selections.Single(item =>
+            item.Id == "srd521:character:default/species/srd521:species:human/versatile");
+        selection.Options.Should().Contain(option => option.Id == "srd521:origin-feat:magic-initiate");
+        var before = await ReadStored(id);
+        using var result = await Write(owner, $"/api/characters/{id}/choices", new RecordCharacterChoiceRequest(
+            1, Guid.NewGuid(), selection.Id, ["srd521:origin-feat:magic-initiate"]));
+        result.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        using var problem = JsonDocument.Parse(await result.Content.ReadAsStringAsync(testContext.CancellationToken));
+        problem.RootElement.GetProperty("code").GetString().Should().Be("character.dependency-unavailable");
+        (await ReadStored(id)).Should().Be(before);
+    }
+
+    [TestMethod]
     public async Task PendingChoice_ReplaysBeforeRevisionAndResolvesOnRealConstitution()
     {
         using var owner = await SignIn("owner");
@@ -1022,9 +1072,26 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
 
     private async Task<Guid> Create(HttpClient browser)
     {
+        // Seed an exact historical initialization as though it had been saved before 1.1.0 was offered.
+        var id = await CreateSuccessor(browser);
+        var content = new CharacterContentBinding("srd-5.2.1-f05", "1.0.0", "srd521:character:default");
+        var rules = _factory.Services.GetRequiredService<ICharacterBuildPolicyResolver>().Required("DND5E5", content);
+        var composition = rules.Initialize(content);
+        await using var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            .CreateDbContextAsync(testContext.CancellationToken);
+        var record = await context.Set<CharacterBuildRecord>().SingleAsync(
+            row => row.CharacterId == new CharacterId(id), testContext.CancellationToken);
+        record.PackVersion = content.PackVersion;
+        record.Composition = JsonSerializer.Serialize(composition, typeof(CharacterComposition));
+        await context.SaveChangesAsync(testContext.CancellationToken);
+        return id;
+    }
+
+    private async Task<Guid> CreateSuccessor(HttpClient browser)
+    {
         using var response = await Write(browser, "/api/characters", new CreateCharacterRequest
         {
-            RulesetId = "DND5E5", PackId = "srd-5.2.1-f05", PackVersion = "1.0.0",
+            RulesetId = "DND5E5", PackId = "srd-5.2.1-f05", PackVersion = "1.1.0",
             CharacterElementId = "srd521:character:default", Name = "Fighter"
         });
         response.StatusCode.Should().Be(HttpStatusCode.Created,

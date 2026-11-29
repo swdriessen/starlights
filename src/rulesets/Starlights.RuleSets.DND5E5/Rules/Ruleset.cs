@@ -15,8 +15,11 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
     private static readonly CharacterCapabilityKey F05AdvancementValidatorKey = new(
         "DND5E5", "srd-5.2.1-f05", "1.0.0", "srd521:character:default",
         "character-advancement", 1);
+    private static readonly CharacterCapabilityKey F05SuccessorAdvancementValidatorKey = new(
+        "DND5E5", "srd-5.2.1-f05", "1.1.0", "srd521:character:default",
+        "character-advancement", 1);
     private static readonly IReadOnlyList<CharacterCapabilityKey> RequiredCompositionValidators =
-        Array.AsReadOnly(new[] { F05AdvancementValidatorKey });
+        Array.AsReadOnly(new[] { F05AdvancementValidatorKey, F05SuccessorAdvancementValidatorKey });
 
     /// <inheritdoc />
     public string Id => "DND5E5";
@@ -29,16 +32,14 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
 
     /// <inheritdoc />
     public CharacterCapabilityKey? RequiredValidatorFor(CharacterContentBinding content)
-        => IsF05Binding(content) ? F05AdvancementValidatorKey : null;
+        => IsF05Binding(content) ? F05AdvancementValidatorKey
+            : IsF05SuccessorBinding(content) ? F05SuccessorAdvancementValidatorKey : null;
 
     /// <inheritdoc />
     public ICharacterComposition Initialize(CharacterContentBinding content)
     {
-        var advancement = content.PackId == "srd-5.2.1-f05"
-            && content.PackVersion == "1.0.0"
-            && content.CharacterElementId == "srd521:character:default"
-                ? FighterAdvancementFacts.Empty
-                : null;
+        var advancement = IsF05Binding(content) ? FighterAdvancementFacts.Empty
+            : IsF05SuccessorBinding(content) ? FighterAdvancementFacts.EmptySuccessor : null;
         BuildFacts? facts = content.PackId == "srd-5.2.1" && content.PackVersion == "0.2.0"
             ? BuildFacts.Empty
             : advancement is null
@@ -64,21 +65,22 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
     {
         Validate(composition);
         var dndComposition = (CharacterComposition)composition;
-        if (dndComposition.Facts?.Advancement is { Version: 2 })
+        if (dndComposition.Facts?.Advancement is { Version: 2 } && !IsF05SuccessorBinding(content))
         {
             throw new InvalidSavedBuildCompositionException(
-                "Version-2 Fighter advancement is unavailable until its exact content provider is registered.");
+                "Version-2 Fighter advancement requires its exact successor content binding.");
         }
 
-        if (IsF05Binding(content))
+        if (IsF05Binding(content) || IsF05SuccessorBinding(content))
         {
-            if (dndComposition.Facts?.Advancement is null)
+            var expectedVersion = IsF05Binding(content) ? 1 : 2;
+            if (dndComposition.Facts?.Advancement is not { } advancement || advancement.Version != expectedVersion)
             {
                 throw new InvalidSavedBuildCompositionException(
-                    "Saved D&D advancement facts are required for the exact F05 content binding.");
+                    "Saved D&D advancement facts do not match the exact F05 content binding.");
             }
 
-            dndComposition.Facts.Advancement.ValidateStructure();
+            advancement.ValidateStructure();
             return;
         }
 
@@ -114,6 +116,11 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
     private static bool IsF05Binding(CharacterContentBinding content)
         => content.PackId == "srd-5.2.1-f05"
             && content.PackVersion == "1.0.0"
+            && content.CharacterElementId == "srd521:character:default";
+
+    private static bool IsF05SuccessorBinding(CharacterContentBinding content)
+        => content.PackId == "srd-5.2.1-f05"
+            && content.PackVersion == "1.1.0"
             && content.CharacterElementId == "srd521:character:default";
 
     private static bool IsEstablishedLegacyBinding(CharacterContentBinding content)

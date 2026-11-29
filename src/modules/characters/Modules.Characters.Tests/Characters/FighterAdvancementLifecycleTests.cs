@@ -199,8 +199,10 @@ public sealed class FighterAdvancementLifecycleTests
         wrongDigest.Should().Throw<CompositionContentValidatorConfigurationException>();
         Action missingPack = () => new CharacterAdvancementCapabilityProvider(key, pack.RawPackSha256, declaration);
         missingPack.Should().Throw<InvalidOperationException>();
-        Action unregistered = () => new Ruleset().Validate(binding, roundTrip);
-        unregistered.Should().Throw<InvalidSavedBuildCompositionException>();
+        new Ruleset().Validate(binding, roundTrip);
+        Action wrongBinding = () => new Ruleset().Validate(
+            new CharacterContentBinding("srd-5.2.1-f05", "1.0.0", "srd521:character:default"), roundTrip);
+        wrongBinding.Should().Throw<InvalidSavedBuildCompositionException>();
         Action wrongFactsVersion = () => provider.ValidatePersistedComposition(WithAdvancement(
             saved, new FighterAdvancementFacts(1, advancement.Entries, [], advancement.HitPointGains)));
         wrongFactsVersion.Should().Throw<InvalidSavedBuildCompositionException>();

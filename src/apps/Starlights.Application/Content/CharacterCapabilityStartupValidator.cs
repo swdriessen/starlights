@@ -22,9 +22,12 @@ internal sealed class CharacterCapabilityStartupValidator(
     {
         cancellationToken.ThrowIfCancellationRequested();
         var required = requiredCapabilities.ToArray();
-        if (required.Length != 1)
+        if (characterRulesets.GetRequired("DND5E5") is not IRequiredCompositionContentValidation policy
+            || required.Select(descriptor => descriptor.Key).Distinct().Count() != required.Length
+            || required.Length != policy.RequiredValidatorKeys.Count
+            || !required.Select(descriptor => descriptor.Key).ToHashSet().SetEquals(policy.RequiredValidatorKeys))
         {
-            throw Invalid("The application must declare exactly one required F05 capability binding.");
+            throw Invalid("The application must declare each exact required F05 capability binding once.");
         }
 
         var resolvers = contentValidatorResolvers.ToArray();
@@ -67,7 +70,7 @@ internal sealed class CharacterCapabilityStartupValidator(
             || characterRulesets.GetRequired(descriptor.Key.RulesetId).CompositionType != descriptor.CompositionType
             || characterRulesets.GetRequired(descriptor.Key.RulesetId)
                 is not IRequiredCompositionContentValidation policy
-            || !policy.RequiredValidatorKeys.SequenceEqual([descriptor.Key])
+            || policy.RequiredValidatorKeys.Count(key => key == descriptor.Key) != 1
             || policy.RequiredValidatorFor(descriptor.Key.Content) != descriptor.Key)
         {
             throw Invalid("The required capability provider, interpreter, composition or adapter mapping is mismatched.");
