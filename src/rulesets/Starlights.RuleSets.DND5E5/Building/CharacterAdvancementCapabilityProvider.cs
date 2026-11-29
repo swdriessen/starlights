@@ -168,6 +168,18 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
             Array.AsReadOnly(restored), Array.AsReadOnly(required));
     }
 
+    /// <summary>
+    /// Projects persisted gain history against an independently resolved current modifier.
+    /// The caller is responsible for current-revision processing and dependency safety.
+    /// </summary>
+    public FighterAdvancementLifecycle.HitPointProjection ProjectHitPoints(
+        ICharacterComposition composition, int? currentConstitutionModifier)
+    {
+        ValidateAdvancementBuild(composition);
+        var lifecycle = _lifecycle ?? throw new InvalidOperationException("The F05 provider has no Fighter lifecycle.");
+        return lifecycle.ProjectHitPoints(BuildRules.Facts(composition).Advancement!, currentConstitutionModifier);
+    }
+
     /// <inheritdoc />
     public ICharacterComposition Apply(ICharacterComposition before, FighterLevelCommand command)
     {
