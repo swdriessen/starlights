@@ -3,9 +3,11 @@
 ## Context
 
 - **Product and architecture:** For feature work, read [the specification](docs/specifications/SPECIFICATION.md); use [the roadmap](docs/ROADMAP.md) for delivery scope and distinguish the planned target from the current implementation.
-- **Specification authoring:** When refining requests or changing agreed behavior, follow [specification guidance](docs/guidance/SPECIFICATION-GUIDANCE.md), including independent approval and blocker escalation.
+- **Specification authoring:** When refining requests or changing agreed behavior, use [starlights-specification](.agents/skills/starlights-specification/SKILL.md) and follow [specification guidance](docs/guidance/SPECIFICATION-GUIDANCE.md), including selective upfront review and blocker escalation.
+- **Planning:** For broad feature decomposition or implementation plans, use [starlights-planning](.agents/skills/starlights-planning/SKILL.md).
 - **Architecture and agent workflow:** For changes introducing or modifying shared contracts, module dependencies or Ruleset extension points, follow [the architecture guidance](docs/guidance/ARCHITECTURE-GUIDANCE.md), including its independent review gate before implementation.
 - **Domain language and rules:** For Character or content work, read [the glossary](GLOSSARY.md), [content contracts](docs/specifications/CONTENT-AND-COMPUTATION.md), and the relevant [character rules](docs/specifications/CHARACTER-RULES.md) and [behavior examples](docs/specifications/BEHAVIOR.md). Consult [the content example](docs/specifications/CONTENT-EXAMPLE.md) when working on the content format.
+- **Ruleset semantics:** Use [starlights-ruleset](.agents/skills/starlights-ruleset/SKILL.md) for Character mechanics, Ruleset content, semantic design, or review of their requirements and implementation.
 - **Ruleset source PDFs:** When Character mechanics or Ruleset content require rules evidence, use the [pdf skill](.agents/skills/pdf/SKILL.md) to inspect local PDF assets under `assets/rulesets/<Ruleset>/`; follow [specification guidance](docs/guidance/SPECIFICATION-GUIDANCE.md) for evidence and permissions. Do not treat implementation output or JSON as the rules oracle.
 - **C# work:** Read [the C# guidance](docs/guidance/CSHARP-GUIDANCE.md) when creating, changing, reviewing or refactoring C# code.
 - Check `global.json`, project files and `src/frontend/package.json` for the current SDK, dependencies and scripts; do not assume the target stack is already implemented.
@@ -13,7 +15,8 @@
 
 ## Local workflow
 
-- **Local workflow and permissions:** Follow [local workflow guidance](docs/guidance/LOCAL-WORKFLOW.md) for dependency access, explicit restrictions, Git and remote operations. Use `.agent-work/` for temporary tickets and reports.
+- **Local workflow and permissions:** Follow [local workflow guidance](docs/guidance/LOCAL-WORKFLOW.md) for dependency access, local Git coordination, explicit restrictions and remote operations. Use `.agent-work/` for temporary tickets and reports.
+- **Git and delivery:** Use [starlights-git-ops](.agents/skills/starlights-git-ops/SKILL.md) for Git, integration, GitHub or CI/CD operations, within the applicable permissions and role boundaries.
 - **Ticket preparation:** When asked to draft, refine or save a local ticket for the orchestrator, use [starlights-write-ticket](.agents/skills/starlights-write-ticket/SKILL.md).
 
 ## Architecture and implementation
@@ -45,4 +48,4 @@
 
 ## Commits
 
-- When asked to commit, use a single-line Conventional Commit message with one of: `feat`, `fix`, `refactor`, `perf`, `style`, `test`, `docs`, `build`, `ops`, `chore`.
+- Use a single-line Conventional Commit subject with one of: `feat`, `fix`, `refactor`, `perf`, `style`, `test`, `docs`, `build`, `ops`, `chore`, and include any system-required trailer.

@@ -41,15 +41,20 @@ product and domain requirements; this document guides their implementation.
 Before implementing a change that introduces or modifies a shared contract,
 module dependency or Ruleset extension point:
 
-1. Prepare a bounded proposal describing the problem, responsibilities,
-   dependency direction, registration, compatibility risks, alternatives and
-   verification. Cite the relevant existing code and requirements.
+1. Prepare a proposal proportional to the change. For a small, well-understood
+   change, a short bullet list in an assigned proposal record is enough. Identify
+   the problem, affected responsibilities and boundaries, compatibility risks
+   and verification; include registration, dependency direction, alternatives
+   and existing code or requirements when relevant. Larger or riskier changes
+   need the detail necessary to assess their impact.
 2. Obtain an independent review from `starlights-architect` in a separate
    agent execution, or from a human reviewer who did not produce the proposal
    or implement the change. The reviewer returns **approved** or **rejected**,
-   with concrete findings and required changes. For local proposals, hash each
-   frozen proposal before and after review and record its path and SHA-256 in
-   the verdict. A changed snapshot or unavailable hash blocks approval.
+   with concrete findings and required changes. Identify and preserve the
+   reviewed proposal revision in the verdict. For local proposal files, hash
+   the frozen proposal before and after review and record its path and SHA-256;
+   a changed snapshot or unavailable hash blocks approval. A short proposal
+   needs no separate document when recorded in an assigned request record.
 3. Address rejection and obtain a new review before implementation. If no
    independent reviewer is available, stop and report the blocker; proceed
    only if the requester explicitly waives the gate.
@@ -57,20 +62,19 @@ module dependency or Ruleset extension point:
    obtain another review before implementing the changed design. Report the
    review outcome and verification with the delivery.
 
-5. For risky shared-contract or persistence boundaries, plan an early,
-   targeted probe of production callers, existing persisted shapes and
-   compatibility/failure behavior. Independently review the resulting
-   bounded implementation and its exact snapshot before downstream work
-   depends on it. Route findings for repair and re-review; a probe does not
-   authorize a changed design or replace the proposal gate.
-6. Before QA, compare the complete integrated implementation diff with the approved proposal.
-   Report every changed responsibility and public/registration/dependency
-   boundary. New responsibilities or a path not covered by the proposal are
-   a failed architecture check until the proposal is revised and re-approved.
-   Implementation reports are inputs, not proof of stable scope; QA must inspect
-   the actual integrated snapshot and exact Git commit/diff, including relevant
-   staged, unstaged and untracked paths. Incremental commits and reviews never
-   replace this final comparison or independent integrated QA.
+5. For risky shared-contract or persistence boundaries, use a targeted probe
+   of production callers, persisted shapes and compatibility behavior when
+   needed before downstream work depends on them. A probe does not authorize
+   a changed design or replace the proposal gate or integrated QA.
+6. During integrated QA, the independent reviewer compares the complete
+   implementation diff with the approved proposal and reports every changed
+   responsibility and public/registration/dependency boundary. New
+   responsibilities or paths not covered by the proposal fail QA until the
+   proposal is revised and independently re-approved. If the reviewer cannot
+   resolve an architecture question, obtain an architect assessment before
+   passing QA. Inspect the actual integrated snapshot and exact Git commit/diff,
+   including relevant staged, unstaged and untracked paths; implementation
+   reports and incremental reviews do not replace this comparison.
 
 The review is a process requirement, not an automated permission boundary.
 Use automated architecture checks where they can reliably enforce an agreed
@@ -80,40 +84,38 @@ invariant; review remains necessary for responsibilities and domain meaning.
 
 Default to [local workflow guidance](./LOCAL-WORKFLOW.md). Local tickets and
 reports replace remote issue/PR steps unless the requester explicitly authorizes
-remote operations. Coordinate default local Git operations with Git Ops under
+remote operations. Coordinate default local Git operations under
 [local Git coordination](./LOCAL-WORKFLOW.md#local-git-coordination); requester
 restrictions and runtime permissions still apply. The review and verification
 gates still apply.
 
-For new or ambiguous requirements,
-[starlights-specification-author](../../.github/agents/starlights-specification-author.agent.md)
-refines the request using
-[specification guidance](./SPECIFICATION-GUIDANCE.md). Independent
-specification review establishes the approved requirements; implementation
-specialists then propose their technical design. This is separate from
-independent architecture approval.
+For new or ambiguous requirements, the orchestrator or implementer uses
+[starlights-specification](../../.agents/skills/starlights-specification/SKILL.md)
+and
+[specification guidance](./SPECIFICATION-GUIDANCE.md). Apply its selective
+upfront requirements review separately from independent architecture approval.
 
 Use [starlights-orchestrator](../../.github/agents/starlights-orchestrator.agent.md)
-when a request calls for coordinated specialist work. It delegates and collects
-results; specialists own investigation, proposals, implementation and executed
-verification. Its definition specifies routing, fresh-context briefs,
-background execution, file ownership and worker reporting. Delegation does not
-waive the independent architecture review gate.
+when a request calls for coordinated specialist work. It may implement directly
+or delegate, but must obtain independent review of its own work. Delegation
+does not waive the independent architecture review gate.
 
 For coordinated deliveries, obtain independent integrated verification from
-[starlights-qa-reviewer](../../.github/agents/starlights-qa-reviewer.agent.md).
-Implementation specialists retain their own testing responsibilities; QA
-checks the original acceptance criteria without implementing repairs.
-[starlights-git-ops](../../.github/agents/starlights-git-ops.agent.md) owns
-local Git operations and authorized issues, pull requests and CI/CD operations.
+[starlights-reviewer](../../.github/agents/starlights-reviewer.agent.md).
+Implementation specialists run focused checks; QA runs the final full build
+and suite and checks the original acceptance criteria without implementing repairs.
+The orchestrator or assigned implementer uses
+[starlights-git-ops](../../.agents/skills/starlights-git-ops/SKILL.md) for
+local Git and authorized issues, pull requests and CI/CD operations.
 Coordinate checkout changes before workers start and tie delivery decisions to
-the verified change snapshot. Assigning that role does not authorize
+the verified change snapshot. Using the skill does not authorize
 publication, remote merging or deployment.
 
-Git Ops assembles authorized worker branches in dependency order before QA.
-Application conflict resolution belongs to the implementation specialists;
-Git Ops completes the Git operation after their repairs. For shared-checkout
-work, identify the combined snapshot without requiring a branch merge.
+The orchestrator or assigned implementer assembles authorized worker branches
+in dependency order before QA. Application conflict resolution belongs to the
+implementation specialists; the operation owner completes integration after
+their repairs. For shared-checkout work, identify the combined snapshot without
+requiring a branch merge.
 Record the integration commit and any included uncommitted changes. Hold the
 snapshot stable during QA; subsequent changes require renewed verification.
 
@@ -129,21 +131,11 @@ For work with applicable explicit network or download restrictions, apply the
 [offline verification preflight](./LOCAL-WORKFLOW.md#offline-verification-preflight)
 before implementation and the applicable expensive checks.
 
-Agent tool lists select the capabilities needed for their roles. Check the
-actual runtime inventory before relying on an agent: the specification author
-needs reading/search and assigned documentation editing, but no execution or
-delegation; the specification reviewer needs reading/search, its assigned
-review records, local file hashing, exact-byte verdict copying and read-only PDF
-extraction for assigned rules evidence; the architect needs hashing of proposal
-snapshots and review records and exact-byte verdict copying. The Ruleset expert needs read-only
-local PDF extraction and hashing using the pdf skill; QA needs execution and browser verification;
-these reviewers may edit only their assigned local reports, not reviewed files.
-Implementation and Git Ops agents need
-editing/execution but no delegation; the orchestrator needs coordination, may
-edit only assigned local request/status records and may execute only a read-only
-UTC clock query for current transitions.
-If required tools are unavailable, report the limitation
-or use an allowed existing alternative. Tool filtering varies by harness:
-execution can still modify files, and folder ownership and no-mutation rules
-remain instructions, not filesystem security guarantees. Runtime inventory
-and representative behavior must be verified separately from file metadata.
+Check actual runtime capabilities before relying on an agent. The reviewer
+needs read/search, execution and browser verification for QA; the architect
+needs proposal hashing and its assigned review records. Ruleset extraction
+requires an execution-capable agent using the
+[Ruleset skill](../../.agents/skills/starlights-ruleset/SKILL.md) and pdf skill.
+Reviewers edit only their assigned reports, not reviewed files. Report missing
+capabilities or use an allowed alternative. Tool lists and role boundaries are
+instructions, not filesystem security guarantees.

@@ -1,13 +1,14 @@
 ---
 name: starlights-write-ticket
-description: 'Draft or refine a local Starlights ticket for the orchestrator and specification author; escalate only unresolved blockers.'
+description: 'Draft or refine a local Starlights ticket for orchestration and implementation; escalate only unresolved blockers.'
 ---
 
 # Write a local ticket
 
-Turn a rough request into a clear intake ticket, not a specification or technical
-design. The requester owns intent and scope; `starlights-specification-author`
-owns the subsequent specification. Read
+Turn a rough request into a clear intake ticket, not a technical design.
+The requester owns intent and scope; the orchestrator or implementer refines
+acceptance criteria using
+[starlights-specification](../starlights-specification/SKILL.md). Read
 [local workflow guidance](../../../docs/guidance/LOCAL-WORKFLOW.md) before starting.
 
 ## Workflow
@@ -28,7 +29,7 @@ owns the subsequent specification. Read
    If a blocker requires a question and questioning is unavailable, return the
    draft and blocker without saving.
 3. **Draft:** Use the ticket shape below. Make requested outcomes concrete enough
-   for the specification author to refine into testable criteria. Label technical
+   for the implementer to refine into testable criteria. Label technical
    suggestions as proposals, not requirements, unless explicitly mandated by the
    requester. Omit irrelevant examples; use "None stated" for absent constraints
    and "Not yet determined" for missing evidence rather than silent assumptions.
@@ -48,8 +49,9 @@ owns the subsequent specification. Read
    "Use starlights-orchestrator with this request.md as input." Stop here unless
    the requester separately asks to start orchestration. Create no status,
    specification, design or review records, and make no source, Git or remote
-   changes. Ticket storage does not authorize implementation, remote access
-   or local Git mutations.
+   changes during ticket preparation. Ticket storage does not authorize
+   implementation, GitHub issue operations or pushes; later implementation
+   follows local workflow permissions and any requester restrictions.
 
 ## Ticket shape
 
@@ -60,8 +62,10 @@ owns the subsequent specification. Read
 - Request ID: local-NNN
 - Revision: 1
 - Mode: local
-- Stage: intake recorded; specification pending
-- Permissions: ticket storage only; no remote access or local Git mutations
+- Stage: intake recorded; implementation pending
+- Preparation: ticket storage only; no source, Git or remote changes during intake
+- Implementation restrictions: <Requester-stated restrictions, or None stated>
+- GitHub issues and pushes: require separate requester authorization
 
 ## Original request
 <Requester text, excluding secrets or sensitive data; identify any omission>
@@ -74,7 +78,7 @@ owns the subsequent specification. Read
 - Excluded: <Explicit non-goals>
 
 ## Requested outcomes
-- R1: <Observable outcome or preserved behavior; proposed input to specification>
+- R1: <Observable outcome or preserved behavior>
 - R2: <Another meaningful outcome, if needed>
 
 ## Constraints and compatibility
@@ -87,9 +91,9 @@ owns the subsequent specification. Read
 <Requester decisions separately from specialist evidence/technical questions; identify each owner>
 
 ## Handoff
-Route to starlights-specification-author through starlights-orchestrator.
-Refine requested outcomes into a specification and obtain independent
-specification review. Preserve applicable architecture and QA gates.
+Route to starlights-orchestrator. Refine requested outcomes with
+starlights-specification and apply upfront review when required by specification
+guidance. Preserve applicable architecture and independent QA gates.
 ```
 
 For an explicitly requested revision to an existing ticket, increment its
