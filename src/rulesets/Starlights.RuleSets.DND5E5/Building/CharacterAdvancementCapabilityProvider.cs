@@ -243,7 +243,7 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         }
         BuildFacts Copy(FighterAdvancementFacts value) => new(
             facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
-            facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, value);
+            facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, value, facts.WieldIntents);
         var candidate = new CharacterComposition(((CharacterComposition)before).Build, Copy(advancement));
         advancement = lifecycle.SetFighterLevel(advancement, command.EntryId.ToString("D"),
             command.TargetClassLevel, [], CurrentConstitutionModifier(rules, candidate));
@@ -309,7 +309,7 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
             command.ChildDecisionId, command.Increases, qualification, qualified);
         var candidate = new CharacterComposition(((CharacterComposition)before).Build,
             new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
-                facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, updated));
+                facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, updated, facts.WieldIntents));
         ValidateAdvancementBuild(candidate);
         return candidate;
     }
@@ -396,7 +396,8 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
             candidateFacts.AbilityGeneration,
             candidateFacts.OptionOverrides,
             candidateFacts.SourceIds,
-            advancementFacts);
+            advancementFacts,
+            candidateFacts.WieldIntents);
         var reconciled = new CharacterComposition(((CharacterComposition)candidate).Build, reconciledFacts);
         rules.Validate(reconciled);
         return reconciled;

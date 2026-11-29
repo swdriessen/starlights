@@ -49,7 +49,8 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
             : advancement is null
                 ? null
                 : new BuildFacts(BuildFacts.Empty.Choices, BuildFacts.Empty.Inputs, BuildFacts.Empty.Receipts,
-                    null, null, sourceIds: ["source:srd-5.2.1"], advancement: advancement);
+                    null, null, sourceIds: ["source:srd-5.2.1"], advancement: advancement,
+                    wieldIntents: content.PackVersion == "1.2.0" ? [] : null);
         return new CharacterComposition(new BuildPart("awaiting-choices"), facts);
     }
 
@@ -69,6 +70,16 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
     {
         Validate(composition);
         var dndComposition = (CharacterComposition)composition;
+        var wieldIntents = dndComposition.Facts?.WieldIntents;
+        if ((IsF05SuccessorBinding(content) && content.PackVersion == "1.2.0") != (wieldIntents is not null)
+            || wieldIntents is not null && (wieldIntents.Any(intent => intent is null
+                || string.IsNullOrWhiteSpace(intent.OwnedItemId) || intent.HandIds is null
+                || intent.HandIds.Count is < 1 or > 2 || intent.HandIds.Any(string.IsNullOrWhiteSpace)
+                || intent.HandIds.Distinct(StringComparer.Ordinal).Count() != intent.HandIds.Count)
+                || wieldIntents.Select(intent => intent.OwnedItemId).Distinct(StringComparer.Ordinal).Count() != wieldIntents.Count))
+        {
+            throw new InvalidSavedBuildCompositionException("Saved D&D wield intent does not match the exact content binding.");
+        }
         if (dndComposition.Facts?.Advancement is { Version: 2 } && !IsF05SuccessorBinding(content))
         {
             throw new InvalidSavedBuildCompositionException(

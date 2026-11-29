@@ -90,7 +90,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 1 => FighterAdvancementFacts.Empty,
                 2 => FighterAdvancementFacts.EmptySuccessor,
                 _ => null
-            });
+            }, wieldIntents: content.PackVersion == "1.2.0" && content.PackId == "srd-5.2.1-f05" ? [] : null);
         return InitializeAbilityAssignments(Compose(defaults));
     }
 
@@ -104,7 +104,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
         var facts = Facts(composition);
         ValidateAdvancementPin(facts);
-        new Ruleset().Validate(composition);
+        new Ruleset().Validate(Content, composition);
         var sourceIds = ResolveSourceIds(facts);
         var ownedItems = facts.Receipts.SelectMany(receipt => receipt.Items).ToArray();
         if (facts.Receipts.Select(receipt => receipt.SelectionId).Distinct(StringComparer.Ordinal).Count() != facts.Receipts.Count
@@ -168,7 +168,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             var updated = new FighterAdvancementFacts(advancement.Version, advancement.Entries,
                 choices, advancement.HitPointGains, advancement.AbilityIncreases);
             return Compose(new(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
-                facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts), updated));
+                facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts), updated, facts.WieldIntents));
         }
         // A replacement discards old answers not included in the requested answer set.
         var without = facts.Choices.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
@@ -214,7 +214,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
         without[selectionId] = answers;
         return Compose(new(without, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
-            facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts), facts.Advancement));
+            facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts), facts.Advancement, facts.WieldIntents));
     }
 
     /// <inheritdoc />
@@ -230,7 +230,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var facts = Facts(composition);
         return Compose(new(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
             facts.AbilityGeneration, facts.OptionOverrides, sourceIds.Order(StringComparer.Ordinal).ToArray(),
-            facts.Advancement));
+            facts.Advancement, facts.WieldIntents));
     }
 
     /// <inheritdoc />
@@ -254,7 +254,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         }
 
         return Compose(new(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
-            facts.AbilityGeneration, overrides, ResolveSourceIds(facts), facts.Advancement));
+            facts.AbilityGeneration, overrides, ResolveSourceIds(facts), facts.Advancement, facts.WieldIntents));
     }
 
     /// <inheritdoc />
@@ -269,7 +269,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         }
 
         return Compose(new(facts.Choices, inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
-            facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts), facts.Advancement));
+            facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts), facts.Advancement, facts.WieldIntents));
     }
 
     /// <inheritdoc />
@@ -291,7 +291,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             ? AbilityGeneration.Roll() : facts.AbilityGeneration.Rolls;
         return InitializeAbilityAssignments(Compose(new(facts.Choices, new Dictionary<string, int>(), facts.Receipts,
             facts.ArmorId, facts.WeaponId, new(method, rolls), facts.OptionOverrides, ResolveSourceIds(facts),
-            facts.Advancement)));
+            facts.Advancement, facts.WieldIntents)));
     }
 
     private ICharacterComposition InitializeAbilityAssignments(ICharacterComposition composition)
@@ -374,7 +374,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var items = ResolvePackageItems(selectionId, view, package);
         var receipt = new EquipmentReceipt(selectionId, option.Id, package.Gold, items);
         return Compose(new(facts.Choices, facts.Inputs, [.. facts.Receipts, receipt], facts.ArmorId, facts.WeaponId,
-            facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts), facts.Advancement));
+            facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts), facts.Advancement, facts.WieldIntents));
     }
 
     private static OwnedItem[] ResolvePackageItems(string selectionId, BuildView view, PackageProperty package)
@@ -400,15 +400,22 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     public ICharacterComposition Equip(ICharacterComposition composition, string? armorId, string? weaponId)
     {
         var facts = Facts(composition);
+        if (Content.PackId == "srd-5.2.1-f05" && Content.PackVersion == "1.2.0"
+            && weaponId != facts.WeaponId)
+        {
+            throw new CharacterDependencyUnavailableException();
+        }
         var items = facts.Receipts.SelectMany(receipt => receipt.Items).ToDictionary(item => item.Id, StringComparer.Ordinal);
         if (armorId is not null && (!items.TryGetValue(armorId, out var armor) || _pack.Elements[armor.ElementId].Property<ArmorProperty>() is null)
-            || weaponId is not null && (!items.TryGetValue(weaponId, out var weapon) || _pack.Elements[weapon.ElementId].Property<WeaponProperty>() is null))
+            || weaponId is not null && (!items.TryGetValue(weaponId, out var weapon)
+                || _pack.Elements[weapon.ElementId].Property<WeaponProperty>() is null
+                    && _pack.Elements[weapon.ElementId].Property<WeaponProfileProperty>() is null))
         {
             throw new ArgumentException("Equipment must refer to owned items with the appropriate equipment property.");
         }
 
         return Compose(new(facts.Choices, facts.Inputs, facts.Receipts, armorId, weaponId, facts.AbilityGeneration,
-            facts.OptionOverrides, ResolveSourceIds(facts), facts.Advancement));
+            facts.OptionOverrides, ResolveSourceIds(facts), facts.Advancement, facts.WieldIntents));
     }
 
     /// <summary>
@@ -930,7 +937,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             advancement.HitPointGains, advancement.AbilityIncreases);
         var previewFacts = new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts,
             facts.ArmorId, facts.WeaponId, facts.AbilityGeneration, facts.OptionOverrides,
-            facts.SourceIds, previewAdvancement);
+            facts.SourceIds, previewAdvancement, facts.WieldIntents);
         var preview = ViewInternal(Compose(previewFacts), includeClassChoices: false);
         return QualifySuccessorFeatCandidate(candidate, feat, "any", preview, previewFacts);
     }
@@ -1458,7 +1465,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     {
         return new(choices ?? facts.Choices, inputs ?? facts.Inputs, receipts ?? facts.Receipts,
             armorId ?? facts.ArmorId, weaponId ?? facts.WeaponId, abilityGeneration ?? facts.AbilityGeneration,
-            optionOverrides ?? facts.OptionOverrides, sourceIds ?? facts.SourceIds, facts.Advancement);
+            optionOverrides ?? facts.OptionOverrides, sourceIds ?? facts.SourceIds, facts.Advancement, facts.WieldIntents);
     }
 
     private static BuildFacts WithoutDecisionAnswers(BuildFacts facts, string decisionId)

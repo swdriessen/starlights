@@ -27,6 +27,10 @@ internal sealed class BuildFactsJsonConverter : JsonConverter<BuildFacts>
         var advancementSeen = false;
         foreach (var property in root.EnumerateObject())
         {
+            if (property.Name == nameof(BuildFacts.WieldIntents) && property.Value.ValueKind == JsonValueKind.Null)
+            {
+                throw new JsonException("Saved D&D wield intent cannot be explicitly null.");
+            }
             if (property.Name != nameof(BuildFacts.Advancement))
             {
                 continue;
