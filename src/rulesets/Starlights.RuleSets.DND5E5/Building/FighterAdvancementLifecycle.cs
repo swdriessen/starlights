@@ -400,6 +400,74 @@ public sealed class FighterAdvancementLifecycle
             Array.AsReadOnly(grants));
     }
 
+    // Enumerates declared opportunities only. A retained subclass answer is not proof of
+    // eligibility; callers must qualify that parent before offering its dependent opportunity.
+    internal IReadOnlyList<ClassOpportunity> ProjectClassOpportunities(FighterAdvancementFacts facts)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        ValidateVersion(facts);
+        var entry = facts.Entries.SingleOrDefault(candidate => candidate.Active);
+        if (entry is null)
+        {
+            return [];
+        }
+
+        if (entry.ClassElementId != FighterElementId)
+        {
+            throw new InvalidSavedBuildCompositionException("The active class entry is not the pinned Fighter.");
+        }
+
+        var id = Guid.Parse(entry.EntryId);
+        var opportunities = new List<ClassOpportunity>();
+        foreach (var level in _advancement.ClassLevels.Where(level => level.Level <= entry.ClassLevel)
+                     .OrderBy(level => level.Level))
+        {
+            string[] path = [FighterElementId, $"class-level:{level.Level}"];
+            if (level.SubclassChoice is not null)
+            {
+                opportunities.Add(new(FighterChoiceIdentity.Selection(id, path, "subclass"),
+                    Array.AsReadOnly(path), "subclass", level.Level, 1, null, null));
+            }
+
+            if (level.AdvancementChoice is { } choice)
+            {
+                opportunities.Add(new(FighterChoiceIdentity.Selection(id, path, "advancement"),
+                    Array.AsReadOnly(path), "advancement", level.Level, 1,
+                    choice.FeatCategoryScope, null));
+            }
+        }
+
+        foreach (var subclass in _advancement.Subclasses)
+        {
+            var parentPath = new[] { FighterElementId, $"class-level:{subclass.Level}" };
+            var parent = facts.ClassChoices.SingleOrDefault(choice =>
+                choice.EntryId == entry.EntryId && choice.DecisionId == "subclass"
+                && choice.GrantPath.SequenceEqual(parentPath, StringComparer.Ordinal));
+            if (parent is null || !parent.Answers.Contains(subclass.Id, StringComparer.Ordinal)
+                || !FighterAdvancementReferenceValidator.IsChoiceReferenceSupported(_pack, _advancement, parent))
+            {
+                continue;
+            }
+
+            var parentId = FighterChoiceIdentity.Selection(id, parentPath, "subclass");
+            foreach (var level in subclass.Levels.Where(level => level.Level <= entry.ClassLevel && level.Choice is not null)
+                         .OrderBy(level => level.Level))
+            {
+                var choice = level.Choice!;
+                string[] path = [FighterElementId, subclass.Id, $"subclass-level:{level.Level}"];
+                opportunities.Add(new(FighterChoiceIdentity.Selection(id, path, choice.Type),
+                    Array.AsReadOnly(path), choice.Type, level.Level, choice.Count,
+                    choice.Type == "fighting-style" ? "fighting-style" : null, parentId));
+            }
+        }
+
+        return Array.AsReadOnly(opportunities.ToArray());
+    }
+
+    internal sealed record ClassOpportunity(string SelectionId, IReadOnlyList<string> GrantPath,
+        string DecisionId, int GrantingClassLevel, int Count, string? FeatCategoryScope,
+        string? ParentRequiringQualification);
+
     // Caller must independently qualify the candidate without its own effects and check
     // implementation support before invoking this persistence operation.
     internal FighterAdvancementFacts SetQualifiedAbilityIncrease(
