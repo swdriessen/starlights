@@ -7,10 +7,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.OpenApi;
 using Starlights.Modules.Characters.Building;
-using Starlights.Modules.Characters.Data;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Endpoints.Building;
-using Starlights.Platform.Hosting;
 using Starlights.RuleSets.DND5E5.Building;
 
 namespace Starlights.RuleSets.DND5E5.Endpoints.Advancement;
@@ -86,7 +84,7 @@ public static class AdvancementOptionsEndpoints
     }
 
     private static async Task<IResult> ReadAsync(
-        Guid characterId, HttpContext context, ICurrentUser user, ICharacterEditStore store,
+        Guid characterId, HttpContext context, ICharacterOwnedSnapshotReader snapshots,
         CharacterContentCatalog catalog, IPersistedCompositionContentValidatorResolver resolver,
         ILoggerFactory loggerFactory,
         [FromQuery] string? entryId, [FromQuery] string? targetClassLevel,
@@ -95,8 +93,7 @@ public static class AdvancementOptionsEndpoints
         CancellationToken cancellationToken)
     {
         context.Response.Headers.CacheControl = "no-store";
-        var owner = user.UserId ?? throw new InvalidOperationException("Authenticated Character access is required.");
-        var state = await store.ReadAsync(characterId, owner, cancellationToken);
+        var state = await snapshots.ReadAsync(characterId, cancellationToken);
         if (state is null)
         {
             return Results.NotFound();

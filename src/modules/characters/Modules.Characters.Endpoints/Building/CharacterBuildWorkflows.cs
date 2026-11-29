@@ -14,19 +14,20 @@ namespace Starlights.Modules.Characters.Endpoints.Building;
 
 internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditStore store, CharacterMechanics mechanics,
     ICharacterSheetCalculation calculation, ICharacterBuildNotifications notifications, ILogger<CharacterBuildWorkflows> logger,
-    IEnumerable<ICharacterCompositionReconcilerResolver> reconcilerResolvers) : ICharacterBuildWorkflows
+    IEnumerable<ICharacterCompositionReconcilerResolver> reconcilerResolvers,
+    ICharacterOwnedSnapshotReader snapshots) : ICharacterBuildWorkflows
 {
     private Guid OwnerId => user.UserId ?? throw new InvalidOperationException("Authenticated Character access is required.");
 
     public async Task<CharacterBuildResponse?> GetAsync(Guid characterId, CancellationToken cancellationToken)
     {
-        var state = await store.ReadAsync(characterId, OwnerId, cancellationToken);
+        var state = await snapshots.ReadAsync(characterId, cancellationToken);
         return state is null ? null : Snapshot(state);
     }
     public async Task<CharacterBuildResponse?> EditAsync(Guid characterId, ICharacterEditRequest request, CancellationToken cancellationToken)
     {
         using var activity = CharactersInstrumentation.StartActivity("Character.Edit");
-        var state = await store.ReadAsync(characterId, OwnerId, cancellationToken);
+        var state = await snapshots.ReadAsync(characterId, cancellationToken);
         if (state is null) return null;
         var character = state.Character;
         var build = character.Build

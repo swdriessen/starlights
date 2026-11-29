@@ -35,6 +35,7 @@ public static class CharacterEndpoints
         services.AddScoped<ICharacterWorkflows, CharacterWorkflows>();
         services.AddSingleton<CharacterMechanics>();
         services.AddScoped<ICharacterBuildWorkflows, CharacterBuildWorkflows>();
+        services.AddScoped<ICharacterOwnedSnapshotReader, CharacterOwnedSnapshotReader>();
         services.AddSingleton<ICharacterSheetCalculation, CharacterSheetCalculation>();
         services.AddSingleton<ICharacterBuildNotifications, CharacterBuildNotifications>();
         services.AddHostedService<CharacterCalculationRecovery>();
