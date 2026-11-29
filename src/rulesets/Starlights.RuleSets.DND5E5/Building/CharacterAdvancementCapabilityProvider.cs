@@ -8,7 +8,8 @@ namespace Starlights.RuleSets.DND5E5.Building;
 /// Binds the parsed F05 Fighter progression to its exact neutral capability contract.
 /// </summary>
 public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilityProvider,
-    ICharacterCompositionReconciler, IPersistedCompositionContentValidator
+    ICharacterCompositionReconciler, IPersistedCompositionContentValidator,
+    ICharacterCompositionEdit<FighterLevelCommand>
 {
     private readonly ContentPack? _pack;
     private readonly FighterAdvancementLifecycle? _lifecycle;
@@ -164,6 +165,33 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
     }
 
     /// <inheritdoc />
+    public ICharacterComposition Apply(ICharacterComposition before, FighterLevelCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(command);
+        ArgumentNullException.ThrowIfNull(command.NewGains);
+        if (command.EntryId == Guid.Empty)
+        {
+            throw new ArgumentException("A valid Fighter entry is required.", nameof(command));
+        }
+
+        ValidateAdvancementBuild(before);
+        var pack = _pack ?? throw new InvalidOperationException("The F05 provider has no interpreted pinned content.");
+        var lifecycle = _lifecycle ?? throw new InvalidOperationException("The F05 provider has no Fighter lifecycle.");
+        var rules = new BuildRules(pack, Key.Content);
+        var facts = BuildRules.Facts(before);
+        var advancement = lifecycle.SetFighterLevel(
+            facts.Advancement!, command.EntryId.ToString("D"), command.TargetClassLevel,
+            command.NewGains, CurrentConstitutionModifier(rules, before));
+        var candidateFacts = new BuildFacts(
+            facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
+            facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, advancement);
+        var candidate = new CharacterComposition(((CharacterComposition)before).Build, candidateFacts);
+        ValidateAdvancementBuild(candidate);
+        return candidate;
+    }
+
+    /// <inheritdoc />
     public ICharacterComposition Reconcile(
         ICharacterComposition before,
         ICharacterComposition candidate,
@@ -204,11 +232,7 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
             throw new InvalidOperationException("A generic composition edit cannot replace DND advancement facts.");
         }
 
-        var constitution = rules.View(candidate).Abilities
-            .SingleOrDefault(ability => ability.Id == "constitution");
-        var constitutionModifier = constitution is { IsFallback: false, Issue: null, Modifier: not null, CalculationIssues.Count: 0 }
-            ? constitution.Modifier
-            : null;
+        var constitutionModifier = CurrentConstitutionModifier(rules, candidate);
         var classSelectionId = $"{Key.CharacterElementId}/class";
         var selected = candidateFacts.Choices.TryGetValue(classSelectionId, out var classAnswers)
             && classAnswers.Contains("srd521:class:fighter", StringComparer.Ordinal);
@@ -251,6 +275,15 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         var reconciled = new CharacterComposition(((CharacterComposition)candidate).Build, reconciledFacts);
         rules.Validate(reconciled);
         return reconciled;
+    }
+
+    private static int? CurrentConstitutionModifier(BuildRules rules, ICharacterComposition composition)
+    {
+        var constitution = rules.View(composition).Abilities
+            .SingleOrDefault(ability => ability.Id == "constitution");
+        return constitution is { IsFallback: false, Issue: null, Modifier: not null, CalculationIssues.Count: 0 }
+            ? constitution.Modifier
+            : null;
     }
 
     private static bool SameAdvancementIntent(

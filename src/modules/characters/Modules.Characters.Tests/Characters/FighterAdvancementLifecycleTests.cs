@@ -120,6 +120,55 @@ public sealed class FighterAdvancementLifecycleTests
     }
 
     [TestMethod]
+    public void CapabilityLevelEditRetainsPendingGainsAndRestoresTheirIdentities()
+    {
+        var pack = ReadF05Pack();
+        var rules = new BuildRules(pack, F05Binding);
+        var provider = new CharacterAdvancementCapabilityProvider(
+            new("DND5E5", "srd-5.2.1-f05", "1.0.0", "srd521:character:default", "character-advancement", 1),
+            "0739FCA0A30F7D2051252E102D0EEFE786D4A1E15920F5AA56E647CACC7F380D",
+            pack.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!, pack);
+        var unresolved = rules.ChangeAbilityGeneration(rules.Initialize(F05Binding), "physical-dice", false);
+        var character = Character.Create(Guid.NewGuid(), "Fighter", new CharacterBuild(rules, F05Binding, unresolved));
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        var entry = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries[0].EntryId);
+        var before = character.Build;
+
+        Action missingGain = () => character.ApplyCompositionEdit(rules, provider,
+            new FighterLevelCommand(entry, 3, [Fixed(2)]), provider);
+        missingGain.Should().Throw<ArgumentException>();
+        character.Build.Should().BeSameAs(before);
+        character.ApplyCompositionEdit(rules, provider,
+            new FighterLevelCommand(entry, 3, [Fixed(2), Fixed(3)]), provider);
+        var advanced = BuildRules.Facts(character.Build!.Composition).Advancement!;
+        advanced.Entries[0].ClassLevel.Should().Be(3);
+        advanced.HitPointGains.Should().OnlyContain(gain => gain.State == FighterAdvancementFacts.HitPointGainState.Pending);
+        var thirdGain = advanced.HitPointGains.Single(gain => gain.ClassLevel == 3).GainId;
+
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry, 2, []), provider);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry, 3, []), provider);
+        var restored = BuildRules.Facts(character.Build!.Composition).Advancement!;
+        restored.Entries[0].ClassLevel.Should().Be(3);
+        restored.HitPointGains.Single(gain => gain.ClassLevel == 3).GainId.Should().Be(thirdGain);
+        restored.HitPointGains.Should().HaveCount(3);
+
+        character.AssignAbilityScores(rules, new Dictionary<string, int>
+        {
+            ["strength"] = 15, ["dexterity"] = 14, ["constitution"] = 14,
+            ["intelligence"] = 12, ["wisdom"] = 10, ["charisma"] = 8
+        }, provider);
+        var resolved = BuildRules.Facts(character.Build!.Composition).Advancement!;
+        resolved.HitPointGains.Select(gain => gain.AcceptedBase).Should().Equal(12, 8, 8);
+        resolved.HitPointGains.Single(gain => gain.ClassLevel == 3).GainId.Should().Be(thirdGain);
+
+        var savedBuild = character.Build;
+        Action wrongEntry = () => character.ApplyCompositionEdit(rules, provider,
+            new FighterLevelCommand(Guid.NewGuid(), 3, []), provider);
+        wrongEntry.Should().Throw<ArgumentException>();
+        character.Build.Should().BeSameAs(savedBuild);
+    }
+
+    [TestMethod]
     public void FixedGains_UseHistoricalConstitutionAndCurrentAdjustmentsForEachGain()
     {
         var lifecycle = CreateLifecycle();
