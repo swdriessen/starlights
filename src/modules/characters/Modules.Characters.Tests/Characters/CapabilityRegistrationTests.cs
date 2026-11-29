@@ -32,11 +32,26 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
                     option.Content == F05CharacterAdvancementContent.SuccessorKey.Content);
                 catalog.Options.Should().NotContain(option =>
                     option.Content == F05CharacterAdvancementContent.Key.Content);
+                // The exact provider is validated at startup, but the incomplete
+                // wield runtime must not yet be offered for creation or reopening.
+                catalog.AvailableOptions.Should().NotContain(option =>
+                    option.Content == F05CharacterAdvancementContent.WeaponKey.Content);
             }
 
             await host.StartAsync(testContext.CancellationToken);
 
             var registry = host.Services.GetRequiredService<CharacterCapabilityRegistry>();
+            var weaponProvider = registry.GetRequired(F05CharacterAdvancementContent.WeaponKey)
+                .Should().BeOfType<CharacterAdvancementCapabilityProvider>().Subject;
+            weaponProvider.ExpectedRawPackSha256.Should().Be(F05CharacterAdvancementContent.WeaponExpectedRawPackSha256);
+            weaponProvider.ValidatedRawPackSha256.Should().Be(F05CharacterAdvancementContent.WeaponExpectedRawPackSha256);
+            using (var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(F05CharacterAdvancementContent.WeaponResourceName))
+            {
+                stream.Should().NotBeNull();
+                var document = host.Services.GetRequiredService<ContentPackReader>().Read(stream!);
+                document.RawPackSha256.Should().Be(F05CharacterAdvancementContent.WeaponExpectedRawPackSha256);
+                document.Version.Should().Be("1.2.0");
+            }
             var successor = registry.GetRequired(F05CharacterAdvancementContent.SuccessorKey)
                 .Should().BeOfType<CharacterAdvancementCapabilityProvider>().Subject;
             successor.ExpectedRawPackSha256.Should().Be(F05CharacterAdvancementContent.SuccessorExpectedRawPackSha256);

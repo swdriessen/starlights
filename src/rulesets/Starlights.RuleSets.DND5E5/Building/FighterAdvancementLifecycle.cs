@@ -24,7 +24,7 @@ public sealed class FighterAdvancementLifecycle
             || fighter.Property<FighterAdvancementProperty>() is not { } pinned
             || !pinned.HasSameDeclarationAs(advancement)
             || pack.PackId != "srd-5.2.1-f05"
-            || pack.Version is not ("1.0.0" or "1.1.0"))
+            || pack.Version is not ("1.0.0" or "1.1.0" or "1.2.0"))
         {
             throw new InvalidOperationException("The Fighter advancement lifecycle requires the exact pinned F05 declaration.");
         }

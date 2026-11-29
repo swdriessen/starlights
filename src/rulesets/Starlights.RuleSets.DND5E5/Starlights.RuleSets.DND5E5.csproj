@@ -12,5 +12,6 @@
     <EmbeddedResource Include="Content\srd-5.2.1-reference.json" />
     <EmbeddedResource Include="Content\srd-5.2.1-f05.json" />
     <EmbeddedResource Include="Content\srd-5.2.1-f05-1.1.0.json" />
+    <EmbeddedResource Include="Content\srd-5.2.1-f05-1.2.0.json" />
   </ItemGroup>
 </Project>

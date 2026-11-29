@@ -2100,7 +2100,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
     private int? F05FactVersion => content.PackId == "srd-5.2.1-f05"
         && content.CharacterElementId == "srd521:character:default"
-            ? content.PackVersion switch { "1.0.0" => 1, "1.1.0" => 2, _ => null }
+            ? content.PackVersion switch { "1.0.0" => 1, "1.1.0" or "1.2.0" => 2, _ => null }
             : null;
 
     private void ValidateAdvancementPin(BuildFacts facts)
