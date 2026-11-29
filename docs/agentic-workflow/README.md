@@ -1,9 +1,8 @@
 # Starlights Agentic Workflow
 
-Starlights uses a local software factory: an orchestrator coordinates
-specialist agents, while independent reviewers check requirements, design and
-delivery. The agents and guidance in this repository define the workflow;
-they are not a separate deployed service.
+Starlights uses a local workflow: an orchestrator can implement directly or
+coordinate specialists, with independent review of delivery and selected
+requirements and designs. These instructions are not a deployed service.
 
 ## Start or resume work
 
@@ -20,36 +19,25 @@ they are not a separate deployed service.
 
 ```mermaid
 flowchart TD
-    A[Request or local ticket] --> B[Orchestrator: scope and route]
-    B --> C[Planner: preliminary stories for broad work]
-    C --> D[Specification author: requirements and self-check]
-    D --> E[Independent specification review]
-    E -->|Rejected| D
-    E -->|Approved| F[Specialists: bounded design]
-    F --> G{Architecture review required?}
-    G -->|Yes| H[Independent architecture review]
-    H -->|Rejected| F
-    H -->|Approved or waived| I[Plan tasks and prepare verification]
-    G -->|No| I
-    I --> J[Implement and verify tasks]
-    J --> K[Integrate stable snapshot]
-    K --> L[Architecture diff review when applicable]
-    L --> M[Independent QA]
-    M -->|Repair needed| J
-    M -->|Story verified| N[Continue remaining stories]
-    N --> D
-    M -->|Full feature verified| O[Report local delivery]
+    A[Request or ticket] --> B[Short acceptance checklist]
+    B --> C{Upfront review needed?}
+    C -->|Requirements or architecture gate| D[Independent review]
+    C -->|No| E[Implement and run focused checks]
+    D --> E
+    E --> F[Integrate stable snapshot]
+    F --> G[Independent QA and final checks]
+    G -->|Repair needed| E
+    G -->|Full feature verified| H[Report local delivery]
 ```
 
-For small, self-contained changes, the planner handoff can be skipped. Existing
-approved requirements and designs can be reused where applicable. A story may
-be verified independently, but the feature remains open until its full scope
-passes integrated verification. Review findings return to the owning
-specialist; approval and QA are not self-certification.
-
-The planner structures work as **epic → feature → user story → task**. Plans
-show the hierarchy, dependencies and pending work; tasks can include technical
-prerequisites and checks. See
+An ordinary ticket is enough; detailed planning and upfront specification
+review are selective. Existing approved requirements and designs can be reused.
+Independent stories can run in parallel in isolated worktrees, then integrate
+in dependency order. A story pass does not complete the feature: final QA
+checks the full requested scope. Where authorized, make frequent cohesive,
+working commits after focused checks to support recovery and human review.
+For frontend work, implementation includes focused browser checks; independent
+QA exercises the affected acceptance journeys on the integrated snapshot. See
 [work hierarchy and planning](../guidance/LOCAL-WORKFLOW.md#work-hierarchy-and-plans)
 and the [roadmap](../ROADMAP.md).
 
@@ -57,32 +45,42 @@ and the [roadmap](../ROADMAP.md).
 
 | Agent | Responsibility |
 | --- | --- |
-| [Orchestrator](../../.github/agents/starlights-orchestrator.agent.md) | Coordinates assignments, status, gates and delivery; does not implement or approve its own work. |
-| [Planner](../../.github/agents/starlights-planner.agent.md) | Proposes user stories before specification and dependency-aware tasks after applicable approvals. |
-| [Specification author](../../.github/agents/starlights-specification-author.agent.md) | Refines the request into testable requirements and checks the draft before review. |
-| [Specification reviewer](../../.github/agents/starlights-specification-reviewer.agent.md) | Independently approves or rejects the exact specification snapshot. |
-| [Ruleset expert](../../.github/agents/starlights-ruleset-expert.agent.md) | Evaluates rules and content semantics and records source evidence. |
-| [Backend](../../.github/agents/starlights-backend.agent.md) and [frontend](../../.github/agents/starlights-frontend.agent.md) | Propose, implement and verify their assigned changes. |
+| [Orchestrator](../../.github/agents/starlights-orchestrator.agent.md) | Implements directly or coordinates assignments, gates and delivery; does not review its own work. |
+| [Independent reviewer](../../.github/agents/starlights-reviewer.agent.md) | Reviews requirements when needed and executes integrated QA independently. |
+| [Implementer](../../.github/agents/starlights-implementer.agent.md) | Proposes, implements and verifies assigned backend and frontend changes, including complete user journeys. |
 | [Architect](../../.github/agents/starlights-architect.agent.md) | Independently reviews applicable shared-contract, module dependency and Ruleset extension designs. |
-| [QA reviewer](../../.github/agents/starlights-qa-reviewer.agent.md) | Independently checks the integrated snapshot and executes required verification. |
-| [Git Ops](../../.github/agents/starlights-git-ops.agent.md) | Handles authorized Git, integration and delivery operations. |
 
 ## Records and permissions
 
 The default is **local-only** work. The orchestrator maintains
-`.agent-work/local-NNN/status.md` and assigned records for the request, plan,
-specification, proposals and reviews. Records identify ownership, approvals,
+`.agent-work/local-NNN/status.md` and the records needed for the request.
+Records identify ownership, applicable approvals,
 snapshots, checks and blockers; preserved historical verdicts do not imply
-current approval. These files are Git-ignored working records, not backups.
+current approval. Keep the status tables current without a running action log;
+add a short timeline TL;DR when the feature is finished. These files are
+Git-ignored working records, not backups.
 See [records and recovery](../guidance/LOCAL-WORKFLOW.md#records-and-ownership).
 
-Remote access, downloads and local Git mutations require explicit requester
-authorization. Assignment to an agent or confirmation of a ticket does not
-grant it. Checks use assigned or isolated resources; restricted-network work
+Permissions for dependency access, local Git and remote operations follow
+[local workflow guidance](../guidance/LOCAL-WORKFLOW.md#permissions) and
+requester restrictions. Assignment to an agent does not expand them. Checks use assigned or isolated resources; restricted-network work
 requires the applicable
 [offline preflight](../guidance/LOCAL-WORKFLOW.md#offline-verification-preflight).
 If tools, evidence or a required review are unavailable, the work is reported
 as blocked rather than complete.
+
+When resuming older requests, assign remaining backend or frontend work to the
+implementer and specification or QA reviews to the independent reviewer.
+For Ruleset semantics and mechanics evidence, agents use the
+[Ruleset skill](../../.agents/skills/starlights-ruleset/SKILL.md); an assigned
+execution-capable agent records source evidence. Retain historical role names,
+reports and approvals.
+
+For authorized Git and delivery operations, the orchestrator or assigned
+implementer uses [starlights-git-ops](../../.agents/skills/starlights-git-ops/SKILL.md).
+The orchestrator or implementer uses [starlights-planning](../../.agents/skills/starlights-planning/SKILL.md)
+and [starlights-specification](../../.agents/skills/starlights-specification/SKILL.md)
+for assigned planning and requirements.
 
 ## Further guidance
 

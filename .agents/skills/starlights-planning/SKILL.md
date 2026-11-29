@@ -1,0 +1,25 @@
+---
+name: starlights-planning
+description: Plan broad Starlights requests as verifiable user stories and dependency-aware tasks. Use for feature decomposition, implementation planning, or resuming an existing plan.
+---
+
+# Planning
+
+Follow [local workflow guidance](../../../docs/guidance/LOCAL-WORKFLOW.md#work-hierarchy-and-plans)
+and the invoking agent's assignment, tools and permissions. A plan is not
+approval or permission to implement.
+
+1. **Scope:** Read the request, roadmap, permissions and applicable approved
+   requirements. Reuse valid plans and approvals on resume.
+2. **Decompose:** For broad work, identify bounded, verifiable vertical stories
+   and their dependencies. Map every requested outcome or flag it as
+   unallocated. Record exclusions, open questions and evidence gaps; mark
+   preliminary items as such.
+3. **Plan work:** Map criteria to tasks or integrated verification.
+   Identify owners, paths, dependencies, focused checks, resource isolation,
+   completion evidence and blockers. Include required architecture probes,
+   final build, full test suite and integrated QA as applicable.
+4. **Check and report:** Use identifiers when needed for coordination.
+   Check dependencies for unknowns and cycles, identify safe
+   parallelism and report uncovered outcomes and blockers. Save only assigned
+   plan records; execution status remains orchestrator-owned.
