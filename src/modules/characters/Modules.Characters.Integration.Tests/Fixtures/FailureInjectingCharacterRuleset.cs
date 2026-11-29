@@ -4,7 +4,8 @@ using Starlights.RuleSets.DND5E5.Rules;
 namespace Starlights.Modules.Characters.Integration.Tests.Fixtures;
 
 internal sealed class FailureInjectingCharacterRuleset : ICharacterRuleset,
-    IContentBoundCharacterCompositionValidator, IPersistedCharacterCompositionDecoder
+    IContentBoundCharacterCompositionValidator, IRequiredCompositionContentValidation,
+    IPersistedCharacterCompositionDecoder
 {
     private readonly Ruleset _inner = new();
     private int _validationFailureKind;
@@ -16,6 +17,11 @@ internal sealed class FailureInjectingCharacterRuleset : ICharacterRuleset,
     public Type CompositionType => _inner.CompositionType;
 
     public int PersistedDecodeCount => Volatile.Read(ref _persistedDecodeCount);
+
+    public IReadOnlyList<CharacterCapabilityKey> RequiredValidatorKeys => _inner.RequiredValidatorKeys;
+
+    public CharacterCapabilityKey? RequiredValidatorFor(CharacterContentBinding content)
+        => _inner.RequiredValidatorFor(content);
 
     public ICharacterComposition Initialize(CharacterContentBinding content)
         => _inner.Initialize(content);

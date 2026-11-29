@@ -44,6 +44,8 @@ internal sealed class CharacterApplicationFactory(string directory, bool testRul
             if (testRuleset)
             {
                 F05CharacterAdvancementContent.RemoveForTestOnlyRulesetHost(services);
+                services.AddSingleton<IPersistedCompositionContentValidatorResolver,
+                    RejectingPersistedCompositionContentValidatorResolver>();
                 services.RemoveAll<ICharacterRuleset>();
                 services.AddSingleton<ICharacterRuleset, TestRuleset>();
                 services.RemoveAll<CharacterRulesets>();
@@ -125,6 +127,16 @@ internal sealed class CharacterApplicationFactory(string directory, bool testRul
             }
             configure?.Invoke(services);
         });
+    }
+
+    private sealed class RejectingPersistedCompositionContentValidatorResolver
+        : IPersistedCompositionContentValidatorResolver
+    {
+        public IPersistedCompositionContentValidator ResolveRequired(
+            CharacterCapabilityKey key,
+            Type expectedCompositionType)
+            => throw new CompositionContentValidatorConfigurationException(
+                "The policy-free TEST integration host has no production persisted-content providers.");
     }
 
     private static string CreateDeepEvaluationPack(string source)

@@ -8,10 +8,12 @@ namespace Starlights.RuleSets.DND5E5.Building;
 /// Binds the parsed F05 Fighter progression to its exact neutral capability contract.
 /// </summary>
 public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilityProvider,
-    ICharacterCompositionReconciler
+    ICharacterCompositionReconciler, IPersistedCompositionContentValidator
 {
     private readonly ContentPack? _pack;
     private readonly FighterAdvancementLifecycle? _lifecycle;
+    private readonly FighterAdvancementReferenceValidator? _referenceValidator;
+    private readonly string? _validatedRawPackSha256;
 
     /// <summary>The stable host mapping identity for the DND5E5 advancement adapter.</summary>
     public const string F05AdapterId = "DND5E5.character-advancement.v1";
@@ -43,15 +45,11 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         Advancement = advancement;
         if (pack is not null)
         {
-            if (!pack.Elements.TryGetValue("srd521:class:fighter", out var fighter)
-                || fighter.Property<FighterAdvancementProperty>() is not { } pinned
-                || !pinned.HasSameDeclarationAs(advancement))
-            {
-                throw new InvalidOperationException("The advancement provider does not match the interpreted F05 pack.");
-            }
-
+            _referenceValidator = new FighterAdvancementReferenceValidator(
+                key, expectedRawPackSha256, pack, advancement);
             _pack = pack;
-            _lifecycle = new FighterAdvancementLifecycle(pack, pinned);
+            _lifecycle = new FighterAdvancementLifecycle(pack, advancement);
+            _validatedRawPackSha256 = pack.RawPackSha256;
         }
     }
 
@@ -60,6 +58,9 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
 
     /// <inheritdoc />
     public string ExpectedRawPackSha256 { get; }
+
+    /// <inheritdoc />
+    public string? ValidatedRawPackSha256 => _validatedRawPackSha256;
 
     /// <inheritdoc />
     public Type InterpreterType => typeof(ContentPackInterpreter);
@@ -72,6 +73,29 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
 
     /// <inheritdoc />
     public ICharacterCompositionReconciler Reconciler => this;
+
+    /// <inheritdoc />
+    public void ValidatePersistedComposition(ICharacterComposition composition)
+    {
+        ArgumentNullException.ThrowIfNull(composition);
+        var validator = _referenceValidator
+            ?? throw new CompositionContentValidatorConfigurationException(
+                "The F05 provider has no digest-verified pack for persisted validation.");
+        if (composition is not CharacterComposition)
+        {
+            throw new InvalidSavedBuildCompositionException(
+                "The saved D&D Character composition has an incompatible type.");
+        }
+
+        var facts = BuildRules.Facts(composition);
+        if (facts.Advancement is null)
+        {
+            throw new InvalidSavedBuildCompositionException(
+                "The saved D&D advancement facts are missing for the exact F05 binding.");
+        }
+
+        validator.Validate(facts.Advancement);
+    }
 
     /// <inheritdoc />
     public string RulesetId => Key.RulesetId;

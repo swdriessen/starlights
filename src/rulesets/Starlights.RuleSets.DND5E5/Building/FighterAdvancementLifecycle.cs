@@ -146,43 +146,179 @@ public sealed class FighterAdvancementLifecycle
     }
 
     /// <summary>
-    /// Revalidates retained class answers against the exact pinned decision declarations and current level.
+    /// Classifies retained class answers against pinned declarations and available level context.
+    /// This projection fails closed when complete Character qualification context is unavailable.
     /// </summary>
     public IReadOnlyList<ClassChoiceProjection> RevalidateClassChoices(FighterAdvancementFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
         facts.ValidateStructure();
-        ValidateClassChoices(facts);
         var entries = facts.Entries.ToDictionary(entry => entry.EntryId, StringComparer.Ordinal);
         return Array.AsReadOnly(facts.ClassChoices.Select(choice =>
         {
-            var requiredLevel = ChoiceClassLevel(choice);
-            var requiredSubclass = RequiredSubclass(choice);
-            var selectedSubclass = requiredSubclass is null
-                || facts.ClassChoices.Any(candidate =>
-                    candidate.EntryId == choice.EntryId
-                    && candidate.DecisionId == "subclass"
-                    && candidate.GrantPath.SequenceEqual(
-                        [FighterElementId, $"class-level:{_advancement.Subclasses.Single(subclass => subclass.Id == requiredSubclass).Level}"],
-                        StringComparer.Ordinal)
-                    && candidate.Answers.Contains(requiredSubclass, StringComparer.Ordinal));
-            var available = requiredLevel is not null
-                && entries.TryGetValue(choice.EntryId, out var entry)
-                && entry.Active
-                && requiredLevel.Value <= entry.ClassLevel
-                && selectedSubclass;
-            var valid = IsChoiceAnswerValid(choice);
-            var state = !available
-                ? ClassChoiceState.Dormant
-                : valid ? ClassChoiceState.Active : ClassChoiceState.Invalid;
-            return new ClassChoiceProjection(choice, state,
-                state switch
+            var capacity = ProjectSelectionCapacity(
+                ResolveDeclaredSelectionCount(_advancement, choice),
+                choice.Answers.Count);
+            var referenceValid = FighterAdvancementReferenceValidator.IsChoiceReferenceSupported(
+                _pack, _advancement, choice);
+            ClassChoiceState state;
+            string reason;
+            if (!referenceValid)
+            {
+                state = ClassChoiceState.Invalid;
+                reason = "The retained answer is not valid for the pinned decision.";
+            }
+            else
+            {
+                var requiredLevel = ChoiceClassLevel(choice);
+                var selectedSubclass = HasRequiredSubclass(choice, facts);
+                var available = requiredLevel is not null
+                    && entries.TryGetValue(choice.EntryId, out var entry)
+                    && entry.Active
+                    && requiredLevel.Value <= entry.ClassLevel
+                    && selectedSubclass;
+                if (!available)
                 {
-                    ClassChoiceState.Active => [],
-                    ClassChoiceState.Dormant => ["The granting class level is not currently active."],
-                    _ => ["The retained answer is not valid for the pinned decision."]
-                });
+                    state = ClassChoiceState.Dormant;
+                    reason = "The granting class level or required parent subclass is not currently active.";
+                }
+                else
+                {
+                    state = ClassChoiceState.Unverified;
+                    reason = "Complete current Character qualification context is unavailable; eligibility is not verified.";
+                }
+            }
+
+            var reasons = new List<string> { reason };
+            if (capacity is { ExcessCount: > 0 })
+            {
+                reasons.Add("The retained answers exceed this Selection's declared count.");
+            }
+
+            var contributions = ProjectContributingAnswerIds(
+                state, capacity, choice.Answers, Array.Empty<string>());
+            return new ClassChoiceProjection(
+                choice, state, Array.AsReadOnly(reasons.ToArray()), capacity, contributions);
         }).ToArray());
+    }
+
+    internal static int? ResolveDeclaredSelectionCount(
+        FighterAdvancementProperty advancement,
+        FighterAdvancementFacts.ClassChoice choice)
+    {
+        if (choice.GrantPath.Count == 2
+            && StringComparer.Ordinal.Equals(choice.GrantPath[0], FighterElementId)
+            && TryReadCanonicalLevel(choice.GrantPath[1], "class-level:", out var classLevel))
+        {
+            var declarations = advancement.ClassLevels
+                .Where(level => level.Level == classLevel)
+                .Take(2)
+                .ToArray();
+            if (declarations.Length != 1)
+            {
+                return null;
+            }
+
+            var declaration = declarations[0];
+            return choice.DecisionId switch
+            {
+                "subclass" when declaration.SubclassChoice is not null => 1,
+                "advancement" when declaration.AdvancementChoice is not null => 1,
+                _ => null
+            };
+        }
+
+        if (choice.GrantPath.Count == 3
+            && StringComparer.Ordinal.Equals(choice.GrantPath[0], FighterElementId)
+            && TryReadCanonicalLevel(choice.GrantPath[2], "subclass-level:", out var subclassLevel))
+        {
+            var subclasses = advancement.Subclasses
+                .Where(candidate => StringComparer.Ordinal.Equals(candidate.Id, choice.GrantPath[1]))
+                .Take(2)
+                .ToArray();
+            if (subclasses.Length != 1)
+            {
+                return null;
+            }
+
+            var levels = subclasses[0].Levels
+                .Where(candidate => candidate.Level == subclassLevel)
+                .Take(2)
+                .ToArray();
+            if (levels.Length != 1)
+            {
+                return null;
+            }
+
+            var level = levels[0];
+            return level?.Choice is { } declaredChoice
+                && StringComparer.Ordinal.Equals(choice.DecisionId, declaredChoice.Type)
+                    ? declaredChoice.Count
+                    : null;
+        }
+
+        return null;
+    }
+
+    internal static SelectionCapacityProjection? ProjectSelectionCapacity(
+        int? declaredCount,
+        int recordedCount)
+    {
+        if (declaredCount is null)
+        {
+            return null;
+        }
+
+        return new SelectionCapacityProjection(
+            declaredCount.Value,
+            recordedCount,
+            Math.Max(0, declaredCount.Value - recordedCount),
+            Math.Max(0, recordedCount - declaredCount.Value));
+    }
+
+    internal static IReadOnlyList<string> ProjectContributingAnswerIds(
+        ClassChoiceState state,
+        SelectionCapacityProjection? capacity,
+        IReadOnlyList<string> retainedAnswerIds,
+        IReadOnlyCollection<string> positivelyEligibleAnswerIds)
+    {
+        if (state != ClassChoiceState.Active || capacity is null || capacity.ExcessCount > 0)
+        {
+            return Array.Empty<string>();
+        }
+
+        return Array.AsReadOnly(retainedAnswerIds
+            .Where(answer => positivelyEligibleAnswerIds.Contains(answer, StringComparer.Ordinal))
+            .ToArray());
+    }
+
+    private bool HasRequiredSubclass(
+        FighterAdvancementFacts.ClassChoice choice,
+        FighterAdvancementFacts facts)
+    {
+        var requiredSubclass = RequiredSubclass(choice);
+        if (requiredSubclass is null)
+        {
+            return true;
+        }
+
+        var subclass = _advancement.Subclasses.SingleOrDefault(candidate =>
+            StringComparer.Ordinal.Equals(candidate.Id, requiredSubclass));
+        if (subclass is null)
+        {
+            return false;
+        }
+
+        var parentChoice = facts.ClassChoices.SingleOrDefault(candidate =>
+            candidate.EntryId == choice.EntryId
+            && candidate.DecisionId == "subclass"
+            && candidate.GrantPath.SequenceEqual(
+                [FighterElementId, $"class-level:{subclass.Level}"],
+                StringComparer.Ordinal));
+        return parentChoice is not null
+            && FighterAdvancementReferenceValidator.IsChoiceReferenceSupported(
+                _pack, _advancement, parentChoice)
+            && parentChoice.Answers.Contains(requiredSubclass, StringComparer.Ordinal);
     }
 
     /// <summary>
@@ -267,39 +403,29 @@ public sealed class FighterAdvancementLifecycle
             ? choice.GrantPath[1]
             : null;
 
-    private bool IsChoiceAnswerValid(FighterAdvancementFacts.ClassChoice choice)
-    {
-        if (choice.GrantPath.Count == 2
-            && TryReadLevel(choice.GrantPath[1], "class-level:", out var classLevel)
-            && choice.DecisionId == "subclass")
-        {
-            var declaredSubclass = _advancement.ClassLevels.Single(level => level.Level == classLevel).SubclassChoice;
-            return declaredSubclass is not null && choice.Answers.Count == 1
-                && choice.Answers[0] == declaredSubclass && _pack.Elements.ContainsKey(declaredSubclass);
-        }
-
-        if (choice.GrantPath.Count == 3
-            && TryReadLevel(choice.GrantPath[2], "subclass-level:", out var subclassLevel))
-        {
-            var subclass = _advancement.Subclasses.Single(candidate => candidate.Id == choice.GrantPath[1]);
-            var declaredChoice = subclass.Levels.Single(level => level.Level == subclassLevel).Choice;
-            return declaredChoice is not null
-                && choice.Answers.Count == declaredChoice.Count
-                && choice.Answers.All(answer => _pack.Elements.TryGetValue(answer, out var element)
-                    && element.Type == declaredChoice.Type);
-        }
-
-        return choice.DecisionId == "advancement"
-            && choice.Answers.All(answer => _pack.Elements.TryGetValue(answer, out var element)
-                && element.Type == "feat");
-    }
-
     private static bool TryReadLevel(string value, string prefix, out int level)
     {
         level = 0;
         return value.StartsWith(prefix, StringComparison.Ordinal)
             && int.TryParse(value.AsSpan(prefix.Length), out level)
             && level is >= 1 and <= 20;
+    }
+
+    private static bool TryReadCanonicalLevel(string value, string prefix, out int level)
+    {
+        level = 0;
+        if (!value.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var digits = value.AsSpan(prefix.Length);
+        return int.TryParse(digits, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out level)
+            && level is >= 1 and <= 20
+            && StringComparer.Ordinal.Equals(
+                digits.ToString(),
+                level.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 
     private static FighterAdvancementFacts.HitPointGain CreateGain(
@@ -342,21 +468,33 @@ public sealed class FighterAdvancementLifecycle
     /// <summary>Describes whether a retained answer currently contributes as an available choice.</summary>
     public enum ClassChoiceState
     {
-        /// <summary>The pinned decision is available and the answer remains supported.</summary>
+        /// <summary>The pinned decision is available and complete qualification context confirms the answer.</summary>
         Active,
 
         /// <summary>The granting class level is temporarily unavailable.</summary>
         Dormant,
 
-        /// <summary>The decision is available but the answer is no longer valid for its pinned declaration.</summary>
-        Invalid
+        /// <summary>The reference conflicts with the pinned declaration, independent of availability.</summary>
+        Invalid,
+
+        /// <summary>The decision is available but this projection lacks context to establish current eligibility.</summary>
+        Unverified
     }
+
+    /// <summary>Describes the declared and retained count for one known Selection opportunity.</summary>
+    public sealed record SelectionCapacityProjection(
+        int DeclaredCount,
+        int RecordedCount,
+        int RemainingCount,
+        int ExcessCount);
 
     /// <summary>Projects a retained class answer without deleting or rewriting its intent.</summary>
     public sealed record ClassChoiceProjection(
         FighterAdvancementFacts.ClassChoice Choice,
         ClassChoiceState State,
-        IReadOnlyList<string> Reasons);
+        IReadOnlyList<string> Reasons,
+        SelectionCapacityProjection? Capacity,
+        IReadOnlyList<string> ContributingAnswerIds);
 
     /// <summary>Projects one accepted or pending gain and whether its level currently contributes.</summary>
     public sealed record HitPointGainProjection(

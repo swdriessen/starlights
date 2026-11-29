@@ -54,25 +54,35 @@ public sealed record FighterAdvancementFacts
             throw Invalid();
         }
 
-        if (Entries.Any(entry => entry is null
-                || !Guid.TryParseExact(entry.EntryId, "D", out _)
+        var entryIds = new HashSet<Guid>();
+        var grantOccurrences = new HashSet<string>(StringComparer.Ordinal);
+        var orders = new HashSet<int>();
+        foreach (var entry in Entries)
+        {
+            if (entry is null
+                || !TryReadStableIdentity(entry.EntryId, out var entryId)
                 || string.IsNullOrWhiteSpace(entry.ClassElementId)
                 || string.IsNullOrWhiteSpace(entry.GrantOccurrence)
                 || entry.Order < 0
-                || entry.ClassLevel is < 1 or > 20)
-            || Entries.Select(entry => entry.EntryId).Distinct(StringComparer.Ordinal).Count() != Entries.Count
-            || Entries.Select(entry => entry.GrantOccurrence).Distinct(StringComparer.Ordinal).Count() != Entries.Count
-            || Entries.Select(entry => entry.Order).Distinct().Count() != Entries.Count
-            || Entries.Count(entry => entry.Active) > 1)
+                || entry.ClassLevel is < 1 or > 20
+                || !entryIds.Add(entryId)
+                || !grantOccurrences.Add(entry.GrantOccurrence)
+                || !orders.Add(entry.Order))
+            {
+                throw Invalid();
+            }
+        }
+
+        if (Entries.Count(entry => entry.Active) > 1)
         {
             throw Invalid();
         }
 
-        var entryIds = Entries.Select(entry => entry.EntryId).ToHashSet(StringComparer.Ordinal);
         foreach (var choice in ClassChoices)
         {
             if (choice is null
-                || !entryIds.Contains(choice.EntryId)
+                || !TryReadStableIdentity(choice.EntryId, out var choiceEntryId)
+                || !entryIds.Contains(choiceEntryId)
                 || string.IsNullOrWhiteSpace(choice.DecisionId)
                 || choice.GrantPath is null
                 || choice.GrantPath.Count == 0
@@ -89,8 +99,9 @@ public sealed record FighterAdvancementFacts
         for (var index = 0; index < ClassChoices.Count; index++)
         {
             var current = ClassChoices[index];
+            var currentEntryId = Guid.Parse(current.EntryId);
             if (ClassChoices.Skip(index + 1).Any(other =>
-                    other.EntryId == current.EntryId
+                    Guid.Parse(other.EntryId) == currentEntryId
                     && other.DecisionId == current.DecisionId
                     && other.GrantPath.SequenceEqual(current.GrantPath, StringComparer.Ordinal)))
             {
@@ -98,12 +109,20 @@ public sealed record FighterAdvancementFacts
             }
         }
 
+        var gainIds = new HashSet<Guid>();
+        var gainKeys = new HashSet<(Guid EntryId, int ClassLevel)>();
         foreach (var gain in HitPointGains)
         {
             if (gain is null
-                || !Guid.TryParseExact(gain.GainId, "D", out _)
-                || !entryIds.Contains(gain.EntryId)
+                || !TryReadStableIdentity(gain.GainId, out var gainId)
+                || !TryReadStableIdentity(gain.EntryId, out var gainEntryId)
+                || !entryIds.Contains(gainEntryId)
                 || gain.ClassLevel is < 1 or > 20)
+            {
+                throw Invalid();
+            }
+
+            if (!gainIds.Add(gainId) || !gainKeys.Add((gainEntryId, gain.ClassLevel)))
             {
                 throw Invalid();
             }
@@ -122,7 +141,7 @@ public sealed record FighterAdvancementFacts
                 && gain.ConstitutionModifierAtGain is not null
                 && gain.ConstitutionModifierAtGain is >= -5 and <= 10
                 && gain.AcceptedBase is not null
-                && gain.AcceptedBase == checked(gain.RawInput + gain.ConstitutionModifierAtGain.Value);
+                && HasExpectedAcceptedBase(gain);
             var pending = gain.State == HitPointGainState.Pending
                 && gain.ConstitutionModifierAtGain is null
                 && gain.AcceptedBase is null;
@@ -132,15 +151,10 @@ public sealed record FighterAdvancementFacts
             }
         }
 
-        if (HitPointGains.Select(gain => gain.GainId).Distinct(StringComparer.Ordinal).Count() != HitPointGains.Count
-            || HitPointGains.Select(gain => (gain.EntryId, gain.ClassLevel)).Distinct().Count() != HitPointGains.Count)
-        {
-            throw Invalid();
-        }
-
         foreach (var entry in Entries)
         {
-            var entryGains = HitPointGains.Where(gain => gain.EntryId == entry.EntryId).ToArray();
+            var entryId = Guid.Parse(entry.EntryId);
+            var entryGains = HitPointGains.Where(gain => Guid.Parse(gain.EntryId) == entryId).ToArray();
             if (entryGains.Length == 0
                 || entryGains.Count(gain => gain.ClassLevel == 1 && gain.Role == HitPointGainRole.PrimaryStarting) != 1
                 || Enumerable.Range(2, entry.ClassLevel - 1)
@@ -149,6 +163,26 @@ public sealed record FighterAdvancementFacts
                 throw Invalid();
             }
         }
+    }
+
+    private static bool TryReadStableIdentity(string? value, out Guid identity)
+    {
+        if (!Guid.TryParseExact(value, "D", out identity)
+            || identity == Guid.Empty
+            || !string.Equals(identity.ToString("D"), value, StringComparison.Ordinal))
+        {
+            identity = default;
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool HasExpectedAcceptedBase(HitPointGain gain)
+    {
+        var expected = (long)gain.RawInput + gain.ConstitutionModifierAtGain!.Value;
+        return expected is >= int.MinValue and <= int.MaxValue
+            && gain.AcceptedBase == (int)expected;
     }
 
     /// <summary>Describes one ordered class occurrence.</summary>

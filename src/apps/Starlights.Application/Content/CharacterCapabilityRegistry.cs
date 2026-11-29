@@ -24,7 +24,7 @@ internal sealed record RequiredCapabilityDescriptor(
 /// <summary>
 /// Immutable exact-key pairing of independent capability advertisements and providers.
 /// </summary>
-internal sealed class CharacterCapabilityRegistry
+internal sealed class CharacterCapabilityRegistry : IPersistedCompositionContentValidatorResolver
 {
     private readonly IReadOnlyDictionary<CharacterCapabilityKey, ICharacterCapabilityProvider> _providers;
 
@@ -86,6 +86,32 @@ internal sealed class CharacterCapabilityRegistry
         _providers.TryGetValue(key, out var provider)
             ? provider
             : throw Invalid("The required capability provider is unavailable.");
+
+    public IPersistedCompositionContentValidator ResolveRequired(
+        CharacterCapabilityKey key,
+        Type expectedCompositionType)
+    {
+        if (!_providers.TryGetValue(key, out var provider))
+        {
+            throw new CompositionContentValidatorConfigurationException(
+                "The required persisted-composition validator is unavailable.");
+        }
+
+        if (provider is not IPersistedCompositionContentValidator validator
+            || !ReferenceEquals(provider, validator)
+            || validator.Key != key
+            || validator.CompositionType != expectedCompositionType
+            || string.IsNullOrWhiteSpace(validator.ExpectedRawPackSha256)
+            || !StringComparer.Ordinal.Equals(
+                validator.ValidatedRawPackSha256,
+                validator.ExpectedRawPackSha256))
+        {
+            throw new CompositionContentValidatorConfigurationException(
+                "The registered capability provider does not expose a digest-verified validator for this composition.");
+        }
+
+        return validator;
+    }
 
     private static InvalidOperationException Invalid(string message) => new(message);
 }

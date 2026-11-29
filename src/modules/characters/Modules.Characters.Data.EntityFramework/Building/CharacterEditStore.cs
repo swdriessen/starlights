@@ -9,6 +9,7 @@ using Starlights.Modules.Characters.Domain.Characters;
 namespace Starlights.Modules.Characters.Data.EntityFramework.Building;
 
 internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> factory, CharacterRulesets rulesets,
+    IPersistedCompositionContentValidatorResolver contentValidatorResolver,
     ILogger<CharacterEditStore> logger) : ICharacterEditStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -51,7 +52,8 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
             throw new InvalidCharacterStateException("Saved Character Ruleset is not canonical.");
         }
 
-        var character = CharacterReconstitution.Reconstitute(state, id, ownerId, ruleset);
+        var character = CharacterReconstitution.Reconstitute(
+            state, id, ownerId, ruleset, contentValidatorResolver);
         return new(character, state.ReadRevision(), state.ReadStatus(), state.ReadOperationId(),
             state.ReadFailure(), state.ReadSheet(), state.ReadSheetRevision());
     }

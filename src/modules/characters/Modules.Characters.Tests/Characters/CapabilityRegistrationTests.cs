@@ -33,6 +33,13 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
             var registry = host.Services.GetRequiredService<CharacterCapabilityRegistry>();
             var provider = registry.GetRequired(F05CharacterAdvancementContent.Key)
                 .Should().BeOfType<CharacterAdvancementCapabilityProvider>().Subject;
+            var resolver = host.Services.GetRequiredService<IPersistedCompositionContentValidatorResolver>();
+            resolver.Should().BeSameAs(registry);
+            var persistedValidator = resolver.ResolveRequired(
+                F05CharacterAdvancementContent.Key, typeof(CharacterComposition));
+            persistedValidator.Should().BeSameAs(provider);
+            persistedValidator.ValidatedRawPackSha256.Should()
+                .Be(F05CharacterAdvancementContent.ExpectedRawPackSha256);
             provider.Key.Should().Be(F05CharacterAdvancementContent.Key);
             provider.ExpectedRawPackSha256.Should().Be(F05CharacterAdvancementContent.ExpectedRawPackSha256);
             provider.Advancement.ClassLevels.Should().HaveCount(20);
@@ -73,6 +80,21 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
         await StartupFails(services => services.AddSingleton(F05CharacterAdvancementContent.Advertisement));
         await StartupFails(services =>
             services.AddSingleton<ICharacterCapabilityProvider>(FakeProvider(F05CharacterAdvancementContent.Key)));
+    }
+
+    [TestMethod]
+    public async Task Host_RejectsMissingDuplicateOrMismatchedPersistedValidatorResolverAlias()
+    {
+        await StartupFails(services =>
+            services.RemoveAll<IPersistedCompositionContentValidatorResolver>());
+        await StartupFails(services => services.AddSingleton<IPersistedCompositionContentValidatorResolver>(
+            new RejectingPersistedCompositionContentValidatorResolver()));
+        await StartupFails(services =>
+        {
+            services.RemoveAll<IPersistedCompositionContentValidatorResolver>();
+            services.AddSingleton<IPersistedCompositionContentValidatorResolver>(
+                new RejectingPersistedCompositionContentValidatorResolver());
+        });
     }
 
     [TestMethod]
@@ -145,11 +167,12 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
             var altered = CreateAlteredAdvancement();
             altered.ClassLevels.Should().HaveCount(20);
             altered.Subclasses.Should().HaveCount(1);
-            services.AddSingleton<ICharacterCapabilityProvider>(
+            services.AddSingleton<ICharacterCapabilityProvider>(_ =>
                 new CharacterAdvancementCapabilityProvider(
                     F05CharacterAdvancementContent.Key,
                     F05CharacterAdvancementContent.ExpectedRawPackSha256,
-                    altered));
+                    altered,
+                    ReadEmbeddedPack()));
         });
     }
 
@@ -226,6 +249,24 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
         registry.TryResolve(oldPinKey, out _).Should().BeFalse();
         registry.TryResolve(testKey, out _).Should().BeFalse();
         registry.TryResolve(nonDndKey, out _).Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void Registry_RejectsProviderWithoutTheDigestVerifiedPackForPersistedValidation()
+    {
+        var advancement = ReadEmbeddedAdvancement();
+        var provider = new CharacterAdvancementCapabilityProvider(
+            F05CharacterAdvancementContent.Key,
+            F05CharacterAdvancementContent.ExpectedRawPackSha256,
+            advancement);
+        var registry = new CharacterCapabilityRegistry(
+            [F05CharacterAdvancementContent.Advertisement],
+            [provider]);
+
+        var resolve = () => registry.ResolveRequired(
+            F05CharacterAdvancementContent.Key, typeof(CharacterComposition));
+
+        resolve.Should().Throw<CompositionContentValidatorConfigurationException>();
     }
 
     [TestMethod]
@@ -357,6 +398,16 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
         existing.Should().NotBeNull();
         services.RemoveAll<RequiredCapabilityDescriptor>();
         services.AddSingleton(update(existing!));
+    }
+
+    private sealed class RejectingPersistedCompositionContentValidatorResolver
+        : IPersistedCompositionContentValidatorResolver
+    {
+        public IPersistedCompositionContentValidator ResolveRequired(
+            CharacterCapabilityKey key,
+            Type expectedCompositionType)
+            => throw new CompositionContentValidatorConfigurationException(
+                "The injected test resolver does not serve the F05 capability.");
     }
 
     private static ICharacterCapabilityProvider FakeProvider(CharacterCapabilityKey key) =>

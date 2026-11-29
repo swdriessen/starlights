@@ -141,13 +141,14 @@ public sealed class FighterAdvancementLifecycleTests
         var levelThree = lifecycle.SetFighterLevel(withChoice, started.Entries[0].EntryId, 3,
             [Fixed(2), Fixed(3)], 2);
         lifecycle.RevalidateClassChoices(levelThree).Single().State
-            .Should().Be(FighterAdvancementLifecycle.ClassChoiceState.Active);
+            .Should().Be(FighterAdvancementLifecycle.ClassChoiceState.Unverified);
         var lowered = lifecycle.SetFighterLevel(levelThree, started.Entries[0].EntryId, 2, [], 2);
         lifecycle.RevalidateClassChoices(lowered).Single().State
             .Should().Be(FighterAdvancementLifecycle.ClassChoiceState.Dormant);
         var restored = lifecycle.SetFighterLevel(lowered, started.Entries[0].EntryId, 3, [], 2);
         var revalidated = lifecycle.RevalidateClassChoices(restored).Single();
-        revalidated.State.Should().Be(FighterAdvancementLifecycle.ClassChoiceState.Active);
+        revalidated.State.Should().Be(FighterAdvancementLifecycle.ClassChoiceState.Unverified);
+        revalidated.Reasons.Should().NotBeEmpty();
         revalidated.Choice.Answers.Should().Equal("srd521:subclass:champion");
 
         var featureChoice = new FighterAdvancementFacts.ClassChoice(
@@ -165,11 +166,165 @@ public sealed class FighterAdvancementLifecycleTests
         var withFeatureChoice = new FighterAdvancementFacts(
             1, levelSeven.Entries, [subclassChoice, featureChoice], levelSeven.HitPointGains);
         lifecycle.RevalidateClassChoices(withFeatureChoice).Single(choice => choice.Choice.DecisionId == "fighting-style")
-            .State.Should().Be(FighterAdvancementLifecycle.ClassChoiceState.Active);
+            .State.Should().Be(FighterAdvancementLifecycle.ClassChoiceState.Unverified);
         var withoutSubclassChoice = new FighterAdvancementFacts(
             1, levelSeven.Entries, [featureChoice], levelSeven.HitPointGains);
         lifecycle.RevalidateClassChoices(withoutSubclassChoice).Single().State
             .Should().Be(FighterAdvancementLifecycle.ClassChoiceState.Dormant);
+    }
+
+    [TestMethod]
+    public void ClassChoiceProjection_FailsClosedForUnqualifiedOrUnresolvedAnswers()
+    {
+        var lifecycle = CreateLifecycle();
+        var started = lifecycle.StartFighter(FighterAdvancementFacts.Empty,
+            Guid.Parse("34343434-3434-4343-8343-343434343434"), "srd521:character:default/class", 2);
+        var levelSeven = lifecycle.SetFighterLevel(started, started.Entries[0].EntryId, 7,
+            Enumerable.Range(2, 6).Select(Fixed).ToArray(), 2);
+        var choices = new[]
+        {
+            new FighterAdvancementFacts.ClassChoice(
+                started.Entries[0].EntryId,
+                ["srd521:class:fighter", "class-level:3"],
+                "subclass",
+                ["srd521:subclass:champion"]),
+            new FighterAdvancementFacts.ClassChoice(
+                started.Entries[0].EntryId,
+                ["srd521:class:fighter", "class-level:4"],
+                "advancement",
+                ["srd521:origin-feat:alert", "srd521:origin-feat:savage-attacker"]),
+            new FighterAdvancementFacts.ClassChoice(
+                started.Entries[0].EntryId,
+                ["srd521:class:fighter", "srd521:subclass:champion", "subclass-level:7"],
+                "fighting-style",
+                ["srd521:fighting-style:defense"])
+        };
+        var facts = new FighterAdvancementFacts(1, levelSeven.Entries, choices, levelSeven.HitPointGains);
+
+        var projections = lifecycle.RevalidateClassChoices(facts);
+
+        projections.Should().HaveCount(3);
+        projections.Should().OnlyContain(choice =>
+            choice.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified
+            && choice.Reasons.Count > 0);
+        projections.Should().NotContain(choice => choice.State == FighterAdvancementLifecycle.ClassChoiceState.Active);
+        projections.Select(choice => choice.Choice.Answers).Should().BeEquivalentTo(
+            choices.Select(choice => choice.Answers));
+    }
+
+    [TestMethod]
+    public void SyntheticSelectionCapacity_SeparatesReferenceEligibilityCapacityAndContribution()
+    {
+        var subclassLevels = new[]
+        {
+            new FighterAdvancementProperty.SubclassLevelDeclaration(
+                7, ["synthetic:feature:seven"],
+                new FighterAdvancementProperty.SubclassChoiceDeclaration("synthetic-choice", 2)),
+            new FighterAdvancementProperty.SubclassLevelDeclaration(
+                10, ["synthetic:feature:ten"],
+                new FighterAdvancementProperty.SubclassChoiceDeclaration("synthetic-choice", 1))
+        };
+        var classLevels = Enumerable.Range(1, 20)
+            .Select(level => new FighterAdvancementProperty.FighterClassLevelDeclaration(
+                level, [],
+                level == 3 ? "synthetic:subclass" : null,
+                null, null, 0, 0, null, null, null))
+            .ToArray();
+        var advancement = new FighterAdvancementProperty(
+            10,
+            new FighterAdvancementProperty.AbilityScoreImprovementDeclaration(
+                "general", true, 20,
+                [
+                    new FighterAdvancementProperty.AbilityIncreaseChoice(1, 2, false),
+                    new FighterAdvancementProperty.AbilityIncreaseChoice(2, 1, true)
+                ]),
+            classLevels,
+            [
+                new FighterAdvancementProperty.SubclassAdvancementDeclaration(
+                    "synthetic:subclass", 3, subclassLevels)
+            ]);
+        var underfilledChoice = new FighterAdvancementFacts.ClassChoice(
+            "11111111-1111-4111-8111-111111111111",
+            ["srd521:class:fighter", "synthetic:subclass", "subclass-level:7"],
+            "synthetic-choice",
+            ["synthetic:answer:one"]);
+        var overCapacityChoice = new FighterAdvancementFacts.ClassChoice(
+            "11111111-1111-4111-8111-111111111111",
+            ["srd521:class:fighter", "synthetic:subclass", "subclass-level:10"],
+            "synthetic-choice",
+            ["synthetic:answer:one", "synthetic:answer:two"]);
+
+        var declaredCount = FighterAdvancementLifecycle.ResolveDeclaredSelectionCount(
+            advancement, underfilledChoice);
+        declaredCount.Should().Be(2);
+        var overCapacityDeclaredCount = FighterAdvancementLifecycle.ResolveDeclaredSelectionCount(
+            advancement, overCapacityChoice);
+        overCapacityDeclaredCount.Should().Be(1);
+
+        var underfilled = FighterAdvancementLifecycle.ProjectSelectionCapacity(
+            declaredCount, underfilledChoice.Answers.Count)!;
+        underfilled.RemainingCount.Should().Be(1);
+        underfilled.ExcessCount.Should().Be(0);
+        FighterAdvancementLifecycle.ProjectContributingAnswerIds(
+            FighterAdvancementLifecycle.ClassChoiceState.Active,
+            underfilled,
+            underfilledChoice.Answers,
+            ["synthetic:answer:one"])
+            .Should().Equal("synthetic:answer:one");
+
+        var syntheticOneSlotOverCapacity = FighterAdvancementLifecycle.ProjectSelectionCapacity(
+            overCapacityDeclaredCount, overCapacityChoice.Answers.Count)!;
+        syntheticOneSlotOverCapacity.ExcessCount.Should().Be(1);
+        FighterAdvancementLifecycle.ProjectContributingAnswerIds(
+            FighterAdvancementLifecycle.ClassChoiceState.Active,
+            syntheticOneSlotOverCapacity,
+            overCapacityChoice.Answers,
+            overCapacityChoice.Answers)
+            .Should().BeEmpty();
+
+        foreach (var state in new[]
+        {
+            FighterAdvancementLifecycle.ClassChoiceState.Dormant,
+            FighterAdvancementLifecycle.ClassChoiceState.Invalid,
+            FighterAdvancementLifecycle.ClassChoiceState.Unverified
+        })
+        {
+            FighterAdvancementLifecycle.ProjectContributingAnswerIds(
+                state,
+                underfilled,
+                underfilledChoice.Answers,
+                underfilledChoice.Answers)
+                .Should().BeEmpty();
+        }
+
+        FighterAdvancementLifecycle.ProjectContributingAnswerIds(
+            FighterAdvancementLifecycle.ClassChoiceState.Active,
+            null,
+            underfilledChoice.Answers,
+            underfilledChoice.Answers)
+            .Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void MalformedChoiceReference_ProjectsInvalidInsteadOfThrowingFromRevalidation()
+    {
+        var lifecycle = CreateLifecycle();
+        var started = lifecycle.StartFighter(FighterAdvancementFacts.Empty,
+            Guid.Parse("56565656-5656-4656-8656-565656565656"),
+            "srd521:character:default/class", 2);
+        var malformed = new FighterAdvancementFacts.ClassChoice(
+            started.Entries[0].EntryId,
+            ["srd521:class:fighter", "class-level:04"],
+            "advancement",
+            ["srd521:origin-feat:alert"]);
+        var facts = new FighterAdvancementFacts(
+            1, started.Entries, [malformed], started.HitPointGains);
+
+        var projection = lifecycle.RevalidateClassChoices(facts).Should().ContainSingle().Which;
+
+        projection.State.Should().Be(FighterAdvancementLifecycle.ClassChoiceState.Invalid);
+        projection.Capacity.Should().BeNull();
+        projection.ContributingAnswerIds.Should().BeEmpty();
     }
 
     [TestMethod]

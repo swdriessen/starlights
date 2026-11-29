@@ -10,6 +10,7 @@ namespace Starlights.Application.Content;
 /// <summary>Fails host startup when a required capability is not paired with its exact content provider.</summary>
 internal sealed class CharacterCapabilityStartupValidator(
     IEnumerable<RequiredCapabilityDescriptor> requiredCapabilities,
+    IEnumerable<IPersistedCompositionContentValidatorResolver> contentValidatorResolvers,
     CharacterCapabilityRegistry capabilities,
     ContentPackReader contentReader,
     RulesetContentRegistry contentRulesets,
@@ -25,6 +26,12 @@ internal sealed class CharacterCapabilityStartupValidator(
             throw Invalid("The application must declare exactly one required F05 capability binding.");
         }
 
+        var resolvers = contentValidatorResolvers.ToArray();
+        if (resolvers.Length != 1 || !ReferenceEquals(resolvers[0], capabilities))
+        {
+            throw Invalid("The application must register exactly one resolver alias to the capability registry.");
+        }
+
         foreach (var descriptor in required)
         {
             ValidateRequiredCapability(descriptor);
@@ -38,15 +45,24 @@ internal sealed class CharacterCapabilityStartupValidator(
     private void ValidateRequiredCapability(RequiredCapabilityDescriptor descriptor)
     {
         var provider = capabilities.GetRequired(descriptor.Key);
+        var persistedValidator = capabilities.ResolveRequired(descriptor.Key, descriptor.CompositionType);
         if (provider.GetType() != descriptor.ProviderType
             || provider.Key != descriptor.Key
+            || !ReferenceEquals(provider, persistedValidator)
             || !StringComparer.Ordinal.Equals(provider.ExpectedRawPackSha256, descriptor.ExpectedRawPackSha256)
+            || !StringComparer.Ordinal.Equals(
+                persistedValidator.ValidatedRawPackSha256,
+                descriptor.ExpectedRawPackSha256)
             || provider.InterpreterType != descriptor.InterpreterType
             || provider.CompositionType != descriptor.CompositionType
             || !StringComparer.Ordinal.Equals(provider.AdapterId, descriptor.AdapterId)
             || contentInterpreter.GetType() != descriptor.InterpreterType
             || contentRulesets.GetRequired(descriptor.Key.RulesetId).GetType() != descriptor.InterpreterType
-            || characterRulesets.GetRequired(descriptor.Key.RulesetId).CompositionType != descriptor.CompositionType)
+            || characterRulesets.GetRequired(descriptor.Key.RulesetId).CompositionType != descriptor.CompositionType
+            || characterRulesets.GetRequired(descriptor.Key.RulesetId)
+                is not IRequiredCompositionContentValidation policy
+            || !policy.RequiredValidatorKeys.SequenceEqual([descriptor.Key])
+            || policy.RequiredValidatorFor(descriptor.Key.Content) != descriptor.Key)
         {
             throw Invalid("The required capability provider, interpreter, composition or adapter mapping is mismatched.");
         }
@@ -68,6 +84,10 @@ internal sealed class CharacterCapabilityStartupValidator(
         if (!content.Elements.TryGetValue("srd521:class:fighter", out var fighter)
             || fighter.Property<FighterAdvancementProperty>() is not { ClassLevels.Count: 20 } advancement
             || advancement.Subclasses.Count != 1
+            || !StringComparer.Ordinal.Equals(content.RawPackSha256, descriptor.ExpectedRawPackSha256)
+            || !StringComparer.Ordinal.Equals(
+                persistedValidator.ValidatedRawPackSha256,
+                content.RawPackSha256)
             || provider is not CharacterAdvancementCapabilityProvider dndProvider
             || !dndProvider.Advancement.HasSameDeclarationAs(advancement))
         {

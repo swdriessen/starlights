@@ -63,6 +63,7 @@ public sealed class ContentPack
 
         PackId = document.Id;
         Version = document.Version;
+        RawPackSha256 = document.RawPackSha256;
         var sources = document.Sources.ToDictionary(source => source.Id, StringComparer.Ordinal);
         if (isReferencePackIdentity)
         {
@@ -400,6 +401,11 @@ public sealed class ContentPack
     /// Gets the exact semantic version string from the shared document.
     /// </summary>
     public string Version { get; }
+
+    /// <summary>
+    /// Gets the SHA-256 digest of the original bytes interpreted into this immutable pack.
+    /// </summary>
+    public string RawPackSha256 { get; }
 
     /// <summary>
     /// Gets the immutable publication Source index for the exact interpreted pack.

@@ -31,6 +31,9 @@ public sealed class TestOnlyHostTests(TestContext testContext)
         var rulesets = host.Services.GetRequiredService<CharacterRulesets>();
         rulesets.RulesetIds.Should().Equal("TEST");
         var ruleset = rulesets.GetRequired("TEST");
+        ruleset.Should().NotBeAssignableTo<IRequiredCompositionContentValidation>();
+        host.Services.GetRequiredService<IPersistedCompositionContentValidatorResolver>()
+            .Should().BeOfType<RejectingPersistedCompositionContentValidatorResolver>();
         var character = Character.Create(Guid.NewGuid(), "Synthetic",
             new CharacterBuild(ruleset, option.Content, ruleset.Initialize(option.Content)));
         character.RulesetId.Should().Be("TEST");
@@ -52,6 +55,8 @@ public sealed class TestOnlyHostTests(TestContext testContext)
     {
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
         builder.Services.AddSingleton<ICharacterRuleset, TestRuleset>();
+        builder.Services.AddSingleton<IPersistedCompositionContentValidatorResolver,
+            RejectingPersistedCompositionContentValidatorResolver>();
         builder.Services.AddSingleton<TestContentPackInterpreter>();
         if (!missingTypedService)
         {
@@ -74,6 +79,16 @@ public sealed class TestOnlyHostTests(TestContext testContext)
         });
         builder.Services.AddHostedService<StartupCatalog>();
         return builder.Build();
+    }
+
+    private sealed class RejectingPersistedCompositionContentValidatorResolver
+        : IPersistedCompositionContentValidatorResolver
+    {
+        public IPersistedCompositionContentValidator ResolveRequired(
+            CharacterCapabilityKey key,
+            Type expectedCompositionType)
+            => throw new CompositionContentValidatorConfigurationException(
+                "The policy-free TestOnlyHost has no production persisted-content providers.");
     }
 
     private sealed class StartupCatalog(CharacterContentCatalog catalog) : IHostedService
