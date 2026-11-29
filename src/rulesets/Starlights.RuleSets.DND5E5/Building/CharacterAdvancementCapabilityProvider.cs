@@ -141,17 +141,6 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         var advancementFacts = candidateFacts.Advancement
             ?? throw new InvalidSavedBuildCompositionException("The pinned F05 advancement facts are missing.");
 
-        var classSelectionId = $"{Key.CharacterElementId}/class";
-        if (context.Kind == CompositionEditKind.Choice
-            && context.SelectionId == classSelectionId
-            && candidateFacts.Choices.TryGetValue(classSelectionId, out var classAnswers)
-            && classAnswers.Contains("srd521:class:fighter", StringComparer.Ordinal)
-            && !advancementFacts.Entries.Any(entry => entry.ClassElementId == "srd521:class:fighter"))
-        {
-            throw new InvalidOperationException(
-                "The F05 initial Fighter selection requires the separately approved entry-and-receipt handoff.");
-        }
-
         if (context.Kind != CompositionEditKind.CapabilityEdit
             && !SameAdvancementIntent(beforeFacts.Advancement, candidateFacts.Advancement))
         {
@@ -160,9 +149,32 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
 
         var constitution = rules.View(candidate).Abilities
             .SingleOrDefault(ability => ability.Id == "constitution");
-        var constitutionModifier = constitution is { IsFallback: false, Issue: null, Modifier: not null }
+        var constitutionModifier = constitution is { IsFallback: false, Issue: null, Modifier: not null, CalculationIssues.Count: 0 }
             ? constitution.Modifier
             : null;
+        var classSelectionId = $"{Key.CharacterElementId}/class";
+        var selected = candidateFacts.Choices.TryGetValue(classSelectionId, out var classAnswers)
+            && classAnswers.Contains("srd521:class:fighter", StringComparer.Ordinal);
+        var wasSelected = beforeFacts.Choices.TryGetValue(classSelectionId, out var priorAnswers)
+            && priorAnswers.Contains("srd521:class:fighter", StringComparer.Ordinal);
+        if (wasSelected != (beforeFacts.Advancement?.Entries.Count == 1))
+        {
+            throw new InvalidSavedBuildCompositionException("The saved Fighter Choice and entry do not agree.");
+        }
+
+        if (selected && advancementFacts.Entries.Count == 0)
+        {
+            if (context.Kind != CompositionEditKind.Choice || context.SelectionId != classSelectionId || wasSelected)
+            {
+                throw new InvalidOperationException("The Fighter entry requires its initial class Choice.");
+            }
+
+            advancementFacts = _lifecycle.StartFighter(advancementFacts, Guid.NewGuid(), classSelectionId, constitutionModifier);
+        }
+        else if (!selected && advancementFacts.Entries.Count != 0)
+        {
+            throw new ArgumentException("Changing the selected class context is not supported.");
+        }
         foreach (var entry in advancementFacts.Entries.Where(entry => entry.Active).ToArray())
         {
             advancementFacts = _lifecycle.SetFighterLevel(

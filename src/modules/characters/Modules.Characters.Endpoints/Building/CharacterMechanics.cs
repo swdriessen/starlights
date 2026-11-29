@@ -77,4 +77,35 @@ internal sealed class CharacterMechanics
 
     public BuildView View(BuildRules rules, ICharacterComposition composition)
         => rules.View(composition);
+
+    public bool SheetReady(BuildView view, BuildFacts facts)
+        => view.SheetReady && !HasUnresolvedAdvancement(view, facts);
+
+    public bool CanExposeSheet(BuildView view, BuildFacts facts)
+        => facts.Advancement is null || SheetReady(view, facts);
+
+    public bool CanCacheSheet(BuildView view, BuildFacts facts)
+        => CanExposeSheet(view, facts);
+
+    public IReadOnlyList<CharacterReasonResponse> AdditionalReadinessIssues(BuildView view, BuildFacts facts)
+        => HasUnresolvedAdvancement(view, facts)
+            ? [new("constitution-unresolved", "Constitution is needed to calculate starting Hit Points.",
+                new("statistic", "hit-points", null), [new("ability", "constitution", null)])]
+            : [];
+
+    private static bool HasUnresolvedAdvancement(BuildView view, BuildFacts facts)
+    {
+        var advancement = facts.Advancement;
+        if (advancement is null || !advancement.Entries.Any(entry => entry.Active))
+        {
+            return false;
+        }
+
+        var constitution = view.Abilities.SingleOrDefault(ability => ability.Id == "constitution");
+        return constitution is not { IsFallback: false, Issue: null, Modifier: not null, CalculationIssues.Count: 0 }
+            || advancement.HitPointGains.Any(gain =>
+                gain.State == FighterAdvancementFacts.HitPointGainState.Pending
+                && advancement.Entries.Any(entry => entry.Active && entry.EntryId == gain.EntryId
+                    && gain.ClassLevel <= entry.ClassLevel));
+    }
 }

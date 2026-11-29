@@ -11,6 +11,7 @@ namespace Starlights.Application.Content;
 internal sealed class CharacterCapabilityStartupValidator(
     IEnumerable<RequiredCapabilityDescriptor> requiredCapabilities,
     IEnumerable<IPersistedCompositionContentValidatorResolver> contentValidatorResolvers,
+    IEnumerable<ICharacterCompositionReconcilerResolver> reconcilerResolvers,
     CharacterCapabilityRegistry capabilities,
     ContentPackReader contentReader,
     RulesetContentRegistry contentRulesets,
@@ -30,6 +31,11 @@ internal sealed class CharacterCapabilityStartupValidator(
         if (resolvers.Length != 1 || !ReferenceEquals(resolvers[0], capabilities))
         {
             throw Invalid("The application must register exactly one resolver alias to the capability registry.");
+        }
+        var reconciliation = reconcilerResolvers.ToArray();
+        if (reconciliation.Length != 1 || !ReferenceEquals(reconciliation[0], capabilities))
+        {
+            throw Invalid("The application must register exactly one reconciler resolver alias to the capability registry.");
         }
 
         foreach (var descriptor in required)

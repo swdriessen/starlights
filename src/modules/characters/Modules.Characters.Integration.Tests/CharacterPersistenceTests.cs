@@ -1623,7 +1623,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             advancement));
     }
 
-    private sealed class FailingInsertInterceptor : DbCommandInterceptor
+    internal sealed class FailingInsertInterceptor : DbCommandInterceptor
     {
         public bool FailNextInsert { get; set; }
         public int InsertsObserved { get; private set; }

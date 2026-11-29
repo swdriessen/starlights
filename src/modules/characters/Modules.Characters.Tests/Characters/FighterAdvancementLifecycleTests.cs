@@ -333,6 +333,7 @@ public sealed class FighterAdvancementLifecycleTests
         var pack = ReadF05Pack();
         var rules = new BuildRules(pack, F05Binding);
         var physical = rules.ChangeAbilityGeneration(rules.Initialize(F05Binding), "physical-dice", false);
+        physical = rules.RecordChoice(physical, "srd521:character:default/class", ["srd521:class:fighter"]);
         var facts = BuildRules.Facts(physical);
         var lifecycle = CreateLifecycle(pack);
         var advancement = lifecycle.StartFighter(facts.Advancement!,

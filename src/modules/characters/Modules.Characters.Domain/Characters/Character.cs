@@ -77,32 +77,46 @@ public sealed class Character : AggregateRoot<CharacterId>
     private Character(CharacterId id, string name) : base(id) => Name = name;
 
     /// <summary>Records a validated Choice through the selected Ruleset's policy.</summary>
-    public void RecordChoice(ICharacterBuildRules rules, string selectionId, IReadOnlyList<string> answers)
-        => ReplaceBuild(rules, () => rules.RecordChoice(Build!.Composition, selectionId, answers));
+    public void RecordChoice(ICharacterBuildRules rules, string selectionId, IReadOnlyList<string> answers,
+        ICharacterCompositionReconciler? reconciler = null)
+        => ReplaceBuild(rules, () => rules.RecordChoice(Build!.Composition, selectionId, answers),
+            reconciler, new(CompositionEditKind.Choice, selectionId));
 
     /// <summary>Records optional candidate Source restrictions through the pinned Ruleset.</summary>
-    public void SetSourceRestrictions(ICharacterBuildRules rules, IReadOnlyList<string> sourceIds)
-        => ReplaceBuild(rules, () => rules.SetSourceRestrictions(Build!.Composition, sourceIds));
+    public void SetSourceRestrictions(ICharacterBuildRules rules, IReadOnlyList<string> sourceIds,
+        ICharacterCompositionReconciler? reconciler = null)
+        => ReplaceBuild(rules, () => rules.SetSourceRestrictions(Build!.Composition, sourceIds),
+            reconciler, new(CompositionEditKind.SourceRestriction, null));
 
     /// <summary>Records or clears one offered Character Option override through the pinned Ruleset.</summary>
-    public void SetCharacterOptionOverride(ICharacterBuildRules rules, string offerId, bool? enabled)
-        => ReplaceBuild(rules, () => rules.SetCharacterOptionOverride(Build!.Composition, offerId, enabled));
+    public void SetCharacterOptionOverride(ICharacterBuildRules rules, string offerId, bool? enabled,
+        ICharacterCompositionReconciler? reconciler = null)
+        => ReplaceBuild(rules, () => rules.SetCharacterOptionOverride(Build!.Composition, offerId, enabled),
+            reconciler, new(CompositionEditKind.OptionOverride, null));
 
     /// <summary>Assigns validated ability inputs without exposing mutable Ruleset parts.</summary>
-    public void AssignAbilityScores(ICharacterBuildRules rules, IReadOnlyDictionary<string, int> inputs)
-        => ReplaceBuild(rules, () => rules.AssignAbilities(Build!.Composition, inputs));
+    public void AssignAbilityScores(ICharacterBuildRules rules, IReadOnlyDictionary<string, int> inputs,
+        ICharacterCompositionReconciler? reconciler = null)
+        => ReplaceBuild(rules, () => rules.AssignAbilities(Build!.Composition, inputs),
+            reconciler, new(CompositionEditKind.AbilityInput, null));
 
     /// <summary>Changes ability generation through the selected Ruleset without exposing mutable state.</summary>
-    public void ChangeAbilityGeneration(ICharacterAbilityGenerationRules rules, string method, bool reroll)
-        => ReplaceBuild(rules, () => rules.ChangeAbilityGeneration(Build!.Composition, method, reroll));
+    public void ChangeAbilityGeneration(ICharacterAbilityGenerationRules rules, string method, bool reroll,
+        ICharacterCompositionReconciler? reconciler = null)
+        => ReplaceBuild(rules, () => rules.ChangeAbilityGeneration(Build!.Composition, method, reroll),
+            reconciler, new(CompositionEditKind.AbilityGeneration, null));
 
     /// <summary>Claims a starting package once, separately from the selected option.</summary>
-    public void ClaimEquipment(ICharacterBuildRules rules, string selectionId)
-        => ReplaceBuild(rules, () => rules.ClaimEquipment(Build!.Composition, selectionId));
+    public void ClaimEquipment(ICharacterBuildRules rules, string selectionId,
+        ICharacterCompositionReconciler? reconciler = null)
+        => ReplaceBuild(rules, () => rules.ClaimEquipment(Build!.Composition, selectionId),
+            reconciler, new(CompositionEditKind.EquipmentClaim, null));
 
     /// <summary>Allocates owned armor and a weapon using the Ruleset's equipment rules.</summary>
-    public void Equip(ICharacterBuildRules rules, string? armorId, string? weaponId)
-        => ReplaceBuild(rules, () => rules.Equip(Build!.Composition, armorId, weaponId));
+    public void Equip(ICharacterBuildRules rules, string? armorId, string? weaponId,
+        ICharacterCompositionReconciler? reconciler = null)
+        => ReplaceBuild(rules, () => rules.Equip(Build!.Composition, armorId, weaponId),
+            reconciler, new(CompositionEditKind.EquipmentAllocation, null));
 
     /// <summary>Initializes the legacy navigation sentinel without changing accepted composition.</summary>
     public void EnsureNavigation(string firstStageId)
@@ -145,12 +159,23 @@ public sealed class Character : AggregateRoot<CharacterId>
         Name = name;
     }
 
-    private void ReplaceBuild(ICharacterBuildRules rules, Func<ICharacterComposition> operation)
+    private void ReplaceBuild(ICharacterBuildRules rules, Func<ICharacterComposition> operation,
+        ICharacterCompositionReconciler? reconciler, CompositionEditContext context)
     {
         var build = Build ?? throw new InvalidOperationException("Legacy Characters do not support build actions.");
         if (rules.RulesetId != build.RulesetId || rules.Content != build.Content)
+        {
             throw new InvalidOperationException("The build policy does not match the Character's pinned content.");
+        }
+        if (reconciler is not null && (reconciler.RulesetId != build.RulesetId || reconciler.Content != build.Content))
+        {
+            throw new InvalidOperationException("The reconciler does not match the Character's pinned content.");
+        }
         var composition = operation();
+        if (reconciler is not null)
+        {
+            composition = reconciler.Reconcile(build.Composition, composition, context);
+        }
         Build = new CharacterBuild(rules, build.Content, composition);
     }
 

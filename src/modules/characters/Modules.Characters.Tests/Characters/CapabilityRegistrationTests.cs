@@ -35,9 +35,18 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
                 .Should().BeOfType<CharacterAdvancementCapabilityProvider>().Subject;
             var resolver = host.Services.GetRequiredService<IPersistedCompositionContentValidatorResolver>();
             resolver.Should().BeSameAs(registry);
+            host.Services.GetRequiredService<ICharacterCompositionReconcilerResolver>().Should().BeSameAs(registry);
             var persistedValidator = resolver.ResolveRequired(
                 F05CharacterAdvancementContent.Key, typeof(CharacterComposition));
             persistedValidator.Should().BeSameAs(provider);
+            var reconciliation = host.Services.GetRequiredService<ICharacterCompositionReconcilerResolver>();
+            reconciliation.Resolve("DND5E5", F05CharacterAdvancementContent.Key.Content, typeof(CharacterComposition))
+                .Should().BeSameAs(provider);
+            reconciliation.Resolve("DND5E5", new("srd-5.2.1", "0.2.0", "srd521:character:default"),
+                typeof(CharacterComposition)).Should().BeNull();
+            var wrongType = () => reconciliation.Resolve("DND5E5",
+                F05CharacterAdvancementContent.Key.Content, typeof(string));
+            wrongType.Should().Throw<InvalidOperationException>();
             persistedValidator.ValidatedRawPackSha256.Should()
                 .Be(F05CharacterAdvancementContent.ExpectedRawPackSha256);
             provider.Key.Should().Be(F05CharacterAdvancementContent.Key);
@@ -95,6 +104,14 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
             services.AddSingleton<IPersistedCompositionContentValidatorResolver>(
                 new RejectingPersistedCompositionContentValidatorResolver());
         });
+    }
+
+    [TestMethod]
+    public async Task Host_RejectsMissingOrDuplicateReconcilerResolverAlias()
+    {
+        await StartupFails(services => services.RemoveAll<ICharacterCompositionReconcilerResolver>());
+        await StartupFails(services => services.AddSingleton<ICharacterCompositionReconcilerResolver>(
+            services => services.GetRequiredService<CharacterCapabilityRegistry>()));
     }
 
     [TestMethod]
@@ -270,7 +287,7 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task Provider_DoesNotAcceptFighterSelectionWithoutTheAtomicEntryHandoff()
+    public async Task Provider_ReconcilesInitialFighterSelectionIntoOneStableEntryAndGain()
     {
         using var host = CreateHost();
         await host.StartAsync(testContext.CancellationToken);
@@ -282,11 +299,15 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
         const string classSelectionId = "srd521:character:default/class";
         var candidate = rules.RecordChoice(before, classSelectionId, ["srd521:class:fighter"]);
 
-        var reconcile = () => reconciler.Reconcile(
+        var reconciled = reconciler.Reconcile(
             before, candidate, new CompositionEditContext(CompositionEditKind.Choice, classSelectionId));
-
-        reconcile.Should().Throw<InvalidOperationException>()
-            .WithMessage("*initial Fighter selection requires*");
+        var facts = BuildRules.Facts(reconciled).Advancement!;
+        facts.Entries.Should().ContainSingle();
+        facts.HitPointGains.Should().ContainSingle();
+        facts.HitPointGains[0].EntryId.Should().Be(facts.Entries[0].EntryId);
+        var repeated = reconciler.Reconcile(reconciled, reconciled,
+            new CompositionEditContext(CompositionEditKind.Choice, classSelectionId));
+        BuildRules.Facts(repeated).Advancement.Should().BeEquivalentTo(facts);
         await host.StopAsync(testContext.CancellationToken);
     }
 

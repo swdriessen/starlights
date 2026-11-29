@@ -24,7 +24,8 @@ internal sealed record RequiredCapabilityDescriptor(
 /// <summary>
 /// Immutable exact-key pairing of independent capability advertisements and providers.
 /// </summary>
-internal sealed class CharacterCapabilityRegistry : IPersistedCompositionContentValidatorResolver
+internal sealed class CharacterCapabilityRegistry : IPersistedCompositionContentValidatorResolver,
+    ICharacterCompositionReconcilerResolver
 {
     private readonly IReadOnlyDictionary<CharacterCapabilityKey, ICharacterCapabilityProvider> _providers;
 
@@ -86,6 +87,18 @@ internal sealed class CharacterCapabilityRegistry : IPersistedCompositionContent
         _providers.TryGetValue(key, out var provider)
             ? provider
             : throw Invalid("The required capability provider is unavailable.");
+
+    public ICharacterCompositionReconciler? Resolve(string rulesetId, CharacterContentBinding content, Type compositionType)
+    {
+        var matches = _providers.Values.Where(provider =>
+            provider.Key.RulesetId == rulesetId && provider.Key.Content == content).ToArray();
+        if (matches.Length > 1 || matches.Any(provider => provider.CompositionType != compositionType))
+        {
+            throw Invalid("The exact binding has an ambiguous or incompatible composition reconciler.");
+        }
+
+        return matches.SingleOrDefault()?.Reconciler;
+    }
 
     public IPersistedCompositionContentValidator ResolveRequired(
         CharacterCapabilityKey key,

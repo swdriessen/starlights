@@ -13,7 +13,8 @@ using Starlights.RuleSets.DND5E5.Content;
 namespace Starlights.Modules.Characters.Endpoints.Building;
 
 internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditStore store, CharacterMechanics mechanics,
-    ICharacterSheetCalculation calculation, ICharacterBuildNotifications notifications, ILogger<CharacterBuildWorkflows> logger) : ICharacterBuildWorkflows
+    ICharacterSheetCalculation calculation, ICharacterBuildNotifications notifications, ILogger<CharacterBuildWorkflows> logger,
+    IEnumerable<ICharacterCompositionReconcilerResolver> reconcilerResolvers) : ICharacterBuildWorkflows
 {
     private Guid OwnerId => user.UserId ?? throw new InvalidOperationException("Authenticated Character access is required.");
 
@@ -45,12 +46,18 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
             return Snapshot((await store.ReadAsync(characterId, OwnerId, cancellationToken))!) with { AcceptedRevision = receipt.AcceptedRevision };
         }
         if (state.Revision != request.ExpectedRevision) throw new CharacterRevisionConflictException();
+        var resolvers = reconcilerResolvers.ToArray();
+        if (resolvers.Length > 1)
+        {
+            throw new InvalidOperationException("Composition reconciliation is ambiguous.");
+        }
+        var reconciler = resolvers.SingleOrDefault()?.Resolve(build.RulesetId, build.Content, build.Composition.GetType());
         try
         {
             switch (request)
             {
                 case RecordCharacterChoiceRequest choice when !string.IsNullOrWhiteSpace(choice.SelectionId) && choice.Answers is not null:
-                    character.RecordChoice(rules, choice.SelectionId, choice.Answers); break;
+                    character.RecordChoice(rules, choice.SelectionId, choice.Answers, reconciler); break;
                 case SaveCharacterNavigationRequest navigation when !string.IsNullOrWhiteSpace(navigation.LastStageId):
                     if (!mechanics.View(rules, build.Composition).Stages.Any(stage => stage.Id == navigation.LastStageId))
                         throw new CharacterRequestException("The selected build stage is unavailable.");
@@ -60,23 +67,23 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
                     character.SetDetails(new(details.Concept, details.Appearance, details.Personality, details.Backstory));
                     break;
                 case SetCharacterSourcesRequest sources when sources.SourceIds is not null:
-                    character.SetSourceRestrictions(rules, sources.SourceIds);
+                    character.SetSourceRestrictions(rules, sources.SourceIds, reconciler);
                     break;
                 case SetCharacterOptionRequest option when !string.IsNullOrWhiteSpace(option.OfferId):
-                    character.SetCharacterOptionOverride(rules, option.OfferId, option.Override);
+                    character.SetCharacterOptionOverride(rules, option.OfferId, option.Override, reconciler);
                     break;
                 case AssignCharacterAbilitiesRequest abilities when abilities.Inputs is not null:
-                    character.AssignAbilityScores(rules, abilities.Inputs); break;
+                    character.AssignAbilityScores(rules, abilities.Inputs, reconciler); break;
                 case ChangeCharacterAbilityGenerationRequest generation when !string.IsNullOrWhiteSpace(generation.Method):
                     var facts = BuildRules.Facts(character.Build!.Composition);
                     if ((generation.Reroll || generation.Method != facts.AbilityGeneration.Method && facts.Inputs.Count > 0)
                         && !generation.ConfirmReplacement)
                         throw new CharacterRequestException("Confirm replacing the current ability assignments or rolled results.");
-                    character.ChangeAbilityGeneration(rules, generation.Method, generation.Reroll); break;
+                    character.ChangeAbilityGeneration(rules, generation.Method, generation.Reroll, reconciler); break;
                 case ClaimCharacterEquipmentRequest claim when !string.IsNullOrWhiteSpace(claim.SelectionId):
-                    character.ClaimEquipment(rules, claim.SelectionId); break;
+                    character.ClaimEquipment(rules, claim.SelectionId, reconciler); break;
                 case EquipCharacterRequest equipment:
-                    character.Equip(rules, equipment.ArmorId, equipment.WeaponId); break;
+                    character.Equip(rules, equipment.ArmorId, equipment.WeaponId, reconciler); break;
                 case NameCharacterRequest name:
                     character.Rename(name.Name); break;
                 default: throw new CharacterRequestException("The named action's input is incomplete.");
@@ -97,8 +104,16 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
         // After the atomic acceptance boundary, browser disconnect/sign-out cannot cancel the calculation or its durable outcome.
         await NotifySafelyAsync(characterId, OwnerId, revision, "pending");
         string? sheet = null, failure = null;
-        try { sheet = JsonSerializer.Serialize(Sheet(await calculation.CalculateAsync(rules, character.Build!.Composition),
-            BuildRules.Facts(character.Build.Composition))); }
+        try
+        {
+            var composition = character.Build!.Composition;
+            var facts = BuildRules.Facts(composition);
+            var view = await calculation.CalculateAsync(rules, composition);
+            if (mechanics.CanCacheSheet(view, facts))
+            {
+                sheet = JsonSerializer.Serialize(Sheet(view, facts));
+            }
+        }
         catch (Exception)
         {
             failure = "Calculation failed. Submit an edit to recalculate.";
@@ -122,6 +137,7 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
         var view = mechanics.View(rules, build.Composition);
         var facts = BuildRules.Facts(build.Composition);
         var ready = state.Status == "ready";
+        var sheetReady = ready && mechanics.SheetReady(view, facts);
         // Rebuild from authoritative facts so older caches cannot hide newly supported fallback/limit evidence.
         var stageByDecision = view.Stages.SelectMany(stage => stage.Sections
             .SelectMany(section => section.DecisionIds.Select(decisionId => (decisionId, stage.Id))))
@@ -163,6 +179,7 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
             ?? throw new CharacterBuildUnsupportedException());
         var navigationAvailable = view.Stages.Any(stage => stage.Id == navigation.LastStageId);
         var readinessIssues = view.ReadinessIssues.Select(Reason).ToList();
+        readinessIssues.AddRange(mechanics.AdditionalReadinessIssues(view, facts));
         if (state.Status == "pending")
             readinessIssues.Add(new("operation.pending", "The accepted Character operation is still being processed.",
                 new("operation", state.OperationId?.ToString() ?? string.Empty, null), []));
@@ -193,9 +210,9 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
             Issues = ability.CalculationIssues.Select(Reason).ToArray()
         }).ToArray();
         return new(state.Character.Id, state.Character.Name, state.Revision, state.Status, state.OperationId, state.Failure,
-            view.BuildComplete, ready && view.SheetReady, selections,
+            view.BuildComplete, sheetReady, selections,
             responseAbilities, claims, items, facts.ArmorId, facts.WeaponId,
-            ready ? Sheet(view, facts) : null, view.AbilityInputOptions,
+            ready && mechanics.CanExposeSheet(view, facts) ? Sheet(view, facts) : null, view.AbilityInputOptions,
             new(facts.AbilityGeneration.Method, facts.AbilityGeneration.Rolls.Select(roll => new CharacterAbilityRollResponse(roll.Dice, roll.Total)).ToArray(),
                 view.PointsSpent, view.PointsSpent.HasValue ? 27 - view.PointsSpent.Value : null),
             null)

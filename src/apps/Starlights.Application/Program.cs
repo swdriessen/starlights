@@ -66,6 +66,7 @@ public sealed class Program
                 services.GetServices<CharacterContentRegistration>(), services);
             catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1.json");
             catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json");
+            catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, F05CharacterAdvancementContent.ResourceName);
             return catalog;
         });
         builder.Services.AddCharacterWorkflows();

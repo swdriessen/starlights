@@ -61,6 +61,8 @@ internal static class F05CharacterAdvancementContent
         services.TryAddSingleton<CharacterCapabilityRegistry>();
         services.AddSingleton<IPersistedCompositionContentValidatorResolver>(services =>
             services.GetRequiredService<CharacterCapabilityRegistry>());
+        services.AddSingleton<ICharacterCompositionReconcilerResolver>(services =>
+            services.GetRequiredService<CharacterCapabilityRegistry>());
         services.AddSingleton<IHostedService, CharacterCapabilityStartupValidator>();
         services.AddSingleton<ICharacterCapabilityProvider>(CreateProvider);
     }
@@ -72,6 +74,7 @@ internal static class F05CharacterAdvancementContent
         services.RemoveAll<ICharacterCapabilityProvider>();
         services.RemoveAll<CharacterCapabilityRegistry>();
         services.RemoveAll<IPersistedCompositionContentValidatorResolver>();
+        services.RemoveAll<ICharacterCompositionReconcilerResolver>();
         for (var index = services.Count - 1; index >= 0; index--)
         {
             var descriptor = services[index];

@@ -59,8 +59,8 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     public async Task CreateListReopenAndRestart_PreserveIdentityAndExactContent_WithRealCookies()
     {
         using var browser = await SignIn("owner");
-        var first = await Create(browser, new() { RulesetId = "dnd5e5", Name = "Mira" });
-        var second = await Create(browser, new() { RulesetId = "DND5E5", Name = "Mira" });
+        var first = await Create(browser, ReferenceContent("Mira", "dnd5e5"));
+        var second = await Create(browser, ReferenceContent("Mira"));
         first.Should().NotBe(second);
         var details = await browser.GetFromJsonAsync<GetCharacterDetailsResponse>($"/api/characters/{first}", testContext.CancellationToken);
         details!.Character.Name.Should().Be("Mira");
@@ -88,7 +88,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     {
         using var browser = await SignIn("owner");
         if (name == "boundary") name = expected = new string('x', 100);
-        var id = await Create(browser, new() { Name = name, RulesetId = "DND5E5" });
+        var id = await Create(browser, ReferenceContent(name));
         var details = await browser.GetFromJsonAsync<GetCharacterDetailsResponse>($"/api/characters/{id}", testContext.CancellationToken);
         details!.Character.Name.Should().Be(expected);
     }
@@ -111,9 +111,25 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
             using var response = await Write(browser, "/api/characters", request);
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         }
+
         var list = await browser.GetFromJsonAsync<GetCharactersResponse>("/api/characters", testContext.CancellationToken);
         list!.Characters.Should().BeEmpty();
         _factory.Services.GetRequiredService<CharacterRulesets>().Contains("TEST").Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task Create_WithMultipleContentOptions_RequiresAnExactSelection()
+    {
+        using var browser = await SignIn("owner");
+        using var response = await Write(browser, "/api/characters", new CreateCharacterRequest
+        {
+            Name = "Mira",
+            RulesetId = "DND5E5"
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var list = await browser.GetFromJsonAsync<GetCharactersResponse>("/api/characters", testContext.CancellationToken);
+        list!.Characters.Should().BeEmpty();
     }
 
     [TestMethod]
@@ -195,7 +211,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         using var missingToken = await owner.PostAsJsonAsync("/api/characters",
             new CreateCharacterRequest { Name = "Mira", RulesetId = "DND5E5" }, testContext.CancellationToken);
         missingToken.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var id = await Create(owner, new() { Name = "Mira", RulesetId = "DND5E5" });
+        var id = await Create(owner, ReferenceContent("Mira"));
         using var other = await SignIn("other");
         var list = await other.GetFromJsonAsync<GetCharactersResponse>("/api/characters", testContext.CancellationToken);
         list!.Characters.Should().BeEmpty();
@@ -216,7 +232,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     public async Task Reopen_UnavailableSavedStateFailsWithoutRepair(string failure)
     {
         using var browser = await SignIn("owner");
-        var id = await Create(browser, new() { RulesetId = "DND5E5", Name = "Private Character" });
+        var id = await Create(browser, ReferenceContent("Private Character"));
         var factory = _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
         await using (var context = await factory.CreateDbContextAsync(testContext.CancellationToken))
         {
@@ -257,7 +273,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         using var browser = await SignIn("owner");
         var created = new List<Guid>();
         for (var index = 0; index < 51; index++)
-            created.Add(await Create(browser, new() { RulesetId = "DND5E5", Name = "Mira" }));
+            created.Add(await Create(browser, ReferenceContent("Mira")));
         var first = await browser.GetFromJsonAsync<GetCharactersResponse>("/api/characters", testContext.CancellationToken);
         first!.Characters.Should().HaveCount(50);
         first.NextOffset.Should().Be(50);
@@ -281,7 +297,11 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     {
         using var browser = await SignIn("owner");
         var options = await browser.GetFromJsonAsync<RulesetOptionResponse[]>("/api/characters/rulesets", testContext.CancellationToken);
-        options.Should().ContainSingle().Which.Content.PackVersion.Should().Be("0.2.0");
+        options.Should().HaveCount(2);
+        options.Should().ContainSingle(option => option.Content.PackId == "srd-5.2.1")
+            .Which.Content.PackVersion.Should().Be("0.2.0");
+        options.Should().ContainSingle(option => option.Content.PackId == "srd-5.2.1-f05")
+            .Which.Content.PackVersion.Should().Be("1.0.0");
         var routes = _factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .SelectMany(endpoint => endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods
                 .Select(method => $"{method} {endpoint.RoutePattern.RawText}") ?? [])
@@ -453,7 +473,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     public async Task ReferenceJourney_ClaimsIndependentlyAndPersistsAnIndependentlyVerifiedSheet()
     {
         using var browser = await SignIn("owner");
-        var id = await Create(browser, new() { RulesetId = "DND5E5", Name = "Reference" });
+        var id = await Create(browser, ReferenceContent("Reference"));
         var state = await Build(browser, id);
         state.BuildComplete.Should().BeFalse();
         state.SheetReady.Should().BeTrue();
@@ -524,7 +544,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     public async Task Restart_WithNewerCatalogOption_PreservesOldExactPinBuildAndSheet()
     {
         using var browser = await SignIn("owner");
-        var id = await Create(browser, new() { RulesetId = "DND5E5", Name = "Pinned" });
+        var id = await Create(browser, ReferenceContent("Pinned"));
         var before = await Build(browser, id);
         var selection = before.Selections.Single(item => item.Id.EndsWith("/species", StringComparison.Ordinal));
         var chosen = await Action(browser, id, "choices", new RecordCharacterChoiceRequest(
@@ -576,7 +596,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     public async Task ReliableEdits_RejectStaleInvalidAndMismatchedRetries_AndPreserveOriginalAcceptance()
     {
         using var browser = await SignIn("owner");
-        var id = await Create(browser, new() { RulesetId = "DND5E5" });
+        var id = await Create(browser, ReferenceContent());
         using var missingRevision = await Write(browser, $"/api/characters/{id}/name", new { OperationId = Guid.NewGuid(), Name = "Missing revision" });
         missingRevision.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var original = new NameCharacterRequest(0, Guid.NewGuid(), "First");
@@ -619,7 +639,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     public async Task ConcurrentEdits_CommitExactlyOneRevisionAndReceipt()
     {
         using var browser = await SignIn("owner");
-        var id = await Create(browser, new() { RulesetId = "DND5E5" });
+        var id = await Create(browser, ReferenceContent());
         var results = await Task.WhenAll(Write(browser, $"/api/characters/{id}/name", new NameCharacterRequest(0, Guid.NewGuid(), "A")),
             Write(browser, $"/api/characters/{id}/name", new NameCharacterRequest(0, Guid.NewGuid(), "B")));
         try { results.Select(result => result.StatusCode).Should().BeEquivalentTo([HttpStatusCode.OK, HttpStatusCode.Conflict]); }
@@ -639,7 +659,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         var controlled = new ControlledCharacterCalculation(fail);
         _factory = new(_directory, configure: services => services.AddSingleton<ICharacterSheetCalculation>(controlled));
         using var browser = await SignIn("owner");
-        var id = await Create(browser, new() { RulesetId = "DND5E5" });
+        var id = await Create(browser, ReferenceContent());
         using var cancellation = new CancellationTokenSource();
         var token = await browser.GetFromJsonAsync<AntiforgeryResponse>("/api/identity/antiforgery", testContext.CancellationToken);
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/characters/{id}/name")
@@ -675,7 +695,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     public async Task Restart_PreservesAcceptedFactsAndExplicitlyFailsInterruptedOperations()
     {
         using var browser = await SignIn("owner");
-        var id = await Create(browser, new() { RulesetId = "DND5E5" });
+        var id = await Create(browser, ReferenceContent());
         await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>().CreateDbContextAsync(testContext.CancellationToken))
         {
             var state = await context.Set<CharacterBuildRecord>().Include(record => record.Character).SingleAsync(testContext.CancellationToken);
@@ -704,7 +724,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     public async Task AbilityGeneration_PersistsDiceAcrossAssignmentsRetriesMethodSwitchesAndRestart()
     {
         using var browser = await SignIn("owner");
-        var id = await Create(browser, new() { RulesetId = "DND5E5" });
+        var id = await Create(browser, ReferenceContent());
         var initial = await Build(browser, id);
         initial.AbilityGeneration.Method.Should().Be("standard-array");
         initial.AbilityGeneration.Rolls.Should().BeEmpty();
@@ -776,7 +796,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     public async Task AbilityGeneration_PointBuyAndPhysicalDiceValidateBoundariesWithoutChangingRejectedFacts()
     {
         using var browser = await SignIn("owner");
-        var id = await Create(browser, new() { RulesetId = "DND5E5" });
+        var id = await Create(browser, ReferenceContent());
         var state = await Action(browser, id, "ability-generation", new ChangeCharacterAbilityGenerationRequest(0, Guid.NewGuid(), "point-buy", ConfirmReplacement: true));
         state.Abilities.Select(ability => ability.Input).Should().Equal(8, 8, 8, 8, 8, 8);
         state.AbilityGeneration.PointsRemaining.Should().Be(27);
@@ -821,8 +841,8 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     {
         using var owner = await SignIn("owner");
         using var other = await SignIn("other");
-        var ownId = await Create(owner, new() { RulesetId = "DND5E5" });
-        var otherId = await Create(other, new() { RulesetId = "DND5E5" });
+        var ownId = await Create(owner, ReferenceContent());
+        var otherId = await Create(other, ReferenceContent());
         async Task<string> Connect(HttpClient browser)
         {
             using var negotiate = await Write(browser, "/api/characters/notifications/negotiate?negotiateVersion=1");
@@ -866,6 +886,16 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(testContext.CancellationToken));
         return (await response.Content.ReadFromJsonAsync<CharacterBuildResponse>(testContext.CancellationToken))!;
     }
+
+    private static CreateCharacterRequest ReferenceContent(string? name = null, string rulesetId = "DND5E5")
+        => new()
+        {
+            Name = name,
+            RulesetId = rulesetId,
+            PackId = "srd-5.2.1",
+            PackVersion = "0.2.0",
+            CharacterElementId = "srd521:character:default"
+        };
 
     private async Task<Guid> Create(HttpClient browser, CreateCharacterRequest request)
     {
