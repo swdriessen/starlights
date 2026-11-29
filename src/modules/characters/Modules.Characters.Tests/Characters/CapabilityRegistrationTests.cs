@@ -24,7 +24,7 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
             if (includeCatalog)
             {
                 var catalog = host.Services.GetRequiredService<CharacterContentCatalog>();
-                catalog.AvailableOptions.Should().NotContain(option =>
+                catalog.AvailableOptions.Should().Contain(option =>
                     option.Content.PackId == F05CharacterAdvancementContent.PackId);
             }
 
@@ -189,6 +189,9 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
         provider.Advancement.ClassLevels[1].Grants.Should().NotContain("forged:grant");
         provider.Advancement.Subclasses.Single().Levels.Should().HaveCount(5);
         provider.Advancement.Subclasses[0].Levels[0].Grants.Should().NotContain("forged:grant");
+        var exposedGrants = (IList<string>)provider.Advancement.ClassLevels[1].Grants;
+        var mutate = () => exposedGrants.Add("forged:after-startup");
+        mutate.Should().Throw<NotSupportedException>();
     }
 
     [TestMethod]
@@ -283,6 +286,7 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
                     typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1.json");
                 catalog.AddEmbeddedPack(
                     typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json");
+                catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, F05CharacterAdvancementContent.ResourceName);
                 return catalog;
             });
         }
@@ -297,7 +301,7 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
         if (includeCatalog)
         {
             host.Services.GetRequiredService<CharacterContentCatalog>().AvailableOptions.Should()
-                .NotContain(option => option.Content.PackId == F05CharacterAdvancementContent.PackId);
+                .Contain(option => option.Content.PackId == F05CharacterAdvancementContent.PackId);
         }
 
         var start = async () => await host.StartAsync();
