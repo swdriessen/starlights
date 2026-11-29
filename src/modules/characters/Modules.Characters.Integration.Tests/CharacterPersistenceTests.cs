@@ -4,7 +4,10 @@ using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Starlights.Application.Content;
 using Starlights.Modules.Characters.Data.EntityFramework;
 using Starlights.Modules.Characters.Data.EntityFramework.Building;
 using Starlights.Modules.Characters.Domain.Building;
@@ -28,6 +31,8 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
     private string _directory = null!;
     private DbContextOptions<CharactersContext> _options = null!;
     private readonly FailingInsertInterceptor _failure = new();
+    private ServiceProvider _capabilityServices = null!;
+    private IPersistedCompositionContentValidatorResolver _productionResolver = null!;
 
     [TestInitialize]
     public async Task Initialize()
@@ -38,10 +43,29 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             .AddInterceptors(_failure).Options;
         await using var context = new CharactersContext(_options);
         await context.Database.EnsureCreatedAsync(testContext.CancellationToken);
+
+        var capabilityServices = new ServiceCollection();
+        capabilityServices.AddSingleton<ContentPackInterpreter>();
+        capabilityServices.AddSingleton<IRulesetContentInterpreter<ContentPack>>(provider =>
+            provider.GetRequiredService<ContentPackInterpreter>());
+        capabilityServices.AddSingleton<IRulesetContentRegistration>(provider =>
+            provider.GetRequiredService<ContentPackInterpreter>());
+        capabilityServices.AddSingleton<RulesetContentRegistry>();
+        capabilityServices.AddSingleton<ContentPackReader>();
+        F05CharacterAdvancementContent.AddTo(capabilityServices);
+        _capabilityServices = capabilityServices.BuildServiceProvider();
+        _productionResolver = _capabilityServices
+            .GetRequiredService<IPersistedCompositionContentValidatorResolver>();
+        _productionResolver.Should().BeSameAs(
+            _capabilityServices.GetRequiredService<CharacterCapabilityRegistry>());
     }
 
     [TestCleanup]
-    public void Cleanup() => Directory.Delete(_directory, recursive: true);
+    public void Cleanup()
+    {
+        _capabilityServices.Dispose();
+        Directory.Delete(_directory, recursive: true);
+    }
 
     [TestMethod]
     [DataRow("DND5E5")]
@@ -192,13 +216,13 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         CharacterRulesets registry,
         IPersistedCompositionContentValidatorResolver? contentValidatorResolver = null)
         => new(new PooledDbContextFactory<CharactersContext>(_options), registry,
-            contentValidatorResolver ?? CreateF05Resolver(), NullLogger<CharacterBuildStore>.Instance);
+            contentValidatorResolver ?? _productionResolver, NullLogger<CharacterBuildStore>.Instance);
 
     private CharacterEditStore EditStore(
         CharacterRulesets registry,
         IPersistedCompositionContentValidatorResolver? contentValidatorResolver = null)
         => new(new PooledDbContextFactory<CharactersContext>(_options), registry,
-            contentValidatorResolver ?? CreateF05Resolver(), NullLogger<CharacterEditStore>.Instance);
+            contentValidatorResolver ?? _productionResolver, NullLogger<CharacterEditStore>.Instance);
 
     [TestMethod]
     public async Task AcceptedFactsAndPendingReceipt_WhenPersistenceFails_RollBackTogether()
@@ -544,7 +568,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task F05Reconstitution_RejectsKnownWrongAnswerAtAvailableAndUnavailableLevelsThroughBothStores()
+    public async Task F05Reconstitution_RejectsConflictingReferencesThroughBothStoresWithoutReadWrites()
     {
         var ruleset = new Ruleset();
         var registry = new CharacterRulesets([ruleset]);
@@ -556,63 +580,112 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         var lifecycle = new FighterAdvancementLifecycle(
             pack, pack.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!);
 
-        foreach (var level in new[] { 2, 7 })
-        foreach (var useEditStore in new[] { false, true })
+        const string entryId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+        var advancement = CreateFighterAdvancement(
+            lifecycle,
+            BuildRules.Facts(initialized).Advancement!,
+            entryId,
+            7,
+            [
+                new(
+                    entryId,
+                    ["srd521:class:fighter", "class-level:3"],
+                    "subclass",
+                    ["srd521:subclass:champion"]),
+                new(
+                    entryId,
+                    ["srd521:class:fighter", "class-level:4"],
+                    "advancement",
+                    ["srd521:origin-feat:alert"]),
+                new(
+                    entryId,
+                    ["srd521:class:fighter", "srd521:subclass:champion", "subclass-level:7"],
+                    "fighting-style",
+                    ["srd521:fighting-style:defense"])
+            ],
+            2);
+        var validComposition = WithAdvancement(initialized, advancement);
+        buildRules.Validate(validComposition);
+        var validJson = JsonSerializer.Serialize(validComposition);
+
+        static JsonObject FindChoice(JsonObject root, string pathLevel)
         {
-            var entryId = Guid.NewGuid().ToString("D");
-            var advancement = lifecycle.StartFighter(
-                BuildRules.Facts(initialized).Advancement!, Guid.Parse(entryId),
-                "srd521:character:default/class", null);
-            advancement = lifecycle.SetFighterLevel(
-                advancement,
-                entryId,
-                level,
-                Enumerable.Range(2, level - 1)
-                    .Select(classLevel => new FighterAdvancementLifecycle.FixedGainIntent(
-                        classLevel, FighterAdvancementFacts.HitPointGainMethod.Fixed))
-                    .ToArray(),
-                null);
-            advancement = new FighterAdvancementFacts(
-                advancement.Version,
-                advancement.Entries,
-                [
-                    new FighterAdvancementFacts.ClassChoice(
-                        entryId,
-                        ["srd521:class:fighter", "class-level:4"],
-                        "advancement",
-                        ["srd521:subclass:champion"])
-                ],
-                advancement.HitPointGains);
-            var facts = BuildRules.Facts(initialized);
-            var corruptComposition = new CharacterComposition(initialized.Build, new BuildFacts(
-                facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
-                facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, advancement));
+            return root["Facts"]!["Advancement"]!["ClassChoices"]!.AsArray()
+                .Single(choice => choice!["GrantPath"]!.AsArray()[^1]!.GetValue<string>() == pathLevel)!
+                .AsObject();
+        }
+
+        var cases = new (string Name, int CurrentLevel, Action<JsonObject> Mutate)[]
+        {
+            ("Alert as subclass at an available level", 3, root =>
+            {
+                FindChoice(root, "class-level:3")["Answers"]![0] = "srd521:origin-feat:alert";
+            }),
+            ("Alert as subclass at a dormant level", 2, root =>
+            {
+                FindChoice(root, "class-level:3")["Answers"]![0] = "srd521:origin-feat:alert";
+            }),
+            ("wrong answer type at available Champion level 7", 7, root =>
+            {
+                FindChoice(root, "subclass-level:7")["Answers"]![0] = "srd521:origin-feat:alert";
+            }),
+            ("wrong answer type at dormant Champion level 7", 6, root =>
+            {
+                FindChoice(root, "subclass-level:7")["Answers"]![0] = "srd521:origin-feat:alert";
+            }),
+            ("wrong class identity", 7, root =>
+            {
+                root["Facts"]!["Advancement"]!["Entries"]![0]!["ClassElementId"] =
+                    "srd521:class:not-fighter";
+            }),
+            ("wrong class grant occurrence", 7, root =>
+            {
+                root["Facts"]!["Advancement"]!["Entries"]![0]!["GrantOccurrence"] =
+                    "srd521:character:default/other";
+            }),
+            ("wrong class order", 7, root =>
+            {
+                root["Facts"]!["Advancement"]!["Entries"]![0]!["Order"] = 1;
+            }),
+            ("unknown noncanonical class-level path", 7, root =>
+            {
+                FindChoice(root, "class-level:4")["GrantPath"]![1] = "class-level:04";
+            }),
+            ("undeclared class-level decision", 7, root =>
+            {
+                FindChoice(root, "class-level:4")["DecisionId"] = "unknown-decision";
+            }),
+            ("undeclared class-level grant", 7, root =>
+            {
+                FindChoice(root, "class-level:4")["GrantPath"]![1] = "class-level:5";
+            }),
+            ("unknown answer identity", 7, root =>
+            {
+                FindChoice(root, "class-level:4")["Answers"]![0] = "srd521:origin-feat:missing";
+            })
+        };
+
+        foreach (var (name, currentLevel, mutate) in cases)
+        {
             var character = Character.Create(
-                Guid.NewGuid(), $"Wrong F05 answer {level}", new(ruleset, binding, corruptComposition));
+                Guid.NewGuid(), $"F05 reference conflict: {name}",
+                new(ruleset, binding, validComposition));
             await Store(registry).CreateAsync(character, testContext.CancellationToken);
-
-            var persisted = JsonSerializer.Serialize(corruptComposition);
+            var invalid = JsonNode.Parse(validJson)!.AsObject();
+            invalid["Facts"]!["Advancement"]!["Entries"]![0]!["ClassLevel"] = currentLevel;
+            mutate(invalid);
+            var persisted = invalid.ToJsonString();
             await SetPersistedComposition(character.Id, persisted);
-            var resolver = CreateF05Resolver();
-            if (useEditStore)
-            {
-                var read = () => EditStore(registry, resolver).ReadAsync(
-                    character.Id, character.OwnerId, testContext.CancellationToken);
-                await read.Should().ThrowAsync<InvalidSavedBuildCompositionException>();
-            }
-            else
-            {
-                var read = () => Store(registry, resolver).GetAsync(
-                    character.Id, character.OwnerId, testContext.CancellationToken);
-                await read.Should().ThrowAsync<InvalidSavedBuildCompositionException>();
-            }
 
-            resolver.ResolutionCount.Should().Be(1);
-            await using var unchanged = new CharactersContext(_options);
-            var record = await unchanged.Set<CharacterBuildRecord>().SingleAsync(
-                row => row.CharacterId == character.Id, testContext.CancellationToken);
-            record.Composition.Should().Be(persisted);
-            record.Revision.Should().Be(0);
+            foreach (var useEditStore in new[] { false, true })
+            {
+                var resolver = CreateF05Resolver();
+                var read = () => ReadPersistedCharacterAsync(
+                    registry, character, useEditStore, resolver);
+                await read.Should().ThrowAsync<InvalidSavedBuildCompositionException>(name);
+                resolver.ResolutionCount.Should().Be(1, name);
+                await AssertCompositionUnchangedAsync(character, persisted);
+            }
         }
     }
 
@@ -630,66 +703,156 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         var lifecycle = new FighterAdvancementLifecycle(
             pack, pack.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!);
 
+        var rootClassSelection = $"{binding.CharacterElementId}/class";
+        var withFighter = (CharacterComposition)buildRules.RecordChoice(
+            initialized, rootClassSelection, ["srd521:class:fighter"]);
+        var defenseSelection = buildRules.View(withFighter).Selections.Single(selection =>
+            selection.CandidateResults.Any(candidate =>
+                candidate.Element.Id == "srd521:fighting-style:defense"));
+        var withPriorDefense = (CharacterComposition)buildRules.RecordChoice(
+            withFighter, defenseSelection.Id, ["srd521:fighting-style:defense"]);
+        const string entryId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+        var advancement = CreateFighterAdvancement(
+            lifecycle,
+            facts.Advancement!,
+            entryId,
+            7,
+            [
+                new(
+                    entryId,
+                    ["srd521:class:fighter", "class-level:3"],
+                    "subclass",
+                    ["srd521:subclass:champion"]),
+                new(
+                    entryId,
+                    ["srd521:class:fighter", "srd521:subclass:champion", "subclass-level:7"],
+                    "fighting-style",
+                    ["srd521:fighting-style:defense"])
+            ],
+            2);
+        var activeComposition = WithAdvancement(withPriorDefense, advancement);
+        buildRules.Validate(activeComposition);
+        var character = Character.Create(
+            Guid.NewGuid(), "Retained duplicate Defense intent", new(ruleset, binding, activeComposition));
+        await Store(registry).CreateAsync(character, testContext.CancellationToken);
+
+        var gainEvidence = advancement.HitPointGains
+            .Select(gain => (gain.GainId, gain.ClassLevel, gain.ConstitutionModifierAtGain, gain.AcceptedBase))
+            .ToArray();
+        var retainedChoices = advancement.ClassChoices.ToArray();
+
+        async Task AssertReopensWithoutMutationAsync(
+            FighterAdvancementFacts expectedAdvancement,
+            string expectedComposition,
+            FighterAdvancementLifecycle.ClassChoiceState expectedState)
+        {
+            foreach (var useEditStore in new[] { false, true })
+            {
+                var resolver = CreateF05Resolver();
+                var reopened = await ReadPersistedCharacterAsync(
+                    registry, character, useEditStore, resolver);
+                reopened.Should().NotBeNull();
+                resolver.ResolutionCount.Should().Be(1);
+
+                var reopenedFacts = BuildRules.Facts(reopened!.Build!.Composition);
+                reopenedFacts.Advancement.Should().BeEquivalentTo(expectedAdvancement);
+                reopenedFacts.Choices[defenseSelection.Id].Should().Equal("srd521:fighting-style:defense");
+                reopenedFacts.Advancement!.ClassChoices.Should().BeEquivalentTo(retainedChoices);
+                reopenedFacts.Advancement.HitPointGains
+                    .Select(gain => (
+                        gain.GainId, gain.ClassLevel,
+                        gain.ConstitutionModifierAtGain, gain.AcceptedBase))
+                    .Should().Equal(gainEvidence);
+
+                var levelSevenChoice = lifecycle.RevalidateClassChoices(reopenedFacts.Advancement!)
+                    .Single(choice => choice.Choice.GrantPath[^1] == "subclass-level:7");
+                levelSevenChoice.State.Should().Be(expectedState);
+                levelSevenChoice.Choice.Answers.Should().Equal("srd521:fighting-style:defense");
+                levelSevenChoice.ContributingAnswerIds.Should().BeEmpty();
+                await AssertCompositionUnchangedAsync(character, expectedComposition);
+            }
+        }
+
+        var activeJson = JsonSerializer.Serialize(activeComposition);
+        await AssertReopensWithoutMutationAsync(
+            advancement,
+            activeJson,
+            FighterAdvancementLifecycle.ClassChoiceState.Unverified);
+
+        var lowered = lifecycle.SetFighterLevel(
+            advancement, advancement.Entries.Single().EntryId, 2, [], 3);
+        lowered.ClassChoices.Should().BeEquivalentTo(retainedChoices);
+        lowered.HitPointGains.Select(gain => gain.GainId).Should()
+            .Equal(advancement.HitPointGains.Select(gain => gain.GainId));
+        var loweredComposition = WithAdvancement(withPriorDefense, lowered);
+        var loweredJson = JsonSerializer.Serialize(loweredComposition);
+        await SetPersistedComposition(character.Id, loweredJson);
+        await AssertReopensWithoutMutationAsync(
+            lowered, loweredJson, FighterAdvancementLifecycle.ClassChoiceState.Dormant);
+
+        var restored = lifecycle.SetFighterLevel(
+            lowered, lowered.Entries.Single().EntryId, 7, [], 3);
+        restored.ClassChoices.Should().BeEquivalentTo(retainedChoices);
+        restored.HitPointGains
+            .Select(gain => (
+                gain.GainId, gain.ClassLevel,
+                gain.ConstitutionModifierAtGain, gain.AcceptedBase))
+            .Should().Equal(gainEvidence);
+        var restoredComposition = WithAdvancement(withPriorDefense, restored);
+        var restoredJson = JsonSerializer.Serialize(restoredComposition);
+        await SetPersistedComposition(character.Id, restoredJson);
+        await AssertReopensWithoutMutationAsync(
+            restored, restoredJson, FighterAdvancementLifecycle.ClassChoiceState.Unverified);
+    }
+
+    [TestMethod]
+    public async Task F05Reconstitution_RejectsGapInDormantGainHistoryThroughBothStoresWithoutRepair()
+    {
+        var ruleset = new Ruleset();
+        var registry = new CharacterRulesets([ruleset]);
+        var binding = new CharacterContentBinding(
+            "srd-5.2.1-f05", "1.0.0", "srd521:character:default");
+        var pack = ReadF05Pack();
+        var buildRules = new BuildRules(pack, binding);
+        var initialized = (CharacterComposition)buildRules.Initialize(binding);
+        var lifecycle = new FighterAdvancementLifecycle(
+            pack, pack.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!);
+        var entryId = Guid.NewGuid().ToString("D");
+        var advancement = CreateFighterAdvancement(
+            lifecycle, BuildRules.Facts(initialized).Advancement!, entryId, 3, [], null);
+        var lowered = lifecycle.SetFighterLevel(
+            advancement, advancement.Entries.Single().EntryId, 1, [], null);
+        lowered.HitPointGains.Select(gain => gain.ClassLevel).Should().Equal(1, 2, 3);
+
+        var missingIntermediateGain = new FighterAdvancementFacts(
+            lowered.Version,
+            lowered.Entries,
+            lowered.ClassChoices,
+            lowered.HitPointGains.Where(gain => gain.ClassLevel != 2).ToArray());
+        var attemptRestore = () => lifecycle.SetFighterLevel(
+            missingIntermediateGain, lowered.Entries.Single().EntryId, 3, [], null);
+        attemptRestore.Should().Throw<InvalidSavedBuildCompositionException>();
+
+        var validComposition = WithAdvancement(initialized, lowered);
+        var character = Character.Create(
+            Guid.NewGuid(), "Dormant history corruption", new(ruleset, binding, validComposition));
+        await Store(registry).CreateAsync(character, testContext.CancellationToken);
+
+        var corruptJsonNode = JsonNode.Parse(JsonSerializer.Serialize(validComposition))!.AsObject();
+        var gains = corruptJsonNode["Facts"]!["Advancement"]!["HitPointGains"]!.AsArray();
+        var missingGainIndex = gains
+            .Select((gain, index) => (gain, index))
+            .Single(pair => pair.gain!["ClassLevel"]!.GetValue<int>() == 2)
+            .index;
+        gains.RemoveAt(missingGainIndex);
+        var corruptJson = corruptJsonNode.ToJsonString();
+        await SetPersistedComposition(character.Id, corruptJson);
+
         foreach (var useEditStore in new[] { false, true })
         {
-            var entryId = Guid.NewGuid().ToString("D");
-            var advancement = lifecycle.StartFighter(
-                facts.Advancement!, Guid.Parse(entryId), "srd521:character:default/class", null);
-            advancement = lifecycle.SetFighterLevel(
-                advancement, entryId, 2,
-                [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed)], null);
-            advancement = new FighterAdvancementFacts(
-                advancement.Version,
-                advancement.Entries,
-                [
-                    new FighterAdvancementFacts.ClassChoice(
-                        entryId,
-                        ["srd521:class:fighter", "class-level:4"],
-                        "advancement",
-                        ["srd521:origin-feat:alert"])
-                ],
-                advancement.HitPointGains);
-            var composition = new CharacterComposition(initialized.Build, new BuildFacts(
-                facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
-                facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, advancement));
-            var character = Character.Create(
-                Guid.NewGuid(), "Dormant retained Choice", new(ruleset, binding, composition));
-            await Store(registry).CreateAsync(character, testContext.CancellationToken);
-
-            string original;
-            await using (var beforeRead = new CharactersContext(_options))
-            {
-                original = (await beforeRead.Set<CharacterBuildRecord>().SingleAsync(
-                    row => row.CharacterId == character.Id, testContext.CancellationToken)).Composition;
-            }
-
-            var resolver = CreateF05Resolver();
-            Character? reopened;
-            if (useEditStore)
-            {
-                reopened = (await EditStore(registry, resolver).ReadAsync(
-                    character.Id, character.OwnerId, testContext.CancellationToken))?.Character;
-            }
-            else
-            {
-                reopened = await Store(registry, resolver).GetAsync(
-                    character.Id, character.OwnerId, testContext.CancellationToken);
-            }
-
-            resolver.ResolutionCount.Should().Be(1);
-            var reopenedFacts = BuildRules.Facts(reopened!.Build!.Composition);
-            reopenedFacts.Advancement.Should().BeEquivalentTo(advancement);
-            var projection = lifecycle.RevalidateClassChoices(reopenedFacts.Advancement!).Should()
-                .ContainSingle().Which;
-            projection.State.Should().Be(FighterAdvancementLifecycle.ClassChoiceState.Dormant);
-            projection.Choice.Answers.Should().Equal("srd521:origin-feat:alert");
-            projection.ContributingAnswerIds.Should().BeEmpty();
-
-            await using var unchanged = new CharactersContext(_options);
-            var record = await unchanged.Set<CharacterBuildRecord>().SingleAsync(
-                row => row.CharacterId == character.Id, testContext.CancellationToken);
-            record.Composition.Should().Be(original);
-            record.Revision.Should().Be(0);
+            var read = () => ReadPersistedCharacterAsync(registry, character, useEditStore);
+            await read.Should().ThrowAsync<InvalidSavedBuildCompositionException>();
+            await AssertCompositionUnchangedAsync(character, corruptJson);
         }
     }
 
@@ -782,35 +945,65 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task F05Reconstitution_ResolverFailureIsVisibleAndDoesNotMutatePersistence()
+    public async Task F05Reconstitution_MissingAndMismatchedRegisteredResolutionFailThroughBothStoresWithoutWrites()
     {
         var ruleset = new Ruleset();
         var registry = new CharacterRulesets([ruleset]);
         var binding = new CharacterContentBinding(
             "srd-5.2.1-f05", "1.0.0", "srd521:character:default");
-        var composition = ruleset.Initialize(binding);
-        var character = Character.Create(Guid.NewGuid(), "Resolver failure", new(ruleset, binding, composition));
+        var character = Character.Create(
+            Guid.NewGuid(), "Registered resolution failure",
+            new(ruleset, binding, ruleset.Initialize(binding)));
         await Store(registry).CreateAsync(character, testContext.CancellationToken);
-        string original;
-        await using (var beforeRead = new CharactersContext(_options))
+        var original = await ReadPersistedCompositionAsync(character.Id);
+
+        foreach (var fault in Enum.GetValues<ResolverFault>())
+        foreach (var useEditStore in new[] { false, true })
         {
-            original = (await beforeRead.Set<CharacterBuildRecord>().SingleAsync(
-                row => row.CharacterId == character.Id, testContext.CancellationToken)).Composition;
+            var resolver = new FaultInjectingPersistedCompositionContentValidatorResolver(
+                _productionResolver, fault);
+            var read = () => ReadPersistedCharacterAsync(registry, character, useEditStore, resolver);
+            await read.Should().ThrowAsync<CompositionContentValidatorConfigurationException>();
+            resolver.ResolutionCount.Should().Be(1);
+            await AssertCompositionUnchangedAsync(character, original);
+        }
+    }
+
+    [TestMethod]
+    public async Task F05Reconstitution_ThrowingProductionRegisteredProviderFailsThroughBothStoresWithoutWrites()
+    {
+        var ruleset = new Ruleset();
+        var registry = new CharacterRulesets([ruleset]);
+        var binding = new CharacterContentBinding(
+            "srd-5.2.1-f05", "1.0.0", "srd521:character:default");
+        var character = Character.Create(
+            Guid.NewGuid(), "Registered provider failure",
+            new(ruleset, binding, ruleset.Initialize(binding)));
+        await Store(registry).CreateAsync(character, testContext.CancellationToken);
+        var original = await ReadPersistedCompositionAsync(character.Id);
+
+        var registeredProvider = _capabilityServices
+            .GetRequiredService<CharacterCapabilityRegistry>()
+            .GetRequired(F05CharacterAdvancementContent.Key);
+        var expected = new InvalidSavedBuildCompositionException("Injected registered provider failure.");
+        var throwingProvider = new ThrowingCapabilityProvider(registeredProvider, expected);
+        using var providerServices = CreateCapabilityServices(throwingProvider);
+        var productionResolver = providerServices
+            .GetRequiredService<IPersistedCompositionContentValidatorResolver>();
+        productionResolver.Should().BeSameAs(
+            providerServices.GetRequiredService<CharacterCapabilityRegistry>());
+        var resolver = new CountingPersistedCompositionContentValidatorResolver(productionResolver);
+
+        foreach (var useEditStore in new[] { false, true })
+        {
+            var read = () => ReadPersistedCharacterAsync(registry, character, useEditStore, resolver);
+            (await read.Should().ThrowAsync<InvalidSavedBuildCompositionException>())
+                .Which.Should().BeSameAs(expected);
+            await AssertCompositionUnchangedAsync(character, original);
         }
 
-        var expected = new CompositionContentValidatorConfigurationException("Injected resolver failure.");
-        var resolver = new FailingPersistedCompositionContentValidatorResolver(expected);
-        var read = () => Store(registry, resolver).GetAsync(
-            character.Id, character.OwnerId, testContext.CancellationToken);
-        (await read.Should().ThrowAsync<CompositionContentValidatorConfigurationException>())
-            .Which.Should().BeSameAs(expected);
-        resolver.ResolutionCount.Should().Be(1);
-
-        await using var unchanged = new CharactersContext(_options);
-        var record = await unchanged.Set<CharacterBuildRecord>().SingleAsync(
-            row => row.CharacterId == character.Id, testContext.CancellationToken);
-        record.Composition.Should().Be(original);
-        record.Revision.Should().Be(0);
+        resolver.ResolutionCount.Should().Be(2);
+        throwingProvider.ValidationCount.Should().Be(2);
     }
 
     [TestMethod]
@@ -1245,24 +1438,32 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         return new ContentPackInterpreter().Interpret(document);
     }
 
-    private static TestPersistedCompositionContentValidatorResolver CreateF05Resolver()
+    private CountingPersistedCompositionContentValidatorResolver CreateF05Resolver()
+        => new(_productionResolver);
+
+    private static ServiceProvider CreateCapabilityServices(
+        ICharacterCapabilityProvider? providerOverride = null)
     {
-        var pack = ReadF05Pack();
-        var key = new CharacterCapabilityKey(
-            "DND5E5", "srd-5.2.1-f05", "1.0.0", "srd521:character:default",
-            "character-advancement", 1);
-        var advancement = pack.Elements["srd521:class:fighter"]
-            .Property<FighterAdvancementProperty>()!;
-        return new TestPersistedCompositionContentValidatorResolver(
-            new CharacterAdvancementCapabilityProvider(
-                key,
-                "0739FCA0A30F7D2051252E102D0EEFE786D4A1E15920F5AA56E647CACC7F380D",
-                advancement,
-                pack));
+        var services = new ServiceCollection();
+        services.AddSingleton<ContentPackInterpreter>();
+        services.AddSingleton<IRulesetContentInterpreter<ContentPack>>(provider =>
+            provider.GetRequiredService<ContentPackInterpreter>());
+        services.AddSingleton<IRulesetContentRegistration>(provider =>
+            provider.GetRequiredService<ContentPackInterpreter>());
+        services.AddSingleton<RulesetContentRegistry>();
+        services.AddSingleton<ContentPackReader>();
+        F05CharacterAdvancementContent.AddTo(services);
+        if (providerOverride is not null)
+        {
+            services.RemoveAll<ICharacterCapabilityProvider>();
+            services.AddSingleton<ICharacterCapabilityProvider>(providerOverride);
+        }
+
+        return services.BuildServiceProvider();
     }
 
-    private sealed class TestPersistedCompositionContentValidatorResolver(
-        IPersistedCompositionContentValidator validator) : IPersistedCompositionContentValidatorResolver
+    private sealed class CountingPersistedCompositionContentValidatorResolver(
+        IPersistedCompositionContentValidatorResolver inner) : IPersistedCompositionContentValidatorResolver
     {
         public int ResolutionCount { get; private set; }
 
@@ -1271,15 +1472,58 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             Type expectedCompositionType)
         {
             ResolutionCount++;
-            if (validator.Key != key || validator.CompositionType != expectedCompositionType
-                || !StringComparer.Ordinal.Equals(
-                    validator.ValidatedRawPackSha256, validator.ExpectedRawPackSha256))
-            {
-                throw new CompositionContentValidatorConfigurationException(
-                    "The test resolver cannot resolve this exact validator binding.");
-            }
+            return inner.ResolveRequired(key, expectedCompositionType);
+        }
+    }
 
-            return validator;
+    private enum ResolverFault
+    {
+        MissingCapability,
+        CompositionTypeMismatch
+    }
+
+    private sealed class FaultInjectingPersistedCompositionContentValidatorResolver(
+        IPersistedCompositionContentValidatorResolver inner,
+        ResolverFault fault) : IPersistedCompositionContentValidatorResolver
+    {
+        public int ResolutionCount { get; private set; }
+
+        public IPersistedCompositionContentValidator ResolveRequired(
+            CharacterCapabilityKey key,
+            Type expectedCompositionType)
+        {
+            ResolutionCount++;
+            return fault switch
+            {
+                ResolverFault.MissingCapability => inner.ResolveRequired(
+                    new CharacterCapabilityKey(
+                        key.RulesetId, key.PackId, key.PackVersion, key.CharacterElementId,
+                        $"{key.CapabilityId}-missing", key.ContractVersion),
+                    expectedCompositionType),
+                ResolverFault.CompositionTypeMismatch => inner.ResolveRequired(key, typeof(object)),
+                _ => throw new ArgumentOutOfRangeException(nameof(fault))
+            };
+        }
+    }
+
+    private sealed class ThrowingCapabilityProvider(
+        ICharacterCapabilityProvider inner,
+        Exception failure) : ICharacterCapabilityProvider, IPersistedCompositionContentValidator
+    {
+        public CharacterCapabilityKey Key => inner.Key;
+        public string ExpectedRawPackSha256 => inner.ExpectedRawPackSha256;
+        public Type InterpreterType => inner.InterpreterType;
+        public Type CompositionType => inner.CompositionType;
+        public string AdapterId => inner.AdapterId;
+        public ICharacterCompositionReconciler Reconciler => inner.Reconciler;
+        public string? ValidatedRawPackSha256
+            => ((IPersistedCompositionContentValidator)inner).ValidatedRawPackSha256;
+        public int ValidationCount { get; private set; }
+
+        public void ValidatePersistedComposition(ICharacterComposition composition)
+        {
+            ValidationCount++;
+            throw failure;
         }
     }
 
@@ -1295,6 +1539,88 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             ResolutionCount++;
             throw failure;
         }
+    }
+
+    private async Task<Character?> ReadPersistedCharacterAsync(
+        CharacterRulesets registry,
+        Character character,
+        bool useEditStore,
+        IPersistedCompositionContentValidatorResolver? resolver = null)
+    {
+        if (useEditStore)
+        {
+            return (await EditStore(registry, resolver).ReadAsync(
+                character.Id, character.OwnerId, testContext.CancellationToken))?.Character;
+        }
+
+        return await Store(registry, resolver).GetAsync(
+            character.Id, character.OwnerId, testContext.CancellationToken);
+    }
+
+    private async Task AssertCompositionUnchangedAsync(Character character, string expectedComposition)
+    {
+        await using var context = new CharactersContext(_options);
+        var record = await context.Set<CharacterBuildRecord>().SingleAsync(
+            row => row.CharacterId == character.Id, testContext.CancellationToken);
+        record.Composition.Should().Be(expectedComposition);
+        record.Revision.Should().Be(0);
+    }
+
+    private async Task<string> ReadPersistedCompositionAsync(Guid characterId)
+    {
+        await using var context = new CharactersContext(_options);
+        return (await context.Set<CharacterBuildRecord>().SingleAsync(
+            row => row.CharacterId == characterId, testContext.CancellationToken)).Composition;
+    }
+
+    private static FighterAdvancementFacts CreateFighterAdvancement(
+        FighterAdvancementLifecycle lifecycle,
+        FighterAdvancementFacts emptyFacts,
+        string entryId,
+        int classLevel,
+        IReadOnlyList<FighterAdvancementFacts.ClassChoice> classChoices,
+        int? constitutionModifier)
+    {
+        var advancement = lifecycle.StartFighter(
+            emptyFacts,
+            Guid.Parse(entryId),
+            "srd521:character:default/class",
+            constitutionModifier);
+        if (classLevel > 1)
+        {
+            advancement = lifecycle.SetFighterLevel(
+                advancement,
+                entryId,
+                classLevel,
+                Enumerable.Range(2, classLevel - 1)
+                    .Select(level => new FighterAdvancementLifecycle.FixedGainIntent(
+                        level, FighterAdvancementFacts.HitPointGainMethod.Fixed))
+                    .ToArray(),
+                constitutionModifier);
+        }
+
+        return new FighterAdvancementFacts(
+            advancement.Version,
+            advancement.Entries,
+            classChoices,
+            advancement.HitPointGains);
+    }
+
+    private static CharacterComposition WithAdvancement(
+        CharacterComposition source,
+        FighterAdvancementFacts advancement)
+    {
+        var facts = BuildRules.Facts(source);
+        return new CharacterComposition(source.Build, new BuildFacts(
+            facts.Choices,
+            facts.Inputs,
+            facts.Receipts,
+            facts.ArmorId,
+            facts.WeaponId,
+            facts.AbilityGeneration,
+            facts.OptionOverrides,
+            facts.SourceIds,
+            advancement));
     }
 
     private sealed class FailingInsertInterceptor : DbCommandInterceptor

@@ -157,7 +157,7 @@ public sealed record FighterAdvancementFacts
             var entryGains = HitPointGains.Where(gain => Guid.Parse(gain.EntryId) == entryId).ToArray();
             if (entryGains.Length == 0
                 || entryGains.Count(gain => gain.ClassLevel == 1 && gain.Role == HitPointGainRole.PrimaryStarting) != 1
-                || Enumerable.Range(2, entry.ClassLevel - 1)
+                || Enumerable.Range(2, Math.Max(entry.ClassLevel, entryGains.Max(gain => gain.ClassLevel)) - 1)
                     .Any(level => entryGains.Count(gain => gain.ClassLevel == level) != 1))
             {
                 throw Invalid();
