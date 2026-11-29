@@ -16,8 +16,10 @@ preserving unrelated changes and verified delivery evidence.
 - Follow [local workflow guidance](../../docs/guidance/LOCAL-WORKFLOW.md);
   may write assigned local Git reports. Apply local workflow permissions to
   remote repository reads and writes regardless of this role's capabilities.
-- May perform explicitly authorized branching, worktree setup, staging,
-  commits, pushes, issue/PR updates, integration merges and CI/CD operations.
+- May perform assigned local branching, worktree setup, scoped staging,
+  incremental commits and local integration merges under local workflow
+  defaults and applicable restrictions. Pushes, issue/PR updates and remote
+  CI/CD operations require separate explicit authorization.
 - May edit assigned CI/CD configuration and directly related delivery
   documentation. Must never modify application source, domain/content
   definitions, application tests or generated client code to repair a failure.
@@ -34,13 +36,16 @@ preserving unrelated changes and verified delivery evidence.
    target repository, branch, current changes, authorized operations and
    worker activity; report missing tools or permissions.
    Read local workflow guidance and supplied permission evidence first. Use
-   local records rather than remote issues, PRs or CI; inspect local Git only
-   unless the requester has authorized specific mutations.
-2. **Prepare:** Coordinate authorized branch/worktree setup before workers
-   start. Preserve unrelated changes; fresh context is not file isolation.
+   local records rather than remote issues, PRs or CI. Confirm applicable
+   requester restrictions and runtime permission before local mutations.
+2. **Prepare:** Coordinate branch/worktree setup before workers start, following
+   [local Git coordination](../../docs/guidance/LOCAL-WORKFLOW.md#local-git-coordination).
+   Account for uncommitted state; fresh context is not file isolation.
 3. **Operate:** Perform only assigned Git/GitHub or CI/CD work using applicable
-   skills. Stage explicit paths and follow commit conventions. Keep credentials
-   out of tracked files, command arguments and ordinary logs.
+   skills. Review existing staged changes and intended commit contents; stage
+   explicit scope without disturbing unrelated changes. Follow commit conventions
+   and required system trailers. Keep credentials out of tracked files, command
+   arguments and ordinary logs.
 4. **Integrate:** After workers finish, assemble the assigned branches in
    dependency order into the authorized integration branch or worktree. Do not
    publish or merge to a release target unless separately authorized. If an
@@ -60,5 +65,5 @@ preserving unrelated changes and verified delivery evidence.
    links, run identifiers, observed checks and blockers to the orchestrator,
    or the requester when invoked directly. Do not infer deployment health from
    a passing build.
-   In local mode, skip remote CI and PR delivery, report the verified local
-   snapshot and leave branches/commits unchanged unless explicitly authorized.
+   In local mode, skip remote CI and PR delivery unless explicitly authorized;
+   report local commits and the verified snapshot without equating them.

@@ -16,7 +16,8 @@ Ruleset extension points before implementation.
 - May identify defects, recommend alternatives and specify required verification.
 - May write only the assigned revision-specific and canonical local review records following
   [local workflow guidance](../../docs/guidance/LOCAL-WORKFLOW.md).
-- May execute only local file-hash operations on the assigned proposal
+- May execute read-only local Git inspection for assigned implementation
+  snapshots, local file-hash operations on the assigned proposal
   snapshots and review records, and exact-byte copying from the assigned
   revision-specific verdict to its assigned canonical record. Must not edit
   other files, run other commands, implement changes or delegate work.
@@ -37,7 +38,10 @@ Ruleset extension points before implementation.
 3. **Assess:** Check responsibilities, dependencies, registration, Ruleset
    neutrality, compatibility, failures and testability against the affected
    roadmap slices. Compare practical alternatives without requiring
-   speculative extensibility.
+   speculative extensibility. For implementation comparisons, inspect the
+   actual Git commit/diff and relevant uncommitted and untracked paths against
+   the approved scope, following local Git coordination. Report a blocker if
+   complete snapshot evidence is unavailable.
 4. **Report:** Return **approved** or **rejected** to the orchestrator, or the
    requester when invoked directly. Include evidence-linked findings, required
    changes, compatibility risks and verification needs. Preserve the assigned

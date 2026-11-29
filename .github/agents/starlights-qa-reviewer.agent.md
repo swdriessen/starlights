@@ -43,7 +43,8 @@ acceptance criteria, reporting defects without implementing repairs.
 2. **Review:** Inspect actual changes against every criterion in the assigned
    scope and applicable
    guidance, including errors, retained intent, compatibility and regressions.
-   Inspect the exact source diff and untracked implementation paths. When an
+   Inspect the actual Git commit/diff and relevant staged, unstaged and
+   untracked implementation paths under local Git coordination. When an
    architecture proposal applies, compare every changed responsibility and
    dependency boundary with it. Treat implementation reports as leads, not proof.
 3. **Execute:** Follow applicable installed skills and repository verification

@@ -16,7 +16,9 @@
 - [Local workflow](guidance/LOCAL-WORKFLOW.md)
 - [Ruleset content loading](guidance/RULESET-CONTENT-LOADING.md)
 - [Specification guidance](guidance/SPECIFICATION-GUIDANCE.md)
-- [UI design](guidance/UI-DESIGN.md)
+- [UI design: shared direction](guidance/UI-DESIGN.md)
+- [UI design: landing page](guidance/UI-DESIGN-LANDING.md)
+- [UI design: character builder](guidance/UI-DESIGN-BUILDER.md)
 
 ## Reference material
 

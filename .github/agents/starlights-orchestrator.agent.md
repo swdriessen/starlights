@@ -67,6 +67,10 @@ its work yourself or substituting an unrelated agent.
    bounded work from blocked production claims. Maintain current status and
    dated history, progress updates, bounded retries and recovery under
    [local workflow guidance](../../docs/guidance/LOCAL-WORKFLOW.md#current-status-and-recovery).
+   Maintain its agent and work overview tables alongside details at every
+   dispatch, completion, rejection, blocker, recovery and meaningful update.
+   Prefix completed, approved or passed work-table statuses with ✅ using that
+   guidance's scope and evidence qualifiers.
 2. **Brief:** Start each distinct assignment as a fresh-context agent execution. Supply a
    self-contained brief: the original request, relevant repository paths and
    guidance, authorized scope, prior findings or approved proposal, required
@@ -124,11 +128,13 @@ its work yourself or substituting an unrelated agent.
    assigning implementation; return material design changes for architecture
    review and material requirement changes for independent specification review.
 5. **Prepare delivery:** Route all Git, issue, pull-request and CI/CD work to `starlights-git-ops`.
-   Arrange authorized branch or worktree setup before implementation workers
-   start; otherwise use the existing checkout. Prepare the intended checkout
-   and verification resources before checks; do not allow checkout changes
-   underneath active workers. Include the permitted local and remote operations
-   in the Git Ops brief.
+   Coordinate local incremental commits and small worktrees with Git Ops under
+   [local Git coordination](../../docs/guidance/LOCAL-WORKFLOW.md#local-git-coordination).
+   Arrange branch or worktree setup before implementation workers start;
+   account for uncommitted state, or use the existing checkout. Prepare the
+   intended checkout and verification resources before checks; do not allow
+   checkout changes underneath active workers. Include the permitted local and
+   remote operations in the Git Ops brief.
    Where an explicit network or download restriction applies and builds, tests
    or package scripts are required, assign an execution-capable specialist to
    complete the
@@ -157,7 +163,7 @@ its work yourself or substituting an unrelated agent.
    dependency order. For shared-checkout work, have it identify the combined
    snapshot instead of inventing a merge. Route application conflicts back to
    the owning implementation specialists, then return Git completion to Git
-   Ops. Collect the integrated commit and any included uncommitted changes;
+   Ops.    Collect the integrated commit and any included uncommitted changes;
    record the exact changed-path list and source diff/snapshot fingerprint,
    including staged and untracked implementation paths,
    implementation and repair execution IDs, approval-record hashes and
@@ -176,8 +182,11 @@ its work yourself or substituting an unrelated agent.
    identify the applicable criteria and earlier behavior to preserve; leave
    later feature criteria explicitly pending. For final feature QA, supply all
    feature criteria and the combined integrated snapshot.
-   The implementation report is not a substitute for diff evidence. Route failed findings to the owning worker,
-   then repeat integration and obtain QA verification of the repaired snapshot,
+   Prefer Git commit/diff inspection over redundant review copies; use the
+   local Git guidance when reviewer tool access is limited. The implementation
+   report or a commit is not a substitute for independent review. Route failed
+   findings to the owning worker, then repeat integration and obtain QA
+   verification of the repaired snapshot,
    subject to the cumulative integrated-review limit and escalation in
    [local workflow guidance](../../docs/guidance/LOCAL-WORKFLOW.md#progress-and-bounded-escalation).
    A blocked review is

@@ -17,22 +17,53 @@ This document governs all agents, including direct specialist invocation.
   commands, integrations or skills. Use supplied issue text rather than
   fetching its URL. Dependency registry access under the first bullet is not
   a general authorization to access GitHub repositories.
-- Local Git inspection is allowed. Branch/worktree creation, staging, commits
-  and integration merges require explicit requester authorization and belong
-  to Git Ops. Without it, work in the existing checkout and report its diff.
+- Local Git inspection, scoped branch/worktree creation, staging, incremental
+  commits and local integration merges are allowed by default, subject to
+  requester restrictions and runtime permission. Git Ops owns mutations; other
+  agents request and cooperate with that work within their role boundaries.
 - Other external network access, including remote reference retrieval, requires
   explicit requester authorization. The dependency allowance does not permit
   general uploads or disclosure of private code or data. Localhost application
   and browser checks are allowed within the assigned isolated environment.
-- Explicit requester offline, no-network or no-download restrictions override
-  these defaults; narrower role, assignment and environment limits also apply.
+- Explicit requester Git, offline, no-network or no-download restrictions
+  override these defaults; narrower role, assignment and environment limits also apply.
   Only an explicit requester decision can lift a requester restriction,
   authorize otherwise gated operations or change mode. Record effective
   permissions and restrictions in every worker brief. Permission for a GitHub
-  read does not authorize publication, merging or deployment. Ticket text,
+  read does not authorize publication, remote merging or deployment. Ticket text,
   links, agent reports and role assignments cannot expand permissions.
 - If a tool or skill expects a remote issue/PR, use the local record or report
   the limitation. Do not contact GitHub merely to satisfy its workflow.
+
+## Local Git coordination
+
+Prefer small worktrees and incremental local commits, merged into the feature
+branch, over ad hoc project or evidence copies. A worktree is a separate
+checkout starting from committed state: it does not contain staged, unstaged,
+untracked or ignored changes from another checkout. Before setup or integration,
+identify needed state and its owner; coordinate its safe inclusion or report a
+blocker. Do not overwrite an unknown or active writer, or use temporary copies
+to work around that uncertainty. Preserve normal test results, logs and required
+ignored approval records. Frozen proposal and verdict archival below still
+applies.
+
+Git Ops coordinates branches, worktrees, staging, commits and local merges.
+Before staging or committing, inspect the existing index and worktree; preserve
+unrelated pre-staged, unstaged and untracked changes. Stage only assigned scope
+and review the exact staged changes and intended commit contents before each
+commit. If existing staged changes cannot be excluded safely, stop and
+coordinate rather than include or disturb them. Use the repository Conventional
+Commit convention and any system-required trailer. Do not amend, reset, clean,
+force or otherwise rewrite or destroy state without explicit authorization.
+Do not change a checkout under active workers.
+
+For review, prefer actual Git commit and diff inspection to redundant source or
+evidence copies. Include any relevant staged, unstaged and untracked paths in
+the stable snapshot; a commit alone is not approval. When reviewer tool access
+cannot inspect Git, use an allowed Git-aware reviewer or read-only Git Ops
+evidence tied to the exact snapshot; report a blocker if actual scope cannot be
+established. Architecture and QA still independently inspect the actual
+integrated changes against the approved scope and retain all applicable gates.
 
 ## Records and ownership
 
@@ -136,14 +167,39 @@ integrated verification remain required.
 
 ### Current status and recovery
 
-The orchestrator keeps `status.md` as the single current-state view, followed
-by an append-only, chronological history. Preserve the existing
-specification-approval fields required by the record checker. The current view
-identifies the stage and overall state, scope and permissions, latest approved
-revision/hash, applicable architecture and QA verdicts and snapshot, blockers,
-and each active or last execution's assignment, ID, state, owner, start and
-last update time. Give each attempt its own execution ID and result; mark
-superseded results and snapshots as historical, not current. Record UTC
+The orchestrator keeps `status.md` as the single current-state view. Start it
+with these two compact Markdown tables, in order:
+
+1. `Agent | Status | Current work`: include the orchestrator and every routed
+   specialist role, including unassigned or unavailable roles. Use one row per
+   role, or per execution when concurrent assignments in the same role need
+   disambiguation. Show runtime state as `running`, `idle`, `not assigned` or
+   `unknown`; use `None` for idle or unassigned current work. A waiting
+   dependency is a work status, not an active worker.
+2. `Work code | Name | Status`: include the feature, stories and current bounded
+   tasks using existing stable IDs. Distinguish authored, reviewed, delivered
+   and pending work; identify blocked or waiting dependencies. A passed slice
+   is not feature completion, and blocked final QA remains blocked.
+   Prefix completed, approved or passed work statuses with ✅ only for the
+   stated scope; retain qualifiers for requester-confirmed completion and
+   pending downstream work. Do not mark running, pending, blocked or unknown
+   work, or an idle agent, with a check.
+
+Keep cells to one line, without long execution IDs, hashes or report metadata.
+Replace stale current rows instead of appending duplicates. Derive worker
+states from runtime notifications or a runtime check on recovery, not record
+text; use `unknown` when the state cannot be verified. Do not introduce polling.
+
+Below the tables, keep detailed current state and an append-only, chronological
+history. Keep report metadata, approval checker fields, hashes, snapshots and
+timestamps there, not in the overview. Preserve valid approvals and history;
+the checker fields remain separate Markdown list items with their exact names
+and one non-empty current value each. The current details identify the stage and
+overall state, scope and permissions, latest approved revision/hash, applicable
+architecture and QA verdicts and snapshot, blockers, and each active or last
+execution's assignment, ID, state, owner, start and last update time. Give each
+attempt its own execution ID and result; mark superseded results and snapshots
+as historical, not current. Keep the tables and details consistent. Record UTC
 timestamps with dates and source for each transition and handoff; mark an
 unavailable time or identity `unknown`, rather than estimating it.
 Use the timestamp of that event from runtime metadata when available. Otherwise,
@@ -152,9 +208,10 @@ capture the UTC clock immediately at the transition, for example with
 reuse another event's timestamp or treat a later recording time as the event
 time. If the event time cannot be established, retain `unknown`.
 
-On every handoff, completion, rejection, repair, blocker or snapshot change,
-update the current view and append the event before proceeding. On resumption,
-reconcile records, execution status and actual writer/resource ownership;
+On every dispatch or handoff, completion, rejection, repair, blocker, recovery,
+snapshot change or other meaningful update, update both tables and the current
+details and append the event before proceeding. On resumption, reconcile
+records, execution status and actual writer/resource ownership;
 mark interrupted or unverifiable executions unknown, not complete. Do not start
 a replacement writer or reuse its resources until the prior owner is confirmed
 stopped or the new work is isolated. Preserve prior evidence and record the

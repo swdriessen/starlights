@@ -68,8 +68,9 @@ module dependency or Ruleset extension point:
    boundary. New responsibilities or a path not covered by the proposal are
    a failed architecture check until the proposal is revised and re-approved.
    Implementation reports are inputs, not proof of stable scope; QA must inspect
-   the actual integrated snapshot and exact source diff. Incremental reviews
-   never replace this final comparison or independent integrated QA.
+   the actual integrated snapshot and exact Git commit/diff, including relevant
+   staged, unstaged and untracked paths. Incremental commits and reviews never
+   replace this final comparison or independent integrated QA.
 
 The review is a process requirement, not an automated permission boundary.
 Use automated architecture checks where they can reliably enforce an agreed
@@ -79,8 +80,10 @@ invariant; review remains necessary for responsibilities and domain meaning.
 
 Default to [local workflow guidance](./LOCAL-WORKFLOW.md). Local tickets and
 reports replace remote issue/PR steps unless the requester explicitly authorizes
-remote operations. Local Git inspection does not authorize branch creation or
-commits. The review and verification gates still apply.
+remote operations. Coordinate default local Git operations with Git Ops under
+[local Git coordination](./LOCAL-WORKFLOW.md#local-git-coordination); requester
+restrictions and runtime permissions still apply. The review and verification
+gates still apply.
 
 For new or ambiguous requirements,
 [starlights-specification-author](../../.github/agents/starlights-specification-author.agent.md)
@@ -102,10 +105,10 @@ For coordinated deliveries, obtain independent integrated verification from
 Implementation specialists retain their own testing responsibilities; QA
 checks the original acceptance criteria without implementing repairs.
 [starlights-git-ops](../../.github/agents/starlights-git-ops.agent.md) owns
-authorized branching, issues, pull requests and CI/CD operations. Coordinate
-checkout changes before workers start and tie delivery decisions to the
-verified change snapshot. Assigning that role does not authorize publication,
-merging or deployment.
+local Git operations and authorized issues, pull requests and CI/CD operations.
+Coordinate checkout changes before workers start and tie delivery decisions to
+the verified change snapshot. Assigning that role does not authorize
+publication, remote merging or deployment.
 
 Git Ops assembles authorized worker branches in dependency order before QA.
 Application conflict resolution belongs to the implementation specialists;
