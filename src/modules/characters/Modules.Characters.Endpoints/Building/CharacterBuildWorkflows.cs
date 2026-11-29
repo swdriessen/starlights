@@ -138,7 +138,7 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
             }
 
             var current = await snapshots.ReadAsync(characterId, cancellationToken);
-            return current is null ? null : new(current, receipt.AcceptedRevision);
+            return CapabilityResult(current, receipt.AcceptedRevision);
         }
 
         if (build.Content != request.ExpectedContent)
@@ -181,13 +181,25 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
             }
 
             var current = await snapshots.ReadAsync(characterId, cancellationToken);
-            return current is null ? null : new(current, receipt.AcceptedRevision);
+            return CapabilityResult(current, receipt.AcceptedRevision);
         }
 
         var revision = request.ExpectedRevision + 1;
         await CompleteAcceptedAsync(characterId, request.OperationId, revision, character, rules);
         var completed = await snapshots.ReadAsync(characterId, CancellationToken.None);
-        return completed is null ? null : new(completed, revision);
+        return CapabilityResult(completed, revision);
+    }
+
+    private CharacterCapabilityEditResult? CapabilityResult(CharacterEditState? state, long acceptedRevision)
+    {
+        if (state is null)
+        {
+            return null;
+        }
+
+        var build = state.Character.Build ?? throw new CharacterBuildUnsupportedException();
+        _ = mechanics.ValidatePinnedState(build.RulesetId, build.Content, build.Composition);
+        return new(state, acceptedRevision);
     }
 
     private async Task CompleteAcceptedAsync(Guid characterId, Guid operationId, long revision,

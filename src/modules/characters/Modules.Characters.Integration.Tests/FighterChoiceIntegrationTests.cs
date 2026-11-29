@@ -241,6 +241,53 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task CapabilityReplay_ValidatesTheFreshReturnedSnapshotBeforeReportingTheReceipt()
+    {
+        await _factory.DisposeAsync();
+        var guard = new PolicyValidationGuard();
+        _factory = new(_directory, configure: services =>
+        {
+            var descriptor = services.Single(service => service.ServiceType == typeof(ICharacterBuildPolicyResolver));
+            var implementation = descriptor.ImplementationType!;
+            services.Remove(descriptor);
+            services.AddSingleton<ICharacterBuildPolicyResolver>(provider => new GuardedPolicyResolver(
+                (ICharacterBuildPolicyResolver)ActivatorUtilities.CreateInstance(provider, implementation), guard));
+        });
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var owner = await SignIn("owner");
+        var id = await Create(owner);
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var initial = await ReadStored(id);
+        var entryId = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(initial.Composition))
+            .Advancement!.Entries.Single().EntryId);
+        Guid ownerId;
+        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            .CreateDbContextAsync(testContext.CancellationToken))
+        {
+            var characterId = new CharacterId(id);
+            ownerId = (await context.Set<Character>().SingleAsync(character => character.Id == characterId,
+                testContext.CancellationToken)).OwnerId;
+        }
+
+        using var scope = _factory.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = OwnedContext(ownerId);
+        var coordinator = scope.ServiceProvider.GetRequiredService<ICharacterCapabilityEditCoordinator>();
+        var request = new SyntheticLevelRequest(1, Guid.NewGuid(),
+            new("srd-5.2.1-f05", "1.0.0", "srd521:character:default"), entryId, 2,
+            [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed)]);
+        (await coordinator.EditAsync(id, request, request.Command, testContext.CancellationToken))!.AcceptedRevision.Should().Be(2);
+        var accepted = await ReadStored(id);
+        guard.FailSecondValidation();
+        Func<Task> replay = async () => await coordinator.EditAsync(id, request, request.Command, testContext.CancellationToken);
+        await replay.Should().ThrowAsync<CharacterContentUnavailableException>();
+        (await ReadStored(id)).Should().Be(accepted);
+        var recovered = await coordinator.EditAsync(id, request, request.Command, testContext.CancellationToken);
+        recovered!.AcceptedRevision.Should().Be(2);
+        recovered.State.Revision.Should().Be(2);
+        (await ReadStored(id)).Should().Be(accepted);
+    }
+
+    [TestMethod]
     [DataRow("identical")]
     [DataRow("different-operation")]
     [DataRow("reused-operation")]
@@ -821,6 +868,37 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     private AcceptanceGate? _gate;
+
+    private sealed class PolicyValidationGuard
+    {
+        private int _remaining;
+
+        public void FailSecondValidation() => Interlocked.Exchange(ref _remaining, 2);
+
+        public void Check()
+        {
+            if (Volatile.Read(ref _remaining) > 0 && Interlocked.Decrement(ref _remaining) == 0)
+            {
+                throw new CharacterContentUnavailableException();
+            }
+        }
+    }
+
+    private sealed class GuardedPolicyResolver(ICharacterBuildPolicyResolver inner, PolicyValidationGuard guard)
+        : ICharacterBuildPolicyResolver
+    {
+        public bool Supports(CharacterContentBinding content) => inner.Supports(content);
+
+        public ICharacterBuildRules Required(string rulesetId, CharacterContentBinding content)
+            => inner.Required(rulesetId, content);
+
+        public ICharacterBuildRules ValidatePinnedState(string rulesetId, CharacterContentBinding content,
+            ICharacterComposition composition)
+        {
+            guard.Check();
+            return inner.ValidatePinnedState(rulesetId, content, composition);
+        }
+    }
 
     private sealed class ReadCounter
     {
