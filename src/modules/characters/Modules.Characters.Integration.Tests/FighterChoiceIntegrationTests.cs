@@ -502,6 +502,15 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         var rules = scope.ServiceProvider.GetRequiredService<ICharacterBuildPolicyResolver>().Required("DND5E5", pin);
         (await new DndCharacterSheetCalculation().CalculateAsync(rules, composition)).Should().BeNull();
         ValidateEnvelopeSources(missing, (BuildRules)rules, composition, true);
+        // A forged generic selection list must not erase a real missing child.
+        ValidateEnvelopeSources(missing with
+        {
+            Build = missing.Build with
+            {
+                Selections = missing.Build.Selections.Where(item => item.Id != selection).ToArray()
+            },
+            NumericDecisions = missing.NumericDecisions.Where(item => item.SelectionId != selection).ToArray()
+        }, (BuildRules)rules, composition, false);
         ValidateEnvelope(missing with { PartialResults = missing.PartialResults with
             { FeatSenses = [sense with { RangeFeet = 59 }] } }, false);
         ValidateEnvelope(missing with { PartialResults = missing.PartialResults with
@@ -669,9 +678,12 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         await Action(owner, id, "choices", new RecordCharacterChoiceRequest(4, Guid.NewGuid(), selection, [feat]));
         var edit = new FighterAbilityIncreaseEditRequest(5, pin, Guid.NewGuid(), selection, feat, "ability-increase",
             [new("srd521:ability:strength", 1)]);
+        DndNumericDecisionResponse validChild;
         using (var numeric = await Write(owner, $"/api/characters/{id}/advancement/ability-increases", edit))
         {
             numeric.StatusCode.Should().Be(HttpStatusCode.OK, await numeric.Content.ReadAsStringAsync(testContext.CancellationToken));
+            validChild = (await numeric.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!
+                .NumericDecisions.Single(item => item.FeatId == feat);
             using var json = JsonDocument.Parse(await numeric.Content.ReadAsStringAsync(testContext.CancellationToken));
             json.RootElement.GetProperty("numericDecisions")[0].GetProperty("state").GetString().Should().Be("valid");
             json.RootElement.GetProperty("build").GetProperty("abilities").EnumerateArray()
@@ -691,15 +703,60 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         changed.Abilities.Single(value => value.Id == "strength").Score.Should().NotBe(13);
         using (var read = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
         {
-            using var json = JsonDocument.Parse(await read.Content.ReadAsStringAsync(testContext.CancellationToken));
-            json.RootElement.GetProperty("numericDecisions")[0].GetProperty("state").GetString().Should().NotBe("valid");
+            read.StatusCode.Should().Be(HttpStatusCode.OK, await read.Content.ReadAsStringAsync(testContext.CancellationToken));
+            var invalid = (await read.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!;
+            var child = invalid.NumericDecisions.Single(item => item.FeatId == feat);
+            child.State.Should().Be(DndNumericDecisionResponse.DecisionState.Invalid);
+            child.Availability.State.Should().Be(DndNumericDecisionResponse.AvailabilityState.Unavailable);
+            child.ParentRelationship.Should().Be(DndNumericDecisionResponse.ParentRelationshipState.Selected);
+            child.ParentEligibility!.State.Should().Be(DndNumericDecisionResponse.QualificationState.Unmet);
+            child.AnswerOccurrenceId.Should().Be(FighterChoiceIdentity.Answer(entry, [Fighter, "class-level:4"], "advancement", feat));
+            var retained = child.Intent!.Increases.Should().ContainSingle().Subject;
+            retained.AbilityId.Should().Be("srd521:ability:strength");
+            retained.Amount.Should().Be(1);
+            retained.Source.Should().Be(child.AnswerOccurrenceId);
+            retained.Applied.Should().BeNull();
+            retained.Suppressed.Should().BeNull();
+            invalid.Build.SheetReady.Should().BeFalse();
+            invalid.Build.Sheet.Should().BeNull();
+            invalid.PartialResults.Entries!.Should().NotContain(item => item.Sources.Contains(child.AnswerOccurrenceId));
+            var invalidComposition = new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition);
+            var invalidRules = (BuildRules)_factory.Services.GetRequiredService<ICharacterBuildPolicyResolver>()
+                .Required("DND5E5", pin);
+            ValidateEnvelopeSources(invalid, invalidRules, invalidComposition, true);
+            // The very same saved child cannot claim its earlier active result after
+            // the independent Strength prerequisite becomes unmet.
+            ValidateEnvelopeSources(invalid with { NumericDecisions = [validChild] },
+                invalidRules, invalidComposition, false);
         }
         changed = await Action(owner, id, "ability-scores", new AssignCharacterAbilitiesRequest(changed.Revision, Guid.NewGuid(),
             new() { ["strength"] = 13, ["dexterity"] = 12, ["constitution"] = 14 }));
+        using (var restoredRead = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
+        {
+            restoredRead.StatusCode.Should().Be(HttpStatusCode.OK, await restoredRead.Content.ReadAsStringAsync(testContext.CancellationToken));
+            var restoredChild = (await restoredRead.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!
+                .NumericDecisions.Single(item => item.FeatId == feat);
+            restoredChild.State.Should().Be(DndNumericDecisionResponse.DecisionState.Valid);
+            restoredChild.Intent!.Increases.Single().Applied.Should().Be(1);
+        }
         using (var lower = await Write(owner, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(changed.Revision, pin, Guid.NewGuid(), entry, 1, [])))
             lower.StatusCode.Should().Be(HttpStatusCode.OK, await lower.Content.ReadAsStringAsync(testContext.CancellationToken));
         var lowered = await ReadStored(id);
+        using (var dormantRead = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
+        {
+            dormantRead.StatusCode.Should().Be(HttpStatusCode.OK, await dormantRead.Content.ReadAsStringAsync(testContext.CancellationToken));
+            var dormant = (await dormantRead.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!;
+            var child = dormant.NumericDecisions.Single(item => item.FeatId == feat);
+            child.State.Should().Be(DndNumericDecisionResponse.DecisionState.Inactive);
+            child.Intent!.Increases.Single().Source.Should().Be(validChild.AnswerOccurrenceId);
+            var loweredComposition = new Ruleset().DeserializePersistedComposition(lowered.Composition);
+            var loweredRules = (BuildRules)_factory.Services.GetRequiredService<ICharacterBuildPolicyResolver>()
+                .Required("DND5E5", pin);
+            ValidateEnvelopeSources(dormant, loweredRules, loweredComposition, true);
+            ValidateEnvelopeSources(dormant with { NumericDecisions = [validChild] },
+                loweredRules, loweredComposition, false);
+        }
         using var restore = await Write(owner, $"/api/characters/{id}/advancement",
             new FighterAdvancementEditRequest(lowered.Revision, pin, Guid.NewGuid(), entry, 4, []));
         restore.StatusCode.Should().Be(HttpStatusCode.OK, await restore.Content.ReadAsStringAsync(testContext.CancellationToken));

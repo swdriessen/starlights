@@ -160,7 +160,7 @@ internal static class DndF05EnvelopeValidator
         foreach (var parent in facts.ClassChoices)
         {
             var selection = FighterChoiceIdentity.Selection(Guid.Parse(parent.EntryId), parent.GrantPath, parent.DecisionId);
-            if (!envelope.Build.Selections.Any(item => item.Id == selection))
+            if (!view.Selections.Any(item => item.Id == selection))
             {
                 continue;
             }

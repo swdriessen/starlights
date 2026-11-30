@@ -14,5 +14,12 @@ is not a granted sense. A current resolved result does not imply a complete
 generic sheet. OpenAPI types alone do not validate these conditional rules.
 
 The runtime client, UI and coordinated rollout are not delivered by this
-backend increment. This is a release gate, not evidence of deployment or
-acceptance.
+backend increment. This is a release requirement, not an enforced server,
+build, or deployment gate: this server emits the field without checking
+client compatibility. Do not expose it to older strict clients.
+
+An enforceable alternative needs an independently approved compatibility
+mechanism or coordinated release control. A server-side denial mechanism,
+if selected, must check before any edit commits as well as before reads;
+checking only response serialization could persist a change and then fail its
+response. No such mechanism or deployment control is supplied here.
