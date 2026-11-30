@@ -204,7 +204,7 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         return lifecycle.RevalidateClassChoices(facts.Advancement!)
             .Any(projection => projection.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified
                 && !(projection.Choice.Answers.Count == 1
-                    && rules.IsContributingAsi(facts, projection, projection.Choice.Answers[0])));
+                    && rules.IsContributingNumericFeat(facts, projection, projection.Choice.Answers[0])));
     }
 
     /// <summary>Checks retained class intent against an already evaluated current view.</summary>
@@ -310,7 +310,7 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
             throw new FighterNumericEditException(FighterNumericEditException.FailureKind.DependencyUnavailable);
         }
 
-        var qualified = rules.QualifiedAsiParent(before, command.SelectionId, command.FeatId);
+        var qualified = rules.QualifiedNumericFeatParent(before, command.SelectionId, command.FeatId);
         var qualification = rules.QualifyClassAdvancementCandidate(before, command.SelectionId, command.FeatId);
         if (qualified is null || qualification is null)
         {
@@ -536,7 +536,7 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         // modifier. Do not treat either as a current baseline before qualification/calculation.
         return unverified.Any(projection =>
             !(projection.Choice.Answers.Count == 1
-                && rules.IsContributingAsi(facts, projection, projection.Choice.Answers[0]))
+                && rules.IsContributingNumericFeat(facts, projection, projection.Choice.Answers[0]))
             && projection.Choice.Answers.Any(answer => pack.Elements.TryGetValue(answer, out var feat)
                 && feat.Property<FeatDefinitionProperty>()?.AbilityIncrease?.AbilityIds
                     .Contains("srd521:ability:constitution", StringComparer.Ordinal) == true));

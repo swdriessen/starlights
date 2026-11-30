@@ -150,7 +150,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 throw new ArgumentException("The Selection answers are invalid.");
             }
 
-            if (answers.Any(answer => !IsImplementedAsi(_pack.Elements[answer])
+            if (answers.Any(answer => !IsImplementedNumericFeat(_pack.Elements[answer])
                 && !IsImplementedClassFeat(_pack.Elements[answer])
                 && !IsDeclaredSubclass(selectionId, answer)))
             {
@@ -505,7 +505,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         {
             var missingNumeric = AdvancementLifecycle().RevalidateClassChoices(classFacts)
                 .Where(parent => parent.Choice.Answers.Count == 1
-                    && IsContributingAsi(facts, parent, parent.Choice.Answers[0]))
+                    && IsContributingNumericFeat(facts, parent, parent.Choice.Answers[0]))
                 .Where(parent => !classFacts.AbilityIncreases!.Any(child =>
                     child.EntryId == parent.Choice.EntryId && child.DecisionId == parent.Choice.DecisionId
                     && child.GrantPath.SequenceEqual(parent.Choice.GrantPath, StringComparer.Ordinal)
@@ -550,7 +550,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
             return selection.AnswerStatuses.Where(answer => answer.State == AnswerState.Active
                     && _pack.Elements.TryGetValue(answer.AnswerId, out var element)
-                    && IsImplementedClassFeat(element) && !IsClassFeatOccurrence(element))
+                    && (IsImplementedClassFeat(element) && !IsClassFeatOccurrence(element)
+                        || IsImplementedNumericFeat(element)))
                 .SelectMany(answer =>
                 {
                     var element = _pack.Elements[answer.AnswerId];
@@ -899,7 +900,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                         continue;
                     }
 
-                    var verified = IsContributingAsi(facts, choice, answer);
+                    var verified = IsContributingNumericFeat(facts, choice, answer);
                     otherFeats.Add(new(answer, verified ? true : null));
                     if (verified)
                     {
@@ -934,16 +935,15 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             });
     }
 
-    // This first implemented class feat has only a Character Level prerequisite
-    // and is repeatable. Its own numeric child cannot influence either condition.
-    // No other feat is promoted from an unverified structural parent here.
-    internal bool IsContributingAsi(BuildFacts facts, FighterAdvancementLifecycle.ClassChoiceProjection parent, string featId)
+    // Level-only feats cannot qualify themselves through their numeric children.
+    // Grappler is evaluated against an occurrence-excluding preview instead.
+    internal bool IsContributingNumericFeat(BuildFacts facts, FighterAdvancementLifecycle.ClassChoiceProjection parent, string featId)
     {
         if (F05FactVersion != 2 || parent.State != FighterAdvancementLifecycle.ClassChoiceState.Unverified
             || parent.Capacity is not { DeclaredCount: 1, RecordedCount: 1, ExcessCount: 0 }
             || parent.Choice.DecisionId != "advancement" || parent.Choice.Answers.Count != 1
             || parent.Choice.Answers[0] != featId || !_pack.Elements.TryGetValue(featId, out var element)
-            || !IsImplementedAsi(element) || element.SourceId is null
+            || !IsImplementedNumericFeat(element) || element.SourceId is null
             || !ResolveSourceIds(facts).Contains(element.SourceId, StringComparer.Ordinal))
         {
             return false;
@@ -958,12 +958,35 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             return false;
         }
 
-        var prerequisite = element.Property<FeatDefinitionProperty>()!.Prerequisite;
+        var feat = element.Property<FeatDefinitionProperty>()!;
+        if (feat.Repeat.Kind == "once")
+        {
+            var duplicate = AdvancementLifecycle().RevalidateClassChoices(facts.Advancement!)
+                .Any(other => other.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified
+                    && (other.Choice.EntryId != parent.Choice.EntryId
+                        || other.Choice.DecisionId != parent.Choice.DecisionId
+                        || !other.Choice.GrantPath.SequenceEqual(parent.Choice.GrantPath, StringComparer.Ordinal))
+                    && other.Choice.Answers.Contains(featId, StringComparer.Ordinal));
+            if (duplicate || facts.Choices.Values.Any(answers => answers.Contains(featId, StringComparer.Ordinal)))
+            {
+                return false;
+            }
+        }
+
+        if (featId == "srd521:general-feat:grappler")
+        {
+            var selection = FighterChoiceIdentity.Selection(Guid.Parse(parent.Choice.EntryId),
+                parent.Choice.GrantPath, parent.Choice.DecisionId);
+            return QualifyClassAdvancementCandidate(Compose(facts), selection, featId)
+                is { State: FeatPrerequisiteEvaluator.State.Eligible, Reasons.Count: 0 };
+        }
+
+        var prerequisite = feat.Prerequisite;
         return FeatPrerequisiteEvaluator.Evaluate(prerequisite, entry.ClassLevel,
             new Dictionary<string, int?>(), new Dictionary<string, bool?>()) == FeatPrerequisiteEvaluator.State.Eligible;
     }
 
-    private static bool IsImplementedAsi(ContentElement element)
+    private bool IsImplementedNumericFeat(ContentElement element)
         => element.Id == "srd521:general-feat:ability-score-improvement"
             && element.Rules.Count == 0
             && element.Property<FeatDefinitionProperty>() is
@@ -971,9 +994,29 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 Category: "general", Repeat.Kind: "repeatable",
                 Prerequisite.Kind: "character-level", AbilityIncrease.Maximum: 20,
                 Effects.Count: 0
+            }
+        || Content.PackId == "srd-5.2.1-f05" && Content.PackVersion == "1.3.0"
+            && element.Id == "srd521:general-feat:grappler" && element.Rules.Count == 0
+            && element.Property<FeatDefinitionProperty>() is
+            {
+                Category: "general", Repeat.Kind: "once", Prerequisite.Kind: "all",
+                AbilityIncrease: { Maximum: 20, Options: [{ Count: 1, Amount: 1 }] },
+                Effects.Count: 0
+            }
+        || Content.PackId == "srd-5.2.1-f05" && Content.PackVersion == "1.3.0"
+            && element.Id is ("srd521:epic-boon:combat-prowess" or "srd521:epic-boon:dimensional-travel"
+                or "srd521:epic-boon:fate" or "srd521:epic-boon:irresistible-offense"
+                or "srd521:epic-boon:night-spirit")
+            && element.Rules.Count == 0
+            && element.Property<FeatDefinitionProperty>() is
+            {
+                Category: "epic-boon", Repeat.Kind: "once",
+                Prerequisite: { Kind: "character-level", Minimum: 19 },
+                AbilityIncrease: { Maximum: 30, Options: [{ Count: 1, Amount: 1 }] },
+                Effects.Count: 0
             };
 
-    internal FighterAdvancementLifecycle.ClassChoiceProjection? QualifiedAsiParent(
+    internal FighterAdvancementLifecycle.ClassChoiceProjection? QualifiedNumericFeatParent(
         ICharacterComposition composition, string selectionId, string featId)
     {
         var facts = Facts(composition);
@@ -986,7 +1029,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var parent = AdvancementLifecycle().RevalidateClassChoices(advancement).SingleOrDefault(item =>
             item.Choice.EntryId == origin.EntryId.ToString("D") && item.Choice.DecisionId == origin.DecisionId
             && item.Choice.GrantPath.SequenceEqual(origin.GrantPath, StringComparer.Ordinal));
-        if (parent is null || !IsContributingAsi(facts, parent, featId))
+        if (parent is null || !IsContributingNumericFeat(facts, parent, featId))
         {
             return null;
         }
@@ -1262,7 +1305,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             {
                 var result = evaluated.SingleOrDefault(item => item.Element.Id == answer)?.Eligibility;
                 if (choice is not null && result?.State == EligibilityState.Eligible
-                    && (IsContributingAsi(facts, choice, answer)
+                    && (IsContributingNumericFeat(facts, choice, answer)
                         || IsQualifiedClassFeatParent(facts, choice, answer)
                         || IsQualifiedSubclassParent(facts, choice, answer)))
                 {
@@ -1956,7 +1999,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                         continue;
                     }
 
-                    if (!IsContributingAsi(facts, parent, answer))
+                    if (!IsContributingNumericFeat(facts, parent, answer))
                     {
                         unresolvedAbilities.UnionWith(numeric.AbilityIds);
                         continue;
@@ -2367,7 +2410,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
         if (FighterChoiceIdentity.TryReadSelection(selectionId, out _))
         {
-            return IsImplementedAsi(element) || IsImplementedClassFeat(element) || IsDeclaredSubclass(selectionId, optionId);
+            return IsImplementedNumericFeat(element) || IsImplementedClassFeat(element) || IsDeclaredSubclass(selectionId, optionId);
         }
 
         return element.Property<FeatDefinitionProperty>() is null || HasImplementedFeat(element);
