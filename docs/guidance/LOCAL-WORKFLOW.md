@@ -4,6 +4,15 @@ Local mode is the default. Use `.agent-work/` for request records; these
 Git-ignored files are not backups or access controls. This guidance applies
 to direct work and coordinated agents.
 
+## Pre-release compatibility
+
+For any feature work before the first product release that reads or changes
+saved Characters, apply the
+[temporary pre-release compatibility guidance](./PRE-RELEASE-CHARACTER-COMPATIBILITY.md).
+It distinguishes application-build saves from content-pin migrations and
+preserves current-snapshot acceptance. Replace and remove it when the reviewed
+release compatibility contract is adopted.
+
 ## Permissions
 
 - Routine dependency registry access, downloads and restores needed for

@@ -89,6 +89,7 @@
   </Folder>
   <Folder Name="/src/rulesets/">
     <Project Path="src/rulesets/Starlights.RuleSets.Core/Starlights.RuleSets.Core.csproj" />
+    <Project Path="src/rulesets/Starlights.RuleSets.DND5E5.Endpoints/Starlights.RuleSets.DND5E5.Endpoints.csproj" />
     <Project Path="src/rulesets/Starlights.RuleSets.DND5E5/Starlights.RuleSets.DND5E5.csproj" />
     <Project Path="src/rulesets/Starlights.RuleSets.TEST/Starlights.RuleSets.TEST.csproj" />
   </Folder>
