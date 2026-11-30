@@ -12,12 +12,12 @@ for remaining feat and class-context acceptance gaps; revision 5 was
 independently approved, but the architecture proposal remains rejected and
 implementation blocked. Further source reconciliation and reviews were needed.
 See [status](../../.agent-work/local-005/status.md),
-[revision 2](../../.agent-work/local-005/specification-revision-2.md),
-[revision 4 review](../../.agent-work/local-005/specification-review-revision-4.md)
-and [architecture review v2](../../.agent-work/local-005/architecture-review-v2.md).
+[revision 2](../../.agent-work/local-005/_completed/G01/specification-history/specification-revision-2.md),
+[revision 4 review](../../.agent-work/local-005/_completed/G01/specification-history/specification-review-revision-4.md)
+and [architecture review v2](../../.agent-work/local-005/_completed/G03/US01/architecture/architecture-review-v2.md).
 
 The level-20 attack-count error belonged to the
-[revision-1 rejection](../../.agent-work/local-005/specification-review-revisions-1-3.md):
+[revision-1 rejection](../../.agent-work/local-005/_completed/G01/specification-history/specification-review-revisions-1-3.md):
 revision 2 stated four attacks, not three. The
 [Ruleset report](../../.agent-work/local-005/ruleset-review.md) attributes PDF
 verification to a separate QA execution; its author could not independently
@@ -36,7 +36,7 @@ reliability.
   F05 stories with observable user journeys and explicit dependencies.
   The [roadmap](../../docs/ROADMAP.md#f05-advance-a-fighter-and-revisit-earlier-decisions)
   spans levels, feats, HP and class-context changes; the
-  [architecture review](../../.agent-work/local-005/architecture-review-v2.md)
+  [architecture review](../../.agent-work/local-005/_completed/G03/US01/architecture/architecture-review-v2.md)
   exposes several distinct persistence and content prerequisites. Smaller
   stories may make review more tractable; do not mark the parent complete
   until its full acceptance is met or scope is explicitly changed and approved.
@@ -52,7 +52,7 @@ reliability.
   implementation; the rejected proposal is not approved.
 - **Make evidence tools available:** Consider read-only exact-byte hashing
   for reviewers and bounded extraction of local PDFs, with page, method and
-  verifier provenance. The [architect](../../.agent-work/local-005/architecture-review-v2.md)
+  verifier provenance. The [architect](../../.agent-work/local-005/_completed/G03/US01/architecture/architecture-review-v2.md)
   could not hash proposals, and the Ruleset specialist could not extract the
   PDF. Consider atomic archival of approved *and* rejected snapshots and
   reviews under explicit, serialized record ownership, preserving historical

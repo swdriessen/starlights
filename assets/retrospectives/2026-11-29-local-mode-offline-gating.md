@@ -27,8 +27,8 @@ ownership, checks and applicable approvals still needed assessment.
 - [Status](../../.agent-work/local-005/status.md) records the T02 assignment,
   blocked preflight, two cache/resolver follow-ups, parallel record-only work
   and subsequent permission change.
-- [Preflight](../../.agent-work/local-005/offline-preflight-us01-v1.md) and
-  [follow-ups](../../.agent-work/local-005/offline-preflight-us01-v1-addendum-2.md)
+- [Preflight](../../.agent-work/local-005/_completed/US01/readiness/offline-preflight-us01-v1.md) and
+  [follow-ups](../../.agent-work/local-005/_completed/US01/readiness/offline-preflight-us01-v1-addendum-2.md)
   describe the unresolved target and dependency paths.
 - [Clarification](../../.agent-work/local-005/clarification.md) preserves the
   initial restriction and its explicit supersession. These request records are
