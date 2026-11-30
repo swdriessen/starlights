@@ -16,6 +16,7 @@ import { useCharacterNotifications } from "./use-character-notifications";
 import { useReliableEdits } from "./use-reliable-edits";
 import { isLatestSnapshotUnavailable, resolveBuildStage, stageStateLabel } from "./character-build-projection";
 import { GuidedBuildStage } from "./guided-build-stage";
+import { DndAdvancement } from "./dnd-advancement";
 
 function isCharacterReadConflict(error: unknown): boolean {
   if (error instanceof CharacterDetailsApiError || error instanceof CharacterBuildApiError)
@@ -134,6 +135,7 @@ function ReferenceEditor({ id, snapshot, queryFailed, ownerDetailsRefreshFailed,
   const unsaved = Boolean(active || drafts.length);
   const navPending = intent.some((item) => item.key === "navigation");
   const [currentStageId, setCurrentStageId] = useState<string | null>(snapshot.navigation?.lastStageId ?? null);
+  const [checkedDependencyOperation, setCheckedDependencyOperation] = useState<string | null>(null);
   const previousServerStage = useRef(snapshot.navigation?.lastStageId ?? null);
   const previouslyHadNavigationEdit = useRef(false);
   const currentResolution = resolveBuildStage(saved, currentStageId);
@@ -161,7 +163,9 @@ function ReferenceEditor({ id, snapshot, queryFailed, ownerDetailsRefreshFailed,
   const hasCorrectedDraft = Boolean(active && drafts.some((draft) =>
     draft.key === active.key && draft.operationId !== active.operationId
     && JSON.stringify(draft.action) !== JSON.stringify(active.action)));
-  const canReapply = !editor.writesPaused && active ? canReapplyFailure(active.failure, hasCorrectedDraft) : false;
+  const dndEdit = active && (["level", "numeric", "wield", "clear-wield"].includes(active.action.kind)
+    || (saved.dnd !== null && active.action.kind === "choice"));
+  const canReapply = !editor.writesPaused && active && !dndEdit ? canReapplyFailure(active.failure, hasCorrectedDraft) : false;
   const status = active?.phase === "sending" ? "Saving changes..."
     : active?.phase === "unconfirmed" ? "Save outcome unconfirmed"
     : active?.phase === "conflict" ? active.failure === "revision-conflict" ? "Unsaved input / revision conflict" : "Unsaved input / conflict"
@@ -225,12 +229,21 @@ function ReferenceEditor({ id, snapshot, queryFailed, ownerDetailsRefreshFailed,
         : active.failure === "content-unavailable" ? "Pinned content unavailable"
         : active.failure === "build-unsupported" ? "Build not supported"
         : active.failure === "saved-state-invalid" ? "Saved Character state is invalid"
+        : active.failure === "dependency-unavailable" ? "Required dependency unavailable"
         : active.failure === "unknown-conflict" ? "Unknown save conflict"
         : active.failure === "unauthorized" ? "Sign-in required"
         : active.failure === "not-found" ? "Character unavailable"
         : "Edit not accepted"}</AlertTitle>
       <AlertDescription>
         {active.message}
+        {active.action.kind === "level" && <p className="text-sm">Unaccepted target level {active.action.targetClassLevel};
+          fixed gains selected for {active.action.newGains.map((gain) => gain.classLevel).join(", ") || "no new levels"}.</p>}
+        {active.action.kind === "numeric" && <p className="break-all text-sm">Unaccepted ability increases:
+          {" "}{active.action.increases.map((item) => `${item.abilityId} +${item.amount}`).join(", ")}.</p>}
+        {saved.dnd && active.action.kind === "choice" && <p className="break-all text-sm">Unaccepted choice:
+          {" "}{active.action.selectionId} · {active.action.answers.join(", ") || "no answers"}.</p>}
+        {active.action.kind === "wield" && <p className="break-all text-sm">Unaccepted weapon:
+          {" "}{active.action.weaponOwnedItemId ?? "none"}; hands: {active.action.handIds?.join(", ") ?? "automatic"}.</p>}
         <div className="flex flex-wrap gap-2">
           {active.phase === "unconfirmed"           ? <Button variant="outline" className="min-h-11" disabled={editor.writesPaused} onClick={() => observeFailure(editor.retry)}>Retry the same operation</Button>
             : <>
@@ -238,10 +251,16 @@ function ReferenceEditor({ id, snapshot, queryFailed, ownerDetailsRefreshFailed,
                 ? <Button variant="outline" className="min-h-11" onClick={() => observeFailure(editor.reapply)}>
                   {active.failure === "revision-conflict" ? "Reload latest and reapply my input" : "Reload and reapply corrected input"}
                 </Button>
-                : <Button variant="outline" className="min-h-11" onClick={() => observeFailure(editor.reload)}>Reload saved state</Button>}
+                : <Button variant="outline" className="min-h-11" onClick={() => {
+                  const operationId = active.operationId;
+                  void editor.reload().then(() => setCheckedDependencyOperation(operationId)).catch(() => undefined);
+                }}>Reload saved state</Button>}
               {active.failure === "invalid-input" && !hasCorrectedDraft
                 && <p className="text-sm">Correct the input above before reapplying it. Your original draft is still retained.</p>}
-              <Button variant="outline" className="min-h-11" onClick={editor.discard}>Discard my unsaved input</Button>
+              {dndEdit && <p className="text-sm">Refresh and discard this unaccepted edit, then review the current options and make a new explicit selection.</p>}
+              <Button variant="outline" className="min-h-11"
+                disabled={active.failure === "dependency-unavailable" && checkedDependencyOperation !== active.operationId}
+                onClick={editor.discard}>Discard my unsaved input</Button>
             </>}
         </div>
       </AlertDescription>
@@ -266,6 +285,8 @@ function ReferenceEditor({ id, snapshot, queryFailed, ownerDetailsRefreshFailed,
         <AlertDescription>The previously used stage is not in this projection. Choose one of the currently listed stages; the saved position has not been replaced automatically.</AlertDescription>
       </Alert>}
     <RetainedChoiceSummary saved={saved} navigate={navigate} />
+    {saved.dnd && <DndAdvancement id={id} saved={saved} edit={editor.edit} onRefresh={editor.reload}
+      unsaved={unsaved || editor.writesPaused || latestSnapshotUnavailable} />}
     <GuidedBuildStage saved={saved} stageId={currentStageId} onNavigate={navigate} onRefresh={editor.reload} local={local}
       latestSnapshotUnavailable={latestSnapshotUnavailable}
       edit={editor.edit} unsaved={unsaved} />

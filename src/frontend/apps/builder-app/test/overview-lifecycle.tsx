@@ -162,6 +162,12 @@ const mockFetch: typeof fetch = async (input, init) => {
     return jsonResponse({ headerName: "X-CSRF", requestToken: "isolated-test-token" });
   if (url.pathname.includes("/notifications")) return new Response("Not found", { status: 404 });
 
+  if (method === "GET" && /^\/api\/characters\/[^/]+\/advancement\/build$/.test(url.pathname))
+    return new Response(JSON.stringify({
+      type: "urn:starlights:character:capability-unavailable", title: "Advancement unavailable",
+      status: 409, detail: "Advancement is unavailable for this binding.", code: "character.capability-unavailable",
+    }), { status: 409, headers: { "content-type": "application/problem+json" } });
+
   const buildMatch = url.pathname.match(/^\/api\/characters\/([^/]+)\/build$/);
   if (method === "GET" && buildMatch) {
     const id = decodeURIComponent(buildMatch[1]);

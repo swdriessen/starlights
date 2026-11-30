@@ -2,8 +2,12 @@ import type { components } from "@starlights/api-client";
 import { generatedApi } from "@/lib/api-client";
 import { characterKey } from "./characters-api";
 import { classifyApiFailure, readInteger, readRevision, type ClassifiedEditFailure } from "./reliable-edit-state";
+import { validateDndEnvelope } from "./dnd-envelope";
+import { validateAdvancementOptions, type AdvancementOptionsContext } from "./dnd-advancement-options";
 
 type ApiCharacterBuild = components["schemas"]["CharacterBuildResponse"];
+type DndEnvelope = components["schemas"]["DndF05BuildResponse"];
+type Content = components["schemas"]["AdvancementContentResponse"];
 export type CharacterConflictProblem = components["schemas"]["CharacterConflictProblem"];
 export type CharacterBuild = ReturnType<typeof result>;
 export type AbilityMethod = "standard-array" | "point-buy" | "application-rolls" | "physical-dice";
@@ -17,7 +21,13 @@ export type CharacterEdit =
   | { kind: "navigation"; lastStageId: string }
   | { kind: "details"; concept: string | null; appearance: string | null; personality: string | null; backstory: string | null }
   | { kind: "sources"; sourceIds: string[] }
-  | { kind: "character-option"; offerId: string; override: boolean | null };
+  | { kind: "character-option"; offerId: string; override: boolean | null }
+  | { kind: "level"; expectedContent: Content; entryId: string; targetClassLevel: number;
+      newGains: components["schemas"]["FighterFixedGainRequest"][] }
+  | { kind: "numeric"; expectedContent: Content; selectionId: string; featId: string; childDecisionId: string;
+      increases: components["schemas"]["FighterAbilityIncreaseRequest"][] }
+  | { kind: "wield"; expectedContent: Content; weaponOwnedItemId: string | null; handIds: string[] | null }
+  | { kind: "clear-wield"; expectedContent: Content; ownedItemId: string };
 
 export const characterBuildKey = (id: string) => [...characterKey(id), "build"] as const;
 
@@ -56,6 +66,7 @@ function result(data: ApiCharacterBuild | undefined, response: Response, error: 
     || (data.sheetReady && data.sheet == null))
     throw new Error("The Character calculation response has inconsistent status or missing results.");
   return {
+    dnd: null as DndEnvelope | null,
     ...data, revision: readRevision(data.revision),
     acceptedRevision: data.acceptedRevision == null ? data.acceptedRevision : readRevision(data.acceptedRevision),
     selections: data.selections.map((selection) => ({ ...selection, count: readInteger(selection.count) })),
@@ -91,14 +102,87 @@ function readAbilityMethod(value: string): AbilityMethod {
   }
 }
 
+function dndResult(data: DndEnvelope | undefined, response: Response, error: unknown) {
+  if (!response.ok) throw new CharacterBuildApiError(response, error);
+  const envelope = validateDndEnvelope(data);
+  return { ...result(envelope.build, response, error), dnd: envelope };
+}
+
+function isCapabilityUnavailable(response: Response, error: unknown) {
+  if (response.status !== 409 || response.headers.get("content-type")?.split(";", 1)[0] !== "application/problem+json"
+    || !error || typeof error !== "object") return false;
+  const problem = error as Record<string, unknown>;
+  return problem.type === "urn:starlights:character:capability-unavailable"
+    && problem.code === "character.capability-unavailable" && problem.status === 409
+    && typeof problem.title === "string" && typeof problem.detail === "string";
+}
+
 export async function getCharacterBuild(id: string, signal?: AbortSignal) {
+  const dnd = await generatedApi.GET("/api/characters/{characterId}/advancement/build", {
+    params: { path: { characterId: id } }, signal,
+  });
+  if (!isCapabilityUnavailable(dnd.response, dnd.error))
+    return dndResult(dnd.data, dnd.response, dnd.error);
   const { data, response, error } = await generatedApi.GET("/api/characters/{characterId}/build", {
     params: { path: { characterId: id } }, signal,
   });
   return result(data, response, error);
 }
 
+export async function getAdvancementOptions(id: string, context: AdvancementOptionsContext, signal?: AbortSignal) {
+  const { data, response, error } = await generatedApi.GET("/api/characters/{characterId}/advancement/options", {
+    params: { path: { characterId: id }, query: {
+      entryId: context.entryId, targetClassLevel: context.targetClassLevel, expectedRevision: context.revision,
+      expectedPackId: context.content.packId, expectedPackVersion: context.content.packVersion,
+      expectedCharacterElementId: context.content.characterElementId,
+    } }, signal,
+  });
+  if (!response.ok) throw new CharacterBuildApiError(response, error);
+  return validateAdvancementOptions(data, context);
+}
+
 export async function submitCharacterEdit(id: string, edit: { operationId: string; expectedRevision: number; action: CharacterEdit }) {
+  const action = edit.action;
+  const params = { path: { characterId: id } };
+  const common = { operationId: edit.operationId, expectedRevision: edit.expectedRevision };
+  if (action.kind === "level") {
+    const { data, response, error } = await generatedApi.POST("/api/characters/{characterId}/advancement", {
+      params, body: { ...common, expectedContent: action.expectedContent, entryId: action.entryId,
+        targetClassLevel: action.targetClassLevel, newGains: action.newGains },
+    });
+    return dndResult(data, response, error);
+  }
+  if (action.kind === "numeric") {
+    const { data, response, error } = await generatedApi.POST("/api/characters/{characterId}/advancement/ability-increases", {
+      params, body: { ...common, expectedContent: action.expectedContent, selectionId: action.selectionId,
+        featId: action.featId, childDecisionId: action.childDecisionId, increases: action.increases },
+    });
+    return dndResult(data, response, error);
+  }
+  if (action.kind === "wield") {
+    const { data, response, error } = await generatedApi.POST("/api/characters/{characterId}/advancement/wield", {
+      params, body: { ...common, expectedContent: action.expectedContent,
+        weaponOwnedItemId: action.weaponOwnedItemId, handIds: action.handIds },
+    });
+    return dndResult(data, response, error);
+  }
+  if (action.kind === "clear-wield") {
+    const { data, response, error } = await generatedApi.POST("/api/characters/{characterId}/advancement/wield/clear-intent", {
+      params, body: { ...common, expectedContent: action.expectedContent, ownedItemId: action.ownedItemId },
+    });
+    return dndResult(data, response, error);
+  }
+  const accepted = await submitGenericEdit(id, { ...edit, action });
+  if (accepted.content.packId !== "srd-5.2.1-f05") return accepted;
+  if (accepted.acceptedRevision == null) throw new Error("The accepted Character edit did not include its receipt.");
+  const current = await getCharacterBuild(id);
+  if (!current.dnd || current.revision < accepted.acceptedRevision)
+    throw new Error("The accepted edit could not be correlated with the DND snapshot.");
+  return { ...current, acceptedRevision: accepted.acceptedRevision };
+}
+
+async function submitGenericEdit(id: string, edit: { operationId: string; expectedRevision: number;
+  action: Exclude<CharacterEdit, { kind: "level" | "numeric" | "wield" | "clear-wield" }> }) {
   const params = { path: { characterId: id } };
   const common = { operationId: edit.operationId, expectedRevision: edit.expectedRevision };
   const action = edit.action;

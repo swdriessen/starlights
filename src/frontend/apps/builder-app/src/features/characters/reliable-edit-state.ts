@@ -5,6 +5,7 @@ export type CharacterConflictKind =
   | "content-unavailable"
   | "build-unsupported"
   | "saved-state-invalid"
+  | "dependency-unavailable"
   | "unknown-conflict";
 
 export type EditFailureKind = CharacterConflictKind
@@ -32,6 +33,16 @@ const conflictPairs = [
     kind: "revision-conflict",
   },
   {
+    code: "character.stale-revision",
+    type: "urn:starlights:character:stale-revision",
+    kind: "revision-conflict",
+  },
+  {
+    code: "character.content-changed",
+    type: "urn:starlights:character:content-changed",
+    kind: "content-unavailable",
+  },
+  {
     code: "character.content-unavailable",
     type: "urn:starlights:character:content-unavailable",
     kind: "content-unavailable",
@@ -45,6 +56,11 @@ const conflictPairs = [
     code: "character.saved-state-invalid",
     type: "urn:starlights:character:saved-state-invalid",
     kind: "saved-state-invalid",
+  },
+  {
+    code: "character.dependency-unavailable",
+    type: "urn:starlights:character:dependency-unavailable",
+    kind: "dependency-unavailable",
   },
 ] as const;
 
@@ -81,6 +97,8 @@ export function characterConflictDescription(kind: CharacterConflictKind): strin
       return "This exact Character binding cannot support the build. Your input is retained; no alternative was selected.";
     case "saved-state-invalid":
       return "The saved Character state is invalid. Your input is retained; no saved data was repaired or replaced.";
+    case "dependency-unavailable":
+      return "A required dependency is unavailable. Check the latest saved state and its candidate reasons before trying again.";
     case "unknown-conflict":
       return "The server returned an unrecognized conflict. Your input is retained and writes remain paused until you explicitly check saved state.";
   }
@@ -93,6 +111,7 @@ export function conflictKindFromFailure(failure: ClassifiedEditFailure): Charact
     case "content-unavailable":
     case "build-unsupported":
     case "saved-state-invalid":
+    case "dependency-unavailable":
     case "unknown-conflict":
       return failure.kind;
     default:

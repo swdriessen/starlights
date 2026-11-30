@@ -20,6 +20,8 @@ function failureMessage(kind: EditFailureKind, detail: string | null): string {
       return "This exact Character binding cannot support the build. Your input is preserved; writes and reapplication are paused.";
     case "saved-state-invalid":
       return "The saved Character state is invalid. Your input is preserved; writes and reapplication are paused. No saved state was repaired or replaced.";
+    case "dependency-unavailable":
+      return detail ?? "A required dependency is unavailable. Reload the current state and review the candidate reasons before trying again.";
     case "unknown-conflict":
       return "The server returned an unrecognized conflict. Your input is preserved; writes, retry, and reapplication are paused.";
     case "invalid-input":
@@ -80,7 +82,7 @@ export function useReliableEdits<S extends RevisionSnapshot, T>(
       if (disposed) return;
       const failure = error instanceof CharacterBuildApiError
         ? error.failure : classifyApiFailure(null, null, null);
-      const detail = error instanceof CharacterBuildApiError && failure.kind === "invalid-input"
+      const detail = error instanceof CharacterBuildApiError && (failure.kind === "invalid-input" || failure.kind === "dependency-unavailable")
         ? readProblemDetail(error.problem) : null;
       dispatch({
         type: "failed", operationId: edit.operationId,
