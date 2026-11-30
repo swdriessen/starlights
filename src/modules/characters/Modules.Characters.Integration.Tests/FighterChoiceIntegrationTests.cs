@@ -228,6 +228,45 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task ConcurrentIdenticalNumericPostsAcceptOneReceiptAndReplay()
+    {
+        using var owner = await SignIn("owner");
+        var id = await CreateSuccessor(owner);
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition))
+            .Advancement!.Entries.Single().EntryId);
+        var pin = new CharacterContentBinding("srd-5.2.1-f05", "1.1.0", "srd521:character:default");
+        using (var response = await Write(owner, $"/api/characters/{id}/advancement",
+                   new FighterAdvancementEditRequest(1, pin, Guid.NewGuid(), entry, 4,
+                       Enumerable.Range(2, 3).Select(level => new FighterFixedGainRequest(level, FixedGainMethod.Fixed)).ToArray())))
+            response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var selection = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:4"], "advancement");
+        const string feat = "srd521:general-feat:ability-score-improvement";
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(2, Guid.NewGuid(), selection, [feat]));
+        await UseGatedStore();
+        using var first = await SignIn("owner");
+        using var second = await SignIn("owner");
+        var request = new FighterAbilityIncreaseEditRequest(3, pin, Guid.NewGuid(), selection, feat, "ability-increase",
+            [new("srd521:ability:constitution", 2)]);
+        var left = Write(first, $"/api/characters/{id}/advancement/ability-increases", request);
+        var right = Write(second, $"/api/characters/{id}/advancement/ability-increases", request);
+        await _gate!.BothCandidates.Task.WaitAsync(TimeSpan.FromSeconds(30), testContext.CancellationToken);
+        _gate.Release.TrySetResult();
+        using var leftResponse = await left;
+        using var rightResponse = await right;
+        foreach (var response in new[] { leftResponse, rightResponse })
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+            json.RootElement.GetProperty("build").GetProperty("acceptedRevision").GetInt64().Should().Be(4);
+            json.RootElement.GetProperty("build").GetProperty("revision").GetInt64().Should().Be(4);
+        }
+        var stored = await ReadStored(id);
+        stored.Revision.Should().Be(4);
+        stored.ReceiptCount.Should().Be(4);
+    }
+
+    [TestMethod]
     public async Task HistoricalRetainedClassIntentFailsClosedUntilItCanBeProjected()
     {
         using var owner = await SignIn("owner");
