@@ -134,6 +134,7 @@ const state = {
   characterFailures: new Map<string, number>(),
   characterConflicts: new Map<string, { contentType: string; body: unknown }[]>(),
   characterBuildSupport: new Map<string, boolean>(),
+  collection: [] as { characterId: string; name: string; rulesetId: string | null; buildSupported: boolean }[],
   builds: new Map<string, TestBuild>([
     [directBuildId, makeBuild(directBuildId)],
     [characterId, makeBuild(characterId)],
@@ -162,6 +163,9 @@ const mockFetch: typeof fetch = async (input, init) => {
   if (method === "GET" && url.pathname === "/api/identity/antiforgery")
     return jsonResponse({ headerName: "X-CSRF", requestToken: "isolated-test-token" });
   if (url.pathname.includes("/notifications")) return new Response("Not found", { status: 404 });
+
+  if (method === "GET" && url.pathname === "/api/characters")
+    return jsonResponse({ characters: state.collection, nextOffset: null });
 
   if (method === "GET" && /^\/api\/characters\/[^/]+\/advancement\/build$/.test(url.pathname))
     return new Response(JSON.stringify({
@@ -380,6 +384,36 @@ async function runReadConflictScenario(
 }
 
 async function runChecks() {
+  state.collection = [
+    { characterId: "collection-complete", name: "Completed", rulesetId: "DND5E5", buildSupported: true },
+    { characterId: "collection-incomplete", name: "In progress", rulesetId: "DND5E5", buildSupported: true },
+    { characterId: "collection-failed", name: "Unavailable", rulesetId: "DND5E5", buildSupported: true },
+    { characterId: "collection-legacy", name: "Legacy", rulesetId: null, buildSupported: false },
+  ];
+  state.builds.set("collection-complete", makeBuild("collection-complete", { buildComplete: true }));
+  state.builds.set("collection-incomplete", makeBuild("collection-incomplete"));
+  state.buildFailures.set("collection-failed", 1);
+  const collection = await mount("/characters");
+  const card = (name: string) => [...document.querySelectorAll<HTMLElement>('[data-slot="card"]')]
+    .find((item) => item.querySelector("a")?.textContent === name);
+  await waitFor(() => card("Completed")?.textContent?.includes("Build complete") === true
+    && card("In progress")?.textContent?.includes("Build incomplete") === true
+    && card("Unavailable")?.textContent?.includes("Build status unavailable") === true,
+  "collection displays authoritative completion and read failures");
+  invariant(card("Legacy")?.textContent?.includes("Legacy build"), "Legacy collection status changed.");
+  state.builds.set("collection-complete", makeBuild("collection-complete", { buildComplete: false, revision: 2 }));
+  const refreshCollection = buttonNamed("Refresh collection");
+  invariant(refreshCollection, "The collection refresh action is missing.");
+  await act(async () => refreshCollection.click());
+  await waitFor(() => card("Completed")?.textContent?.includes("Build incomplete") === true,
+    "collection refresh updates build status");
+  state.buildFailures.set("collection-complete", 1);
+  await act(async () => refreshCollection.click());
+  await waitFor(() => card("Completed")?.textContent?.includes("Build status unavailable") === true,
+    "collection hides stale status when refresh fails");
+  invariant(!card("Completed")?.textContent?.includes("Build incomplete"), "A stale collection status remained visible.");
+  await collection.unmount();
+
   // The legacy route is deliberately binding- and API-independent, including
   // when a legacy or initialized TEST/0.1.0 detail read would be unavailable.
   for (const id of ["legacy-without-binding", "initialized-test-0.1.0"]) {
