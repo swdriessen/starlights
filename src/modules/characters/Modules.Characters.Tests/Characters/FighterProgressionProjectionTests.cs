@@ -12,6 +12,55 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 public sealed class FighterProgressionProjectionTests
 {
     [TestMethod]
+    [DataRow(5, 44, 3, 2, 1, 0)]
+    [DataRow(11, 92, 4, 3, 1, 1)]
+    [DataRow(13, 108, 5, 3, 1, 2)]
+    [DataRow(17, 140, 6, 3, 2, 3)]
+    [DataRow(20, 164, 6, 4, 2, 3)]
+    public void BuildViewProjectsPinnedThresholdCountsAndAcceptedGains(
+        int level, int hitPoints, int proficiency, int attacks, int surge, int indomitable)
+    {
+        using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
+            "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05-1.2.0.json")!;
+        var interpreter = new ContentPackInterpreter();
+        var pack = interpreter.Interpret(new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(stream));
+        var binding = new CharacterContentBinding("srd-5.2.1-f05", "1.2.0", "srd521:character:default");
+        var key = new CharacterCapabilityKey("DND5E5", binding.PackId, binding.PackVersion,
+            binding.CharacterElementId, "character-advancement", 1);
+        var provider = new CharacterAdvancementCapabilityProvider(key, pack.RawPackSha256,
+            pack.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!, pack);
+        var rules = new BuildRules(pack, binding);
+        var character = Character.Create(Guid.NewGuid(), "Fighter",
+            new CharacterBuild(rules, binding, rules.Initialize(binding)));
+        character.ChangeAbilityGeneration(rules, "physical-dice", false, provider);
+        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 14 }, provider);
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        var entryId = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, level,
+            Enumerable.Range(2, level - 1).Select(value =>
+                new FighterAdvancementLifecycle.FixedGainIntent(value, FighterAdvancementFacts.HitPointGainMethod.Fixed)).ToArray()), provider);
+
+        var view = rules.View(character.Build.Composition);
+        int? Value(string id) => view.Statistics.SingleOrDefault(value => value.Id == id)?.Value;
+        Value("hit-points").Should().Be(hitPoints);
+        Value("proficiency-bonus").Should().Be(proficiency);
+        Value("fighter-attack-action-on-own-turn-attacks").Should().Be(attacks);
+        Value("fighter-action-surge-uses").Should().Be(surge);
+        Value("fighter-indomitable-uses").Should().Be(indomitable == 0 ? null : indomitable);
+        view.Statistics.Single(value => value.Id == "fighter-attack-action-on-own-turn-attacks").Sources
+            .Should().ContainSingle(source => source.EndsWith("/extraAttackCount", StringComparison.Ordinal));
+        var saved = BuildRules.Facts(character.Build.Composition).Advancement!.HitPointGains.ToArray();
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 2, []), provider);
+        var reduced = rules.View(character.Build.Composition);
+        reduced.Statistics.Should().NotContain(value => value.Id == "fighter-attack-action-on-own-turn-attacks"
+            || value.Id == "fighter-indomitable-uses");
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, level, []), provider);
+        rules.View(character.Build.Composition).Statistics.Single(value => value.Id == "hit-points")
+            .Value.Should().Be(hitPoints);
+        BuildRules.Facts(character.Build.Composition).Advancement!.HitPointGains.Should().Equal(saved);
+    }
+
+    [TestMethod]
     public void BuildEvaluationUsesAcceptedFixedGainsAndCurrentConstitutionWithoutInventingPendingValues()
     {
         using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(

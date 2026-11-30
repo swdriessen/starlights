@@ -1724,6 +1724,29 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             }
         }
 
+        if (Content.PackVersion == "1.2.0" && progression is not null && fighterEntry is not null
+            && occurrences.Any(occurrence => occurrence.Path == fighterPath
+                && occurrence.Element.Id == fighterEntry.ClassElementId))
+        {
+            var levels = _pack.Elements[fighterEntry.ClassElementId]
+                .Property<FighterAdvancementProperty>()!.ClassLevels
+                .Where(level => level.Level <= progression.ClassLevel).ToArray();
+            void AddProgressionCount(string statistic, string field,
+                Func<FighterAdvancementProperty.FighterClassLevelDeclaration, int?> select)
+            {
+                var declaration = levels.LastOrDefault(level => select(level).HasValue);
+                if (declaration is not null)
+                {
+                    Add(statistic, select(declaration)!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        $"{fighterPath}/progression/{progression.EntryId}/class-level:{declaration.Level}/{field}");
+                }
+            }
+
+            AddProgressionCount("fighter-attack-action-on-own-turn-attacks", "extraAttackCount", level => level.ExtraAttackCount);
+            AddProgressionCount("fighter-action-surge-uses", "actionSurgeUses", level => level.ActionSurgeUses);
+            AddProgressionCount("fighter-indomitable-uses", "indomitableUses", level => level.IndomitableUses);
+        }
+
         var armorItem = facts.Receipts.SelectMany(receipt => receipt.Items).SingleOrDefault(item => item.Id == facts.ArmorId);
         if (armorItem is not null)
         {
