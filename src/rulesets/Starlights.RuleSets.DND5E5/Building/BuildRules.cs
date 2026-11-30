@@ -528,6 +528,16 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                     .SelectMany(answer => answer.Reasons)
                     .Where(reason => reason.Code == "feat.dependencies-unavailable"));
             readinessIssues = Array.AsReadOnly(readinessIssues.Concat(unsupported).ToArray());
+            // The feat's conditional reminder is supported, not a Light-weapon attack
+            // calculator. Keep that distinction visible and do not promote a partial sheet.
+            var conditionalDamage = projectedSelections.SelectMany(selection => selection.AnswerStatuses
+                .Where(answer => answer.State == AnswerState.Active
+                    && _pack.Elements.TryGetValue(answer.AnswerId, out var element)
+                    && IsImplementedTwoWeaponReminder(element))
+                .Select(answer => Reason("feat.light-weapon-damage-unavailable",
+                    "The Two-Weapon Fighting reminder is available, but Light-weapon extra attacks and their conditional damage are not calculated.",
+                    new("element", answer.AnswerId, selection.Id))));
+            readinessIssues = Array.AsReadOnly(readinessIssues.Concat(conditionalDamage).ToArray());
         }
         var sources = _pack.Sources.Values.OrderBy(source => source.Id, StringComparer.Ordinal)
             .Select(source => new SourceView(source.Id, source.Name,
@@ -2282,7 +2292,19 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     private bool HasImplementedFeat(ContentElement element)
         => element.Id is "srd521:origin-feat:alert" or "srd521:origin-feat:savage-attacker"
             or "srd521:fighting-style:defense" or "srd521:fighting-style:great-weapon-fighting"
-            || IsTrainingFeat(element) || IsImplementedArchery(element);
+            || IsTrainingFeat(element) || IsImplementedArchery(element) || IsImplementedTwoWeaponReminder(element);
+
+    private bool IsImplementedTwoWeaponReminder(ContentElement element)
+        => Content.PackId == "srd-5.2.1-f05" && Content.PackVersion == "1.3.0"
+            && Content.CharacterElementId == "srd521:character:default"
+            && element.Id == "srd521:fighting-style:two-weapon-fighting"
+            && element.Rules.Count == 0
+            && element.Property<FeatDefinitionProperty>() is
+            {
+                Category: "fighting-style", Repeat.Kind: "once", AbilityIncrease: null,
+                Prerequisite: { Kind: "feature", ElementId: "srd521:feature:fighting-style" },
+                Effects: [FeatDefinitionProperty.LightWeaponExtraDamageAbilityModifier { Id: "extra-damage" }]
+            };
 
     private bool IsImplementedArchery(ContentElement element)
         => Content.PackVersion is "1.2.0" or "1.3.0" && element.Id == "srd521:fighting-style:archery"
@@ -2295,7 +2317,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             };
 
     private bool IsImplementedClassFeat(ContentElement element)
-        => IsImplementedArchery(element) || IsClassFeatOccurrence(element)
+        => IsImplementedArchery(element) || IsImplementedTwoWeaponReminder(element) || IsClassFeatOccurrence(element)
             || Content.PackVersion is "1.2.0" or "1.3.0"
                 && element.Id is ("srd521:origin-feat:savage-attacker" or "srd521:fighting-style:great-weapon-fighting")
                 && element.Rules.Count == 0

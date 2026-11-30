@@ -1197,6 +1197,182 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
+    [DataRow("1.2.0")]
+    [DataRow("1.3.0")]
+    public async Task TwoWeaponStartingStyleIsBoundedToSuccessorReminder(string version)
+    {
+        await _factory.DisposeAsync();
+        _factory = new(_directory, configure: version == "1.2.0" ? AddWeaponFixture : null);
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var owner = await SignIn("owner");
+        using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
+        {
+            RulesetId = "DND5E5", PackId = "srd-5.2.1-f05", PackVersion = version,
+            CharacterElementId = "srd521:character:default", Name = "Style pin"
+        });
+        create.StatusCode.Should().Be(HttpStatusCode.Created);
+        var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
+        var state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var selection = state.Selections.Single(item => item.Id.EndsWith("/fighting-style", StringComparison.Ordinal)).Id;
+        const string feat = "srd521:fighting-style:two-weapon-fighting";
+        using (var read = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
+        {
+            read.StatusCode.Should().Be(HttpStatusCode.OK);
+            using var json = JsonDocument.Parse(await read.Content.ReadAsStringAsync(testContext.CancellationToken));
+            var support = json.RootElement.GetProperty("choiceAnnotations").GetProperty("selections").EnumerateArray()
+                .Single(item => item.GetProperty("selectionId").GetString() == selection)
+                .GetProperty("optionSupports").EnumerateArray().Single(item => item.GetProperty("optionId").GetString() == feat)
+                .GetProperty("implementationSupport");
+            support.GetProperty("state").GetString().Should().Be(version == "1.3.0" ? "supported" : "unsupported");
+            json.RootElement.GetProperty("partialResults").GetProperty("entries").EnumerateArray()
+                .Should().NotContain(item => item.GetProperty("name").GetString() == "Two-Weapon Fighting");
+        }
+        var before = await ReadStored(id);
+        var request = new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), selection, [feat]);
+        using (var choose = await Write(owner, $"/api/characters/{id}/choices", request))
+        {
+            choose.StatusCode.Should().Be(version == "1.3.0" ? HttpStatusCode.OK : HttpStatusCode.Conflict,
+                await choose.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+        if (version == "1.2.0")
+        {
+            (await ReadStored(id)).Should().Be(before);
+            return;
+        }
+        using var current = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
+        current.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var result = JsonDocument.Parse(await current.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var root = result.RootElement;
+        var reminder = root.GetProperty("partialResults").GetProperty("entries").EnumerateArray()
+            .Single(item => item.GetProperty("name").GetString() == "Two-Weapon Fighting");
+        reminder.GetProperty("state").GetString().Should().Be("resolved");
+        reminder.GetProperty("description").GetString().Should().Contain("extra attack from a Light weapon")
+            .And.Contain("if it is not already included");
+        reminder.GetProperty("sources")[0].GetString().Should().Be($"{selection}/{feat}");
+        root.GetProperty("build").GetProperty("sheetReady").GetBoolean().Should().BeFalse();
+        root.GetProperty("build").GetProperty("readinessIssues").EnumerateArray()
+            .Should().ContainSingle(issue => issue.GetProperty("code").GetString() == "feat.light-weapon-damage-unavailable"
+                && issue.GetProperty("message").GetString()!.Contains("not calculated"));
+    }
+
+    [TestMethod]
+    public async Task TwoWeaponClassReminderIsAttributedWithoutAddingAnAttackOrDamage()
+    {
+        await _factory.DisposeAsync();
+        _factory = new(_directory);
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var owner = await SignIn("owner");
+        using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
+        {
+            RulesetId = "DND5E5", PackId = "srd-5.2.1-f05", PackVersion = "1.3.0",
+            CharacterElementId = "srd521:character:default", Name = "Conditional style"
+        });
+        create.StatusCode.Should().Be(HttpStatusCode.Created);
+        var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
+        var state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var species = state.Selections.Single(item => item.Id.EndsWith("/species", StringComparison.Ordinal)).Id;
+        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(),
+            species, ["srd521:species:human"]));
+        state = await Action(owner, id, "ability-generation",
+            new ChangeCharacterAbilityGenerationRequest(state.Revision, Guid.NewGuid(), "physical-dice", ConfirmReplacement: true));
+        state = await Action(owner, id, "ability-scores", new AssignCharacterAbilitiesRequest(state.Revision, Guid.NewGuid(),
+            new() { ["strength"] = 16, ["dexterity"] = 14, ["constitution"] = 14 }));
+        var initialStyle = state.Selections.Single(item => item.Id.EndsWith("/fighting-style", StringComparison.Ordinal)).Id;
+        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(),
+            initialStyle, ["srd521:fighting-style:defense"]));
+        var equipment = state.Selections.Single(item => item.Id.EndsWith("/equipment", StringComparison.Ordinal));
+        var package = equipment.Options.Single(item => item.Id.EndsWith(":a", StringComparison.Ordinal));
+        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(),
+            equipment.Id, [package.Id]));
+        state = await Action(owner, id, "equipment-claims",
+            new ClaimCharacterEquipmentRequest(state.Revision, Guid.NewGuid(), equipment.Id));
+        var sword = state.OwnedItems.Single(item => item.Name == "Greatsword");
+        var pin = new CharacterContentBinding("srd-5.2.1-f05", "1.3.0", "srd521:character:default");
+        using (var wield = await Write(owner, $"/api/characters/{id}/advancement/wield",
+                   new FighterWieldEditRequest(state.Revision, pin, Guid.NewGuid(), sword.Id, null)))
+            wield.StatusCode.Should().Be(HttpStatusCode.OK, await wield.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var saved = await ReadStored(id);
+        var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition))
+            .Advancement!.Entries.Single().EntryId);
+        using (var level = await Write(owner, $"/api/characters/{id}/advancement",
+                   new FighterAdvancementEditRequest(saved.Revision, pin, Guid.NewGuid(), entry, 4,
+                       Enumerable.Range(2, 3).Select(value => new FighterFixedGainRequest(value, FixedGainMethod.Fixed)).ToArray())))
+            level.StatusCode.Should().Be(HttpStatusCode.OK, await level.Content.ReadAsStringAsync(testContext.CancellationToken));
+        saved = await ReadStored(id);
+        var selection = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:4"], "advancement");
+        const string feat = "srd521:fighting-style:two-weapon-fighting";
+        var request = new RecordCharacterChoiceRequest(saved.Revision, Guid.NewGuid(), selection, [feat]);
+        using (var choose = await Write(owner, $"/api/characters/{id}/choices", request))
+            choose.StatusCode.Should().Be(HttpStatusCode.OK, await choose.Content.ReadAsStringAsync(testContext.CancellationToken));
+        saved = await ReadStored(id);
+
+        async Task AssertCurrent(HttpClient client)
+        {
+            using var read = await client.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
+            read.StatusCode.Should().Be(HttpStatusCode.OK, await read.Content.ReadAsStringAsync(testContext.CancellationToken));
+            using var json = JsonDocument.Parse(await read.Content.ReadAsStringAsync(testContext.CancellationToken));
+            var root = json.RootElement;
+            root.GetProperty("build").GetProperty("revision").GetInt64().Should().Be(saved.Revision);
+            root.GetProperty("build").GetProperty("status").GetString().Should().Be("ready");
+            root.GetProperty("build").GetProperty("sheetReady").GetBoolean().Should().BeFalse();
+            root.GetProperty("build").GetProperty("sheet").ValueKind.Should().Be(JsonValueKind.Null);
+            root.GetProperty("build").GetProperty("readinessIssues").EnumerateArray()
+                .Should().ContainSingle(issue => issue.GetProperty("code").GetString() == "feat.light-weapon-damage-unavailable"
+                    && issue.GetProperty("message").GetString()!.Contains("not calculated"));
+            root.GetProperty("build").GetProperty("retainedAnswers").EnumerateArray()
+                .Single(item => item.GetProperty("answerId").GetString() == feat)
+                .GetProperty("state").GetString().Should().Be("active");
+            var partial = root.GetProperty("partialResults");
+            partial.GetProperty("calculationRevision").GetInt64().Should().Be(saved.Revision);
+            var reminder = partial.GetProperty("entries").EnumerateArray()
+                .Single(item => item.GetProperty("name").GetString() == "Two-Weapon Fighting");
+            reminder.GetProperty("state").GetString().Should().Be("resolved");
+            reminder.GetProperty("description").GetString().Should().Contain("extra attack from a Light weapon")
+                .And.Contain("if it is not already included");
+            reminder.GetProperty("sources")[0].GetString().Should().Be(
+                FighterChoiceIdentity.Answer(entry, [Fighter, "class-level:4"], "advancement", feat));
+            var attacks = partial.GetProperty("weaponAttacks").EnumerateArray().ToArray();
+            attacks.Should().ContainSingle();
+            attacks[0].GetProperty("state").GetString().Should().Be("resolved");
+            attacks[0].GetProperty("damage").GetString().Should().Be("2d6+3 slashing");
+            attacks[0].GetProperty("contributions").EnumerateArray()
+                .Should().NotContain(item => item.GetProperty("kind").GetString() == "feat");
+        }
+
+        await AssertCurrent(owner);
+        using (var replay = await Write(owner, $"/api/characters/{id}/choices", request))
+            replay.StatusCode.Should().Be(HttpStatusCode.OK);
+        using (var other = await SignIn("other"))
+        using (var denied = await other.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
+            denied.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ReadStored(id)).Should().Be(saved);
+        await _factory.DisposeAsync();
+        _factory = new(_directory);
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var reopened = await SignIn("owner");
+        await AssertCurrent(reopened);
+        using (var lower = await Write(reopened, $"/api/characters/{id}/advancement",
+                   new FighterAdvancementEditRequest(saved.Revision, pin, Guid.NewGuid(), entry, 3, [])))
+        {
+            lower.StatusCode.Should().Be(HttpStatusCode.OK);
+            using var json = JsonDocument.Parse(await lower.Content.ReadAsStringAsync(testContext.CancellationToken));
+            json.RootElement.GetProperty("build").GetProperty("retainedAnswers").EnumerateArray()
+                .Single(item => item.GetProperty("answerId").GetString() == feat)
+                .GetProperty("state").GetString().Should().Be("dormant");
+            json.RootElement.GetProperty("partialResults").GetProperty("entries").EnumerateArray()
+                .Should().NotContain(item => item.GetProperty("name").GetString() == "Two-Weapon Fighting");
+            json.RootElement.GetProperty("build").GetProperty("readinessIssues").EnumerateArray()
+                .Should().NotContain(issue => issue.GetProperty("code").GetString() == "feat.light-weapon-damage-unavailable");
+        }
+        saved = await ReadStored(id);
+        using (var restore = await Write(reopened, $"/api/characters/{id}/advancement",
+                   new FighterAdvancementEditRequest(saved.Revision, pin, Guid.NewGuid(), entry, 4, [])))
+            restore.StatusCode.Should().Be(HttpStatusCode.OK);
+        saved = await ReadStored(id);
+        await AssertCurrent(reopened);
+    }
+
+    [TestMethod]
     public async Task IsolatedWeaponPinPersistsConditionalClassFeatRemindersWithoutDormantEffects()
     {
         await _factory.DisposeAsync();
