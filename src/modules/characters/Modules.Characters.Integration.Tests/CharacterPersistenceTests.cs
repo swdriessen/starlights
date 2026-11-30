@@ -970,12 +970,14 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task F05Reconstitution_ThrowingProductionRegisteredProviderFailsThroughBothStoresWithoutWrites()
+    [DataRow("1.0.0")]
+    [DataRow("1.3.0")]
+    public async Task F05Reconstitution_ThrowingProductionRegisteredProviderFailsThroughBothStoresWithoutWrites(string version)
     {
         var ruleset = new Ruleset();
         var registry = new CharacterRulesets([ruleset]);
         var binding = new CharacterContentBinding(
-            "srd-5.2.1-f05", "1.0.0", "srd521:character:default");
+            "srd-5.2.1-f05", version, "srd521:character:default");
         var character = Character.Create(
             Guid.NewGuid(), "Registered provider failure",
             new(ruleset, binding, ruleset.Initialize(binding)));
@@ -983,7 +985,9 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         var original = await ReadPersistedCompositionAsync(character.Id);
 
         var registered = _capabilityServices.GetRequiredService<CharacterCapabilityRegistry>();
-        var registeredProvider = registered.GetRequired(F05CharacterAdvancementContent.Key);
+        var key = version == "1.0.0" ? F05CharacterAdvancementContent.Key
+            : F05CharacterAdvancementContent.FighterSuccessorKey;
+        var registeredProvider = registered.GetRequired(key);
         var expected = new InvalidSavedBuildCompositionException("Injected registered provider failure.");
         var throwingProvider = new ThrowingCapabilityProvider(registeredProvider, expected);
         using var providerServices = CreateCapabilityServices(throwingProvider, registered);

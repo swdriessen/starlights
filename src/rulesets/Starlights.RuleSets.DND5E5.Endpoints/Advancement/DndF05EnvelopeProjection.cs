@@ -113,9 +113,12 @@ internal static class DndF05EnvelopeProjection
         }
 
         var spell = optionId == "srd521:origin-feat:magic-initiate";
+        var twoWeapon = optionId == "srd521:fighting-style:two-weapon-fighting";
         return new(SupportState.Unsupported,
-            [Reason(spell ? "feat.spell-access-unavailable" : "feat.dependencies-unavailable",
-                spell ? "Feat-origin spell access is not available." : "This choice's required mechanics are not available.",
+            [Reason(spell ? "feat.spell-access-unavailable" : twoWeapon ? "feat.light-weapon-damage-unavailable" : "feat.dependencies-unavailable",
+                spell ? "Feat-origin spell access is not available."
+                    : twoWeapon ? "The qualifying Light-weapon extra-damage calculation is not available."
+                    : "This choice's required mechanics are not available.",
                 "element", optionId)]);
     }
 

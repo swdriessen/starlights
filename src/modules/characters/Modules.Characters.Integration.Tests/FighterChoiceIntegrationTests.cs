@@ -1739,7 +1739,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     [TestMethod]
     [DataRow("1.2.0")]
     [DataRow("1.3.0")]
-    public async Task TwoWeaponStartingStyleIsBoundedToSuccessorReminder(string version)
+    public async Task TwoWeaponStartingStyleIsRejectedAsUnsupported(string version)
     {
         await _factory.DisposeAsync();
         _factory = new(_directory, configure: version == "1.2.0" ? AddWeaponFixture : null);
@@ -1763,7 +1763,10 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
                 .Single(item => item.GetProperty("selectionId").GetString() == selection)
                 .GetProperty("optionSupports").EnumerateArray().Single(item => item.GetProperty("optionId").GetString() == feat)
                 .GetProperty("implementationSupport");
-            support.GetProperty("state").GetString().Should().Be(version == "1.3.0" ? "supported" : "unsupported");
+            support.GetProperty("state").GetString().Should().Be("unsupported");
+            support.GetProperty("reasons").EnumerateArray().Should().ContainSingle(reason =>
+                reason.GetProperty("code").GetString() == "feat.light-weapon-damage-unavailable"
+                && reason.GetProperty("message").GetString()!.Contains("Light-weapon extra-damage"));
             json.RootElement.GetProperty("partialResults").GetProperty("entries").EnumerateArray()
                 .Should().NotContain(item => item.GetProperty("name").GetString() == "Two-Weapon Fighting");
         }
@@ -1771,32 +1774,17 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         var request = new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), selection, [feat]);
         using (var choose = await Write(owner, $"/api/characters/{id}/choices", request))
         {
-            choose.StatusCode.Should().Be(version == "1.3.0" ? HttpStatusCode.OK : HttpStatusCode.Conflict,
+            choose.StatusCode.Should().Be(HttpStatusCode.Conflict,
                 await choose.Content.ReadAsStringAsync(testContext.CancellationToken));
         }
-        if (version == "1.2.0")
-        {
-            (await ReadStored(id)).Should().Be(before);
-            return;
-        }
-        using var current = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
-        current.StatusCode.Should().Be(HttpStatusCode.OK);
-        using var result = JsonDocument.Parse(await current.Content.ReadAsStringAsync(testContext.CancellationToken));
-        var root = result.RootElement;
-        var reminder = root.GetProperty("partialResults").GetProperty("entries").EnumerateArray()
-            .Single(item => item.GetProperty("name").GetString() == "Two-Weapon Fighting");
-        reminder.GetProperty("state").GetString().Should().Be("resolved");
-        reminder.GetProperty("description").GetString().Should().Contain("extra attack from a Light weapon")
-            .And.Contain("if it is not already included");
-        reminder.GetProperty("sources")[0].GetString().Should().Be($"{selection}/{feat}");
-        root.GetProperty("build").GetProperty("sheetReady").GetBoolean().Should().BeFalse();
-        root.GetProperty("build").GetProperty("readinessIssues").EnumerateArray()
-            .Should().ContainSingle(issue => issue.GetProperty("code").GetString() == "feat.light-weapon-damage-unavailable"
-                && issue.GetProperty("message").GetString()!.Contains("not calculated"));
+        (await ReadStored(id)).Should().Be(before);
+        var supported = await Action(owner, id, "choices",
+            new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), selection, ["srd521:fighting-style:defense"]));
+        supported.AcceptedRevision.Should().Be(state.Revision + 1);
     }
 
     [TestMethod]
-    public async Task TwoWeaponClassReminderIsAttributedWithoutAddingAnAttackOrDamage()
+    public async Task TwoWeaponClassChoiceIsRejectedWithoutChangingTheSupportedWeaponJourney()
     {
         await _factory.DisposeAsync();
         _factory = new(_directory);
@@ -1841,7 +1829,24 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         saved = await ReadStored(id);
         var selection = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:4"], "advancement");
         const string feat = "srd521:fighting-style:two-weapon-fighting";
+        using (var read = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
+        {
+            read.StatusCode.Should().Be(HttpStatusCode.OK, await read.Content.ReadAsStringAsync(testContext.CancellationToken));
+            using var json = JsonDocument.Parse(await read.Content.ReadAsStringAsync(testContext.CancellationToken));
+            var support = json.RootElement.GetProperty("choiceAnnotations").GetProperty("selections").EnumerateArray()
+                .Single(item => item.GetProperty("selectionId").GetString() == selection)
+                .GetProperty("optionSupports").EnumerateArray().Single(item => item.GetProperty("optionId").GetString() == feat)
+                .GetProperty("implementationSupport");
+            support.GetProperty("state").GetString().Should().Be("unsupported");
+            support.GetProperty("reasons").EnumerateArray().Should().ContainSingle(reason =>
+                reason.GetProperty("message").GetString()!.Contains("Light-weapon extra-damage"));
+        }
         var request = new RecordCharacterChoiceRequest(saved.Revision, Guid.NewGuid(), selection, [feat]);
+        using (var choose = await Write(owner, $"/api/characters/{id}/choices", request))
+            choose.StatusCode.Should().Be(HttpStatusCode.Conflict, await choose.Content.ReadAsStringAsync(testContext.CancellationToken));
+        (await ReadStored(id)).Should().Be(saved);
+        const string supportedFeat = "srd521:fighting-style:archery";
+        request = request with { OperationId = Guid.NewGuid(), Answers = [supportedFeat] };
         using (var choose = await Write(owner, $"/api/characters/{id}/choices", request))
             choose.StatusCode.Should().Be(HttpStatusCode.OK, await choose.Content.ReadAsStringAsync(testContext.CancellationToken));
         saved = await ReadStored(id);
@@ -1856,21 +1861,13 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             root.GetProperty("build").GetProperty("status").GetString().Should().Be("ready");
             root.GetProperty("build").GetProperty("sheetReady").GetBoolean().Should().BeFalse();
             root.GetProperty("build").GetProperty("sheet").ValueKind.Should().Be(JsonValueKind.Null);
-            root.GetProperty("build").GetProperty("readinessIssues").EnumerateArray()
-                .Should().ContainSingle(issue => issue.GetProperty("code").GetString() == "feat.light-weapon-damage-unavailable"
-                    && issue.GetProperty("message").GetString()!.Contains("not calculated"));
             root.GetProperty("build").GetProperty("retainedAnswers").EnumerateArray()
-                .Single(item => item.GetProperty("answerId").GetString() == feat)
+                .Single(item => item.GetProperty("answerId").GetString() == supportedFeat)
                 .GetProperty("state").GetString().Should().Be("active");
             var partial = root.GetProperty("partialResults");
             partial.GetProperty("calculationRevision").GetInt64().Should().Be(saved.Revision);
-            var reminder = partial.GetProperty("entries").EnumerateArray()
-                .Single(item => item.GetProperty("name").GetString() == "Two-Weapon Fighting");
-            reminder.GetProperty("state").GetString().Should().Be("resolved");
-            reminder.GetProperty("description").GetString().Should().Contain("extra attack from a Light weapon")
-                .And.Contain("if it is not already included");
-            reminder.GetProperty("sources")[0].GetString().Should().Be(
-                FighterChoiceIdentity.Answer(entry, [Fighter, "class-level:4"], "advancement", feat));
+            partial.GetProperty("entries").EnumerateArray()
+                .Should().NotContain(item => item.GetProperty("name").GetString() == "Two-Weapon Fighting");
             var attacks = partial.GetProperty("weaponAttacks").EnumerateArray().ToArray();
             attacks.Should().ContainSingle();
             attacks[0].GetProperty("state").GetString().Should().Be("resolved");
@@ -1897,7 +1894,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             lower.StatusCode.Should().Be(HttpStatusCode.OK);
             using var json = JsonDocument.Parse(await lower.Content.ReadAsStringAsync(testContext.CancellationToken));
             json.RootElement.GetProperty("build").GetProperty("retainedAnswers").EnumerateArray()
-                .Single(item => item.GetProperty("answerId").GetString() == feat)
+                .Single(item => item.GetProperty("answerId").GetString() == supportedFeat)
                 .GetProperty("state").GetString().Should().Be("dormant");
             json.RootElement.GetProperty("partialResults").GetProperty("entries").EnumerateArray()
                 .Should().NotContain(item => item.GetProperty("name").GetString() == "Two-Weapon Fighting");
@@ -3661,7 +3658,9 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task CommonBuildProjection_UsesOneOwnerScopedReadForTheReturnedRevision()
+    [DataRow("1.0.0")]
+    [DataRow("1.3.0")]
+    public async Task CommonBuildProjection_UsesOneOwnerScopedReadForTheReturnedRevision(string version)
     {
         await _factory.DisposeAsync();
         var counter = new ReadCounter();
@@ -3673,14 +3672,14 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         });
         await _factory.InitializeAsync(testContext.CancellationToken);
         using var owner = await SignIn("owner");
-        var id = await Create(owner);
+        var id = await CreateForPin(owner, version);
         await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
         var before = counter.Reads;
         using var response = await owner.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var build = await response.Content.ReadFromJsonAsync<CharacterBuildResponse>(testContext.CancellationToken);
         build!.Revision.Should().Be(1);
-        build.Content.PackVersion.Should().Be("1.0.0");
+        build.Content.PackVersion.Should().Be(version);
         (counter.Reads - before).Should().Be(1);
     }
 
@@ -3794,7 +3793,9 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task CapabilityReplay_ValidatesTheFreshReturnedSnapshotBeforeReportingTheReceipt()
+    [DataRow("1.0.0")]
+    [DataRow("1.3.0")]
+    public async Task CapabilityReplay_ValidatesTheFreshReturnedSnapshotBeforeReportingTheReceipt(string version)
     {
         await _factory.DisposeAsync();
         var guard = new PolicyValidationGuard();
@@ -3808,7 +3809,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         });
         await _factory.InitializeAsync(testContext.CancellationToken);
         using var owner = await SignIn("owner");
-        var id = await Create(owner);
+        var id = await CreateForPin(owner, version);
         await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
         var initial = await ReadStored(id);
         var entryId = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(initial.Composition))
@@ -3826,7 +3827,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = OwnedContext(ownerId);
         var coordinator = scope.ServiceProvider.GetRequiredService<ICharacterCapabilityEditCoordinator>();
         var request = new SyntheticLevelRequest(1, Guid.NewGuid(),
-            new("srd-5.2.1-f05", "1.0.0", "srd521:character:default"), entryId, 2,
+            new("srd-5.2.1-f05", version, "srd521:character:default"), entryId, 2,
             [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed)]);
         (await coordinator.EditAsync(id, request, request.Command, testContext.CancellationToken))!.AcceptedRevision.Should().Be(2);
         var accepted = await ReadStored(id);
@@ -3940,11 +3941,19 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task RejectedAndUnauthorizedChoices_LeaveAllFactsAndReceiptsUnchanged()
+    [DataRow("1.0.0")]
+    [DataRow("1.3.0")]
+    public async Task RejectedAndUnauthorizedChoices_LeaveAllFactsAndReceiptsUnchanged(string version)
     {
+        if (version == "1.3.0")
+        {
+            await _factory.DisposeAsync();
+            _factory = new(_directory);
+            await _factory.InitializeAsync(testContext.CancellationToken);
+        }
         using var owner = await SignIn("owner");
         using var other = await SignIn("other");
-        var id = await Create(owner);
+        var id = await CreateForPin(owner, version);
         var before = await ReadStored(id);
         var valid = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]);
         using (var hidden = await Write(other, $"/api/characters/{id}/choices", valid))
@@ -3969,11 +3978,13 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task ConcurrentIdenticalOperation_HasOneReceiptAndOneStableEntry()
+    [DataRow("1.0.0")]
+    [DataRow("1.3.0")]
+    public async Task ConcurrentIdenticalOperation_HasOneReceiptAndOneStableEntry(string version)
     {
         await UseGatedStore();
         using var owner = await SignIn("owner");
-        var id = await Create(owner);
+        var id = await CreateForPin(owner, version);
         var request = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]);
         var sends = Task.WhenAll(
             Write(owner, $"/api/characters/{id}/choices", request),
@@ -4007,11 +4018,13 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task ConcurrentDifferentOperations_OneWinsWithoutPartialMutation()
+    [DataRow("1.0.0")]
+    [DataRow("1.3.0")]
+    public async Task ConcurrentDifferentOperations_OneWinsWithoutPartialMutation(string version)
     {
         await UseGatedStore();
         using var owner = await SignIn("owner");
-        var id = await Create(owner);
+        var id = await CreateForPin(owner, version);
         var first = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]);
         var second = first with { OperationId = Guid.NewGuid() };
         var sends = Task.WhenAll(
@@ -4043,11 +4056,13 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task PreAcceptanceFailure_DoesNotPersistCandidate()
+    [DataRow("1.0.0")]
+    [DataRow("1.3.0")]
+    public async Task PreAcceptanceFailure_DoesNotPersistCandidate(string version)
     {
         await UseGatedStore(fail: true);
         using var owner = await SignIn("owner");
-        var id = await Create(owner);
+        var id = await CreateForPin(owner, version);
         var before = await ReadStored(id);
         using var response = await Write(owner, $"/api/characters/{id}/choices",
             new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
@@ -4056,7 +4071,9 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task AcceptanceTransactionFailure_RollsBackChoiceEntryGainAndReceipt()
+    [DataRow("1.0.0")]
+    [DataRow("1.3.0")]
+    public async Task AcceptanceTransactionFailure_RollsBackChoiceEntryGainAndReceipt(string version)
     {
         await _factory.DisposeAsync();
         var failure = new CharacterPersistenceTests.FailingInsertInterceptor();
@@ -4064,7 +4081,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             services.ConfigureDbContext<CharactersContext>((_, options) => options.AddInterceptors(failure)));
         await _factory.InitializeAsync(testContext.CancellationToken);
         using var owner = await SignIn("owner");
-        var id = await Create(owner);
+        var id = await CreateForPin(owner, version);
         var before = await ReadStored(id);
         var request = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]);
 
@@ -4088,7 +4105,9 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task CalculationFailure_LeavesAcceptedChoiceAndReceiptDurable()
+    [DataRow("1.0.0")]
+    [DataRow("1.3.0")]
+    public async Task CalculationFailure_LeavesAcceptedChoiceAndReceiptDurable(string version)
     {
         await _factory.DisposeAsync();
         var calculation = new ControlledCharacterCalculation(fail: true);
@@ -4096,7 +4115,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         _factory = new(_directory, configure: services => services.AddSingleton<ICharacterSheetCalculation>(calculation));
         await _factory.InitializeAsync(testContext.CancellationToken);
         using var owner = await SignIn("owner");
-        var id = await Create(owner);
+        var id = await CreateForPin(owner, version);
         var request = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]);
         var response = await Action(owner, id, "choices", request);
         response.Status.Should().Be("failed");
@@ -4228,17 +4247,28 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task AdvancementOptions_RequiresOwnerPinRevisionAndExplicitValidQueryWithoutMutation()
+    [DataRow("1.0.0")]
+    [DataRow("1.3.0")]
+    public async Task AdvancementOptions_RequiresOwnerPinRevisionAndExplicitValidQueryWithoutMutation(string version)
     {
+        if (version == "1.3.0")
+        {
+            await _factory.DisposeAsync();
+            _factory = new(_directory);
+            await _factory.InitializeAsync(testContext.CancellationToken);
+        }
         using var owner = await SignIn("owner");
         using var other = await SignIn("other");
         using var anonymous = _factory.Browser();
-        var id = await Create(owner);
+        var id = await CreateForPin(owner, version);
         await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
         var before = await ReadStored(id);
         var entry = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(before.Composition))
             .Advancement!.Entries.Single();
-        var path = OptionsPath(id, entry.EntryId, 20, 1);
+        string PathFor(string entryId, int target, long revision) =>
+            OptionsPath(id, entryId, target, revision).Replace("expectedPackVersion=1.0.0",
+                $"expectedPackVersion={version}", StringComparison.Ordinal);
+        var path = PathFor(entry.EntryId, 20, 1);
         using (var response = await owner.GetAsync(path, testContext.CancellationToken))
         {
             response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(testContext.CancellationToken));
@@ -4247,6 +4277,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             var root = json.RootElement;
             root.GetProperty("sourceRevision").GetInt64().Should().Be(1);
             root.GetProperty("sourceContent").GetProperty("packId").GetString().Should().Be("srd-5.2.1-f05");
+            root.GetProperty("sourceContent").GetProperty("packVersion").GetString().Should().Be(version);
             root.GetProperty("capabilityId").GetString().Should().Be("character-advancement");
             root.GetProperty("capabilityVersion").GetInt32().Should().Be(1);
             root.GetProperty("entryId").GetString().Should().Be(entry.EntryId);
@@ -4268,16 +4299,16 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         using (var response = await other.GetAsync($"/api/characters/{id}/advancement/options", testContext.CancellationToken))
             response.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        await AssertOptionsProblem(owner, OptionsPath(id, entry.EntryId, 20, 0), HttpStatusCode.Conflict, "character.stale-revision");
-        await AssertOptionsProblem(owner, path.Replace("expectedPackVersion=1.0.0", "expectedPackVersion=0.2.0"),
+        await AssertOptionsProblem(owner, PathFor(entry.EntryId, 20, 0), HttpStatusCode.Conflict, "character.stale-revision");
+        await AssertOptionsProblem(owner, path.Replace($"expectedPackVersion={version}", "expectedPackVersion=0.2.0"),
             HttpStatusCode.Conflict, "character.content-changed");
-        await AssertOptionsProblem(owner, OptionsPath(id, Guid.NewGuid().ToString(), 20, 1),
+        await AssertOptionsProblem(owner, PathFor(Guid.NewGuid().ToString(), 20, 1),
             HttpStatusCode.Conflict, "character.entry-unavailable");
-        await AssertOptionsProblem(owner, OptionsPath(id, entry.EntryId, 21, 1),
+        await AssertOptionsProblem(owner, PathFor(entry.EntryId, 21, 1),
             HttpStatusCode.BadRequest, "character.invalid-advancement-options");
-        await AssertOptionsProblem(owner, OptionsPath(id, Guid.Empty.ToString(), 2, 1),
+        await AssertOptionsProblem(owner, PathFor(Guid.Empty.ToString(), 2, 1),
             HttpStatusCode.BadRequest, "character.invalid-advancement-options");
-        await AssertOptionsProblem(owner, OptionsPath(id, entry.EntryId, 2, -1),
+        await AssertOptionsProblem(owner, PathFor(entry.EntryId, 2, -1),
             HttpStatusCode.BadRequest, "character.invalid-advancement-options");
         await AssertOptionsProblem(owner, path + "&entryId=" + entry.EntryId,
             HttpStatusCode.BadRequest, "character.invalid-advancement-options");
@@ -4467,7 +4498,9 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task AdvancementOptions_ReadEditRaceReturnsTheOriginalSnapshotRevision()
+    [DataRow("1.0.0")]
+    [DataRow("1.3.0")]
+    public async Task AdvancementOptions_ReadEditRaceReturnsTheOriginalSnapshotRevision(string version)
     {
         await _factory.DisposeAsync();
         var gate = new SnapshotGate();
@@ -4479,13 +4512,15 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         });
         await _factory.InitializeAsync(testContext.CancellationToken);
         using var owner = await SignIn("owner");
-        var id = await Create(owner);
+        var id = await CreateForPin(owner, version);
         await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
         var before = await ReadStored(id);
         var entry = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(before.Composition))
             .Advancement!.Entries.Single();
         gate.Arm();
-        var pending = owner.GetAsync(OptionsPath(id, entry.EntryId, 2, 1), testContext.CancellationToken);
+        var path = OptionsPath(id, entry.EntryId, 2, 1).Replace("expectedPackVersion=1.0.0",
+            $"expectedPackVersion={version}", StringComparison.Ordinal);
+        var pending = owner.GetAsync(path, testContext.CancellationToken);
         await gate.Captured.Task.WaitAsync(TimeSpan.FromSeconds(20), testContext.CancellationToken);
         var edited = await Action(owner, id, "name", new NameCharacterRequest(1, Guid.NewGuid(), "Revised"));
         edited.Revision.Should().Be(2);
@@ -4496,7 +4531,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         json.RootElement.GetProperty("sourceRevision").GetInt64().Should().Be(1);
         json.RootElement.GetProperty("entryId").GetString().Should().Be(entry.EntryId);
         (await ReadStored(id)).Revision.Should().Be(2);
-        await AssertOptionsProblem(owner, OptionsPath(id, entry.EntryId, 2, 1),
+        await AssertOptionsProblem(owner, path,
             HttpStatusCode.Conflict, "character.stale-revision");
     }
 
@@ -4727,6 +4762,29 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             new SignInRequest { Username = username, Password = Password });
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         return browser;
+    }
+
+    private async Task<Guid> CreateForPin(HttpClient browser, string version)
+    {
+        if (version == "1.0.0")
+        {
+            return await Create(browser);
+        }
+
+        version.Should().Be("1.3.0");
+        using var create = await Write(browser, "/api/characters", new CreateCharacterRequest
+        {
+            RulesetId = "DND5E5", PackId = "srd-5.2.1-f05", PackVersion = version,
+            CharacterElementId = "srd521:character:default", Name = "Fighter"
+        });
+        create.StatusCode.Should().Be(HttpStatusCode.Created, await create.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
+        using var read = await browser.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
+        read.StatusCode.Should().Be(HttpStatusCode.OK, await read.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var build = (await read.Content.ReadFromJsonAsync<CharacterBuildResponse>(testContext.CancellationToken))!;
+        build.Content.PackId.Should().Be("srd-5.2.1-f05");
+        build.Content.PackVersion.Should().Be(version);
+        return id;
     }
 
     private async Task<Guid> Create(HttpClient browser)

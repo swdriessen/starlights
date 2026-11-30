@@ -63,6 +63,22 @@ test("validates real one-read envelopes and rejects conflicting mutations", asyn
     selectionId: "srd521:character:default/class", answers: ["srd521:class:fighter"] });
   const fighter = await get(`${path}/advancement/build`);
   validateDndEnvelope(fighter);
+  const style = fighter.build.selections.find((selection) =>
+    selection.options.some((option) => option.id === "srd521:fighting-style:two-weapon-fighting"));
+  assert.ok(style, "Fighter must expose its initial Fighting Style selection");
+  const styleSupport = fighter.choiceAnnotations.selections.find((selection) => selection.selectionId === style.id);
+  const twoWeapon = styleSupport.optionSupports.find((option) =>
+    option.optionId === "srd521:fighting-style:two-weapon-fighting").implementationSupport;
+  assert.equal(twoWeapon.state, "unsupported");
+  assert.ok(twoWeapon.reasons.some((reason) => reason.message.includes("Light-weapon extra-damage")));
+  assert.equal(styleSupport.optionSupports.find((option) =>
+    option.optionId === "srd521:fighting-style:defense").implementationSupport.state, "supported");
+  await post(`${path}/choices`, { expectedRevision: fighter.build.revision, operationId: randomUUID(),
+    selectionId: style.id, answers: ["srd521:fighting-style:two-weapon-fighting"] }, 409);
+  const afterRejectedStyle = await get(`${path}/advancement/build`);
+  validateDndEnvelope(afterRejectedStyle);
+  assert.equal(afterRejectedStyle.build.revision, fighter.build.revision);
+  assert.deepEqual(afterRejectedStyle.build.retainedAnswers, fighter.build.retainedAnswers);
   invalid(fighter, (value) => { value.choiceAnnotations.selections.pop(); });
   invalid(fighter, (value) => { value.advancement.gains[0].acceptedBase = null; });
   const advanced = await post(`${path}/advancement`, { expectedRevision: 3, expectedContent: pin, operationId: randomUUID(),
