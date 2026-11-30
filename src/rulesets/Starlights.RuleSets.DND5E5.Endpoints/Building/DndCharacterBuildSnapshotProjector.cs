@@ -39,7 +39,7 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
         var view = rules.View(build.Composition);
         var facts = BuildRules.Facts(build.Composition);
         var ready = state.Status == "ready";
-        var unresolvedAdvancement = HasUnresolvedAdvancement(view, facts);
+        var unresolvedAdvancement = HasUnresolvedAdvancement(view, facts, rules);
         var sheetReady = ready && view.SheetReady && !unresolvedAdvancement;
         var stageByDecision = view.Stages.SelectMany(stage => stage.Sections
             .SelectMany(section => section.DecisionIds.Select(decisionId => (decisionId, stage.Id))))
@@ -82,10 +82,16 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
             ?? throw new UnsupportedCharacterBuildException("The selected build has no navigation stage."));
         var navigationAvailable = view.Stages.Any(stage => stage.Id == navigation.LastStageId);
         var readinessIssues = view.ReadinessIssues.Select(Reason).ToList();
-        if (HasUnimplementedSuccessorCalculation(facts))
+        if (HasUnimplementedSuccessorCalculation(view, facts, rules))
         {
             readinessIssues.Add(new("advancement.calculation-unavailable",
                 "The current successor advancement calculation is not yet available.",
+                new("capability", "character-advancement", null), []));
+        }
+        if (HasIncompleteFighterSuccessor(view, facts, rules))
+        {
+            readinessIssues.Add(new("advancement.selection-incomplete",
+                "The current Fighter has incomplete or unverified required decisions.",
                 new("capability", "character-advancement", null), []));
         }
         if (HasUnresolvedConstitution(view, facts))
@@ -147,12 +153,34 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
         return (response, view);
     }
 
-    internal static bool HasUnresolvedAdvancement(BuildView view, BuildFacts facts)
-        => HasUnimplementedSuccessorCalculation(facts) || HasUnresolvedConstitution(view, facts);
+    internal static bool HasUnresolvedAdvancement(BuildView view, BuildFacts facts, BuildRules rules)
+        => HasUnimplementedSuccessorCalculation(view, facts, rules)
+            || HasIncompleteFighterSuccessor(view, facts, rules)
+            || HasUnresolvedConstitution(view, facts);
 
-    private static bool HasUnimplementedSuccessorCalculation(BuildFacts facts)
+    private static bool HasIncompleteFighterSuccessor(BuildView view, BuildFacts facts, BuildRules rules)
+        => rules.Content.PackId == "srd-5.2.1-f05"
+            && rules.Content.PackVersion == "1.3.0"
+            && rules.Content.CharacterElementId == "srd521:character:default"
+            && facts.Advancement is { Version: 2 } advancement
+            && advancement.Entries.Any(entry => entry.Active)
+            && (!view.BuildComplete || view.CompletionIssues.Count != 0
+                || view.Selections.SelectMany(selection => selection.AnswerStatuses)
+                    .Any(answer => answer.State != AnswerState.Active));
+
+    private static bool HasUnimplementedSuccessorCalculation(BuildView view, BuildFacts facts, BuildRules rules)
         => facts.Advancement is { Version: 2 } advancement
-            && advancement.Entries.Any(entry => entry.Active && entry.ClassLevel > 1);
+            && advancement.Entries.Any(entry => entry.Active && entry.ClassLevel > 1)
+            // Until the generic sheet can faithfully represent typed wield/attack results,
+            // only a complete, unarmed 1.3 snapshot can use its evaluated full sheet.
+            && !(rules.Content.PackId == "srd-5.2.1-f05"
+                && rules.Content.PackVersion == "1.3.0"
+                && rules.Content.CharacterElementId == "srd521:character:default"
+                && facts.WeaponId is null
+                && view.BuildComplete && view.CompletionIssues.Count == 0
+                && view.ReadinessIssues.Count == 0
+                && view.Selections.SelectMany(selection => selection.AnswerStatuses)
+                    .All(answer => answer.State == AnswerState.Active));
 
     private static bool HasUnresolvedConstitution(BuildView view, BuildFacts facts)
     {

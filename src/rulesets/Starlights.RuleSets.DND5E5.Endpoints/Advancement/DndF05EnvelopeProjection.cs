@@ -40,7 +40,7 @@ internal static class DndF05EnvelopeProjection
             && view.Entries.All(entry => entry.CalculationIssues.Count == 0)
             && view.Statistics.All(statistic => statistic.Value.HasValue)
             && !DndCharacterBuildSnapshotProjector.HasUnresolvedAdvancement(view,
-                BuildRules.Facts(state.Character.Build!.Composition))
+                BuildRules.Facts(state.Character.Build!.Composition), rules)
             && response.ReadinessIssues.Count > 0
             && response.ReadinessIssues.All(issue => issue.Code == "calculation.unresolved"
                 && issue.Subject.Id == "sheet-presentation"))

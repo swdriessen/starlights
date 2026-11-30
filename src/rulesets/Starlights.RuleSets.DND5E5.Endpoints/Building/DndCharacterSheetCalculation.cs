@@ -18,7 +18,7 @@ public sealed class DndCharacterSheetCalculation : ICharacterSheetCalculation
         var view = dnd.View(composition);
         var facts = BuildRules.Facts(composition);
         var canCache = facts.Advancement is null
-            || view.SheetReady && !DndCharacterBuildSnapshotProjector.HasUnresolvedAdvancement(view, facts);
+            || view.SheetReady && !DndCharacterBuildSnapshotProjector.HasUnresolvedAdvancement(view, facts, dnd);
         return Task.FromResult(canCache ? DndCharacterBuildSnapshotProjector.Sheet(view, facts) : null);
     }
 }

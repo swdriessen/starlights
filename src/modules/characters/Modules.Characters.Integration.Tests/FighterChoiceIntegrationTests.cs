@@ -20,6 +20,7 @@ using Starlights.Modules.Identity.Features.Antiforgery;
 using Starlights.Modules.Identity.Features.SignIn;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Endpoints.Advancement;
+using Starlights.RuleSets.DND5E5.Endpoints.Building;
 using Starlights.RuleSets.DND5E5.Rules;
 using Starlights.RuleSets.Core.Content;
 using Starlights.Application.Content;
@@ -141,6 +142,163 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         result.RootElement.GetProperty("build").GetProperty("content").GetProperty("packVersion").GetString().Should().Be("1.3.0");
         result.RootElement.GetProperty("numericDecisions")[0].GetProperty("state").GetString().Should().Be("valid");
         (await ReadStored(id)).Should().Be(saved);
+    }
+
+    [TestMethod]
+    public async Task CompleteUnarmedFighterSheetRequiresAllDecisionsAndTracksLevelRestoration()
+    {
+        await _factory.DisposeAsync();
+        _factory = new(_directory);
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var owner = await SignIn("owner");
+        using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
+        {
+            RulesetId = "DND5E5", PackId = "srd-5.2.1-f05", PackVersion = "1.3.0",
+            CharacterElementId = "srd521:character:default", Name = "Complete fighter"
+        });
+        create.StatusCode.Should().Be(HttpStatusCode.Created, await create.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
+        var state = (await owner.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build",
+            testContext.CancellationToken))!;
+        async Task Choose(string suffix, params string[] answers)
+        {
+            var selection = state.Selections.Single(item => item.Id.EndsWith(suffix, StringComparison.Ordinal));
+            state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+                state.Revision, Guid.NewGuid(), selection.Id, answers));
+        }
+        await Choose("/class", Fighter);
+        await Choose("/species", "srd521:species:human");
+        await Choose("/background", "srd521:background:soldier");
+        await Choose("/size", "srd521:size:medium");
+        state = await Action(owner, id, "ability-scores", new AssignCharacterAbilitiesRequest(state.Revision, Guid.NewGuid(),
+            new() { ["strength"] = 15, ["dexterity"] = 14, ["constitution"] = 13, ["intelligence"] = 8, ["wisdom"] = 10, ["charisma"] = 12 }));
+        await Choose("/ability-increases", "srd521:soldier-increases:str-con");
+        await Choose("/skills", "srd521:skill:insight", "srd521:skill:survival");
+        await Choose("/skillful", "srd521:skill:perception");
+        await Choose("/gaming-set", "srd521:gaming-set:dice");
+        await Choose("/versatile", "srd521:origin-feat:alert");
+        await Choose("/fighting-style", "srd521:fighting-style:defense");
+        await Choose("/masteries", "srd521:mastery:greatclub", "srd521:mastery:flail", "srd521:mastery:spear");
+        await Choose("/languages", "srd521:language:dwarvish", "srd521:language:elvish");
+        foreach (var selection in state.Selections.Where(item => item.Id.EndsWith("/equipment", StringComparison.Ordinal)).ToArray())
+        {
+            var option = selection.Options.Single(item => item.Id.EndsWith(":a", StringComparison.Ordinal));
+            state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+                state.Revision, Guid.NewGuid(), selection.Id, [option.Id]));
+            state = await Action(owner, id, "equipment-claims",
+                new ClaimCharacterEquipmentRequest(state.Revision, Guid.NewGuid(), selection.Id));
+        }
+        state.OwnedItems.Should().NotContain(item => item.Name == "Greatclub");
+        var saved = await ReadStored(id);
+        var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition))
+            .Advancement!.Entries.Single().EntryId);
+        var pin = new CharacterContentBinding("srd-5.2.1-f05", "1.3.0", "srd521:character:default");
+        using (var level = await Write(owner, $"/api/characters/{id}/advancement",
+                   new FighterAdvancementEditRequest(saved.Revision, pin, Guid.NewGuid(), entry, 4,
+                       Enumerable.Range(2, 3).Select(value => new FighterFixedGainRequest(value, FixedGainMethod.Fixed)).ToArray())))
+            level.StatusCode.Should().Be(HttpStatusCode.OK, await level.Content.ReadAsStringAsync(testContext.CancellationToken));
+        state = (await owner.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build", testContext.CancellationToken))!;
+        state.SheetReady.Should().BeFalse();
+        await Choose("/masteries", "srd521:mastery:greatclub", "srd521:mastery:flail",
+            "srd521:mastery:spear", "srd521:mastery:javelin");
+        var subclass = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:3"], "subclass");
+        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            state.Revision, Guid.NewGuid(), subclass, ["srd521:subclass:champion"]));
+        var selectionId = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:4"], "advancement");
+        const string feat = "srd521:general-feat:ability-score-improvement";
+        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            state.Revision, Guid.NewGuid(), selectionId, [feat]));
+        state.SheetReady.Should().BeFalse();
+        var edit = new FighterAbilityIncreaseEditRequest(state.Revision, pin, Guid.NewGuid(), selectionId, feat,
+            "ability-increase", [new("srd521:ability:constitution", 2)]);
+        using (var numeric = await Write(owner, $"/api/characters/{id}/advancement/ability-increases", edit))
+        {
+            numeric.StatusCode.Should().Be(HttpStatusCode.OK, await numeric.Content.ReadAsStringAsync(testContext.CancellationToken));
+            using var json = JsonDocument.Parse(await numeric.Content.ReadAsStringAsync(testContext.CancellationToken));
+            var build = json.RootElement.GetProperty("build");
+            build.GetProperty("sheetReady").GetBoolean().Should().BeTrue(
+                $"completion: {build.GetProperty("completionIssues")}; readiness: {build.GetProperty("readinessIssues")}");
+            build.GetProperty("sheet").GetProperty("statistics").EnumerateArray()
+                .Single(item => item.GetProperty("id").GetString() == "hit-points")
+                .GetProperty("value").GetInt32().Should().Be(40);
+        }
+        saved = await ReadStored(id);
+        state = (await owner.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build", testContext.CancellationToken))!;
+        state.SheetReady.Should().BeTrue();
+        state.Sheet.Should().NotBeNull();
+        using (var lower = await Write(owner, $"/api/characters/{id}/advancement",
+                   new FighterAdvancementEditRequest(saved.Revision, pin, Guid.NewGuid(), entry, 1, [])))
+        {
+            lower.StatusCode.Should().Be(HttpStatusCode.OK, await lower.Content.ReadAsStringAsync(testContext.CancellationToken));
+            using var json = JsonDocument.Parse(await lower.Content.ReadAsStringAsync(testContext.CancellationToken));
+            json.RootElement.GetProperty("build").GetProperty("sheetReady").GetBoolean().Should().BeFalse();
+            json.RootElement.GetProperty("build").GetProperty("sheet").ValueKind.Should().Be(JsonValueKind.Null);
+        }
+        var lowered = await ReadStored(id);
+        using (var restore = await Write(owner, $"/api/characters/{id}/advancement",
+                   new FighterAdvancementEditRequest(lowered.Revision, pin, Guid.NewGuid(), entry, 4, [])))
+        {
+            restore.StatusCode.Should().Be(HttpStatusCode.OK, await restore.Content.ReadAsStringAsync(testContext.CancellationToken));
+            using var json = JsonDocument.Parse(await restore.Content.ReadAsStringAsync(testContext.CancellationToken));
+            json.RootElement.GetProperty("build").GetProperty("sheetReady").GetBoolean().Should().BeTrue();
+            json.RootElement.GetProperty("build").GetProperty("sheet").GetProperty("statistics").EnumerateArray()
+                .Single(item => item.GetProperty("id").GetString() == "hit-points")
+                .GetProperty("value").GetInt32().Should().Be(40);
+        }
+
+        saved = await ReadStored(id);
+        using (var level = await Write(owner, $"/api/characters/{id}/advancement",
+                   new FighterAdvancementEditRequest(saved.Revision, pin, Guid.NewGuid(), entry, 20,
+                       Enumerable.Range(5, 16).Select(value => new FighterFixedGainRequest(value, FixedGainMethod.Fixed)).ToArray())))
+            level.StatusCode.Should().Be(HttpStatusCode.OK, await level.Content.ReadAsStringAsync(testContext.CancellationToken));
+        state = (await owner.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build", testContext.CancellationToken))!;
+        await Choose("/masteries", "srd521:mastery:greatclub", "srd521:mastery:flail", "srd521:mastery:spear",
+            "srd521:mastery:greatsword", "srd521:mastery:javelin", "srd521:mastery:shortbow");
+        var style = FighterChoiceIdentity.Selection(entry,
+            [Fighter, "srd521:subclass:champion", "subclass-level:7"], "fighting-style");
+        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            state.Revision, Guid.NewGuid(), style, ["srd521:fighting-style:archery"]));
+        foreach (var (level, ability) in new[]
+        {
+            (6, "dexterity"), (8, "strength"), (12, "intelligence"),
+            (14, "wisdom"), (16, "charisma"), (19, "dexterity")
+        })
+        {
+            var parent = FighterChoiceIdentity.Selection(entry, [Fighter, $"class-level:{level}"], "advancement");
+            state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+                state.Revision, Guid.NewGuid(), parent, [feat]));
+            using var numeric = await Write(owner, $"/api/characters/{id}/advancement/ability-increases",
+                new FighterAbilityIncreaseEditRequest(state.Revision, pin, Guid.NewGuid(), parent, feat,
+                    "ability-increase", [new($"srd521:ability:{ability}", 2)]));
+            numeric.StatusCode.Should().Be(HttpStatusCode.OK, await numeric.Content.ReadAsStringAsync(testContext.CancellationToken));
+            state = (await owner.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build", testContext.CancellationToken))!;
+        }
+        state.SheetReady.Should().BeTrue();
+        using (var read = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
+        {
+            read.StatusCode.Should().Be(HttpStatusCode.OK, await read.Content.ReadAsStringAsync(testContext.CancellationToken));
+            using var json = JsonDocument.Parse(await read.Content.ReadAsStringAsync(testContext.CancellationToken));
+            var sheet = json.RootElement.GetProperty("build").GetProperty("sheet");
+            sheet.GetProperty("statistics").EnumerateArray()
+                .Single(item => item.GetProperty("id").GetString() == "hit-points")
+                .GetProperty("value").GetInt32().Should().Be(184);
+            sheet.GetProperty("statistics").EnumerateArray()
+                .Single(item => item.GetProperty("id").GetString() == "fighter-attack-action-on-own-turn-attacks")
+                .GetProperty("value").GetInt32().Should().Be(4);
+        }
+        var complete = await ReadStored(id);
+        await _factory.DisposeAsync();
+        _factory = new(_directory);
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var reopened = await SignIn("owner");
+        using var reopenedRead = await reopened.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
+        reopenedRead.StatusCode.Should().Be(HttpStatusCode.OK, await reopenedRead.Content.ReadAsStringAsync(testContext.CancellationToken));
+        using var reopenedJson = JsonDocument.Parse(await reopenedRead.Content.ReadAsStringAsync(testContext.CancellationToken));
+        reopenedJson.RootElement.GetProperty("build").GetProperty("sheetReady").GetBoolean().Should().BeTrue();
+        reopenedJson.RootElement.GetProperty("build").GetProperty("sheet").GetProperty("statistics").EnumerateArray()
+            .Single(item => item.GetProperty("id").GetString() == "hit-points")
+            .GetProperty("value").GetInt32().Should().Be(184);
+        (await ReadStored(id)).Should().Be(complete);
     }
 
     [TestMethod]
@@ -1289,6 +1447,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         var gate = new SnapshotGate();
         _factory = new(_directory, configure: services =>
         {
+            AddSuccessorFixture(services);
             services.RemoveAll<ICharacterEditStore>();
             services.AddScoped<ICharacterEditStore>(provider => new SnapshotGatedStore(
                 new CountingStore(ActivatorUtilities.CreateInstance<CharacterEditStore>(provider), counter), gate));
@@ -1711,6 +1870,14 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     {
         using var owner = await SignIn("owner");
         var id = await CreateSuccessor(owner);
+        using (var initial = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
+        {
+            initial.StatusCode.Should().Be(HttpStatusCode.OK, await initial.Content.ReadAsStringAsync(testContext.CancellationToken));
+            using var json = JsonDocument.Parse(await initial.Content.ReadAsStringAsync(testContext.CancellationToken));
+            json.RootElement.GetProperty("build").GetProperty("revision").GetInt64().Should().Be(0);
+            json.RootElement.GetProperty("partialResults").GetProperty("calculationRevision").GetInt64().Should().Be(0);
+            json.RootElement.GetProperty("partialResults").GetProperty("calculationStatus").GetString().Should().Be("ready");
+        }
         await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
         foreach (var status in new[] { "pending", "failed", "ready" })
         {
@@ -1749,6 +1916,92 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
                 }
             }
             (await ReadStored(id)).Should().Be(before);
+        }
+        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            .CreateDbContextAsync(testContext.CancellationToken))
+        {
+            var record = await context.Set<CharacterBuildRecord>().SingleAsync(
+                row => row.CharacterId == new CharacterId(id), testContext.CancellationToken);
+            record.Status = "ready";
+            record.SheetRevision = null;
+            await context.SaveChangesAsync(testContext.CancellationToken);
+        }
+        var noMarker = await ReadStored(id);
+        using var missing = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
+        missing.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        using var missingProblem = JsonDocument.Parse(await missing.Content.ReadAsStringAsync(testContext.CancellationToken));
+        missingProblem.RootElement.GetProperty("code").GetString().Should().Be("character.calculation-unavailable");
+        (await ReadStored(id)).Should().Be(noMarker);
+    }
+
+    [TestMethod]
+    public async Task OneReadEnvelopeDoesNotPublishLateCompletionOverNewerRevision()
+    {
+        await _factory.DisposeAsync();
+        var calculation = new DelayedFirstCalculation();
+        _factory = new(_directory, configure: services => services.AddSingleton<ICharacterSheetCalculation>(calculation));
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var owner = await SignIn("owner");
+        using var second = await SignIn("owner");
+        using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
+        {
+            RulesetId = "DND5E5", PackId = "srd-5.2.1-f05", PackVersion = "1.3.0",
+            CharacterElementId = "srd521:character:default", Name = "Initial"
+        });
+        create.StatusCode.Should().Be(HttpStatusCode.Created);
+        var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
+        var firstRequest = new NameCharacterRequest(0, Guid.NewGuid(), "Earlier");
+        var first = Write(owner, $"/api/characters/{id}/name", firstRequest);
+        try
+        {
+            await calculation.Started.Task.WaitAsync(TimeSpan.FromSeconds(30), testContext.CancellationToken);
+            using (var pending = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
+            {
+                pending.StatusCode.Should().Be(HttpStatusCode.OK, await pending.Content.ReadAsStringAsync(testContext.CancellationToken));
+                using var json = JsonDocument.Parse(await pending.Content.ReadAsStringAsync(testContext.CancellationToken));
+                json.RootElement.GetProperty("build").GetProperty("revision").GetInt64().Should().Be(1);
+                json.RootElement.GetProperty("partialResults").GetProperty("calculationStatus").GetString().Should().Be("pending");
+                json.RootElement.GetProperty("partialResults").GetProperty("statistics").ValueKind.Should().Be(JsonValueKind.Null);
+            }
+            var later = await Action(second, id, "name", new NameCharacterRequest(1, Guid.NewGuid(), "Later"));
+            later.Revision.Should().Be(2);
+            later.Status.Should().Be("ready");
+            calculation.Release.TrySetResult();
+            using var earlier = await first;
+            earlier.StatusCode.Should().Be(HttpStatusCode.OK, await earlier.Content.ReadAsStringAsync(testContext.CancellationToken));
+            var response = (await earlier.Content.ReadFromJsonAsync<CharacterBuildResponse>(testContext.CancellationToken))!;
+            response.AcceptedRevision.Should().Be(1);
+            response.Revision.Should().Be(2);
+            var saved = await ReadStored(id);
+            using var current = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
+            current.StatusCode.Should().Be(HttpStatusCode.OK, await current.Content.ReadAsStringAsync(testContext.CancellationToken));
+            using var envelope = JsonDocument.Parse(await current.Content.ReadAsStringAsync(testContext.CancellationToken));
+            envelope.RootElement.GetProperty("build").GetProperty("revision").GetInt64().Should().Be(2);
+            envelope.RootElement.GetProperty("build").GetProperty("name").GetString().Should().Be("Later");
+            envelope.RootElement.GetProperty("partialResults").GetProperty("calculationRevision").GetInt64().Should().Be(2);
+            envelope.RootElement.GetProperty("partialResults").GetProperty("calculationStatus").GetString().Should().Be("ready");
+            (await ReadStored(id)).Should().Be(saved);
+        }
+        finally
+        {
+            calculation.Release.TrySetResult();
+        }
+    }
+
+    private sealed class DelayedFirstCalculation : ICharacterSheetCalculation
+    {
+        private int _calls;
+        internal TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<CharacterSheetResponse?> CalculateAsync(ICharacterBuildRules rules, ICharacterComposition composition)
+        {
+            if (Interlocked.Increment(ref _calls) == 1)
+            {
+                Started.TrySetResult();
+                await Release.Task;
+            }
+            return await new DndCharacterSheetCalculation().CalculateAsync(rules, composition);
         }
     }
 
@@ -2482,7 +2735,11 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         await _factory.DisposeAsync();
         var calculation = new ControlledCharacterCalculation(fail: true);
         calculation.Release.TrySetResult();
-        _factory = new(_directory, configure: services => services.AddSingleton<ICharacterSheetCalculation>(calculation));
+        _factory = new(_directory, configure: services =>
+        {
+            AddSuccessorFixture(services);
+            services.AddSingleton<ICharacterSheetCalculation>(calculation);
+        });
         await _factory.InitializeAsync(testContext.CancellationToken);
         using var owner = await SignIn("owner");
         var id = await CreateSuccessor(owner);
@@ -2530,6 +2787,14 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         view.Revision.Should().Be(2);
         view.Status.Should().Be("failed");
         view.Sheet.Should().BeNull();
+        using (var current = await reopened.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
+        {
+            current.StatusCode.Should().Be(HttpStatusCode.OK, await current.Content.ReadAsStringAsync(testContext.CancellationToken));
+            using var json = JsonDocument.Parse(await current.Content.ReadAsStringAsync(testContext.CancellationToken));
+            json.RootElement.GetProperty("build").GetProperty("revision").GetInt64().Should().Be(2);
+            json.RootElement.GetProperty("partialResults").GetProperty("calculationStatus").GetString().Should().Be("failed");
+            json.RootElement.GetProperty("partialResults").GetProperty("statistics").ValueKind.Should().Be(JsonValueKind.Null);
+        }
         using (var scope = _factory.Services.CreateScope())
         {
             scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = OwnedContext(ownerId);
