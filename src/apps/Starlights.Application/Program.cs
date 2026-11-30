@@ -70,6 +70,8 @@ public sealed class Program
             catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json");
             catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, F05CharacterAdvancementContent.ResourceName);
             catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, F05CharacterAdvancementContent.SuccessorResourceName);
+            catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, F05CharacterAdvancementContent.WeaponResourceName);
+            catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, F05CharacterAdvancementContent.FighterSuccessorResourceName);
             return catalog;
         });
         builder.Services.AddCharacterWorkflows();

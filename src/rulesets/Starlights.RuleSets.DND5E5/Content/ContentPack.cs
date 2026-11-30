@@ -60,9 +60,9 @@ public sealed class ContentPack
         document.ValidateInterpretationEnvelope();
         var isReferencePackIdentity = document.Id == ReferencePackId && document.Version == ReferencePackVersion;
         // Interpretation alone does not register a binding or establish its trusted digest.
-        var isF05PackIdentity = document.Id == F05PackId && document.Version is "1.0.0" or "1.1.0" or "1.2.0";
-        var isF05SuccessorIdentity = document.Id == F05PackId && document.Version is "1.1.0" or "1.2.0";
-        var isF05WeaponSuccessor = document.Id == F05PackId && document.Version == "1.2.0";
+        var isF05PackIdentity = document.Id == F05PackId && document.Version is "1.0.0" or "1.1.0" or "1.2.0" or "1.3.0";
+        var isF05SuccessorIdentity = document.Id == F05PackId && document.Version is "1.1.0" or "1.2.0" or "1.3.0";
+        var isF05WeaponSuccessor = document.Id == F05PackId && document.Version is "1.2.0" or "1.3.0";
         if (isReferencePackIdentity && document.RawPackSha256 != ReferencePackSha256)
         {
             throw new InvalidOperationException("The published reference content identity has conflicting bytes.");
@@ -288,6 +288,10 @@ public sealed class ContentPack
                     throw Invalid();
                 }
             }
+            if (document.Version == "1.3.0")
+            {
+                ValidateFighterContentSuccessor(elements);
+            }
         }
 
         if (elements.Values.SelectMany(element => element.Properties.OfType<AbilityProperty>())
@@ -483,6 +487,62 @@ public sealed class ContentPack
 
         Sources = new System.Collections.ObjectModel.ReadOnlyDictionary<string, SourceDocument>(sources);
         Elements = elements;
+    }
+
+    private static void ValidateFighterContentSuccessor(IReadOnlyDictionary<string, ContentElement> elements)
+    {
+        var required = new (string Name, string Mastery)[]
+        {
+            ("greatsword", "Graze"), ("flail", "Sap"), ("javelin", "Slow"),
+            ("spear", "Sap"), ("shortbow", "Vex"), ("greatclub", "Push"),
+            ("mace", "Sap"), ("greataxe", "Cleave"), ("maul", "Topple")
+        };
+        var fighter = elements[F05FighterElementId];
+        var selection = fighter.Rules.SingleOrDefault(rule => rule.Id == "masteries" && rule.Kind == "selection");
+        if (selection is null)
+        {
+            throw Invalid();
+        }
+        foreach (var (name, masteryName) in required)
+        {
+            var itemId = $"srd521:item:{name}";
+            if (!elements.TryGetValue(itemId, out var item) || item.Type != "item"
+                || item.SourceId != ReferenceSourceId
+                || item.Property<WeaponProfileProperty>() is not { } profile || profile.Mastery != masteryName
+                || !elements.TryGetValue($"srd521:mastery:{name}", out var mastery)
+                || mastery.Type != "mastery" || mastery.SourceId != ReferenceSourceId
+                || mastery.Property<WeaponMasteryProperty>()?.WeaponId != itemId
+                || !Matches(selection, mastery))
+            {
+                throw Invalid();
+            }
+        }
+        var choices = elements.Values.Where(candidate => Matches(selection, candidate))
+            .Select(candidate => candidate.Property<WeaponMasteryProperty>()?.WeaponId).ToArray();
+        if (choices.Length < 7 || choices.Any(string.IsNullOrEmpty)
+            || choices.Distinct(StringComparer.Ordinal).Count() != choices.Length)
+        {
+            throw Invalid();
+        }
+        var added = new (string Name, string Training, string Damage, string DamageType, int Hands, string[] Traits)[]
+        {
+            ("greatclub", "simple", "1d8", "bludgeoning", 2, ["two-handed"]),
+            ("mace", "simple", "1d6", "bludgeoning", 1, []),
+            ("greataxe", "martial", "1d12", "slashing", 2, ["heavy", "two-handed"]),
+            ("maul", "martial", "2d6", "bludgeoning", 2, ["heavy", "two-handed"])
+        };
+        foreach (var (name, training, damage, damageType, hands, traits) in added)
+        {
+            var profile = elements[$"srd521:item:{name}"].Property<WeaponProfileProperty>()!;
+            if (profile.Classification != "melee" || profile.TrainingCategory != training
+                || !profile.Traits.SequenceEqual(traits, StringComparer.Ordinal)
+                || profile.Uses is not [var use] || use.Id != "melee" || use.Mode != "melee"
+                || use.Delivery != "melee" || !use.Abilities.SequenceEqual(["strength"], StringComparer.Ordinal)
+                || use.Damage != damage || use.DamageType != damageType || use.Hands != hands || use.ReachFeet != 5)
+            {
+                throw Invalid();
+            }
+        }
     }
 
     /// <summary>

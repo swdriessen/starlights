@@ -55,7 +55,10 @@ public sealed class F05PinnedResourceBuildGuardTests
             .Should().Be(F05CharacterAdvancementContent.RequiredBinding.ExpectedRawPackSha256);
         guards["Content/srd-5.2.1-f05-1.1.0.json"]
             .Should().Be(F05CharacterAdvancementContent.SuccessorRequiredBinding.ExpectedRawPackSha256);
-        // The 1.2 and 1.3 host descriptors are owned by the integration worker.
+        guards["Content/srd-5.2.1-f05-1.2.0.json"]
+            .Should().Be(F05CharacterAdvancementContent.WeaponRequiredBinding.ExpectedRawPackSha256);
+        guards["Content/srd-5.2.1-f05-1.3.0.json"]
+            .Should().Be(F05CharacterAdvancementContent.FighterSuccessorRequiredBinding.ExpectedRawPackSha256);
     }
 
     private static string FindProject()

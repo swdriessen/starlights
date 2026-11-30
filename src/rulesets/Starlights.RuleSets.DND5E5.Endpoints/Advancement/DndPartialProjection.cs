@@ -25,7 +25,7 @@ internal static class DndPartialProjection
         {
             return new(state.Revision, status, null, null)
             {
-                IncludeWeaponFields = rules.Content.PackVersion == "1.2.0"
+                IncludeWeaponFields = rules.Content.PackVersion is "1.2.0" or "1.3.0"
             };
         }
 
@@ -139,7 +139,7 @@ internal static class DndPartialProjection
                 entry.Sources, Array.AsReadOnly(issues));
         }).ToArray();
         var partial = new DndPartialResults(state.Revision, status, Array.AsReadOnly(statistics), Array.AsReadOnly(entries));
-        if (rules.Content.PackVersion == "1.2.0")
+        if (rules.Content.PackVersion is "1.2.0" or "1.3.0")
         {
             var weapons = DndWeaponProjection.Project(rules, composition, view, provider);
             partial = partial with

@@ -17,7 +17,7 @@ internal static class FighterWieldOffers
 
     internal static IReadOnlyList<Offer> Project(BuildRules rules, ICharacterComposition composition, BuildView view)
     {
-        if (rules.Content.PackId != "srd-5.2.1-f05" || rules.Content.PackVersion != "1.2.0"
+        if (rules.Content.PackId != "srd-5.2.1-f05" || rules.Content.PackVersion is not ("1.2.0" or "1.3.0")
             || rules.Content.CharacterElementId != "srd521:character:default")
         {
             throw new InvalidOperationException("Wield offers require the exact weapon successor.");

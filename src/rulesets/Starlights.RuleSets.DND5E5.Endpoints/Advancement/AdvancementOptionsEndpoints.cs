@@ -123,7 +123,7 @@ public static class AdvancementOptionsEndpoints
         CharacterAdvancementCapabilityProvider? provider = null;
         if (build.RulesetId == F05Key.RulesetId
             && build.Content.PackId == F05Key.PackId
-            && build.Content.PackVersion is "1.0.0" or "1.1.0"
+            && build.Content.PackVersion is "1.0.0" or "1.1.0" or "1.2.0" or "1.3.0"
             && build.Content.CharacterElementId == F05Key.CharacterElementId)
         {
             // Resolve only the saved exact pin, never a requested replacement binding.

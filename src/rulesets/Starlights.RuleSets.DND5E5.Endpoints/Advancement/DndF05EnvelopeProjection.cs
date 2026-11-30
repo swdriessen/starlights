@@ -32,7 +32,7 @@ internal static class DndF05EnvelopeProjection
         }
         var advancement = DndAdvancementProjection.Project(state, rules, view, provider);
         var partial = DndPartialProjection.Project(state, rules, view, provider);
-        if (rules.Content.PackVersion == "1.2.0" && state.Status == "ready"
+        if (rules.Content.PackVersion is "1.2.0" or "1.3.0" && state.Status == "ready"
             && partial.WeaponAttacks is { Count: > 0 } attacks
             && attacks.All(attack => attack.State == DndPartialResults.ResultState.Resolved)
             // The generic presentation reason also covers unresolved sheet-entry

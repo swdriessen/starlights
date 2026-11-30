@@ -90,7 +90,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 1 => FighterAdvancementFacts.Empty,
                 2 => FighterAdvancementFacts.EmptySuccessor,
                 _ => null
-            }, wieldIntents: content.PackVersion == "1.2.0" && content.PackId == "srd-5.2.1-f05" ? [] : null);
+            }, wieldIntents: content.PackVersion is "1.2.0" or "1.3.0" && content.PackId == "srd-5.2.1-f05" ? [] : null);
         return InitializeAbilityAssignments(Compose(defaults));
     }
 
@@ -402,7 +402,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     public ICharacterComposition Equip(ICharacterComposition composition, string? armorId, string? weaponId)
     {
         var facts = Facts(composition);
-        if (Content.PackId == "srd-5.2.1-f05" && Content.PackVersion == "1.2.0"
+        if (Content.PackId == "srd-5.2.1-f05" && Content.PackVersion is "1.2.0" or "1.3.0"
             && weaponId != facts.WeaponId)
         {
             throw new CharacterDependencyUnavailableException();
@@ -607,7 +607,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     // apply class feat occurrences. Never bootstrap a feat from its own benefits.
     private IReadOnlyList<(string Path, ContentElement Element)> QualifiedClassFeatOccurrences(BuildFacts facts)
     {
-        if (Content.PackVersion != "1.2.0" || facts.Advancement is not { Version: 2 } advancement)
+        if (Content.PackVersion is not ("1.2.0" or "1.3.0") || facts.Advancement is not { Version: 2 } advancement)
         {
             return [];
         }
@@ -1874,7 +1874,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             }
         }
 
-        if (Content.PackVersion == "1.2.0" && progression is not null && fighterEntry is not null
+        if (Content.PackVersion is "1.2.0" or "1.3.0" && progression is not null && fighterEntry is not null
             && occurrences.Any(occurrence => occurrence.Path == fighterPath
                 && occurrence.Element.Id == fighterEntry.ClassElementId))
         {
@@ -2104,7 +2104,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         {
             // The immutable F05 successor text omits part of Survivor's Defy Death.
             // Never publish that incomplete reminder as a complete current result.
-            var incompleteSurvivor = F05FactVersion == 2 && occurrence.Element.Id == "srd521:feature:survivor";
+            var incompleteSurvivor = Content.PackVersion is "1.1.0" or "1.2.0"
+                && F05FactVersion == 2 && occurrence.Element.Id == "srd521:feature:survivor";
             var entryResolved = !incompleteSurvivor;
             if (incompleteSurvivor)
             {
@@ -2213,7 +2214,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             || IsTrainingFeat(element) || IsImplementedArchery(element);
 
     private bool IsImplementedArchery(ContentElement element)
-        => Content.PackVersion == "1.2.0" && element.Id == "srd521:fighting-style:archery"
+        => Content.PackVersion is "1.2.0" or "1.3.0" && element.Id == "srd521:fighting-style:archery"
             && element.Rules.Count == 0
             && element.Property<FeatDefinitionProperty>() is
             {
@@ -2224,7 +2225,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
     private bool IsImplementedClassFeat(ContentElement element)
         => IsImplementedArchery(element) || IsClassFeatOccurrence(element)
-            || Content.PackVersion == "1.2.0"
+            || Content.PackVersion is "1.2.0" or "1.3.0"
                 && element.Id is ("srd521:origin-feat:savage-attacker" or "srd521:fighting-style:great-weapon-fighting")
                 && element.Rules.Count == 0
                 && element.Property<FeatDefinitionProperty>() is
@@ -2234,7 +2235,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
     private bool IsClassFeatOccurrence(ContentElement element)
     {
-        if (Content.PackVersion != "1.2.0"
+        if (Content.PackVersion is not ("1.2.0" or "1.3.0")
             || element.Property<FeatDefinitionProperty>() is not { AbilityIncrease: null } feat)
         {
             return false;
@@ -2405,7 +2406,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
     private int? F05FactVersion => content.PackId == "srd-5.2.1-f05"
         && content.CharacterElementId == "srd521:character:default"
-            ? content.PackVersion switch { "1.0.0" => 1, "1.1.0" or "1.2.0" => 2, _ => null }
+            ? content.PackVersion switch { "1.0.0" => 1, "1.1.0" or "1.2.0" or "1.3.0" => 2, _ => null }
             : null;
 
     private void ValidateAdvancementPin(BuildFacts facts)

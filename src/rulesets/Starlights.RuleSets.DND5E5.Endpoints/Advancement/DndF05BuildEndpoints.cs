@@ -232,7 +232,7 @@ public static class DndF05BuildEndpoints
         }
 
         if (build.RulesetId != "DND5E5" || build.Content.PackId != "srd-5.2.1-f05"
-            || build.Content.PackVersion is not ("1.0.0" or "1.1.0" or "1.2.0")
+            || build.Content.PackVersion is not ("1.0.0" or "1.1.0" or "1.2.0" or "1.3.0")
             || build.Content.CharacterElementId != "srd521:character:default")
         {
             throw new CharacterCapabilityEditConflictException("character.capability-unavailable");

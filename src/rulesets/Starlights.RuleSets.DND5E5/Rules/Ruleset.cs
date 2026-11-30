@@ -21,8 +21,12 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
     private static readonly CharacterCapabilityKey F05WeaponAdvancementValidatorKey = new(
         "DND5E5", "srd-5.2.1-f05", "1.2.0", "srd521:character:default",
         "character-advancement", 1);
+    private static readonly CharacterCapabilityKey F05FighterSuccessorValidatorKey = new(
+        "DND5E5", "srd-5.2.1-f05", "1.3.0", "srd521:character:default",
+        "character-advancement", 1);
     private static readonly IReadOnlyList<CharacterCapabilityKey> RequiredCompositionValidators =
-        Array.AsReadOnly(new[] { F05AdvancementValidatorKey, F05SuccessorAdvancementValidatorKey, F05WeaponAdvancementValidatorKey });
+        Array.AsReadOnly(new[] { F05AdvancementValidatorKey, F05SuccessorAdvancementValidatorKey,
+            F05WeaponAdvancementValidatorKey, F05FighterSuccessorValidatorKey });
 
     /// <inheritdoc />
     public string Id => "DND5E5";
@@ -36,8 +40,13 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
     /// <inheritdoc />
     public CharacterCapabilityKey? RequiredValidatorFor(CharacterContentBinding content)
         => IsF05Binding(content) ? F05AdvancementValidatorKey
-            : IsF05SuccessorBinding(content) ? content.PackVersion == "1.1.0"
-                ? F05SuccessorAdvancementValidatorKey : F05WeaponAdvancementValidatorKey : null;
+            : IsF05SuccessorBinding(content) ? content.PackVersion switch
+            {
+                "1.1.0" => F05SuccessorAdvancementValidatorKey,
+                "1.2.0" => F05WeaponAdvancementValidatorKey,
+                "1.3.0" => F05FighterSuccessorValidatorKey,
+                _ => null
+            } : null;
 
     /// <inheritdoc />
     public ICharacterComposition Initialize(CharacterContentBinding content)
@@ -50,7 +59,7 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
                 ? null
                 : new BuildFacts(BuildFacts.Empty.Choices, BuildFacts.Empty.Inputs, BuildFacts.Empty.Receipts,
                     null, null, sourceIds: ["source:srd-5.2.1"], advancement: advancement,
-                    wieldIntents: content.PackVersion == "1.2.0" ? [] : null);
+                    wieldIntents: content.PackVersion is "1.2.0" or "1.3.0" ? [] : null);
         return new CharacterComposition(new BuildPart("awaiting-choices"), facts);
     }
 
@@ -71,7 +80,7 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
         Validate(composition);
         var dndComposition = (CharacterComposition)composition;
         var wieldIntents = dndComposition.Facts?.WieldIntents;
-        if ((IsF05SuccessorBinding(content) && content.PackVersion == "1.2.0") != (wieldIntents is not null)
+        if ((IsF05SuccessorBinding(content) && content.PackVersion is "1.2.0" or "1.3.0") != (wieldIntents is not null)
             || wieldIntents is not null && (wieldIntents.Any(intent => intent is null
                 || string.IsNullOrWhiteSpace(intent.OwnedItemId) || intent.HandIds is null
                 || intent.HandIds.Count is < 1 or > 2 || intent.HandIds.Any(string.IsNullOrWhiteSpace)
@@ -135,7 +144,7 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
 
     private static bool IsF05SuccessorBinding(CharacterContentBinding content)
         => content.PackId == "srd-5.2.1-f05"
-            && content.PackVersion is "1.1.0" or "1.2.0"
+            && content.PackVersion is "1.1.0" or "1.2.0" or "1.3.0"
             && content.CharacterElementId == "srd521:character:default";
 
     private static bool IsEstablishedLegacyBinding(CharacterContentBinding content)

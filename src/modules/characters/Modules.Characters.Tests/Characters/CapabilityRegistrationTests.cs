@@ -29,18 +29,34 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
                 catalog.AvailableOptions.Should().Contain(option =>
                     option.Content == F05CharacterAdvancementContent.SuccessorKey.Content);
                 catalog.Options.Should().Contain(option =>
-                    option.Content == F05CharacterAdvancementContent.SuccessorKey.Content);
+                    option.Content == F05CharacterAdvancementContent.FighterSuccessorKey.Content);
                 catalog.Options.Should().NotContain(option =>
                     option.Content == F05CharacterAdvancementContent.Key.Content);
-                // The exact provider is validated at startup, but the incomplete
-                // wield runtime must not yet be offered for creation or reopening.
-                catalog.AvailableOptions.Should().NotContain(option =>
+                catalog.AvailableOptions.Should().Contain(option =>
                     option.Content == F05CharacterAdvancementContent.WeaponKey.Content);
+                catalog.AvailableOptions.Should().Contain(option =>
+                    option.Content == F05CharacterAdvancementContent.FighterSuccessorKey.Content);
+                foreach (var descriptor in new[]
+                {
+                    F05CharacterAdvancementContent.RequiredBinding, F05CharacterAdvancementContent.SuccessorRequiredBinding,
+                    F05CharacterAdvancementContent.WeaponRequiredBinding, F05CharacterAdvancementContent.FighterSuccessorRequiredBinding
+                })
+                {
+                    catalog.GetRequired(descriptor.Key.RulesetId, descriptor.Key.Content).Content.Should().Be(descriptor.Key.Content);
+                    catalog.GetContentPackDocument(descriptor.Key.Content).RawPackSha256.Should().Be(descriptor.ExpectedRawPackSha256);
+                }
+                Action unavailable = () => catalog.GetRequired("DND5E5",
+                    new("srd-5.2.1-f05", "1.4.0", "srd521:character:default"));
+                unavailable.Should().Throw<InvalidOperationException>();
             }
 
             await host.StartAsync(testContext.CancellationToken);
 
             var registry = host.Services.GetRequiredService<CharacterCapabilityRegistry>();
+            var fighterSuccessorProvider = registry.GetRequired(F05CharacterAdvancementContent.FighterSuccessorKey)
+                .Should().BeOfType<CharacterAdvancementCapabilityProvider>().Subject;
+            fighterSuccessorProvider.ExpectedRawPackSha256.Should().Be(F05CharacterAdvancementContent.FighterSuccessorExpectedRawPackSha256);
+            fighterSuccessorProvider.ValidatedRawPackSha256.Should().Be(F05CharacterAdvancementContent.FighterSuccessorExpectedRawPackSha256);
             var weaponProvider = registry.GetRequired(F05CharacterAdvancementContent.WeaponKey)
                 .Should().BeOfType<CharacterAdvancementCapabilityProvider>().Subject;
             weaponProvider.ExpectedRawPackSha256.Should().Be(F05CharacterAdvancementContent.WeaponExpectedRawPackSha256);
@@ -303,15 +319,46 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task Host_RejectsMissingDuplicateOrMismatchedFighterSuccessorBinding()
+    {
+        await StartupFails(services =>
+        {
+            var registration = services.Single(item =>
+                item.ImplementationInstance is RequiredCapabilityDescriptor binding
+                && binding.Key == F05CharacterAdvancementContent.FighterSuccessorKey);
+            services.Remove(registration);
+        });
+        await StartupFails(services => services.AddSingleton(F05CharacterAdvancementContent.FighterSuccessorRequiredBinding));
+        await StartupFails(services =>
+        {
+            var registration = services.Single(item =>
+                item.ImplementationInstance is RequiredCapabilityDescriptor binding
+                && binding.Key == F05CharacterAdvancementContent.FighterSuccessorKey);
+            services.Remove(registration);
+            services.AddSingleton(F05CharacterAdvancementContent.FighterSuccessorRequiredBinding with
+                { ExpectedRawPackSha256 = new string('A', 64) });
+        });
+        await StartupFails(services => services.AddSingleton(F05CharacterAdvancementContent.FighterSuccessorAdvertisement));
+        await StartupFails(services => services.AddSingleton<ICharacterCapabilityProvider>(
+            FakeProvider(F05CharacterAdvancementContent.FighterSuccessorKey)));
+    }
+
+    [TestMethod]
     public void Ruleset_InitializesExactFactVersionsAndRejectsCrossPinFacts()
     {
         var ruleset = new Ruleset();
         var old = ruleset.Initialize(F05CharacterAdvancementContent.Key.Content);
         var successor = ruleset.Initialize(F05CharacterAdvancementContent.SuccessorKey.Content);
+        var weapon = ruleset.Initialize(F05CharacterAdvancementContent.WeaponKey.Content);
+        var fighterSuccessor = ruleset.Initialize(F05CharacterAdvancementContent.FighterSuccessorKey.Content);
         BuildRules.Facts(old).Advancement!.Version.Should().Be(1);
         BuildRules.Facts(successor).Advancement!.Version.Should().Be(2);
+        BuildRules.Facts(weapon).WieldIntents.Should().BeEmpty();
+        BuildRules.Facts(fighterSuccessor).WieldIntents.Should().BeEmpty();
         ruleset.Validate(F05CharacterAdvancementContent.Key.Content, old);
         ruleset.Validate(F05CharacterAdvancementContent.SuccessorKey.Content, successor);
+        ruleset.Validate(F05CharacterAdvancementContent.WeaponKey.Content, weapon);
+        ruleset.Validate(F05CharacterAdvancementContent.FighterSuccessorKey.Content, fighterSuccessor);
         Action oldWithSuccessor = () => ruleset.Validate(F05CharacterAdvancementContent.Key.Content, successor);
         Action successorWithOld = () => ruleset.Validate(F05CharacterAdvancementContent.SuccessorKey.Content, old);
         oldWithSuccessor.Should().Throw<InvalidSavedBuildCompositionException>();
@@ -421,6 +468,8 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
                     typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json");
                 catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, F05CharacterAdvancementContent.ResourceName);
                 catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, F05CharacterAdvancementContent.SuccessorResourceName);
+                catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, F05CharacterAdvancementContent.WeaponResourceName);
+                catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, F05CharacterAdvancementContent.FighterSuccessorResourceName);
                 return catalog;
             });
         }

@@ -32,14 +32,14 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         // The successor's expected digest must come from its trusted host descriptor, never the pack.
         if (key.RulesetId != "DND5E5"
             || key.PackId != "srd-5.2.1-f05"
-            || key.PackVersion is not ("1.0.0" or "1.1.0" or "1.2.0")
+            || key.PackVersion is not ("1.0.0" or "1.1.0" or "1.2.0" or "1.3.0")
             || key.CharacterElementId != "srd521:character:default"
             || key.CapabilityId != "character-advancement"
             || key.ContractVersion != 1
             || !FighterAdvancementReferenceValidator.IsSha256(expectedRawPackSha256)
             || (key.PackVersion == "1.0.0"
                 && expectedRawPackSha256 != "0739FCA0A30F7D2051252E102D0EEFE786D4A1E15920F5AA56E647CACC7F380D")
-            || (key.PackVersion is "1.1.0" or "1.2.0" && pack is null)
+            || (key.PackVersion is "1.1.0" or "1.2.0" or "1.3.0" && pack is null)
             || advancement.ClassLevels.Count != 20
             || advancement.Subclasses.Count != 1)
         {
@@ -355,7 +355,7 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(command);
         ValidateAdvancementBuild(before);
-        if (Key.PackVersion != "1.2.0")
+        if (Key.PackVersion is not ("1.2.0" or "1.3.0"))
         {
             throw new FighterWieldEditException(false);
         }
@@ -406,7 +406,7 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         ArgumentNullException.ThrowIfNull(command);
         ValidateAdvancementBuild(before);
         var facts = BuildRules.Facts(before);
-        if (Key.PackVersion != "1.2.0" || string.IsNullOrWhiteSpace(command.OwnedItemId)
+        if (Key.PackVersion is not ("1.2.0" or "1.3.0") || string.IsNullOrWhiteSpace(command.OwnedItemId)
             || facts.WieldIntents?.Any(item => item.OwnedItemId == command.OwnedItemId) != true)
         {
             throw new FighterWieldEditException(false);

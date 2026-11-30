@@ -24,7 +24,7 @@ internal sealed class FighterAdvancementReferenceValidator
     {
         if (key.RulesetId != "DND5E5"
             || key.PackId != F05PackId
-            || key.PackVersion is not ("1.0.0" or "1.1.0" or "1.2.0")
+            || key.PackVersion is not ("1.0.0" or "1.1.0" or "1.2.0" or "1.3.0")
             || key.CharacterElementId != "srd521:character:default"
             || key.CapabilityId != "character-advancement"
             || key.ContractVersion != 1
@@ -125,7 +125,7 @@ internal sealed class FighterAdvancementReferenceValidator
                 return choice.Answers.All(answer =>
                     pack.Elements.TryGetValue(answer, out var element)
                     && (element.Type is "origin-feat" or "fighting-style"
-                        || (pack.Version is "1.1.0" or "1.2.0"
+                        || (pack.Version is "1.1.0" or "1.2.0" or "1.3.0"
                             && element.Type is "general-feat" or "epic-boon")));
             }
 
@@ -173,7 +173,7 @@ internal sealed class FighterAdvancementReferenceValidator
         FighterAdvancementFacts facts)
     {
         facts.ValidateStructure();
-        if (pack.PackId != F05PackId || pack.Version is not ("1.1.0" or "1.2.0") || facts.Version != 2)
+        if (pack.PackId != F05PackId || pack.Version is not ("1.1.0" or "1.2.0" or "1.3.0") || facts.Version != 2)
         {
             throw Invalid();
         }

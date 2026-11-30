@@ -42,6 +42,12 @@ internal static class F05CharacterAdvancementContent
     internal const string WeaponExpectedRawPackSha256 =
         "565BA5627FAA8B1F107E82B9882A230DE18AE9031BCAFBD65C03EBF667F82E04";
 
+    internal const string FighterSuccessorPackVersion = "1.3.0";
+    internal const string FighterSuccessorResourceName =
+        "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05-1.3.0.json";
+    internal const string FighterSuccessorExpectedRawPackSha256 =
+        "5ABCD0A39402AFCF3E96C0F7F76EFB89BCA254D7D9F87F594DA951BB91259E59";
+
     internal const string CapabilityId = "character-advancement";
 
     internal const int ContractVersion = 1;
@@ -56,6 +62,9 @@ internal static class F05CharacterAdvancementContent
 
     internal static readonly CharacterCapabilityKey WeaponKey = new(
         RulesetId, PackId, WeaponPackVersion, CharacterElementId, CapabilityId, ContractVersion);
+
+    internal static readonly CharacterCapabilityKey FighterSuccessorKey = new(
+        RulesetId, PackId, FighterSuccessorPackVersion, CharacterElementId, CapabilityId, ContractVersion);
 
     internal static RequiredCapabilityDescriptor RequiredBinding => new(
         Key,
@@ -88,14 +97,23 @@ internal static class F05CharacterAdvancementContent
     internal static CapabilityAdvertisement WeaponAdvertisement => new(
         WeaponKey, WeaponExpectedRawPackSha256, typeof(ContentPackInterpreter), typeof(CharacterComposition), AdapterId);
 
+    internal static RequiredCapabilityDescriptor FighterSuccessorRequiredBinding => new(
+        FighterSuccessorKey, FighterSuccessorResourceName, typeof(Ruleset).Assembly, FighterSuccessorExpectedRawPackSha256,
+        typeof(ContentPackInterpreter), typeof(CharacterComposition), typeof(CharacterAdvancementCapabilityProvider), AdapterId);
+
+    internal static CapabilityAdvertisement FighterSuccessorAdvertisement => new(
+        FighterSuccessorKey, FighterSuccessorExpectedRawPackSha256, typeof(ContentPackInterpreter), typeof(CharacterComposition), AdapterId);
+
     internal static void AddTo(IServiceCollection services)
     {
         services.AddSingleton(RequiredBinding);
         services.AddSingleton(SuccessorRequiredBinding);
         services.AddSingleton(WeaponRequiredBinding);
+        services.AddSingleton(FighterSuccessorRequiredBinding);
         services.AddSingleton(Advertisement);
         services.AddSingleton(SuccessorAdvertisement);
         services.AddSingleton(WeaponAdvertisement);
+        services.AddSingleton(FighterSuccessorAdvertisement);
         services.TryAddSingleton<CharacterCapabilityRegistry>();
         services.AddSingleton<IPersistedCompositionContentValidatorResolver>(services =>
             services.GetRequiredService<CharacterCapabilityRegistry>());
@@ -105,6 +123,7 @@ internal static class F05CharacterAdvancementContent
         services.AddSingleton<ICharacterCapabilityProvider>(services => CreateProvider(services, Key));
         services.AddSingleton<ICharacterCapabilityProvider>(services => CreateProvider(services, SuccessorKey));
         services.AddSingleton<ICharacterCapabilityProvider>(services => CreateProvider(services, WeaponKey));
+        services.AddSingleton<ICharacterCapabilityProvider>(services => CreateProvider(services, FighterSuccessorKey));
     }
 
     internal static void RemoveForTestOnlyRulesetHost(IServiceCollection services)
