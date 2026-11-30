@@ -26,6 +26,7 @@ longest paths, and identify whether deletion will include unique request data.
 After any `git worktree remove` error, immediately inspect `git worktree
 list`, the worktree `.git` marker, branch refs, remaining files and active
 processes; do not assume the operation either fully succeeded or left the
-worktree intact. Preserve unique ignored data, avoid force removal, and delete
-an orphan directory only when its remaining contents are verified as
-disposable and the requester authorized the cleanup.
+worktree intact. Preserve unique ignored data, avoid
+`git worktree remove --force`, and delete an orphan directory only when its
+remaining contents are verified as disposable and the requester authorized
+the cleanup.
