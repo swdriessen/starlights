@@ -55,14 +55,8 @@ internal static class DndF05EnvelopeProjection
                 ReadinessIssues = [],
                 Sheet = sheet with
                 {
-                    Attacks = attacks.Select(attack =>
-                    {
-                        var profile = rules.Element(attack.ElementId).Property<WeaponProfileProperty>()!;
-                        var mastery = view.Occurrences.Any(occurrence =>
-                            occurrence.Element.Property<WeaponMasteryProperty>()?.WeaponId == attack.ElementId)
-                            ? profile.Mastery : null;
-                        return new CharacterAttackResponse(attack.Name, attack.ToHit!.Value, attack.Damage!, mastery);
-                    }).ToArray()
+                    Attacks = DndCharacterBuildSnapshotProjector.GenericAttacks(
+                        rules, state.Character.Build!.Composition, view, facts)
                 }
             };
         }

@@ -34,7 +34,8 @@ public sealed record DndWeaponAttack([property: JsonRequired] string OwnedItemId
     [property: JsonRequired] int? NormalRangeFeet, [property: JsonRequired] int? LongRangeFeet,
     [property: JsonRequired] DndPartialResults.ResultState State, [property: JsonRequired] int? ToHit,
     [property: JsonRequired] string? Damage, [property: JsonRequired] IReadOnlyList<DndAttackContribution> Contributions,
-    [property: JsonRequired] IReadOnlyList<CharacterReasonResponse> Issues);
+    [property: JsonRequired] IReadOnlyList<CharacterReasonResponse> Issues,
+    [property: JsonRequired] DndWeaponMasteryResult Mastery);
 
 /// <summary>One attributed calculation input.</summary>
 public sealed record DndAttackContribution([property: JsonRequired] DndAttackContributionKind Kind,

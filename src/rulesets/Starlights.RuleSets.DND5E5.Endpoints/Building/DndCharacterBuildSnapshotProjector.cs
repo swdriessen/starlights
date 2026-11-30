@@ -133,6 +133,14 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
         var navigationResponse = new CharacterNavigationResponse(navigation.LastStageId,
             navigationAvailable ? "available" : "unavailable",
             new(navigation.Details.Concept, navigation.Details.Appearance, navigation.Details.Personality, navigation.Details.Backstory));
+        var sheet = typedSheet;
+        if (sheet is null && ready && senseSheetAvailable && (facts.Advancement is null || sheetReady))
+        {
+            sheet = Sheet(view, facts) with
+            {
+                Attacks = GenericAttacks(rules, build.Composition, view, facts)
+            };
+        }
         var optionGroups = view.CharacterOptionGroups.Select(group => new CharacterOptionGroupResponse(group.Id,
             group.Name, group.Offers.Select(offer => new CharacterOptionOfferResponse(offer.Id, offer.TargetElementId,
                 offer.Name, offer.Description, offer.SourceId, offer.OfferDefault, offer.ElementDefault, offer.Override,
@@ -149,7 +157,7 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
         }).ToArray();
         var response = new CharacterBuildResponse(state.Character.Id, state.Character.Name, state.Revision, state.Status,
             state.OperationId, state.Failure, view.BuildComplete, sheetReady, selections, responseAbilities, claims, items,
-            facts.ArmorId, facts.WeaponId, ready && senseSheetAvailable && (facts.Advancement is null || sheetReady) ? typedSheet ?? Sheet(view, facts) : null,
+            facts.ArmorId, facts.WeaponId, sheet,
             view.AbilityInputOptions,
             new(facts.AbilityGeneration.Method, facts.AbilityGeneration.Rolls.Select(roll => new CharacterAbilityRollResponse(roll.Dice, roll.Total)).ToArray(),
                 view.PointsSpent, view.PointsSpent.HasValue ? 27 - view.PointsSpent.Value : null),
@@ -204,18 +212,39 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
             return null;
         }
 
-        return Sheet(view, facts) with
-        {
-            Attacks = attacks.Select(attack =>
-            {
-                var profile = rules.Element(attack.ElementId).Property<WeaponProfileProperty>()!;
-                var mastery = view.Occurrences.Any(occurrence =>
-                    occurrence.Element.Property<WeaponMasteryProperty>()?.WeaponId == attack.ElementId)
-                    ? profile.Mastery : null;
-                return new CharacterAttackResponse(attack.Name, attack.ToHit!.Value, attack.Damage!, mastery);
-            }).ToArray()
-        };
+        return Sheet(view, facts) with { Attacks = ProjectedAttacks(attacks) };
     }
+
+    internal static IReadOnlyList<CharacterAttackResponse> GenericAttacks(
+        BuildRules rules, ICharacterComposition composition, BuildView view, BuildFacts facts)
+    {
+        if (rules.Content.PackId != "srd-5.2.1-f05"
+            || rules.Content.PackVersion is not ("1.2.0" or "1.3.0")
+            || rules.Content.CharacterElementId != "srd521:character:default"
+            || facts.Advancement is not { Version: 2 })
+        {
+            return view.Attacks.Select(attack =>
+                new CharacterAttackResponse(attack.Name, attack.ToHit, attack.Damage, attack.Mastery)).ToArray();
+        }
+
+        var attacks = DndWeaponProjection.Project(rules, composition, view).Attacks;
+        if (attacks.Count == 0 || attacks.Any(attack => attack.State != DndPartialResults.ResultState.Resolved
+                || attack.ToHit is null || attack.Damage is null))
+        {
+            return view.Attacks.Select(attack =>
+                new CharacterAttackResponse(attack.Name, attack.ToHit, attack.Damage, null)).ToArray();
+        }
+
+        return ProjectedAttacks(attacks);
+    }
+
+    private static CharacterAttackResponse[] ProjectedAttacks(IReadOnlyList<DndWeaponAttack> attacks)
+        => attacks.Select(attack =>
+        {
+            var mastery = attack.Mastery.State == DndWeaponMasteryState.Resolved
+                ? attack.Mastery.Effect!.Value.ToString() : null;
+            return new CharacterAttackResponse(attack.Name, attack.ToHit!.Value, attack.Damage!, mastery);
+        }).ToArray();
 
     private static bool HasIncompleteFighterSuccessor(BuildView view, BuildFacts facts, BuildRules rules)
         => rules.Content.PackId == "srd-5.2.1-f05"

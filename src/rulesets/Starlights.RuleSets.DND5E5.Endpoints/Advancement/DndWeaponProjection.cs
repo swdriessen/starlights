@@ -103,7 +103,8 @@ internal static class DndWeaponProjection
                         "ability" => DndAttackContributionKind.Ability,
                         "proficiency" => DndAttackContributionKind.Proficiency,
                         _ => DndAttackContributionKind.Feat
-                    }, value.Source, value.Value)).ToArray(), issues);
+                    }, value.Source, value.Value)).ToArray(), issues,
+                DndWeaponMasteryProjection.Project(rules, facts, view, selected.ElementId, profile));
         }).ToArray();
         return new(offers, intents, attacks);
     }
