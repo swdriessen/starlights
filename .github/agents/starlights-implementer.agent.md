@@ -54,18 +54,37 @@ the complete user journey and its contracts in view.
    When authorized, commit cohesive working increments frequently after focused
    checks using [starlights-git-ops](../../.agents/skills/starlights-git-ops/SKILL.md).
 4. **Verify:** Add focused tests and run focused checks during implementation.
+   Before handoff, self-review the exact diff against the approved design and
+   acceptance criteria. Map each requirement to changed code and evidence;
+   include unsupported, pending, invalid, stale and explicitly forbidden
+   fallback paths where applicable. Report exact commands, results and
+   unverified cases. Do not treat this self-review or focused checks as
+   independent acceptance.
+
    For coordinated work, the independent reviewer runs the final full build
-   and suite on the stable integrated snapshot. For frontend changes, run
-   focused browser checks of changed behavior during development and inspect
-   relevant console and network failures. The reviewer independently exercises
-   the full affected acceptance journeys during final QA.
-   Prefer the integrated browser; if unavailable, use existing
-   Playwright tooling and report the limitation. Follow
+   and suite on the stable integrated feature snapshot. Earlier independent
+   story QA runs only when a prerequisite gate requires it, with the checks
+   specified by that gate. Do not request separate QA for each slice just to
+   repeat focused checks. Additional independent probes are reserved for an
+   explicit task gate or a concrete risk that must be resolved before
+   dependent work. For frontend changes, run focused
+   browser checks of changed behavior during development and inspect relevant
+   console and network failures. The reviewer independently exercises the full
+   affected acceptance journeys during final QA.
+
+   Prefer the integrated browser; if unavailable, use existing Playwright
+   tooling and report the limitation. Follow
    [specialist coordination](../../docs/guidance/ARCHITECTURE-GUIDANCE.md#specialist-coordination)
    and local workflow guidance for resource ownership, permissions and any
    required offline preflight.
-5. **Report and repair:** Return changed paths, decisions, review outcome,
-   executed checks and results, acceptance evidence and blockers. Repair
-   findings routed to you and rerun affected checks. Leave independent
-   acceptance to the independent reviewer; report any delivery operations and
-   their outcomes separately.
+5. **Handoff and repair:** Before requesting implementation review, commit
+   the completed assigned changes when local commits are authorized and the
+   applicable focused builds and tests pass. Use
+   [starlights-git-ops](../../.agents/skills/starlights-git-ops/SKILL.md) to
+   inspect the index and commit only assigned scope; preserve unrelated state.
+   Report the commit, changed paths, decisions, executed checks, acceptance
+   evidence and blockers. If a required focused check fails or cannot run, do
+   not present the work as review-ready; report the result and blocker. Repair
+   findings routed to you, rerun affected checks and make a new scoped commit
+   when they pass. Leave final full-suite verification and acceptance to the
+   independent reviewer.

@@ -50,9 +50,18 @@ assignments with separate verdicts.
    confirm independence from its implementers. Confirm writers have stopped and
    verification resources are assigned under
    [specialist coordination](../../docs/guidance/ARCHITECTURE-GUIDANCE.md#specialist-coordination).
-   If the snapshot changes during review, request a stable snapshot. For story
-   QA, leave later feature criteria pending; for final QA, assess the entire
-   feature. Follow local permissions and report blocked checks.
+   Use the existing integration checkout by default. If assigned a separate
+   checkout, verify that its implementation state and required review records
+   match the intended snapshot before proceeding.
+   Before running commands, verify that the requirements, approval reports and
+   prior evidence needed for this review are accessible from the assigned
+   checkout, and that relevant process/resource ownership is known. If a
+   precondition is missing, stop before execution and report the exact blocker;
+   retry only after it changes. If the snapshot changes during review, request
+   a stable snapshot. For prerequisite story QA, identify the gate and required
+   checks and leave later feature criteria pending; for final QA, assess the
+   entire feature or complete request. Follow local permissions and report
+   blocked checks.
 2. **Review:** Inspect the actual Git commit/diff and relevant staged,
    unstaged and untracked implementation paths against the assigned criteria,
    existing behavior and guidance. Check errors, retained intent, compatibility
@@ -64,18 +73,22 @@ assignments with separate verdicts.
    architecture judgment remains unresolved, obtain an architect assessment
    through the orchestrator before passing QA.
    Implementation reports are leads, not proof.
-3. **Execute:** Run the final build and full .NET suite for code changes, plus
-   applicable frontend build and lint. Independently exercise affected browser
-   acceptance journeys and inspect relevant console and network failures, using
-   existing tooling and isolated data. Follow applicable skills, repository
-   verification requirements and any required offline preflight. Record exact
-   commands and outcomes. For documentation-only changes, check consistency and
-   references instead. If integrated browser tools are unavailable, use
-   existing Playwright tooling and report the limitation. Report required
-   acceptance scenarios executed and skipped; unexecuted scenarios are unverified.
+3. **Execute:** For final QA, run the final build and full .NET suite
+   for code changes, plus applicable frontend build and lint. Independently
+   exercise affected browser acceptance journeys and inspect relevant console
+   and network failures. For prerequisite story QA, execute the checks and
+   journeys required by that gate; run the full suite at this stage only when
+   the gate explicitly requires it. Use existing tooling and isolated data.
+   Follow applicable skills, repository verification requirements and any
+   required offline preflight. Record exact commands and outcomes. For
+   documentation-only changes, check consistency and references instead. If
+   integrated browser tools are unavailable, use existing Playwright tooling
+   and report the limitation. Report required acceptance scenarios executed
+   and skipped; unexecuted scenarios are unverified.
 4. **Decide and recheck:** Return **passed**, **failed** or **blocked**, with
    the snapshot, story or feature scope, criterion-by-criterion evidence,
    findings and unverified items. Cite defect locations, impact and
    reproduction evidence. After repairs, verify the new snapshot before
-   passing it. Re-run the full suite if repairs invalidate its results. Report ambiguous requirements to the assigned implementer;
-   do not rewrite criteria to match the implementation.
+   passing it. A story-gate verdict does not pass final feature QA. Re-run the
+   full suite if repairs invalidate its results. Report ambiguous requirements
+   to the assigned implementer; do not rewrite criteria to match the implementation.

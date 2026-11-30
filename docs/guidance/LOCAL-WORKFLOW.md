@@ -42,13 +42,25 @@ rewrite or destroy state without explicit authorization.
 When local commits are authorized, commit frequently at cohesive, working
 increments after focused checks. Make each commit independently understandable
 for human review and a useful recovery point; do not commit unrelated changes
-or knowingly broken increments. Report checks that could not be run. Commits
-do not replace final verification and do not authorize a push or destructive
-rollback.
+or knowingly broken increments. Before requesting implementation review, the
+implementer commits the completed assigned changes once applicable focused
+builds and tests pass, and reports the commit and any remaining checkout state.
+If a required focused check fails or cannot run, report the blocker instead of
+presenting the work as review-ready. After a repair, rerun affected checks and
+commit the scoped repair when they pass. The independent reviewer still owns
+final verification; a checkpoint is not acceptance and does not authorize a
+push or destructive rollback.
 
 For review, identify the complete integrated snapshot, including staged,
 unstaged and untracked changes; a commit alone is not approval. Pause writers
-while QA inspects it. An inaccessible or changed snapshot is not a pass.
+while QA inspects it. Use the existing integration checkout for QA by default:
+reviewer independence comes from a separate reviewer and paused writers, not a
+separate worktree. Keep QA from editing source and run builds/tests serially or
+with isolated outputs. Create a QA worktree only when the integration checkout
+cannot be safely frozen or a tool requires isolation. In that case, verify the
+exact implementation state and make required approval, evidence and ignored
+local records available there before dispatch. An inaccessible or changed
+snapshot is not a pass.
 
 ## Records and ownership
 
@@ -111,10 +123,12 @@ unallocated outcomes. An epic, feature, story or task needs an ID only when
 useful for coordination; do not manufacture a hierarchy for a small change.
 A story pass is not completion of the parent feature. Keep outstanding outcomes
 visible and perform integrated verification for the complete requested scope.
-For parallel work, integrate checked prerequisites as they finish and start
-newly unblocked work from an integration snapshot containing its dependencies.
-Keep unrelated workers isolated and serialize integration into the target
-checkout; preserve the stable-snapshot requirements for final QA.
+For parallel work, integrate prerequisites after their pre-integration gates
+pass, so their candidates can receive required integrated review. Integration
+is not acceptance: start dependent work only after its prerequisite gates pass
+on the applicable snapshot. Honor any explicit gate requiring acceptance before
+integration. Keep unrelated workers isolated and serialize integration into the
+target checkout; preserve the stable-snapshot requirements for final QA.
 
 ### Current status and recovery
 
@@ -186,12 +200,30 @@ and record each material claim's local source, physical PDF pages, extraction
 method and actual verifier. Keep findings and uncertainty visible; independent
 review checks evidence rather than treating the record checker as a rules oracle.
 
-For coordinated code work, implementers run focused checks and QA owns the
-final build and full .NET suite on the stable snapshot. For frontend changes,
-implementers run focused browser checks during development; QA independently
-exercises affected acceptance journeys and runs the applicable frontend build
-and lint. Re-run checks invalidated by a repair,
-including the full suite when the repair affects its results. Report failed,
+For coordinated code work, each implementer runs focused checks and
+self-reviews the exact slice against its approved design and acceptance
+criteria, mapping requirements to code and evidence. Include unsupported,
+pending, invalid, stale and prohibited fallback paths where relevant; focused
+checks and self-review are not independent acceptance.
+
+Run one final independent integrated review and QA on the stable combined
+feature or complete-request snapshot: the reviewer owns the final build and
+full .NET suite, applicable frontend build/lint, and affected acceptance
+browser journeys.
+Avoid separate QA runs for every slice when they would only repeat implementer
+checks. If an approved prerequisite gate requires independent story QA before
+dependent work, run that gate's required checks and record its verdict; run
+the full suite at this stage only if the gate explicitly requires it. This
+verdict is not final feature acceptance. Preserve existing explicit gates and
+failed evidence; do not silently waive them. Use a bounded independent probe
+when a concrete risk must be resolved before dependent work.
+
+Before dispatching integrated QA, make the exact requirements, approvals and
+prior evidence accessible from the assigned checkout, pause writers, and
+establish process/resource ownership. Resolve preflight blockers before
+starting QA; retry a blocked attempt only after the missing condition changes.
+After a repair, the owner reruns affected focused checks; rerun integrated QA
+and the full suite when the repair invalidates their results. Report failed,
 skipped and unavailable required checks explicitly. Direct code work follows
 the same repository verification requirements.
 

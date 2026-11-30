@@ -38,26 +38,50 @@ parallelism helps. Independent reviewers must not review their own work.
    sequence shared contracts and conflicting work. Give each worker the request,
    acceptance criteria, scope, checkout, permissions and verification needed.
    When authorized, commit cohesive working increments frequently after focused
-   checks. Reuse a worker for repairs to its own assignment. For parallel work,
+   checks. Before requesting implementation review, have the owner commit
+   completed assigned changes after applicable focused builds and tests pass,
+   and report the commit and any remaining state or blockers. A checkpoint is
+   not acceptance; final full-suite verification remains with the reviewer.
+   Reuse a worker for repairs to its own assignment. For parallel work,
    start ready tasks first and revisit the dependency plan as work completes.
-   Integrate a finished prerequisite after its required checks and gates pass,
-   then start newly unblocked tasks from an integration snapshot containing all
-   their prerequisites. Failed or blocked prerequisites do not unlock work;
-   independent isolated work can continue.
+   After pre-integration checks and gates pass, integrate a prerequisite into
+   the local checkout as a candidate for its required integrated review.
+   Integration is not acceptance: start dependent tasks only after every
+   prerequisite gate passes on the applicable snapshot. Honor any explicit
+   gate that must pass before integration. Failed or blocked prerequisites do
+   not unlock work; independent isolated work can continue.
 4. **Integrate and verify:** Use
    [starlights-git-ops](../../.agents/skills/starlights-git-ops/SKILL.md) for
    authorized rolling integration, serialized in the integration checkout.
    Before final QA, stop writers affecting the snapshot and identify committed,
    staged, unstaged and untracked changes in it, distinguishing assigned scope
-   from unrelated work without losing either. Assign `starlights-reviewer` an
-   independent review of the actual combined changes and original acceptance
-   checklist, including any applicable architecture comparison. The reviewer
-   owns the final build, full .NET suite, applicable frontend build and lint,
-   and independent acceptance browser journeys for coordinated code work.
-   Workers run focused checks, including focused browser checks for frontend
-   changes, during implementation. Route findings together to their owners, then
-   recheck affected changes; repeat the full suite if the repair invalidates
-   its results. Do not report skipped or blocked checks as passed.
+   from unrelated work without losing either. Run QA in this existing
+   integration checkout by default; reviewer independence does not require a
+   separate worktree. Create one only if the checkout cannot be safely frozen
+   or a tool requires isolation. Before dispatch, verify that the reviewer can
+   access the exact requirements, approved designs, prior evidence and complete
+   implementation state from the assigned checkout, and that test processes
+   and resources have known owners. Resolve a failed preflight before starting
+   QA; do not spend a QA execution on missing inputs or unclear resource
+   ownership.
+
+   Assign `starlights-reviewer` one final independent review of the actual
+   combined changes and original acceptance checklist on the stable feature
+   or complete-request snapshot, including any applicable architecture
+   comparison. The reviewer owns the final build, full .NET suite, applicable
+   frontend build and lint, and independent acceptance browser journeys for
+   coordinated code work. Workers run focused checks and self-review their
+   slices, including focused browser checks for frontend changes, during
+   implementation. Do not dispatch a separate QA execution for every slice
+   merely to repeat those checks. When an approved
+   prerequisite gate requires independent story QA, run only its required
+   review and checks before dependent work; run the full suite there only if
+   that gate explicitly requires it. Record the gate and verdict separately
+   from final feature acceptance. Also use a bounded independent probe when a
+   concrete risk must be resolved before dependent work. Route final-review
+   findings together to their owners, then recheck affected changes; repeat
+   the full suite if the repair invalidates its results. Do not report skipped
+   or blocked checks as passed.
 5. **Report:** Keep the compact status, recovery and permission information
    described in [local workflow](../../docs/guidance/LOCAL-WORKFLOW.md),
    including each story's planned size and evidence-based progress. Revisit
