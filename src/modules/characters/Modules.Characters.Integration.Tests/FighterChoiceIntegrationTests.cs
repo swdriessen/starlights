@@ -157,6 +157,14 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         {
             PartialResults = envelope.PartialResults with { Statistics = null }
         }, valid: false);
+        ValidateEnvelope(envelope with { Advancement = envelope.Advancement with { Reasons = null! } }, valid: false);
+        ValidateEnvelope(envelope with { Advancement = null! }, valid: false);
+        ValidateEnvelope(envelope with { Advancement = envelope.Advancement with { Entries = [null!] } }, valid: false);
+        ValidateEnvelope(envelope with { Build = envelope.Build with { Content = null! } }, valid: false);
+        ValidateEnvelope(envelope with { Build = envelope.Build with { Selections = null! } }, valid: false);
+        ValidateEnvelope(envelope with { NumericDecisions = null! }, valid: false);
+        ValidateEnvelope(envelope with { NumericDecisions = [null!] }, valid: false);
+        ValidateEnvelope(envelope with { ChoiceAnnotations = envelope.ChoiceAnnotations with { Selections = null! } }, valid: false);
         ValidateEnvelope(envelope with
         {
             PartialResults = envelope.PartialResults with { CalculationStatus = DndPartialResults.ProcessingStatus.Pending }
@@ -178,6 +186,14 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             ChoiceAnnotations = envelope.ChoiceAnnotations with { Selections = [] }
         }, valid: false);
         var firstAnnotation = envelope.ChoiceAnnotations.Selections.First(item => item.OptionSupports.Count > 0);
+        ValidateEnvelope(envelope with
+        {
+            ChoiceAnnotations = envelope.ChoiceAnnotations with
+            {
+                Selections = envelope.ChoiceAnnotations.Selections.Select(item => item == firstAnnotation
+                    ? item with { OptionSupports = null! } : item).ToArray()
+            }
+        }, valid: false);
         ValidateEnvelope(envelope with
         {
             ChoiceAnnotations = envelope.ChoiceAnnotations with
@@ -240,12 +256,17 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         var validator = typeof(DndF05BuildResponse).Assembly.GetType(
             "Starlights.RuleSets.DND5E5.Endpoints.Advancement.DndF05EnvelopeValidator", throwOnError: true)!;
         var method = validator.GetMethod("ValidateSources", BindingFlags.Static | BindingFlags.NonPublic)!;
+        // IncludeWeaponFields is deliberately not serialized; restore it when validating a
+        // real HTTP-deserialized copy against the original pin and same immutable view.
+        typeof(DndPartialResults).GetProperty("IncludeWeaponFields", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(envelope.PartialResults, rules.Content.PackVersion is "1.2.0" or "1.3.0");
+        var view = rules.View(composition);
         if (valid)
         {
-            method.Invoke(null, [envelope, rules, composition]);
+            method.Invoke(null, [envelope, rules, composition, view]);
             return;
         }
-        Action invoke = () => method.Invoke(null, [envelope, rules, composition]);
+        Action invoke = () => method.Invoke(null, [envelope, rules, composition, view]);
         var failure = invoke.Should().Throw<TargetInvocationException>().Which.InnerException
             .Should().BeOfType<CharacterCapabilityEditConflictException>().Which;
         failure.Code.Should().Be("character.calculation-unavailable");
@@ -894,6 +915,65 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             root.GetProperty("build").GetProperty("sheet").GetProperty("statistics").EnumerateArray()
                 .Single(item => item.GetProperty("id").GetString() == "armor-class")
                 .GetProperty("value").GetInt32().Should().Be(17);
+            var envelope = (await response.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!;
+            var composition = new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition);
+            var rules = (BuildRules)_factory.Services.GetRequiredService<ICharacterBuildPolicyResolver>()
+                .Required("DND5E5", pin);
+            ValidateEnvelope(envelope, valid: true);
+            ValidateEnvelopeSources(envelope, rules, composition, valid: true);
+            var partial = envelope.PartialResults;
+            ValidateEnvelope(envelope with { PartialResults = partial with
+                { WeaponAttacks = null, HandIntents = null, WieldOffers = null } }, valid: false);
+            var offer = partial.WieldOffers!.Single(item => item.OwnedItemId == sword.Id);
+            DndF05BuildResponse WithOffer(DndWieldOffer changed) => envelope with
+            {
+                PartialResults = partial with
+                {
+                    WieldOffers = partial.WieldOffers!.Select(item => item == offer ? changed : item).ToArray()
+                }
+            };
+            ValidateEnvelope(WithOffer(offer with { Choices = null }), valid: false);
+            ValidateEnvelope(WithOffer(offer with { OwnedItemId = "forged" }), valid: false);
+            ValidateEnvelopeSources(WithOffer(offer with { ElementId = "forged" }), rules, composition, valid: false);
+            ValidateEnvelopeSources(envelope with { Build = envelope.Build with
+                { Content = envelope.Build.Content with { PackVersion = version == "1.2.0" ? "1.3.0" : "1.2.0" } } },
+                rules, composition, valid: false);
+            ValidateEnvelope(WithOffer(offer with { Choices = [offer.Choices![0] with { Hands = null! }] }), valid: false);
+            ValidateEnvelope(WithOffer(offer with { Choices = [offer.Choices![0] with { Uses = null! }] }), valid: false);
+            ValidateEnvelope(WithOffer(offer with { Reasons = null! }), valid: false);
+            ValidateEnvelope(envelope with { PartialResults = partial with { WieldOffers = [null!] } }, valid: false);
+            ValidateEnvelope(WithOffer(offer with { AutomaticHandIds = null }), valid: false);
+            ValidateEnvelope(WithOffer(offer with { State = DndWieldOfferState.Unavailable }), valid: false);
+            ValidateEnvelope(WithOffer(offer with { State = DndWieldOfferState.Unresolved }), valid: false);
+            var otherOffer = partial.WieldOffers!.Single(item => item.OwnedItemId == spear.Id);
+            var unavailable = otherOffer with
+            {
+                State = DndWieldOfferState.Unavailable,
+                Choices = [],
+                AutomaticHandIds = null,
+                Reasons = [new("wield.context-unavailable", "No compatible hand set.",
+                    new("owned-item", spear.Id, null), [])]
+            };
+            // A structurally valid unavailable offer must not be rejected by the
+            // shape validator; the source check still rejects this forged context.
+            var unavailableEnvelope = envelope with { PartialResults = partial with
+                { WieldOffers = partial.WieldOffers!.Select(item => item == otherOffer ? unavailable : item).ToArray() } };
+            ValidateEnvelope(unavailableEnvelope, valid: true);
+            ValidateEnvelopeSources(unavailableEnvelope, rules, composition, valid: false);
+            var hand = partial.HandIntents!.Single(item => item.OwnedItemId == sword.Id);
+            ValidateEnvelope(envelope with { PartialResults = partial with
+                { HandIntents = [hand with { State = DndHandState.Invalid, Reasons = [] }] } }, valid: false);
+            var attackResult = partial.WeaponAttacks!.Single();
+            ValidateEnvelope(envelope with { PartialResults = partial with
+                { WeaponAttacks = [attackResult with { Contributions = [] }] } }, valid: false);
+            ValidateEnvelope(envelope with { PartialResults = partial with
+                { WeaponAttacks = [attackResult with { Contributions = null! }] } }, valid: false);
+            ValidateEnvelopeSources(envelope with { PartialResults = partial with
+                { WeaponAttacks = [attackResult with { ElementId = "forged" }] } }, rules, composition, valid: false);
+            ValidateEnvelopeSources(envelope with { PartialResults = partial with
+                { WeaponAttacks = [attackResult with { Contributions = attackResult.Contributions.Select(item =>
+                    item.Kind == DndAttackContributionKind.Ability ? item with { Source = "forged" } : item).ToArray() }] } },
+                rules, composition, valid: false);
         }
         var afterWield = await ReadStored(id);
         using (var replay = await Write(owner, $"/api/characters/{id}/advancement/wield", wield))
@@ -1064,6 +1144,9 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             partial.GetProperty("calculationStatus").GetString().Should().Be(status);
             foreach (var name in new[] { "weaponAttacks", "handIntents", "wieldOffers" })
                 partial.GetProperty(name).ValueKind.Should().Be(JsonValueKind.Null);
+            var envelope = (await response.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!;
+            ValidateEnvelope(envelope, valid: true);
+            ValidateEnvelope(envelope with { PartialResults = envelope.PartialResults with { WieldOffers = [] } }, valid: false);
         }
         await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
@@ -1127,6 +1210,42 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         using var reopenedJson = JsonDocument.Parse(await reopenedRead.Content.ReadAsStringAsync(testContext.CancellationToken));
         reopenedJson.RootElement.GetProperty("build").GetProperty("content").GetProperty("packVersion").GetString().Should().Be(version);
         (await ReadStored(id)).Should().Be(saved);
+        var current = (await finalOwner.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build",
+            testContext.CancellationToken))!;
+        var species = current.Selections.Single(item => item.Id.EndsWith("/species", StringComparison.Ordinal));
+        await Action(finalOwner, id, "choices", new RecordCharacterChoiceRequest(
+            current.Revision, Guid.NewGuid(), species.Id, []));
+        using var unknownBody = await finalOwner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
+        unknownBody.StatusCode.Should().Be(HttpStatusCode.OK, await unknownBody.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var unknownEnvelope = (await unknownBody.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!;
+        unknownEnvelope.PartialResults.WieldOffers.Should().NotBeEmpty()
+            .And.OnlyContain(offer => offer.State == DndWieldOfferState.Unresolved
+                && offer.Choices == null && offer.Reasons.Count > 0);
+        ValidateEnvelope(unknownEnvelope, valid: true);
+        // Model a previously owned item that disappeared: no inventory-removal
+        // route exists in this fixture, so only the retained fact is seeded.
+        var unknownSaved = await ReadStored(id);
+        var original = (CharacterComposition)new Ruleset().DeserializePersistedComposition(unknownSaved.Composition);
+        var facts = BuildRules.Facts(original);
+        var vanished = new CharacterComposition(original.Build,
+            new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
+                facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, facts.Advancement,
+                facts.WieldIntents!.Concat([new WieldIntent("removed-owned-item", ["left"])]).ToArray()));
+        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            .CreateDbContextAsync(testContext.CancellationToken))
+        {
+            var record = await context.Set<CharacterBuildRecord>().SingleAsync(
+                row => row.CharacterId == new CharacterId(id), testContext.CancellationToken);
+            record.Composition = JsonSerializer.Serialize(vanished, typeof(CharacterComposition));
+            await context.SaveChangesAsync(testContext.CancellationToken);
+        }
+        using var vanishedRead = await finalOwner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
+        vanishedRead.StatusCode.Should().Be(HttpStatusCode.OK, await vanishedRead.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var vanishedEnvelope = (await vanishedRead.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!;
+        vanishedEnvelope.PartialResults.HandIntents!.Single(item => item.OwnedItemId == "removed-owned-item")
+            .State.Should().Be(DndHandState.Inactive);
+        vanishedEnvelope.PartialResults.WieldOffers.Should().NotContain(item => item.OwnedItemId == "removed-owned-item");
+        ValidateEnvelope(vanishedEnvelope, valid: true);
     }
 
     [TestMethod]
@@ -2139,6 +2258,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             root.GetProperty("build").GetProperty("sheet").ValueKind.Should().Be(JsonValueKind.Null);
             var envelope = (await response.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!;
             ValidateEnvelope(envelope, valid: true);
+            ValidateEnvelope(envelope with { PartialResults = envelope.PartialResults with { WieldOffers = [] } }, valid: false);
             var historical = envelope.HistoricalClassChoices.ToArray();
             historical[0] = historical[0] with { Reasons = [] };
             ValidateEnvelope(envelope with { HistoricalClassChoices = historical }, valid: false);
@@ -2422,6 +2542,10 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             using var response = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
             response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(testContext.CancellationToken));
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+            json.RootElement.GetProperty("partialResults").TryGetProperty("wieldOffers", out _).Should().BeFalse();
+            var oldEnvelope = (await response.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!;
+            ValidateEnvelope(oldEnvelope, valid: true);
+            ValidateEnvelope(oldEnvelope with { PartialResults = oldEnvelope.PartialResults with { WieldOffers = [] } }, valid: false);
             var item = json.RootElement.GetProperty("numericDecisions").EnumerateArray().Should().ContainSingle().Subject;
             item.GetProperty("state").GetString().Should().Be(state);
             item.GetProperty("availability").GetProperty("state").GetString().Should().Be(availability);

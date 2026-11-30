@@ -1,3 +1,9 @@
+using System.Collections;
+using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.RuleSets.DND5E5.Building;
@@ -13,6 +19,8 @@ internal static class DndF05EnvelopeValidator
 {
     internal static void Validate(DndF05BuildResponse envelope)
     {
+        Require(envelope is not null);
+        ValidateRequiredGraph(envelope);
         var build = envelope.Build;
         var partial = envelope.PartialResults;
         var advancement = envelope.Advancement;
@@ -31,9 +39,15 @@ internal static class DndF05EnvelopeValidator
         Require(ready == (partial.Statistics is not null) && ready == (partial.Entries is not null));
         Require(!build.SheetReady || ready && build.Sheet is not null);
         Require(build.SheetReady || build.Sheet is null);
-        if (!ready)
+        var weaponPin = build.Content.PackVersion is "1.2.0" or "1.3.0";
+        if (!ready || !weaponPin)
         {
             Require(partial.WeaponAttacks is null && partial.HandIntents is null && partial.WieldOffers is null);
+        }
+        else
+        {
+            Require(partial.WeaponAttacks is not null && partial.HandIntents is not null && partial.WieldOffers is not null);
+            ValidateWeapons(build, partial);
         }
 
         Require(advancement.Status == DndAdvancementResponse.AdvancementStatus.Supported
@@ -69,8 +83,24 @@ internal static class DndF05EnvelopeValidator
         ValidateHistorical(envelope);
     }
 
-    internal static void ValidateSources(DndF05BuildResponse envelope, BuildRules rules, ICharacterComposition composition)
+    internal static void ValidateSources(DndF05BuildResponse envelope, BuildRules rules, ICharacterComposition composition,
+        BuildView view)
     {
+        Require(envelope.Build.Content.PackId == rules.Content.PackId
+            && envelope.Build.Content.PackVersion == rules.Content.PackVersion
+            && envelope.Build.Content.CharacterElementId == rules.Content.CharacterElementId);
+        var weaponPin = rules.Content.PackVersion is "1.2.0" or "1.3.0";
+        Require(envelope.PartialResults.IncludeWeaponFields == weaponPin);
+        if (weaponPin && envelope.PartialResults.CalculationStatus == ProcessingStatus.Ready)
+        {
+            // Recompute from the same authorized snapshot and view, not a second read.
+            // Compare the entire deterministic projection, including ownership, pinned
+            // use/hand identities, retained intent and all contribution provenance.
+            var expectedWeapons = DndWeaponProjection.Project(rules, composition, view);
+            Require(SameProjection(envelope.PartialResults.WieldOffers, expectedWeapons.Offers)
+                && SameProjection(envelope.PartialResults.HandIntents, expectedWeapons.Intents)
+                && SameProjection(envelope.PartialResults.WeaponAttacks, expectedWeapons.Attacks));
+        }
         var facts = BuildRules.Facts(composition).Advancement!;
         if (facts.Version == 1)
         {
@@ -133,6 +163,125 @@ internal static class DndF05EnvelopeValidator
                 Require(saved.Increases.Select(increase => (increase.AbilityElementId, increase.Amount))
                     .SequenceEqual(item.Intent!.Increases.Select(increase => (increase.AbilityId, increase.Amount))));
             }
+        }
+    }
+
+    private static bool SameProjection<T>(IReadOnlyList<T>? actual, IReadOnlyList<T> expected)
+        => actual is not null && JsonSerializer.Serialize(actual) == JsonSerializer.Serialize(expected);
+
+    private static void ValidateWeapons(CharacterBuildResponse build, DndPartialResults partial)
+    {
+        var offers = partial.WieldOffers!;
+        var intents = partial.HandIntents!;
+        var attacks = partial.WeaponAttacks!;
+        Require(Unique(offers.Select(offer => offer.OwnedItemId))
+            && Unique(intents.Select(intent => intent.OwnedItemId))
+            && Unique(attacks.Select(attack => (attack.OwnedItemId, attack.UseId))));
+        foreach (var offer in offers)
+        {
+            Require(!string.IsNullOrWhiteSpace(offer.OwnedItemId) && !string.IsNullOrWhiteSpace(offer.ElementId)
+                && Enum.IsDefined(offer.State)
+                && build.OwnedItems.Any(item => item.Id == offer.OwnedItemId && item.Quantity > 0 && item.CanWield));
+            if (offer.State == DndWieldOfferState.Unresolved)
+            {
+                Require(offer.Reasons.Count > 0 && offer.Choices is null && offer.AutomaticHandIds is null);
+                continue;
+            }
+            Require(offer.Choices is not null);
+            if (offer.State == DndWieldOfferState.Unavailable)
+            {
+                Require(offer.Reasons.Count > 0 && offer.Choices.Count == 0 && offer.AutomaticHandIds is null);
+                continue;
+            }
+            Require(offer.Reasons.Count == 0 && offer.Choices.Count > 0);
+            var sets = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var choice in offer.Choices)
+            {
+                Require(choice.HandIds.Count > 0 && choice.HandIds.All(id => !string.IsNullOrWhiteSpace(id))
+                    && Unique(choice.HandIds) && choice.Hands.Count == choice.HandIds.Count
+                    && choice.Hands.Select(hand => hand.Id).SequenceEqual(choice.HandIds, StringComparer.Ordinal)
+                    && choice.Hands.All(hand => !string.IsNullOrWhiteSpace(hand.Id) && !string.IsNullOrWhiteSpace(hand.Label))
+                    && choice.Uses.Count > 0 && Unique(choice.Uses.Select(use => use.Id))
+                    && choice.Uses.All(use => !string.IsNullOrWhiteSpace(use.Id) && !string.IsNullOrWhiteSpace(use.Label)
+                        && Enum.IsDefined(use.Mode)));
+                Require(sets.Add(string.Join("\0", choice.HandIds.Order(StringComparer.Ordinal))));
+            }
+            Require(offer.Choices.Count == 1
+                ? offer.AutomaticHandIds is not null
+                    && offer.AutomaticHandIds.Count == offer.Choices[0].HandIds.Count
+                    && offer.AutomaticHandIds.ToHashSet(StringComparer.Ordinal).SetEquals(offer.Choices[0].HandIds)
+                : offer.AutomaticHandIds is null);
+        }
+        foreach (var intent in intents)
+        {
+            Require(!string.IsNullOrWhiteSpace(intent.OwnedItemId) && intent.HandIds.Count > 0
+                && intent.HandIds.All(id => !string.IsNullOrWhiteSpace(id)) && Unique(intent.HandIds)
+                && Enum.IsDefined(intent.State)
+                && (intent.State == DndHandState.Active) == (intent.Reasons.Count == 0));
+            if (intent.State == DndHandState.Active)
+            {
+                Require(build.WeaponId == intent.OwnedItemId && offers.Any(offer =>
+                    offer.OwnedItemId == intent.OwnedItemId && offer.State == DndWieldOfferState.Available
+                    && offer.Choices!.Any(choice => choice.HandIds.Count == intent.HandIds.Count
+                        && choice.HandIds.ToHashSet(StringComparer.Ordinal).SetEquals(intent.HandIds))));
+            }
+        }
+        foreach (var attack in attacks)
+        {
+            Require(!string.IsNullOrWhiteSpace(attack.OwnedItemId) && !string.IsNullOrWhiteSpace(attack.ElementId)
+                && !string.IsNullOrWhiteSpace(attack.UseId) && !string.IsNullOrWhiteSpace(attack.Name)
+                && Enum.IsDefined(attack.Mode) && Enum.IsDefined(attack.Delivery)
+                && build.WeaponId == attack.OwnedItemId);
+            Require(attack.Contributions.All(value => Enum.IsDefined(value.Kind) && !string.IsNullOrWhiteSpace(value.Source)));
+            if (attack.State == ResultState.Resolved)
+            {
+                Require(intents.Any(intent => intent.OwnedItemId == attack.OwnedItemId && intent.State == DndHandState.Active)
+                    && attack.Contributions.Count(value => value.Kind == DndAttackContributionKind.ItemUse
+                        && value.Source == $"{attack.OwnedItemId}/{attack.UseId}" && value.Value is null) == 1
+                    && attack.Contributions.Count(value => value.Kind == DndAttackContributionKind.Ability && value.Value is not null) == 1
+                    && attack.Contributions.Count(value => value.Kind == DndAttackContributionKind.Proficiency && value.Value is not null) == 1
+                    && attack.Contributions.All(value => value.Kind == DndAttackContributionKind.ItemUse
+                        ? value.Value is null : value.Value is not null)
+                    && attack.Contributions.Where(value => value.Value is not null).Sum(value => (long)value.Value!.Value) == attack.ToHit);
+            }
+        }
+    }
+
+    private static readonly ConcurrentDictionary<Type, (PropertyInfo Property, NullabilityInfo Nullability)[]> GraphProperties = new();
+
+    // Validate the actual non-null contract before any member dereference. Nullability
+    // metadata distinguishes required nullable values from malformed required references.
+    private static void ValidateRequiredGraph(object? value, NullabilityInfo? nullability = null)
+    {
+        if (value is null)
+        {
+            Require(nullability?.ReadState != NullabilityState.NotNull);
+            return;
+        }
+        var type = value.GetType();
+        if (type.IsValueType || value is string)
+        {
+            return;
+        }
+        if (value is IEnumerable sequence)
+        {
+            var element = nullability?.ElementType ?? nullability?.GenericTypeArguments.FirstOrDefault();
+            foreach (var item in sequence)
+            {
+                ValidateRequiredGraph(item, element);
+            }
+            return;
+        }
+        foreach (var (property, info) in GraphProperties.GetOrAdd(type, static current =>
+        {
+            var context = new NullabilityInfoContext();
+            return current.GetProperties(BindingFlags.Instance | BindingFlags.Public)
+                .Where(property => property.GetIndexParameters().Length == 0
+                    && property.GetCustomAttribute<JsonIgnoreAttribute>()?.Condition != JsonIgnoreCondition.Always)
+                .Select(property => (property, context.Create(property))).ToArray();
+        }))
+        {
+            ValidateRequiredGraph(property.GetValue(value), info);
         }
     }
 
@@ -381,7 +530,7 @@ internal static class DndF05EnvelopeValidator
 
     private static bool Unique<T>(IEnumerable<T> values) => values.Distinct().Count() == values.Count();
 
-    private static void Require(bool condition)
+    private static void Require([DoesNotReturnIf(false)] bool condition)
     {
         if (!condition)
         {

@@ -70,7 +70,7 @@ internal static class DndF05EnvelopeProjection
         var envelope = new DndF05BuildResponse(response with { AcceptedRevision = acceptedRevision }, advancement,
             partial, annotations, numeric, historical);
         DndF05EnvelopeValidator.Validate(envelope);
-        DndF05EnvelopeValidator.ValidateSources(envelope, rules, state.Character.Build!.Composition);
+        DndF05EnvelopeValidator.ValidateSources(envelope, rules, state.Character.Build!.Composition, view);
         return envelope;
     }
 
