@@ -40,7 +40,9 @@ function NumericDecision({ decision, saved, edit, unsaved }: {
   const option = decision.options.find((item) => `${item.count}:${item.amount}` === shape);
   const selected = abilities.slice(0, option?.count ?? 0);
   const canSave = decision.availability.state === "available" && !unsaved && option
-    && selected.length === option.count && selected.every(Boolean) && new Set(selected).size === selected.length;
+    && selected.length === option.count
+    && selected.every((abilityId) => decision.allowedAbilities.some((ability) => ability.abilityId === abilityId))
+    && new Set(selected).size === selected.length;
   return <div className="space-y-3 border-t border-border pt-4">
     <h3 className="font-medium">Ability increase · {decision.state}</h3>
     <p className="break-all text-xs text-muted-foreground">Feat {decision.featId} · source {decision.answerOccurrenceId}</p>

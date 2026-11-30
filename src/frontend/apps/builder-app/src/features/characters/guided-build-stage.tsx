@@ -324,7 +324,7 @@ function EquipmentSection({ saved, local, edit, unsaved }: { saved: CharacterBui
           </NativeSelect>
         </Field>
         {saved.dnd && ["1.2.0", "1.3.0"].includes(saved.content.packVersion)
-          ? <DndWield saved={saved} edit={edit} unsaved={unsaved} />
+          ? <DndWield key={saved.revision} saved={saved} edit={edit} unsaved={unsaved} />
           : <Field><FieldLabel htmlFor="equipped-weapon">Wield weapon</FieldLabel>
           <NativeSelect className="min-h-11 w-full min-w-0" id="equipped-weapon" value={weaponId ?? ""}
             onChange={(event) => edit("equipment", { kind: "equipment", armorId: armorId ?? null, weaponId: event.target.value || null })}>

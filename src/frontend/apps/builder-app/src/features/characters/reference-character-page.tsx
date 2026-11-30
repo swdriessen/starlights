@@ -292,7 +292,7 @@ function ReferenceEditor({ id, snapshot, queryFailed, ownerDetailsRefreshFailed,
       unsaved={unsaved || editor.writesPaused || latestSnapshotUnavailable} />}
     <GuidedBuildStage saved={saved} stageId={currentStageId} onNavigate={navigate} onRefresh={editor.reload} local={local}
       latestSnapshotUnavailable={latestSnapshotUnavailable}
-      edit={editor.edit} unsaved={unsaved} />
+      edit={editor.edit} unsaved={unsaved || editor.writesPaused || latestSnapshotUnavailable} />
     {currentResolution.state === "resolved" && <div className="flex flex-wrap justify-between gap-3">
       <Button type="button" variant="outline" disabled={saved.stages.findIndex((stage) => stage.id === currentStageId) <= 0}
         className="min-h-11"
