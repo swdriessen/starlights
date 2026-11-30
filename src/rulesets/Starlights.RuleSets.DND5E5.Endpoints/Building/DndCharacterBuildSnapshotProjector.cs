@@ -4,6 +4,7 @@ using Starlights.Modules.Characters.Domain.Characters;
 using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Content;
+using Starlights.RuleSets.DND5E5.Endpoints.Advancement;
 
 namespace Starlights.RuleSets.DND5E5.Endpoints.Building;
 
@@ -40,7 +41,8 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
         var facts = BuildRules.Facts(build.Composition);
         var ready = state.Status == "ready";
         var unresolvedAdvancement = HasUnresolvedAdvancement(view, facts, rules);
-        var sheetReady = ready && view.SheetReady && !unresolvedAdvancement;
+        var typedSheet = ready ? TypedFighterSheet(rules, build.Composition, view, facts) : null;
+        var sheetReady = ready && (view.SheetReady && !unresolvedAdvancement || typedSheet is not null);
         var stageByDecision = view.Stages.SelectMany(stage => stage.Sections
             .SelectMany(section => section.DecisionIds.Select(decisionId => (decisionId, stage.Id))))
             .GroupBy(item => item.decisionId, StringComparer.Ordinal)
@@ -99,6 +101,11 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
             readinessIssues.Add(new("constitution-unresolved", "Constitution is needed to calculate starting Hit Points.",
                 new("statistic", "hit-points", null), [new("ability", "constitution", null)]));
         }
+        if (typedSheet is not null)
+        {
+            readinessIssues.RemoveAll(issue => issue.Code == "advancement.calculation-unavailable"
+                || issue.Code == "calculation.unresolved" && issue.Subject.Id == "sheet-presentation");
+        }
 
         if (state.Status == "pending")
         {
@@ -135,7 +142,7 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
         }).ToArray();
         var response = new CharacterBuildResponse(state.Character.Id, state.Character.Name, state.Revision, state.Status,
             state.OperationId, state.Failure, view.BuildComplete, sheetReady, selections, responseAbilities, claims, items,
-            facts.ArmorId, facts.WeaponId, ready && (facts.Advancement is null || sheetReady) ? Sheet(view, facts) : null,
+            facts.ArmorId, facts.WeaponId, ready && (facts.Advancement is null || sheetReady) ? typedSheet ?? Sheet(view, facts) : null,
             view.AbilityInputOptions,
             new(facts.AbilityGeneration.Method, facts.AbilityGeneration.Rolls.Select(roll => new CharacterAbilityRollResponse(roll.Dice, roll.Total)).ToArray(),
                 view.PointsSpent, view.PointsSpent.HasValue ? 27 - view.PointsSpent.Value : null),
@@ -157,6 +164,48 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
         => HasUnimplementedSuccessorCalculation(view, facts, rules)
             || HasIncompleteFighterSuccessor(view, facts, rules)
             || HasUnresolvedConstitution(view, facts);
+
+    // The existing common attack shape can represent resolved typed attacks, but not
+    // unresolved attacks or disadvantage. Use exactly the same projection for reads
+    // and the calculation cache; never promote an incomplete or stale sheet.
+    internal static CharacterSheetResponse? TypedFighterSheet(
+        BuildRules rules, ICharacterComposition composition, BuildView view, BuildFacts facts)
+    {
+        if (rules.Content.PackId != "srd-5.2.1-f05" || rules.Content.PackVersion != "1.3.0"
+            || rules.Content.CharacterElementId != "srd521:character:default"
+            || facts.Advancement is not { Version: 2 } advancement
+            || !advancement.Entries.Any(entry => entry.Active) || facts.WeaponId is null
+            || !view.BuildComplete || view.CompletionIssues.Count != 0
+            || view.Selections.SelectMany(selection => selection.AnswerStatuses)
+                .Any(answer => answer.State != AnswerState.Active)
+            || HasUnresolvedConstitution(view, facts)
+            || view.ReadinessIssues.Count == 0
+            || view.ReadinessIssues.Any(issue => issue.Code != "calculation.unresolved"
+                || issue.Subject.Id != "sheet-presentation")
+            || view.Statistics.Any(statistic => statistic.Value is null || statistic.CalculationIssues.Count != 0)
+            || view.Entries.Any(entry => entry.CalculationIssues.Count != 0))
+        {
+            return null;
+        }
+
+        var attacks = DndWeaponProjection.Project(rules, composition, view).Attacks;
+        if (attacks.Count == 0 || attacks.Any(attack => attack.State != DndPartialResults.ResultState.Resolved))
+        {
+            return null;
+        }
+
+        return Sheet(view, facts) with
+        {
+            Attacks = attacks.Select(attack =>
+            {
+                var profile = rules.Element(attack.ElementId).Property<WeaponProfileProperty>()!;
+                var mastery = view.Occurrences.Any(occurrence =>
+                    occurrence.Element.Property<WeaponMasteryProperty>()?.WeaponId == attack.ElementId)
+                    ? profile.Mastery : null;
+                return new CharacterAttackResponse(attack.Name, attack.ToHit!.Value, attack.Damage!, mastery);
+            }).ToArray()
+        };
+    }
 
     private static bool HasIncompleteFighterSuccessor(BuildView view, BuildFacts facts, BuildRules rules)
         => rules.Content.PackId == "srd-5.2.1-f05"

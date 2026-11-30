@@ -145,7 +145,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task CompleteUnarmedFighterSheetRequiresAllDecisionsAndTracksLevelRestoration()
+    public async Task CompleteFighterSheetRequiresDecisionsAndTracksArmedLevelRestoration()
     {
         await _factory.DisposeAsync();
         _factory = new(_directory);
@@ -274,6 +274,39 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             state = (await owner.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build", testContext.CancellationToken))!;
         }
         state.SheetReady.Should().BeTrue();
+        var armor = state.OwnedItems.Single(item => item.Name == "Chain Mail");
+        var sword = state.OwnedItems.Single(item => item.Name == "Greatsword");
+        var bow = state.OwnedItems.Single(item => item.Name == "Shortbow");
+        state = await Action(owner, id, "equipment",
+            new EquipCharacterRequest(state.Revision, Guid.NewGuid(), armor.Id, null));
+        using (var swordEdit = await Write(owner, $"/api/characters/{id}/advancement/wield",
+                   new FighterWieldEditRequest(state.Revision, pin, Guid.NewGuid(), sword.Id, null)))
+        {
+            swordEdit.StatusCode.Should().Be(HttpStatusCode.OK, await swordEdit.Content.ReadAsStringAsync(testContext.CancellationToken));
+            using var json = JsonDocument.Parse(await swordEdit.Content.ReadAsStringAsync(testContext.CancellationToken));
+            var sheet = json.RootElement.GetProperty("build").GetProperty("sheet");
+            json.RootElement.GetProperty("build").GetProperty("sheetReady").GetBoolean().Should().BeTrue();
+            sheet.GetProperty("statistics").EnumerateArray()
+                .Single(item => item.GetProperty("id").GetString() == "armor-class").GetProperty("value").GetInt32().Should().Be(17);
+            var attack = sheet.GetProperty("attacks")[0];
+            attack.GetProperty("toHit").GetInt32().Should().Be(10);
+            attack.GetProperty("damage").GetString().Should().Be("2d6+4 slashing");
+            attack.GetProperty("mastery").GetString().Should().Be("Graze");
+        }
+        saved = await ReadStored(id);
+        using (var bowEdit = await Write(owner, $"/api/characters/{id}/advancement/wield",
+                   new FighterWieldEditRequest(saved.Revision, pin, Guid.NewGuid(), bow.Id, null)))
+        {
+            bowEdit.StatusCode.Should().Be(HttpStatusCode.OK, await bowEdit.Content.ReadAsStringAsync(testContext.CancellationToken));
+            using var json = JsonDocument.Parse(await bowEdit.Content.ReadAsStringAsync(testContext.CancellationToken));
+            var attack = json.RootElement.GetProperty("build").GetProperty("sheet").GetProperty("attacks")[0];
+            attack.GetProperty("toHit").GetInt32().Should().Be(12);
+            attack.GetProperty("damage").GetString().Should().Be("1d6+4 piercing");
+            var contributions = json.RootElement.GetProperty("partialResults").GetProperty("weaponAttacks")[0]
+                .GetProperty("contributions").EnumerateArray();
+            contributions.Should().Contain(item => item.GetProperty("kind").GetString() == "feat"
+                && item.GetProperty("value").GetInt32() == 2);
+        }
         using (var read = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
         {
             read.StatusCode.Should().Be(HttpStatusCode.OK, await read.Content.ReadAsStringAsync(testContext.CancellationToken));
@@ -287,6 +320,13 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
                 .GetProperty("value").GetInt32().Should().Be(4);
         }
         var complete = await ReadStored(id);
+        complete.Sheet.Should().NotBeNull();
+        using (var cached = JsonDocument.Parse(complete.Sheet!))
+            cached.RootElement.GetProperty("Attacks")[0].GetProperty("Damage").GetString().Should().Be("1d6+4 piercing");
+        var common = (await owner.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build",
+            testContext.CancellationToken))!;
+        common.SheetReady.Should().BeTrue();
+        common.Sheet!.Attacks.Single().ToHit.Should().Be(12);
         await _factory.DisposeAsync();
         _factory = new(_directory);
         await _factory.InitializeAsync(testContext.CancellationToken);
@@ -298,7 +338,33 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         reopenedJson.RootElement.GetProperty("build").GetProperty("sheet").GetProperty("statistics").EnumerateArray()
             .Single(item => item.GetProperty("id").GetString() == "hit-points")
             .GetProperty("value").GetInt32().Should().Be(184);
+        reopenedJson.RootElement.GetProperty("build").GetProperty("sheet").GetProperty("attacks")[0]
+            .GetProperty("toHit").GetInt32().Should().Be(12);
         (await ReadStored(id)).Should().Be(complete);
+        using (var lower = await Write(reopened, $"/api/characters/{id}/advancement",
+                   new FighterAdvancementEditRequest(complete.Revision, pin, Guid.NewGuid(), entry, 2, [])))
+        {
+            lower.StatusCode.Should().Be(HttpStatusCode.OK, await lower.Content.ReadAsStringAsync(testContext.CancellationToken));
+            using var json = JsonDocument.Parse(await lower.Content.ReadAsStringAsync(testContext.CancellationToken));
+            json.RootElement.GetProperty("build").GetProperty("sheetReady").GetBoolean().Should().BeFalse();
+            json.RootElement.GetProperty("build").GetProperty("sheet").ValueKind.Should().Be(JsonValueKind.Null);
+        }
+        var reduced = await ReadStored(id);
+        using var restored = await Write(reopened, $"/api/characters/{id}/advancement",
+            new FighterAdvancementEditRequest(reduced.Revision, pin, Guid.NewGuid(), entry, 20, []));
+        restored.StatusCode.Should().Be(HttpStatusCode.OK, await restored.Content.ReadAsStringAsync(testContext.CancellationToken));
+        using var restoredJson = JsonDocument.Parse(await restored.Content.ReadAsStringAsync(testContext.CancellationToken));
+        restoredJson.RootElement.GetProperty("build").GetProperty("sheetReady").GetBoolean().Should().BeTrue();
+        restoredJson.RootElement.GetProperty("build").GetProperty("sheet").GetProperty("attacks")[0]
+            .GetProperty("toHit").GetInt32().Should().Be(12);
+        var restoredState = await ReadStored(id);
+        using var clear = await Write(reopened, $"/api/characters/{id}/advancement/wield/clear-intent",
+            new FighterClearWieldEditRequest(restoredState.Revision, pin, Guid.NewGuid(), bow.Id));
+        clear.StatusCode.Should().Be(HttpStatusCode.OK, await clear.Content.ReadAsStringAsync(testContext.CancellationToken));
+        using var clearedJson = JsonDocument.Parse(await clear.Content.ReadAsStringAsync(testContext.CancellationToken));
+        clearedJson.RootElement.GetProperty("build").GetProperty("sheetReady").GetBoolean().Should().BeFalse();
+        clearedJson.RootElement.GetProperty("build").GetProperty("sheet").ValueKind.Should().Be(JsonValueKind.Null);
+        (await ReadStored(id)).Sheet.Should().BeNull();
     }
 
     [TestMethod]
@@ -2983,6 +3049,9 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     [TestMethod]
     public async Task AdvancementOptions_OldPinAndInvalidSavedHistoryFailWithoutChangingState()
     {
+        await _factory.DisposeAsync();
+        _factory = new(_directory, configure: AddSuccessorAndReferenceFixture);
+        await _factory.InitializeAsync(testContext.CancellationToken);
         using var owner = await SignIn("owner");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
         {
@@ -3284,6 +3353,22 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             catalog.AddEmbeddedPack(assembly, F05CharacterAdvancementContent.ResourceName);
             catalog.AddEmbeddedPack(assembly, F05CharacterAdvancementContent.SuccessorResourceName);
             catalog.AddEmbeddedPack(assembly, F05CharacterAdvancementContent.WeaponResourceName);
+            return catalog;
+        });
+    }
+
+    private static void AddSuccessorAndReferenceFixture(IServiceCollection services)
+    {
+        services.RemoveAll<CharacterContentCatalog>();
+        services.AddSingleton(provider =>
+        {
+            var catalog = new CharacterContentCatalog(provider.GetRequiredService<ContentPackReader>(),
+                provider.GetRequiredService<RulesetContentRegistry>(), provider.GetRequiredService<CharacterRulesets>(),
+                provider.GetServices<CharacterContentRegistration>(), provider);
+            var assembly = typeof(Ruleset).Assembly;
+            catalog.AddEmbeddedPack(assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json");
+            catalog.AddEmbeddedPack(assembly, F05CharacterAdvancementContent.ResourceName);
+            catalog.AddEmbeddedPack(assembly, F05CharacterAdvancementContent.SuccessorResourceName);
             return catalog;
         });
     }

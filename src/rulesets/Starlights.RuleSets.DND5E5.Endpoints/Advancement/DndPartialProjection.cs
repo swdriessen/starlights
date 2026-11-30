@@ -141,7 +141,7 @@ internal static class DndPartialProjection
         var partial = new DndPartialResults(state.Revision, status, Array.AsReadOnly(statistics), Array.AsReadOnly(entries));
         if (rules.Content.PackVersion is "1.2.0" or "1.3.0")
         {
-            var weapons = DndWeaponProjection.Project(rules, composition, view, provider);
+            var weapons = DndWeaponProjection.Project(rules, composition, view);
             partial = partial with
             {
                 IncludeWeaponFields = true,

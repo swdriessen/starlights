@@ -11,8 +11,7 @@ internal static class DndWeaponProjection
     internal sealed record Result(IReadOnlyList<DndWieldOffer> Offers,
         IReadOnlyList<DndHandIntent> Intents, IReadOnlyList<DndWeaponAttack> Attacks);
 
-    internal static Result Project(BuildRules rules, ICharacterComposition composition, BuildView view,
-        CharacterAdvancementCapabilityProvider provider)
+    internal static Result Project(BuildRules rules, ICharacterComposition composition, BuildView view)
     {
         var facts = BuildRules.Facts(composition);
         var rawOffers = FighterWieldOffers.Project(rules, composition, view);
@@ -79,7 +78,7 @@ internal static class DndWeaponProjection
                 is { IsFallback: false, Issue: null, CalculationIssues.Count: 0, Score: >= 13 };
         // The current attack contract has no disadvantage representation. Heavy weapons
         // therefore resolve only when the independently known threshold avoids it.
-        var dependenciesKnown = heavySatisfied && !provider.HasUnverifiedClassChoices(composition, view)
+        var dependenciesKnown = heavySatisfied && !rules.HasUnverifiedClassChoices(composition, view)
             && !view.ReadinessIssues.Any(reason => reason.Code == "feat.dependencies-unavailable");
         var attacks = uses.Select(use =>
         {

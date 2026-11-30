@@ -917,6 +917,23 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             abilities, features, otherFeats);
     }
 
+    internal bool HasUnverifiedClassChoices(ICharacterComposition composition, BuildView view)
+    {
+        var facts = Facts(composition);
+        return AdvancementLifecycle().RevalidateClassChoices(facts.Advancement!)
+            .Where(item => item.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified)
+            .Any(item =>
+            {
+                var selectionId = FighterChoiceIdentity.Selection(Guid.Parse(item.Choice.EntryId),
+                    item.Choice.GrantPath, item.Choice.DecisionId);
+                var selection = view.Selections.SingleOrDefault(value => value.Id == selectionId);
+                return item.Capacity is not { DeclaredCount: 1, RecordedCount: 1, ExcessCount: 0 }
+                    || item.Choice.Answers.Count != 1
+                    || selection?.AnswerStatuses.SingleOrDefault(answer => answer.AnswerId == item.Choice.Answers[0])?.State
+                        != AnswerState.Active;
+            });
+    }
+
     // This first implemented class feat has only a Character Level prerequisite
     // and is repeatable. Its own numeric child cannot influence either condition.
     // No other feat is promoted from an unverified structural parent here.
@@ -990,6 +1007,11 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     // support, promote a retained parent to contributing, or perform a write.
     internal FighterFeatQualification.Result? QualifyClassAdvancementCandidate(
         ICharacterComposition composition, string selectionId, string candidateId)
+        => QualifyClassAdvancementCandidate(composition, selectionId, candidateId, null);
+
+    private FighterFeatQualification.Result? QualifyClassAdvancementCandidate(
+        ICharacterComposition composition, string selectionId, string candidateId,
+        Dictionary<string, (BuildView View, BuildFacts Facts)>? previews)
     {
         ArgumentNullException.ThrowIfNull(composition);
         ArgumentException.ThrowIfNullOrWhiteSpace(selectionId);
@@ -1030,17 +1052,22 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             }
         }
 
-        var previewAdvancement = new FighterAdvancementFacts(
-            advancement.Version, advancement.Entries,
-            advancement.ClassChoices.Where(choice => choice.EntryId != proposed.EntryId
-                || choice.DecisionId != proposed.DecisionId
-                || !choice.GrantPath.SequenceEqual(proposed.GrantPath, StringComparer.Ordinal)).ToArray(),
-            advancement.HitPointGains, advancement.AbilityIncreases);
-        var previewFacts = new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts,
-            facts.ArmorId, facts.WeaponId, facts.AbilityGeneration, facts.OptionOverrides,
-            facts.SourceIds, previewAdvancement, facts.WieldIntents);
-        var preview = ViewInternal(Compose(previewFacts), includeClassChoices: false, includeClassFeatOccurrences: false);
-        return QualifySuccessorFeatCandidate(candidate, feat, opportunity.FeatCategoryScope!, preview, previewFacts);
+        if (previews is null || !previews.TryGetValue(selectionId, out var cached))
+        {
+            var previewAdvancement = new FighterAdvancementFacts(
+                advancement.Version, advancement.Entries,
+                advancement.ClassChoices.Where(choice => choice.EntryId != proposed.EntryId
+                    || choice.DecisionId != proposed.DecisionId
+                    || !choice.GrantPath.SequenceEqual(proposed.GrantPath, StringComparer.Ordinal)).ToArray(),
+                advancement.HitPointGains, advancement.AbilityIncreases);
+            var previewFacts = new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts,
+                facts.ArmorId, facts.WeaponId, facts.AbilityGeneration, facts.OptionOverrides,
+                facts.SourceIds, previewAdvancement, facts.WieldIntents);
+            cached = (ViewInternal(Compose(previewFacts), includeClassChoices: false, includeClassFeatOccurrences: false),
+                previewFacts);
+            previews?.Add(selectionId, cached);
+        }
+        return QualifySuccessorFeatCandidate(candidate, feat, opportunity.FeatCategoryScope!, cached.View, cached.Facts);
     }
 
     private EligibilityResult EvaluateRequirement(RequirementDeclaration? requirement, BuildView view,
@@ -1174,6 +1201,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var sourceIds = ResolveSourceIds(facts);
         var retained = lifecycle.RevalidateClassChoices(advancement);
         var projected = new List<RecordedAnswer>();
+        var previews = new Dictionary<string, (BuildView View, BuildFacts Facts)>(StringComparer.Ordinal);
         foreach (var opportunity in lifecycle.ProjectClassOpportunities(advancement))
         {
             if (opportunity.ParentRequiringQualification is { } parentId
@@ -1208,7 +1236,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                         return new CandidateEvaluation(candidate, EligibilityResult.Eligible);
                     }
 
-                    var qualification = QualifyClassAdvancementCandidate(composition, opportunity.SelectionId, candidate.Id);
+                    var qualification = QualifyClassAdvancementCandidate(composition, opportunity.SelectionId, candidate.Id, previews);
                     if (qualification is null)
                     {
                         return new CandidateEvaluation(candidate, Result(EligibilityState.Unresolved,
