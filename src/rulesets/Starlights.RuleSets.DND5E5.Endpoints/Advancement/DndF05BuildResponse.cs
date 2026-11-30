@@ -9,7 +9,8 @@ public sealed record DndF05BuildResponse(
     [property: JsonRequired] DndAdvancementResponse Advancement,
     [property: JsonRequired] DndPartialResults PartialResults,
     [property: JsonRequired] DndChoiceAnnotations ChoiceAnnotations,
-    [property: JsonRequired] IReadOnlyList<DndNumericDecisionResponse> NumericDecisions);
+    [property: JsonRequired] IReadOnlyList<DndNumericDecisionResponse> NumericDecisions,
+    [property: JsonRequired] IReadOnlyList<DndHistoricalClassChoice> HistoricalClassChoices);
 
 /// <summary>Support and class-origin annotations joined to the nested generic build.</summary>
 public sealed record DndChoiceAnnotations(

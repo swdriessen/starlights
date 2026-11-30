@@ -61,7 +61,12 @@ public static class DndF05BuildEndpoints
         {
             return Results.NotFound();
         }
-        EnsureHistoricalIntentCanBeProjected(owned);
+        if (owned.Character.Build?.Composition is CharacterComposition composition
+            && BuildRules.Facts(composition).Advancement is { Version: 1, ClassChoices.Count: > 0 })
+        {
+            // Validate the same-read historical identity projection before accepting a level edit.
+            _ = Project(owned, catalog, policies, validators);
+        }
 
         if (!context.Request.HasJsonContentType())
         {
@@ -179,21 +184,7 @@ public static class DndF05BuildEndpoints
         }
 
         provider.ValidateAdvancementBuild(build.Composition);
-        EnsureHistoricalIntentCanBeProjected(state);
         return DndF05EnvelopeProjection.Project(state, rules, provider, acceptedRevision);
-    }
-
-    private static void EnsureHistoricalIntentCanBeProjected(CharacterEditState state)
-    {
-        var build = state.Character.Build;
-        if (build?.RulesetId == "DND5E5" && build.Content.PackId == "srd-5.2.1-f05"
-            && build.Content.PackVersion == "1.0.0" && build.Composition is CharacterComposition composition
-            && BuildRules.Facts(composition).Advancement is { Version: 1, ClassChoices.Count: > 0 })
-        {
-            // The historical generic view does not yet expose these saved occurrences.
-            // Never return a successful envelope that silently drops retained intent.
-            throw new CharacterCapabilityEditConflictException("character.calculation-unavailable");
-        }
     }
 
     private static IResult InvalidAdvancement()

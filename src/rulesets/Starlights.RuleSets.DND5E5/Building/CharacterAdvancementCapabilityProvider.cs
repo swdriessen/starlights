@@ -207,6 +207,20 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
                     && rules.IsContributingAsi(facts, projection, projection.Choice.Answers[0])));
     }
 
+    /// <summary>Revalidates retained v1 choice structure without establishing eligibility or effects.</summary>
+    public IReadOnlyList<FighterAdvancementLifecycle.ClassChoiceProjection> RevalidateHistoricalClassChoices(
+        ICharacterComposition composition)
+    {
+        if (Key.PackVersion != "1.0.0")
+        {
+            throw new InvalidOperationException("Historical choice projection requires the exact 1.0.0 binding.");
+        }
+
+        ValidateAdvancementBuild(composition);
+        var lifecycle = _lifecycle ?? throw new InvalidOperationException("The F05 provider has no Fighter lifecycle.");
+        return lifecycle.RevalidateClassChoices(BuildRules.Facts(composition).Advancement!);
+    }
+
     /// <inheritdoc />
     public ICharacterComposition Apply(ICharacterComposition before, FighterLevelCommand command)
     {

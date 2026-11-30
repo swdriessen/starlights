@@ -34,7 +34,9 @@ internal static class DndF05EnvelopeProjection
         var partial = DndPartialProjection.Project(state, rules, view, provider);
         var annotations = Annotate(response, rules);
         var numeric = Numeric(state, response, rules, view, annotations);
-        return new(response with { AcceptedRevision = acceptedRevision }, advancement, partial, annotations, numeric);
+        var historical = DndHistoricalChoiceProjection.Project(state, rules, provider, response, annotations);
+        return new(response with { AcceptedRevision = acceptedRevision }, advancement, partial, annotations, numeric,
+            historical);
     }
 
     private static DndChoiceAnnotations Annotate(CharacterBuildResponse response, BuildRules rules)
