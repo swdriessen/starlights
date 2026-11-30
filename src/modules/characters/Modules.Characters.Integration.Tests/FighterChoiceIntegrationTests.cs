@@ -4195,6 +4195,9 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     [TestMethod]
     public async Task OldPinnedChoice_RetainsExistingFactsWithoutAdvancement()
     {
+        await _factory.DisposeAsync();
+        _factory = new(_directory, configure: AddSuccessorAndReferenceFixture);
+        await _factory.InitializeAsync(testContext.CancellationToken);
         using var owner = await SignIn("owner");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
         {
@@ -4205,11 +4208,23 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
         var result = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
         result.AcceptedRevision.Should().Be(1);
+        result.Content.PackId.Should().Be("srd-5.2.1");
+        result.Content.PackVersion.Should().Be("0.2.0");
         var stored = await ReadStored(id);
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(stored.Composition));
         facts.Choices[Selection].Should().Equal(Fighter);
         facts.Advancement.Should().BeNull();
         stored.ReceiptCount.Should().Be(1);
+        await _factory.DisposeAsync();
+        _factory = new(_directory, configure: AddSuccessorAndReferenceFixture);
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var reopened = await SignIn("owner");
+        using var read = await reopened.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
+        read.StatusCode.Should().Be(HttpStatusCode.OK, await read.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var afterRestart = (await read.Content.ReadFromJsonAsync<CharacterBuildResponse>(testContext.CancellationToken))!;
+        afterRestart.Content.PackId.Should().Be("srd-5.2.1");
+        afterRestart.Content.PackVersion.Should().Be("0.2.0");
+        (await ReadStored(id)).Should().Be(stored);
     }
 
     [TestMethod]
@@ -4645,6 +4660,19 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         public Task FailInterruptedAsync(CancellationToken cancellationToken) => inner.FailInterruptedAsync(cancellationToken);
     }
 
+    private static void AddOriginalFixture(IServiceCollection services)
+    {
+        services.RemoveAll<CharacterContentCatalog>();
+        services.AddSingleton(provider =>
+        {
+            var catalog = new CharacterContentCatalog(provider.GetRequiredService<ContentPackReader>(),
+                provider.GetRequiredService<RulesetContentRegistry>(), provider.GetRequiredService<CharacterRulesets>(),
+                provider.GetServices<CharacterContentRegistration>(), provider);
+            catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, F05CharacterAdvancementContent.ResourceName);
+            return catalog;
+        });
+    }
+
     private static void AddSuccessorFixture(IServiceCollection services)
     {
         services.RemoveAll<CharacterContentCatalog>();
@@ -4703,18 +4731,29 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
 
     private async Task<Guid> Create(HttpClient browser)
     {
-        // Seed an exact historical initialization as though it had been saved before 1.1.0 was offered.
-        var id = await CreateSuccessor(browser);
-        var content = new CharacterContentBinding("srd-5.2.1-f05", "1.0.0", "srd521:character:default");
-        var rules = _factory.Services.GetRequiredService<ICharacterBuildPolicyResolver>().Required("DND5E5", content);
-        var composition = rules.Initialize(content);
-        await using var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
-            .CreateDbContextAsync(testContext.CancellationToken);
-        var record = await context.Set<CharacterBuildRecord>().SingleAsync(
-            row => row.CharacterId == new CharacterId(id), testContext.CancellationToken);
-        record.PackVersion = content.PackVersion;
-        record.Composition = JsonSerializer.Serialize(composition, typeof(CharacterComposition));
-        await context.SaveChangesAsync(testContext.CancellationToken);
+        // Create through an actual predecessor catalog; the current host then reopens
+        // the saved 1.0 binding without rewriting its pin or composition.
+        await using var predecessor = new CharacterApplicationFactory(_directory, configure: AddOriginalFixture);
+        await predecessor.InitializeAsync(testContext.CancellationToken);
+        using var predecessorBrowser = predecessor.Browser();
+        using (var signIn = await Write(predecessorBrowser, "/api/identity/sign-in",
+                   new SignInRequest { Username = "owner", Password = Password }))
+            signIn.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var catalog = predecessor.Services.GetRequiredService<CharacterContentCatalog>();
+        catalog.Options.Should().ContainSingle(option => option.Content.PackId == "srd-5.2.1-f05"
+            && option.Content.PackVersion == "1.0.0");
+        using var create = await Write(predecessorBrowser, "/api/characters", new CreateCharacterRequest
+        {
+            RulesetId = "DND5E5", PackId = "srd-5.2.1-f05", PackVersion = "1.0.0",
+            CharacterElementId = "srd521:character:default", Name = "Fighter"
+        });
+        create.StatusCode.Should().Be(HttpStatusCode.Created, await create.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
+        using var reopened = await browser.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
+        reopened.StatusCode.Should().Be(HttpStatusCode.OK, await reopened.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var build = (await reopened.Content.ReadFromJsonAsync<CharacterBuildResponse>(testContext.CancellationToken))!;
+        build.Content.PackId.Should().Be("srd-5.2.1-f05");
+        build.Content.PackVersion.Should().Be("1.0.0");
         return id;
     }
 

@@ -982,12 +982,14 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         await Store(registry).CreateAsync(character, testContext.CancellationToken);
         var original = await ReadPersistedCompositionAsync(character.Id);
 
-        var registeredProvider = _capabilityServices
-            .GetRequiredService<CharacterCapabilityRegistry>()
-            .GetRequired(F05CharacterAdvancementContent.Key);
+        var registered = _capabilityServices.GetRequiredService<CharacterCapabilityRegistry>();
+        var registeredProvider = registered.GetRequired(F05CharacterAdvancementContent.Key);
         var expected = new InvalidSavedBuildCompositionException("Injected registered provider failure.");
         var throwingProvider = new ThrowingCapabilityProvider(registeredProvider, expected);
-        using var providerServices = CreateCapabilityServices(throwingProvider);
+        using var providerServices = CreateCapabilityServices(throwingProvider, registered);
+        var injectedRegistry = providerServices.GetRequiredService<CharacterCapabilityRegistry>();
+        injectedRegistry.Keys.Should().BeEquivalentTo(registered.Keys);
+        injectedRegistry.GetRequired(throwingProvider.Key).Should().BeSameAs(throwingProvider);
         var productionResolver = providerServices
             .GetRequiredService<IPersistedCompositionContentValidatorResolver>();
         productionResolver.Should().BeSameAs(
@@ -1442,7 +1444,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         => new(_productionResolver);
 
     private static ServiceProvider CreateCapabilityServices(
-        ICharacterCapabilityProvider? providerOverride = null)
+        ICharacterCapabilityProvider providerOverride, CharacterCapabilityRegistry registered)
     {
         var services = new ServiceCollection();
         services.AddSingleton<ContentPackInterpreter>();
@@ -1453,10 +1455,11 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         services.AddSingleton<RulesetContentRegistry>();
         services.AddSingleton<ContentPackReader>();
         F05CharacterAdvancementContent.AddTo(services);
-        if (providerOverride is not null)
+        services.RemoveAll<ICharacterCapabilityProvider>();
+        foreach (var key in registered.Keys)
         {
-            services.RemoveAll<ICharacterCapabilityProvider>();
-            services.AddSingleton<ICharacterCapabilityProvider>(providerOverride);
+            services.AddSingleton<ICharacterCapabilityProvider>(
+                key == providerOverride.Key ? providerOverride : registered.GetRequired(key));
         }
 
         return services.BuildServiceProvider();
