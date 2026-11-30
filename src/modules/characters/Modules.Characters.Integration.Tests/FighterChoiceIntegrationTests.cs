@@ -238,6 +238,68 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task UnsupportedSenseAndUnestablishedSpellcastingDoNotGrantBoonEffects()
+    {
+        await _factory.DisposeAsync();
+        _factory = new(_directory);
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var owner = await SignIn("owner");
+        using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
+        {
+            RulesetId = "DND5E5", PackId = "srd-5.2.1-f05", PackVersion = "1.3.0",
+            CharacterElementId = "srd521:character:default", Name = "Unsupported boons"
+        });
+        create.StatusCode.Should().Be(HttpStatusCode.Created);
+        var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition))
+            .Advancement!.Entries.Single().EntryId);
+        var pin = new CharacterContentBinding("srd-5.2.1-f05", "1.3.0", "srd521:character:default");
+        using (var level = await Write(owner, $"/api/characters/{id}/advancement",
+                   new FighterAdvancementEditRequest(1, pin, Guid.NewGuid(), entry, 19,
+                       Enumerable.Range(2, 18).Select(value => new FighterFixedGainRequest(value, FixedGainMethod.Fixed)).ToArray())))
+            level.StatusCode.Should().Be(HttpStatusCode.OK, await level.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var selection = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:19"], "advancement");
+        using var read = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
+        read.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var json = JsonDocument.Parse(await read.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var root = json.RootElement;
+        var supports = root.GetProperty("choiceAnnotations").GetProperty("selections").EnumerateArray()
+            .Single(item => item.GetProperty("selectionId").GetString() == selection).GetProperty("optionSupports");
+        var before = await ReadStored(id);
+        foreach (var feat in new[] { "srd521:epic-boon:truesight", "srd521:epic-boon:spell-recall" })
+        {
+            supports.EnumerateArray().Single(item => item.GetProperty("optionId").GetString() == feat)
+                .GetProperty("implementationSupport").GetProperty("state").GetString().Should().Be("unsupported");
+            using (var choose = await Write(owner, $"/api/characters/{id}/choices",
+                       new RecordCharacterChoiceRequest(before.Revision, Guid.NewGuid(), selection, [feat])))
+            {
+                if (feat == "srd521:epic-boon:truesight")
+                {
+                    choose.StatusCode.Should().Be(HttpStatusCode.Conflict);
+                    using var choiceProblem = JsonDocument.Parse(await choose.Content.ReadAsStringAsync(testContext.CancellationToken));
+                    choiceProblem.RootElement.GetProperty("code").GetString().Should().Be("character.dependency-unavailable");
+                }
+                else
+                {
+                    // This Fighter has no established Spellcasting occurrence.
+                    choose.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+                }
+            }
+            using var edit = await Write(owner, $"/api/characters/{id}/advancement/ability-increases",
+                new FighterAbilityIncreaseEditRequest(before.Revision, pin, Guid.NewGuid(), selection, feat,
+                    "ability-increase", [new("srd521:ability:wisdom", 1)]));
+            edit.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            using var problem = JsonDocument.Parse(await edit.Content.ReadAsStringAsync(testContext.CancellationToken));
+            problem.RootElement.GetProperty("code").GetString().Should().Be("character.decision-unavailable");
+            (await ReadStored(id)).Should().Be(before);
+        }
+        root.GetProperty("partialResults").GetProperty("entries").EnumerateArray()
+            .Should().NotContain(item => item.GetProperty("id").GetString()!.Contains("truesight")
+                || item.GetProperty("id").GetString()!.Contains("free-casting"));
+    }
+
+    [TestMethod]
     public async Task GrapplerNumericIntentRequiresIndependentPrerequisiteAndSurvivesLevelChanges()
     {
         await _factory.DisposeAsync();
