@@ -216,7 +216,11 @@ export function validateDndEnvelope(value: unknown): Envelope {
     const answer = annotations.retainedAnswers.find((answer) => answer.decisionId === item.selectionId && answer.answerId === item.featId);
     if (answer) check(sameOrigin(answer.classOrigin, item.classOrigin) && answer.answerOccurrenceId === item.answerOccurrenceId);
     const active = selection?.recordedAnswers.some((answer) => answer.answerId === item.featId && answer.state === "active") === true;
-    if (selection) check((item.parentRelationship === "selected") === selection.recordedAnswers.some((answer) => answer.answerId === item.featId));
+    if (selection) {
+      const selected = selection.recordedAnswers.some((answer) => answer.answerId === item.featId);
+      check((item.parentRelationship === "selected") === selected);
+      if (ready && selected) check(item.parentEligibility !== null);
+    }
     if (item.availability.state === "available")
       check(ready && annotation && active && item.parentRelationship === "selected"
         && item.parentEligibility?.state === "eligible" && item.implementationSupport.state === "supported");

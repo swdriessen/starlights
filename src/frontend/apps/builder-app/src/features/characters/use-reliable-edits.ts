@@ -14,6 +14,8 @@ function failureMessage(kind: EditFailureKind, detail: string | null): string {
   switch (kind) {
     case "revision-conflict":
       return "This edit conflicts with a newer saved revision. Your input is preserved. Reload the latest revision, compare your changes, then explicitly reapply or discard them.";
+    case "content-changed":
+      return "The pinned content changed since this edit was prepared. Your input is preserved; reload and review the current options.";
     case "content-unavailable":
       return "The exact pinned content is unavailable. Your input is preserved; writes and reapplication are paused. No newer content was selected.";
     case "build-unsupported":
@@ -48,6 +50,7 @@ export function useReliableEdits<S extends RevisionSnapshot, T>(
 ) {
   const [state, dispatch] = useReducer(editReducer<S, T>, { saved: snapshot, drafts: [], active: null } satisfies EditState<S, T>);
   const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [lastAcceptedRevision, setLastAcceptedRevision] = useState<number | null>(null);
   const [readGate, setReadGate] = useState<{ conflict: AuthoritativeReadConflict; recovered: boolean } | null>(
     () => readConflict ? { conflict: readConflict, recovered: false } : null,
   );
@@ -77,6 +80,7 @@ export function useReliableEdits<S extends RevisionSnapshot, T>(
     void submit(edit).then((result) => {
       if (disposed) return;
       dispatch({ type: "accepted", operationId: edit.operationId, snapshot: result, acceptedRevision: result.acceptedRevision ?? undefined });
+      setLastAcceptedRevision(result.acceptedRevision ?? result.revision);
       onAccepted();
     }, (error: unknown) => {
       if (disposed) return;
@@ -131,7 +135,7 @@ export function useReliableEdits<S extends RevisionSnapshot, T>(
   }, [state.active, state.drafts.length]);
 
   return {
-    state, refreshError, reload, retry, reapply, readGate,
+    state, refreshError, reload, retry, reapply, readGate, lastAcceptedRevision,
     writesPaused: Boolean(readGate || readConflict), resumeQueuedEdits,
     edit: (key: string, action: T) => dispatch({ type: "edit", key, action, operationId: crypto.randomUUID() }),
     discard: () => dispatch({ type: "discard" }),

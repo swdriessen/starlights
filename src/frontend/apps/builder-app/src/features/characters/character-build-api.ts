@@ -4,6 +4,7 @@ import { characterKey } from "./characters-api";
 import { classifyApiFailure, readInteger, readRevision, type ClassifiedEditFailure } from "./reliable-edit-state";
 import { validateDndEnvelope } from "./dnd-envelope";
 import { validateAdvancementOptions, type AdvancementOptionsContext } from "./dnd-advancement-options";
+import { confirmAcceptedDndRead } from "./dnd-receipt";
 
 type ApiCharacterBuild = components["schemas"]["CharacterBuildResponse"];
 type DndEnvelope = components["schemas"]["DndF05BuildResponse"];
@@ -109,12 +110,14 @@ function dndResult(data: DndEnvelope | undefined, response: Response, error: unk
 }
 
 function isCapabilityUnavailable(response: Response, error: unknown) {
-  if (response.status !== 409 || response.headers.get("content-type")?.split(";", 1)[0] !== "application/problem+json"
-    || !error || typeof error !== "object") return false;
+  if (response.status !== 409
+    || response.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase() !== "application/problem+json"
+    || !error || typeof error !== "object" || Array.isArray(error)) return false;
   const problem = error as Record<string, unknown>;
   return problem.type === "urn:starlights:character:capability-unavailable"
     && problem.code === "character.capability-unavailable" && problem.status === 409
-    && typeof problem.title === "string" && typeof problem.detail === "string";
+    && typeof problem.title === "string" && typeof problem.detail === "string"
+    && (!Object.hasOwn(problem, "traceId") || typeof problem.traceId === "string");
 }
 
 export async function getCharacterBuild(id: string, signal?: AbortSignal) {
@@ -175,10 +178,7 @@ export async function submitCharacterEdit(id: string, edit: { operationId: strin
   const accepted = await submitGenericEdit(id, { ...edit, action });
   if (accepted.content.packId !== "srd-5.2.1-f05") return accepted;
   if (accepted.acceptedRevision == null) throw new Error("The accepted Character edit did not include its receipt.");
-  const current = await getCharacterBuild(id);
-  if (!current.dnd || current.revision < accepted.acceptedRevision)
-    throw new Error("The accepted edit could not be correlated with the DND snapshot.");
-  return { ...current, acceptedRevision: accepted.acceptedRevision };
+  return confirmAcceptedDndRead(accepted.acceptedRevision, () => getCharacterBuild(id));
 }
 
 async function submitGenericEdit(id: string, edit: { operationId: string; expectedRevision: number;

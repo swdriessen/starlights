@@ -84,6 +84,7 @@ test("validates real one-read envelopes and rejects conflicting mutations", asyn
   invalid(sensed, (value) => { value.partialResults.featSenses[0].sources[0] = "forged"; });
   invalid(sensed, (value) => { value.partialResults.featSenses[0].state = "unresolved"; });
   invalid(sensed, (value) => { value.numericDecisions[0].availability.state = "unsupported"; });
+  invalid(sensed, (value) => { value.numericDecisions[0].parentEligibility = null; });
   invalid(sensed, (value) => { value.build.readinessIssues = value.build.readinessIssues.filter((issue) =>
     issue.code !== "sense.sheet-projection-unavailable"); });
 });

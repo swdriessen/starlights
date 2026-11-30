@@ -2,6 +2,7 @@ export type RevisionSnapshot = { revision: number; status: string };
 
 export type CharacterConflictKind =
   | "revision-conflict"
+  | "content-changed"
   | "content-unavailable"
   | "build-unsupported"
   | "saved-state-invalid"
@@ -40,7 +41,7 @@ const conflictPairs = [
   {
     code: "character.content-changed",
     type: "urn:starlights:character:content-changed",
-    kind: "content-unavailable",
+    kind: "content-changed",
   },
   {
     code: "character.content-unavailable",
@@ -91,6 +92,8 @@ export function characterConflictDescription(kind: CharacterConflictKind): strin
   switch (kind) {
     case "revision-conflict":
       return "The current saved revision could not be confirmed. Your input is retained; reload the latest state before deciding how to continue.";
+    case "content-changed":
+      return "The Character's pinned content changed. Reload the current state and review its options; no pin was changed by this edit.";
     case "content-unavailable":
       return "The exact pinned content is unavailable. Your input is retained; no newer content was selected.";
     case "build-unsupported":
@@ -108,6 +111,7 @@ export function conflictKindFromFailure(failure: ClassifiedEditFailure): Charact
   if (failure.phase !== "conflict") return null;
   switch (failure.kind) {
     case "revision-conflict":
+    case "content-changed":
     case "content-unavailable":
     case "build-unsupported":
     case "saved-state-invalid":

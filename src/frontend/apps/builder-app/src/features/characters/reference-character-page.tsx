@@ -194,6 +194,8 @@ function ReferenceEditor({ id, snapshot, queryFailed, ownerDetailsRefreshFailed,
           : saved.status === "failed" ? saved.failure
           : saved.status === "pending" ? "The server accepted your changes. The calculation outcome will be shown separately."
           : "Choices, inputs and navigation are saved on this Character. Required and optional work are distinguished."}
+        {editor.lastAcceptedRevision !== null && editor.lastAcceptedRevision !== saved.revision
+          && <p>Last edit accepted at revision {editor.lastAcceptedRevision}; the displayed saved state is revision {saved.revision}.</p>}
       </AlertDescription>
     </Alert>
     {editor.readGate && <Alert role="status">
@@ -226,6 +228,7 @@ function ReferenceEditor({ id, snapshot, queryFailed, ownerDetailsRefreshFailed,
     {active && active.phase !== "sending" && <Alert variant="destructive">
       <AlertTitle>{active.phase === "unconfirmed" ? "Confirm the save outcome"
         : active.failure === "revision-conflict" ? "Resolve the revision conflict"
+        : active.failure === "content-changed" ? "Pinned content changed"
         : active.failure === "content-unavailable" ? "Pinned content unavailable"
         : active.failure === "build-unsupported" ? "Build not supported"
         : active.failure === "saved-state-invalid" ? "Saved Character state is invalid"

@@ -44,7 +44,7 @@ test("validates the application/problem+json schema and all exact Character conf
     ["character.build-unsupported", "urn:starlights:character:build-unsupported", "build-unsupported"],
     ["character.saved-state-invalid", "urn:starlights:character:saved-state-invalid", "saved-state-invalid"],
     ["character.stale-revision", "urn:starlights:character:stale-revision", "revision-conflict"],
-    ["character.content-changed", "urn:starlights:character:content-changed", "content-unavailable"],
+    ["character.content-changed", "urn:starlights:character:content-changed", "content-changed"],
     ["character.dependency-unavailable", "urn:starlights:character:dependency-unavailable", "dependency-unavailable"],
   ];
   for (const [code, type, kind] of pairs) {
@@ -96,7 +96,7 @@ test("reapply is offered only for revision conflicts or corrected invalid input"
   assert.equal(canReapplyFailure("invalid-input"), false);
   assert.equal(canReapplyFailure("invalid-input", true), true);
   for (const failure of [
-    "content-unavailable", "build-unsupported", "saved-state-invalid", "dependency-unavailable", "unknown-conflict",
+    "content-changed", "content-unavailable", "build-unsupported", "saved-state-invalid", "dependency-unavailable", "unknown-conflict",
     "unauthorized", "not-found", "server-error", "request-rejected", "unconfirmed",
   ]) assert.equal(canReapplyFailure(failure, true), false);
 });
