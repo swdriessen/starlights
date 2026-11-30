@@ -14,6 +14,17 @@ export type AdvancementOptionsContext = {
   targetClassLevel: number;
 };
 
+/** A rendered review is usable only while its complete request context is current. */
+export function optionsMatchContext(options: Options, context: AdvancementOptionsContext): boolean {
+  return options.sourceRevision === context.revision
+    && options.sourceContent.packId === context.content.packId
+    && options.sourceContent.packVersion === context.content.packVersion
+    && options.sourceContent.characterElementId === context.content.characterElementId
+    && options.capabilityId === context.capabilityId && options.capabilityVersion === context.capabilityVersion
+    && options.entryId === context.entryId && options.currentClassLevel === context.currentClassLevel
+    && options.targetClassLevel === context.targetClassLevel;
+}
+
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function fail(): never {

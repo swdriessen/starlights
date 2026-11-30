@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { validateAdvancementOptions } from "./src/features/characters/dnd-advancement-options.ts";
+import { optionsMatchContext, validateAdvancementOptions } from "./src/features/characters/dnd-advancement-options.ts";
 
 const context = {
   revision: 12, content: { packId: "pack", packVersion: "1.3.0", characterElementId: "character" },
@@ -19,6 +19,17 @@ test("accepts server-provided restored and new levels without selecting a method
   assert.equal(validateAdvancementOptions(data, context), data);
   assert.deepEqual(data.restoredClassLevels, [3]);
   assert.equal(data.requiredNewGains.length, 2);
+});
+
+test("a reviewed response is hidden immediately when its render context changes", () => {
+  const data = options();
+  assert.equal(optionsMatchContext(data, context), true);
+  for (const changed of [
+    { ...context, revision: 13 }, { ...context, targetClassLevel: 4 },
+    { ...context, currentClassLevel: 3 }, { ...context, entryId: "other" },
+    { ...context, capabilityVersion: 2 },
+    { ...context, content: { ...context.content, packVersion: "1.2.0" } },
+  ]) assert.equal(optionsMatchContext(data, changed), false);
 });
 
 test("rejects responses for another request or snapshot", () => {

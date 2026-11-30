@@ -47,6 +47,15 @@ test("validates real one-read envelopes and rejects conflicting mutations", asyn
   invalid(empty, (value) => { delete value.partialResults.featSenses; });
   invalid(empty, (value) => { value.partialResults.featSenses = null; });
   invalid(empty, (value) => { value.advancement.extra = true; });
+  invalid(empty, (value) => { value.build.status = "unexpected"; });
+  invalid(empty, (value) => { value.choiceAnnotations.selections[0].optionSupports.pop(); });
+  const pending = structuredClone(empty);
+  pending.build.status = pending.partialResults.calculationStatus = "pending";
+  pending.build.sheet = null; pending.build.sheetReady = false;
+  for (const field of ["statistics", "entries", "weaponAttacks", "handIntents", "wieldOffers", "featSenses"])
+    pending.partialResults[field] = null;
+  validateDndEnvelope(pending);
+  invalid(pending, (value) => { value.partialResults.featSenses = []; });
   await post(`${path}/ability-generation`, { expectedRevision: 0, operationId: randomUUID(),
     method: "physical-dice", confirmReplacement: true });
   await post(`${path}/ability-scores`, { expectedRevision: 1, operationId: randomUUID(), inputs: { constitution: 14 } });
@@ -67,9 +76,13 @@ test("validates real one-read envelopes and rejects conflicting mutations", asyn
   await post(`${path}/choices`, { expectedRevision: 4, operationId: randomUUID(), selectionId: opportunity.id, answers: [featId] });
   const sensed = await get(`${path}/advancement/build`);
   validateDndEnvelope(sensed);
+  invalid(sensed, (value) => {
+    value.choiceAnnotations.retainedAnswers.find((answer) => answer.originKind === "class").answerOccurrenceId = null;
+  });
   assert.equal(sensed.partialResults.featSenses[0].rangeFeet, 60);
   invalid(sensed, (value) => { value.partialResults.featSenses[0].rangeFeet = 59; });
   invalid(sensed, (value) => { value.partialResults.featSenses[0].sources[0] = "forged"; });
+  invalid(sensed, (value) => { value.partialResults.featSenses[0].state = "unresolved"; });
   invalid(sensed, (value) => { value.numericDecisions[0].availability.state = "unsupported"; });
   invalid(sensed, (value) => { value.build.readinessIssues = value.build.readinessIssues.filter((issue) =>
     issue.code !== "sense.sheet-projection-unavailable"); });

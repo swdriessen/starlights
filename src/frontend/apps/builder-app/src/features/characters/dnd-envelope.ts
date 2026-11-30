@@ -260,15 +260,14 @@ export function validateDndEnvelope(value: unknown): Envelope {
   if (partial.featSenses) {
     check(unique(partial.featSenses.map((sense) => key(sense.effectId, sense.sources[0] ?? ""))));
     for (const sense of partial.featSenses) {
+      const source = annotations.retainedAnswers.find((answer) => answer.answerOccurrenceId === sense.sources[0]);
       check(sense.effectId === "truesight" && sense.kind === "truesight" && sense.sources.length === 1
-        && occurrences.includes(sense.sources[0]));
+        && source?.answerId === "srd521:epic-boon:truesight");
       check(sense.state === "resolved" ? sense.rangeFeet === 60 && sense.issues.length === 0
         : sense.rangeFeet === null && sense.issues.length > 0);
-      if (sense.state === "resolved") {
-        const source = annotations.retainedAnswers.find((answer) => answer.answerOccurrenceId === sense.sources[0]);
-        check(source && build.retainedAnswers.some((answer) => answer.decisionId === source.decisionId
+      if (sense.state === "resolved")
+        check(build.retainedAnswers.some((answer) => answer.decisionId === source.decisionId
           && answer.answerId === source.answerId && answer.state === "active"));
-      }
     }
     if (partial.featSenses.length > 0)
       check(!build.sheetReady && build.sheet === null
