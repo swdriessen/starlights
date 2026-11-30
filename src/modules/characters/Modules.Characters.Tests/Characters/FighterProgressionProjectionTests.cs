@@ -58,6 +58,32 @@ public sealed class FighterProgressionProjectionTests
         character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 7, []), provider);
         rules.View(character.Build.Composition).Entries.Single(entry => entry.Name == "Archery")
             .Sources.Should().Equal(source);
+        character.RecordChoice(rules, style, ["srd521:fighting-style:great-weapon-fighting"], provider);
+        var greatWeapon = rules.View(character.Build.Composition);
+        greatWeapon.Entries.Should().NotContain(entry => entry.Name == "Archery");
+        var greatWeaponEntry = greatWeapon.Entries.Single(entry => entry.Name == "Great Weapon Fighting");
+        greatWeaponEntry.Description.Should().Contain("two hands");
+        var greatWeaponSource = FighterChoiceIdentity.Answer(entryId,
+            ["srd521:class:fighter", "srd521:subclass:champion", "subclass-level:7"],
+            "fighting-style", "srd521:fighting-style:great-weapon-fighting");
+        greatWeaponEntry.Sources.Should().Equal(greatWeaponSource);
+        var fourthLevel = FighterChoiceIdentity.Selection(entryId,
+            ["srd521:class:fighter", "class-level:4"], "advancement");
+        character.RecordChoice(rules, fourthLevel, ["srd521:origin-feat:savage-attacker"], provider);
+        var savage = rules.View(character.Build.Composition).Entries.Single(entry => entry.Name == "Savage Attacker");
+        savage.Description.Should().Contain("Once per turn");
+        var savageSource = FighterChoiceIdentity.Answer(entryId,
+            ["srd521:class:fighter", "class-level:4"], "advancement", "srd521:origin-feat:savage-attacker");
+        savage.Sources.Should().Equal(savageSource);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 3, []), provider);
+        var dormant = rules.View(character.Build.Composition);
+        dormant.Entries.Should().NotContain(entry => entry.Name == "Great Weapon Fighting" || entry.Name == "Savage Attacker");
+        dormant.RetainedAnswers.Single(answer => answer.DecisionId == style).State.Should().Be(AnswerState.Dormant);
+        dormant.RetainedAnswers.Single(answer => answer.DecisionId == fourthLevel).State.Should().Be(AnswerState.Dormant);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 7, []), provider);
+        var restored = rules.View(character.Build.Composition);
+        restored.Entries.Single(entry => entry.Name == "Great Weapon Fighting").Sources.Should().Equal(greatWeaponSource);
+        restored.Entries.Single(entry => entry.Name == "Savage Attacker").Sources.Should().Equal(savageSource);
     }
 
     [TestMethod]

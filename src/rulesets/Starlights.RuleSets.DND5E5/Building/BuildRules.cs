@@ -151,7 +151,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             }
 
             if (answers.Any(answer => !IsImplementedAsi(_pack.Elements[answer])
-                && !IsImplementedArchery(_pack.Elements[answer])
+                && !IsImplementedClassFeat(_pack.Elements[answer])
                 && !IsDeclaredSubclass(selectionId, answer)))
             {
                 throw new CharacterDependencyUnavailableException();
@@ -548,7 +548,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
             return selection.AnswerStatuses.Where(answer => answer.State == AnswerState.Active
                     && _pack.Elements.TryGetValue(answer.AnswerId, out var element)
-                    && IsImplementedArchery(element))
+                    && IsImplementedClassFeat(element))
                 .SelectMany(answer =>
                 {
                     var element = _pack.Elements[answer.AnswerId];
@@ -1171,7 +1171,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 var result = evaluated.SingleOrDefault(item => item.Element.Id == answer)?.Eligibility;
                 if (choice is not null && result?.State == EligibilityState.Eligible
                     && (IsContributingAsi(facts, choice, answer)
-                        || IsQualifiedArcheryParent(facts, choice, answer)
+                        || IsQualifiedClassFeatParent(facts, choice, answer)
                         || IsQualifiedSubclassParent(facts, choice, answer)))
                 {
                     return new RecordedAnswer(opportunity.SelectionId, answer, AnswerState.Active, []);
@@ -2140,13 +2140,23 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 Effects: [FeatDefinitionProperty.RangedWeaponAttackBonus { Id: "ranged-attack", Value: 2 }]
             };
 
-    private bool IsQualifiedArcheryParent(BuildFacts facts,
+    private bool IsImplementedClassFeat(ContentElement element)
+        => IsImplementedArchery(element)
+            || Content.PackVersion == "1.2.0"
+                && element.Id is ("srd521:origin-feat:savage-attacker" or "srd521:fighting-style:great-weapon-fighting")
+                && element.Rules.Count == 0
+                && element.Property<FeatDefinitionProperty>() is
+                {
+                    Repeat.Kind: "once", AbilityIncrease: null, Effects.Count: 0
+                };
+
+    private bool IsQualifiedClassFeatParent(BuildFacts facts,
         FighterAdvancementLifecycle.ClassChoiceProjection parent, string featId)
     {
         if (parent.State != FighterAdvancementLifecycle.ClassChoiceState.Unverified
             || parent.Capacity is not { DeclaredCount: 1, RecordedCount: 1, ExcessCount: 0 }
             || parent.Choice.Answers.Count != 1 || parent.Choice.Answers[0] != featId
-            || !_pack.Elements.TryGetValue(featId, out var element) || !IsImplementedArchery(element))
+            || !_pack.Elements.TryGetValue(featId, out var element) || !IsImplementedClassFeat(element))
         {
             return false;
         }
@@ -2216,7 +2226,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
         if (FighterChoiceIdentity.TryReadSelection(selectionId, out _))
         {
-            return IsImplementedAsi(element) || IsImplementedArchery(element) || IsDeclaredSubclass(selectionId, optionId);
+            return IsImplementedAsi(element) || IsImplementedClassFeat(element) || IsDeclaredSubclass(selectionId, optionId);
         }
 
         return element.Property<FeatDefinitionProperty>() is null || HasImplementedFeat(element);

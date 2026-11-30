@@ -559,6 +559,78 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task IsolatedWeaponPinPersistsConditionalClassFeatRemindersWithoutDormantEffects()
+    {
+        await _factory.DisposeAsync();
+        _factory = new(_directory, configure: AddWeaponFixture);
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var owner = await SignIn("owner");
+        using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
+        {
+            RulesetId = "DND5E5", PackId = "srd-5.2.1-f05", PackVersion = "1.2.0",
+            CharacterElementId = "srd521:character:default", Name = "Conditional feat fixture"
+        });
+        create.StatusCode.Should().Be(HttpStatusCode.Created);
+        var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var pin = new CharacterContentBinding("srd-5.2.1-f05", "1.2.0", "srd521:character:default");
+        var saved = await ReadStored(id);
+        var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition))
+            .Advancement!.Entries.Single().EntryId);
+        using (var level = await Write(owner, $"/api/characters/{id}/advancement",
+                   new FighterAdvancementEditRequest(saved.Revision, pin, Guid.NewGuid(), entry, 7,
+                       Enumerable.Range(2, 6).Select(value => new FighterFixedGainRequest(value, FixedGainMethod.Fixed)).ToArray())))
+            level.StatusCode.Should().Be(HttpStatusCode.OK, await level.Content.ReadAsStringAsync(testContext.CancellationToken));
+        saved = await ReadStored(id);
+        var subclass = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:3"], "subclass");
+        var fourth = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:4"], "advancement");
+        var style = FighterChoiceIdentity.Selection(entry,
+            [Fighter, "srd521:subclass:champion", "subclass-level:7"], "fighting-style");
+        var selected = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            saved.Revision, Guid.NewGuid(), subclass, ["srd521:subclass:champion"]));
+        selected = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            selected.Revision, Guid.NewGuid(), fourth, ["srd521:origin-feat:savage-attacker"]));
+        selected = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            selected.Revision, Guid.NewGuid(), style, ["srd521:fighting-style:great-weapon-fighting"]));
+        saved = await ReadStored(id);
+        await _factory.DisposeAsync();
+        _factory = new(_directory, configure: AddWeaponFixture);
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var reopened = await SignIn("owner");
+        using (var read = await reopened.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
+        {
+            read.StatusCode.Should().Be(HttpStatusCode.OK, await read.Content.ReadAsStringAsync(testContext.CancellationToken));
+            using var json = JsonDocument.Parse(await read.Content.ReadAsStringAsync(testContext.CancellationToken));
+            var entries = json.RootElement.GetProperty("partialResults").GetProperty("entries").EnumerateArray().ToArray();
+            var savage = entries.Single(value => value.GetProperty("name").GetString() == "Savage Attacker");
+            savage.GetProperty("state").GetString().Should().Be("resolved");
+            savage.GetProperty("description").GetString().Should().Contain("Once per turn");
+            savage.GetProperty("sources")[0].GetString().Should().Be(
+                FighterChoiceIdentity.Answer(entry, [Fighter, "class-level:4"], "advancement", "srd521:origin-feat:savage-attacker"));
+            var greatWeapon = entries.Single(value => value.GetProperty("name").GetString() == "Great Weapon Fighting");
+            greatWeapon.GetProperty("state").GetString().Should().Be("resolved");
+            greatWeapon.GetProperty("description").GetString().Should().Contain("two hands");
+        }
+        using (var lower = await Write(reopened, $"/api/characters/{id}/advancement",
+                   new FighterAdvancementEditRequest(saved.Revision, pin, Guid.NewGuid(), entry, 3, [])))
+        {
+            lower.StatusCode.Should().Be(HttpStatusCode.OK, await lower.Content.ReadAsStringAsync(testContext.CancellationToken));
+            using var json = JsonDocument.Parse(await lower.Content.ReadAsStringAsync(testContext.CancellationToken));
+            json.RootElement.GetProperty("partialResults").GetProperty("entries").EnumerateArray()
+                .Should().NotContain(value => value.GetProperty("name").GetString() == "Savage Attacker"
+                    || value.GetProperty("name").GetString() == "Great Weapon Fighting");
+        }
+        saved = await ReadStored(id);
+        using var restore = await Write(reopened, $"/api/characters/{id}/advancement",
+            new FighterAdvancementEditRequest(saved.Revision, pin, Guid.NewGuid(), entry, 7, []));
+        restore.StatusCode.Should().Be(HttpStatusCode.OK, await restore.Content.ReadAsStringAsync(testContext.CancellationToken));
+        using var restored = JsonDocument.Parse(await restore.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var names = restored.RootElement.GetProperty("partialResults").GetProperty("entries").EnumerateArray()
+            .Select(value => value.GetProperty("name").GetString()).ToArray();
+        names.Should().Contain(["Savage Attacker", "Great Weapon Fighting"]);
+    }
+
+    [TestMethod]
     public async Task AdvancementBuildAndFixedLevelHttpJourneyUsesCurrentOwnedSnapshotAndReceipt()
     {
         using var owner = await SignIn("owner");
