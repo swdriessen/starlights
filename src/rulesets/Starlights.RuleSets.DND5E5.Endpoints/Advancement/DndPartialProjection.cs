@@ -25,7 +25,9 @@ internal static class DndPartialProjection
         {
             return new(state.Revision, status, null, null)
             {
-                IncludeWeaponFields = rules.Content.PackVersion is "1.2.0" or "1.3.0"
+                IncludeWeaponFields = rules.Content.PackVersion is "1.2.0" or "1.3.0",
+                IncludeFeatSenseFields = rules.Content.PackId == "srd-5.2.1-f05"
+                    && rules.Content.PackVersion == "1.3.0"
             };
         }
 
@@ -138,7 +140,13 @@ internal static class DndPartialProjection
                 unresolved ? null : entry.Description, unresolved ? null : entry.Usage,
                 entry.Sources, Array.AsReadOnly(issues));
         }).ToArray();
-        var partial = new DndPartialResults(state.Revision, status, Array.AsReadOnly(statistics), Array.AsReadOnly(entries));
+        var sensePin = rules.Content.PackId == "srd-5.2.1-f05" && rules.Content.PackVersion == "1.3.0";
+        var senses = sensePin ? ProjectFeatSenses(rules, BuildRules.Facts(composition), view) : null;
+        var partial = new DndPartialResults(state.Revision, status, Array.AsReadOnly(statistics), Array.AsReadOnly(entries))
+        {
+            IncludeFeatSenseFields = sensePin,
+            FeatSenses = senses
+        };
         if (rules.Content.PackVersion is "1.2.0" or "1.3.0")
         {
             var weapons = DndWeaponProjection.Project(rules, composition, view);
@@ -152,6 +160,12 @@ internal static class DndPartialProjection
         }
         return partial;
     }
+
+    internal static IReadOnlyList<DndPartialResults.FeatSense> ProjectFeatSenses(BuildRules rules, BuildFacts facts, BuildView view)
+        => rules.FeatSenses(facts, view).Select(sense =>
+            new DndPartialResults.FeatSense(sense.EffectId, SenseKind.Truesight,
+                sense.RangeFeet.HasValue ? ResultState.Resolved : ResultState.Unresolved,
+                sense.RangeFeet, [sense.Source], sense.Issues.Select(Reason).ToArray())).ToArray();
 
     private static CharacterReasonResponse Reason(EligibilityReason reason)
         => new(reason.Code, reason.Message, new(reason.Subject.Kind, reason.Subject.Id, reason.Subject.OriginId),

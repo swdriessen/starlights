@@ -589,6 +589,71 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         };
     }
 
+    private bool IsImplementedTruesight(ContentElement element)
+    {
+        if (Content.PackId != "srd-5.2.1-f05" || Content.PackVersion != "1.3.0"
+            || Content.CharacterElementId != "srd521:character:default"
+            || element.Id != "srd521:epic-boon:truesight" || element.Rules.Count != 0
+            || element.Property<FeatDefinitionProperty>() is not
+            {
+                Category: "epic-boon", Repeat.Kind: "once",
+                Prerequisite: { Kind: "character-level", Minimum: 19 },
+                AbilityIncrease: { Id: "ability-increase", Maximum: 30, Options: [{ Count: 1, Amount: 1 }] } ability,
+                Effects: [FeatDefinitionProperty.Sense { Id: "truesight", Name: "truesight", RangeFeet: 60 }]
+            })
+        {
+            return false;
+        }
+
+        return ability.AbilityIds.SequenceEqual(
+            ["srd521:ability:strength", "srd521:ability:dexterity", "srd521:ability:constitution",
+             "srd521:ability:intelligence", "srd521:ability:wisdom", "srd521:ability:charisma"],
+            StringComparer.Ordinal);
+    }
+
+    internal IReadOnlyList<FeatSense> FeatSenses(BuildFacts facts, BuildView view)
+    {
+        const string featId = "srd521:epic-boon:truesight";
+        if (facts.Advancement is not { Version: 2 } advancement
+            || !_pack.Elements.TryGetValue(featId, out var feat) || !IsImplementedTruesight(feat))
+        {
+            return [];
+        }
+
+        var choices = AdvancementLifecycle().RevalidateClassChoices(advancement);
+        var live = choices.Where(item => item.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified
+            && item.Choice.Answers.Contains(featId, StringComparer.Ordinal)).ToArray();
+        // A once-only duplicate has no winner, even if one occurrence is otherwise eligible.
+        if (live.Length != 1 || facts.Choices.Values.Any(answers => answers.Contains(featId, StringComparer.Ordinal)))
+        {
+            return [];
+        }
+        var parent = live[0];
+        if (parent.Capacity is not { DeclaredCount: 1, RecordedCount: 1, ExcessCount: 0 }
+            || parent.Choice.DecisionId != "advancement" || parent.Choice.Answers.Count != 1)
+        {
+            return [];
+        }
+        var entryId = Guid.Parse(parent.Choice.EntryId);
+        var selectionId = FighterChoiceIdentity.Selection(entryId, parent.Choice.GrantPath, parent.Choice.DecisionId);
+        var selection = view.Selections.SingleOrDefault(item => item.Id == selectionId);
+        var candidate = selection?.CandidateResults.SingleOrDefault(item => item.Element.Id == featId);
+        if (selection is null || candidate is null || candidate.Eligibility.State == EligibilityState.Unmet)
+        {
+            return [];
+        }
+        var source = FighterChoiceIdentity.Answer(entryId, parent.Choice.GrantPath, parent.Choice.DecisionId, featId);
+        if (candidate.Eligibility.State == EligibilityState.Eligible
+            && selection.AnswerStatuses.Any(answer => answer.AnswerId == featId && answer.State == AnswerState.Active))
+        {
+            return [new("truesight", "truesight", 60, source, [])];
+        }
+        if (candidate.Eligibility.State == EligibilityState.Unresolved && candidate.Eligibility.Reasons.Count > 0)
+        {
+            return [new("truesight", "truesight", null, source, candidate.Eligibility.Reasons)];
+        }
+        return [];
+    }
     private BuildView EvaluateSnapshot(ICharacterComposition composition, BuildFacts facts,
         bool includeClassFeatOccurrences = true,
         IReadOnlyList<(string Path, ContentElement Element)>? classFeatOverrides = null)
@@ -1030,7 +1095,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 Prerequisite: { Kind: "character-level", Minimum: 19 },
                 AbilityIncrease: { Maximum: 30, Options: [{ Count: 1, Amount: 1 }] },
                 Effects.Count: 0
-            };
+            }
+        || IsImplementedTruesight(element);
 
     internal FighterAdvancementLifecycle.ClassChoiceProjection? QualifiedNumericFeatParent(
         ICharacterComposition composition, string selectionId, string featId)

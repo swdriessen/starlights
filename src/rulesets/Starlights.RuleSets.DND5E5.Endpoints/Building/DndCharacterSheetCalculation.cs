@@ -17,6 +17,10 @@ public sealed class DndCharacterSheetCalculation : ICharacterSheetCalculation
             ?? throw new UnsupportedCharacterBuildException("The selected build policy cannot calculate a DND sheet.");
         var view = dnd.View(composition);
         var facts = BuildRules.Facts(composition);
+        if (!DndCharacterBuildSnapshotProjector.CanRepresentRequiredSenses(dnd, view, facts))
+        {
+            return Task.FromResult<CharacterSheetResponse?>(null);
+        }
         var typedSheet = DndCharacterBuildSnapshotProjector.TypedFighterSheet(dnd, composition, view, facts);
         var canCache = facts.Advancement is null
             || view.SheetReady && !DndCharacterBuildSnapshotProjector.HasUnresolvedAdvancement(view, facts, dnd);

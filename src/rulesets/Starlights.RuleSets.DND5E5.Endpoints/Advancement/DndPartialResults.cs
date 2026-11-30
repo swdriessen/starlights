@@ -21,8 +21,40 @@ public sealed record DndPartialResults(
     /// <summary>Owned-weapon hand offers, present only for the weapon binding.</summary>
     public IReadOnlyList<DndWieldOffer>? WieldOffers { get; init; }
 
+    /// <summary>
+    /// Current Fighter feat-derived senses, not an exhaustive senses list.
+    /// Present only on the exact 1.3.0 binding; null until processing is ready.
+    /// </summary>
+    public IReadOnlyList<FeatSense>? FeatSenses { get; init; }
+
     [JsonIgnore]
     internal bool IncludeWeaponFields { get; init; }
+
+    [JsonIgnore]
+    internal bool IncludeFeatSenseFields { get; init; }
+
+    /// <summary>
+    /// A sourced feat sense or an unresolved candidate.
+    /// </summary>
+    public sealed record FeatSense(
+        [property: JsonRequired] string EffectId,
+        [property: JsonRequired] SenseKind Kind,
+        [property: JsonRequired] ResultState State,
+        [property: JsonRequired] int? RangeFeet,
+        [property: JsonRequired] IReadOnlyList<string> Sources,
+        [property: JsonRequired] IReadOnlyList<CharacterReasonResponse> Issues);
+
+    /// <summary>
+    /// Supported feat-derived sense kinds.
+    /// </summary>
+    [JsonConverter(typeof(StrictDndEnumConverter<SenseKind>))]
+    public enum SenseKind
+    {
+        /// <summary>
+        /// Truesight.
+        /// </summary>
+        Truesight
+    }
 
     /// <summary>
     /// Durable processing state.

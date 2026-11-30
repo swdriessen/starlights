@@ -2210,6 +2210,7 @@ export interface components {
             weaponAttacks?: null | components["schemas"]["DndWeaponAttack"][];
             handIntents?: null | components["schemas"]["DndHandIntent"][];
             wieldOffers?: null | components["schemas"]["DndWieldOffer"][];
+            featSenses?: null | components["schemas"]["FeatSense"][];
         };
         DndReminderEntry: {
             id: string;
@@ -2300,6 +2301,15 @@ export interface components {
             description: string;
             prerequisites?: null | string;
             isRepeatable?: boolean;
+        };
+        FeatSense: {
+            effectId: string;
+            kind: components["schemas"]["SenseKind"];
+            state: components["schemas"]["ResultState"];
+            /** Format: int32 */
+            rangeFeet: null | number;
+            sources: string[];
+            issues: components["schemas"]["CharacterReasonResponse"][];
         };
         FighterAbilityIncreaseEditRequest: {
             /** Format: int64 */
@@ -2808,6 +2818,8 @@ export interface components {
         };
         /** @enum {unknown} */
         SemanticRole: "character-level" | "maximum-hit-points";
+        /** @enum {unknown} */
+        SenseKind: "truesight";
         SessionResponse: {
             /** Format: uuid */
             userId: string;

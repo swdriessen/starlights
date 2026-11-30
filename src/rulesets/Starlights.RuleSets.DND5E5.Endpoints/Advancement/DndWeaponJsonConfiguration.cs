@@ -20,6 +20,8 @@ public static class DndWeaponJsonConfiguration
                 {
                     property.ShouldSerialize = (instance, _) => ((DndPartialResults)instance).IncludeWeaponFields;
                 }
+                var senses = type.Properties.Single(property => property.Name == "featSenses");
+                senses.ShouldSerialize = (instance, _) => ((DndPartialResults)instance).IncludeFeatSenseFields;
             });
             options.SerializerOptions.TypeInfoResolverChain.Insert(0, resolver);
         });

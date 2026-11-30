@@ -119,4 +119,29 @@ test("real populated DND envelopes conform to their complete emitted schema", as
   const wrongNumeric = structuredClone(saved);
   wrongNumeric.numericDecisions[0].maximum = "20";
   assert.equal(validate(wrongNumeric), false, "A quoted numeric result must fail the full envelope schema");
+
+  const high = await post(`${prefix}/advancement`, {
+    expectedRevision: 6, expectedContent: pin, operationId: randomUUID(), entryId, targetClassLevel: 19,
+    newGains: Array.from({ length: 15 }, (_, index) => ({ classLevel: index + 5, method: "fixed" })),
+  });
+  valid(high);
+  const truesight = "srd521:epic-boon:truesight";
+  const opportunity = high.build.selections.find(selection =>
+    selection.options.some(option => option.id === truesight && option.eligibility.state === "eligible"));
+  assert.ok(opportunity);
+  await post(`${prefix}/choices`, {
+    expectedRevision: 7, operationId: randomUUID(), selectionId: opportunity.id, answers: [truesight],
+  });
+  const sensed = await get(`${prefix}/advancement/build`);
+  valid(sensed);
+  assert.equal(sensed.partialResults.featSenses.length, 1);
+  assert.equal(sensed.partialResults.featSenses[0].rangeFeet, 60);
+  assert.equal(sensed.partialResults.featSenses[0].kind, "truesight");
+  assert.equal(sensed.partialResults.featSenses[0].sources.length, 1);
+  const wrongSense = structuredClone(sensed);
+  wrongSense.partialResults.featSenses[0].rangeFeet = "60";
+  assert.equal(validate(wrongSense), false, "Quoted sense range must fail strict schema");
+  const wrongKind = structuredClone(sensed);
+  wrongKind.partialResults.featSenses[0].kind = "darkvision";
+  assert.equal(validate(wrongKind), false, "Unknown sense kind must fail schema");
 });

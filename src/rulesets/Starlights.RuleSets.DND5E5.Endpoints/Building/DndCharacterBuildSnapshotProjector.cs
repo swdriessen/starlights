@@ -41,8 +41,9 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
         var facts = BuildRules.Facts(build.Composition);
         var ready = state.Status == "ready";
         var unresolvedAdvancement = HasUnresolvedAdvancement(view, facts, rules);
-        var typedSheet = ready ? TypedFighterSheet(rules, build.Composition, view, facts) : null;
-        var sheetReady = ready && (view.SheetReady && !unresolvedAdvancement || typedSheet is not null);
+        var senseSheetAvailable = CanRepresentRequiredSenses(rules, view, facts);
+        var typedSheet = ready && senseSheetAvailable ? TypedFighterSheet(rules, build.Composition, view, facts) : null;
+        var sheetReady = ready && senseSheetAvailable && (view.SheetReady && !unresolvedAdvancement || typedSheet is not null);
         var stageByDecision = view.Stages.SelectMany(stage => stage.Sections
             .SelectMany(section => section.DecisionIds.Select(decisionId => (decisionId, stage.Id))))
             .GroupBy(item => item.decisionId, StringComparer.Ordinal)
@@ -84,6 +85,12 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
             ?? throw new UnsupportedCharacterBuildException("The selected build has no navigation stage."));
         var navigationAvailable = view.Stages.Any(stage => stage.Id == navigation.LastStageId);
         var readinessIssues = view.ReadinessIssues.Select(Reason).ToList();
+        if (!senseSheetAvailable)
+        {
+            readinessIssues.Add(new("sense.sheet-projection-unavailable",
+                "The generic sheet cannot represent the required feat sense.",
+                new("capability", "feat-senses", null), []));
+        }
         if (HasUnimplementedSuccessorCalculation(view, facts, rules))
         {
             readinessIssues.Add(new("advancement.calculation-unavailable",
@@ -142,7 +149,7 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
         }).ToArray();
         var response = new CharacterBuildResponse(state.Character.Id, state.Character.Name, state.Revision, state.Status,
             state.OperationId, state.Failure, view.BuildComplete, sheetReady, selections, responseAbilities, claims, items,
-            facts.ArmorId, facts.WeaponId, ready && (facts.Advancement is null || sheetReady) ? typedSheet ?? Sheet(view, facts) : null,
+            facts.ArmorId, facts.WeaponId, ready && senseSheetAvailable && (facts.Advancement is null || sheetReady) ? typedSheet ?? Sheet(view, facts) : null,
             view.AbilityInputOptions,
             new(facts.AbilityGeneration.Method, facts.AbilityGeneration.Rolls.Select(roll => new CharacterAbilityRollResponse(roll.Dice, roll.Total)).ToArray(),
                 view.PointsSpent, view.PointsSpent.HasValue ? 27 - view.PointsSpent.Value : null),
@@ -164,6 +171,9 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
         => HasUnimplementedSuccessorCalculation(view, facts, rules)
             || HasIncompleteFighterSuccessor(view, facts, rules)
             || HasUnresolvedConstitution(view, facts);
+
+    internal static bool CanRepresentRequiredSenses(BuildRules rules, BuildView view, BuildFacts facts)
+        => rules.FeatSenses(facts, view).Count == 0;
 
     // The existing common attack shape can represent resolved typed attacks, but not
     // unresolved attacks or disadvantage. Use exactly the same projection for reads

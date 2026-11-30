@@ -40,6 +40,26 @@ internal static class DndF05EnvelopeValidator
         Require(!build.SheetReady || ready && build.Sheet is not null);
         Require(build.SheetReady || build.Sheet is null);
         var weaponPin = build.Content.PackVersion is "1.2.0" or "1.3.0";
+        var sensePin = build.Content.PackId == "srd-5.2.1-f05" && build.Content.PackVersion == "1.3.0";
+        Require((ready && sensePin) == (partial.FeatSenses is not null));
+        if (partial.FeatSenses is { } senses)
+        {
+            Require(Unique(senses.Select(sense => (sense.EffectId, sense.Sources.FirstOrDefault()))));
+            foreach (var sense in senses)
+            {
+                Require(sense.EffectId == "truesight" && sense.Kind == SenseKind.Truesight
+                    && Enum.IsDefined(sense.State) && sense.Sources.Count == 1
+                    && !string.IsNullOrWhiteSpace(sense.Sources[0]));
+                Require(sense.State == ResultState.Resolved
+                    ? sense.RangeFeet == 60 && sense.Issues.Count == 0
+                    : sense.RangeFeet is null && sense.Issues.Count > 0);
+            }
+            if (senses.Count > 0)
+            {
+                Require(!build.SheetReady && build.Sheet is null
+                    && build.ReadinessIssues.Any(issue => issue.Code == "sense.sheet-projection-unavailable"));
+            }
+        }
         if (!ready || !weaponPin)
         {
             Require(partial.WeaponAttacks is null && partial.HandIntents is null && partial.WieldOffers is null);
@@ -91,6 +111,19 @@ internal static class DndF05EnvelopeValidator
             && envelope.Build.Content.CharacterElementId == rules.Content.CharacterElementId);
         var weaponPin = rules.Content.PackVersion is "1.2.0" or "1.3.0";
         Require(envelope.PartialResults.IncludeWeaponFields == weaponPin);
+        var sensePin = rules.Content.PackId == "srd-5.2.1-f05" && rules.Content.PackVersion == "1.3.0";
+        Require(envelope.PartialResults.IncludeFeatSenseFields == sensePin);
+        var senseFacts = BuildRules.Facts(composition);
+        var expectedSenses = DndPartialProjection.ProjectFeatSenses(rules, senseFacts, view);
+        if (sensePin && envelope.PartialResults.CalculationStatus == ProcessingStatus.Ready)
+        {
+            Require(SameProjection(envelope.PartialResults.FeatSenses, expectedSenses));
+        }
+        if (expectedSenses.Count > 0)
+        {
+            Require(!envelope.Build.SheetReady && envelope.Build.Sheet is null
+                && envelope.Build.ReadinessIssues.Any(issue => issue.Code == "sense.sheet-projection-unavailable"));
+        }
         if (weaponPin && envelope.PartialResults.CalculationStatus == ProcessingStatus.Ready)
         {
             // Recompute from the same authorized snapshot and view, not a second read.
@@ -162,6 +195,130 @@ internal static class DndF05EnvelopeValidator
             {
                 Require(saved.Increases.Select(increase => (increase.AbilityElementId, increase.Amount))
                     .SequenceEqual(item.Intent!.Increases.Select(increase => (increase.AbilityId, increase.Amount))));
+            }
+            ValidateNumericSourceState(item, parent, saved, rules, view,
+                envelope.PartialResults.CalculationStatus == ProcessingStatus.Ready);
+        }
+    }
+
+    // Reconstruct the matrix from saved parent/child facts and the same Ruleset
+    // view, not from response annotations or the possibly forged response state.
+    // Per-occurrence contributions already reflect independent qualification,
+    // ordered caps and cycle exclusions in that view.
+    private static void ValidateNumericSourceState(DndNumericDecisionResponse item,
+        FighterAdvancementFacts.ClassChoice? parent, FighterAdvancementFacts.AbilityIncreaseDecision? saved,
+        BuildRules rules, BuildView view, bool ready)
+    {
+        var selected = parent?.Answers.Contains(item.FeatId, StringComparer.Ordinal) == true;
+        var selection = view.Selections.SingleOrDefault(value => value.Id == item.SelectionId);
+        var candidate = selection?.CandidateResults.SingleOrDefault(value => value.Element.Id == item.FeatId);
+        var active = selection?.AnswerStatuses.SingleOrDefault(answer => answer.AnswerId == item.FeatId)?.State
+            == AnswerState.Active;
+        var implemented = rules.IsChoiceImplemented(item.SelectionId, item.FeatId);
+        Require(item.ImplementationSupport.State == (implemented ? SupportState.Supported : SupportState.Unsupported));
+        if (selected && selection is not null && ready)
+        {
+            Require(item.ParentEligibility is not null);
+            var expectedEligibility = candidate?.Eligibility.State switch
+            {
+                EligibilityState.Eligible => QualificationState.Eligible,
+                EligibilityState.Unresolved => QualificationState.Unresolved,
+                _ => QualificationState.Unmet
+            };
+            Require(item.ParentEligibility!.State == expectedEligibility);
+            if (candidate is not null)
+            {
+                var reasons = candidate.Eligibility.Reasons.Select(reason => new CharacterReasonResponse(
+                    reason.Code, reason.Message, new(reason.Subject.Kind, reason.Subject.Id, reason.Subject.OriginId),
+                    reason.Dependencies.Select(dependency =>
+                        new CharacterReasonSubjectResponse(dependency.Kind, dependency.Id, dependency.OriginId)).ToArray())).ToArray();
+                Require(SameProjection(item.ParentEligibility.Reasons, reasons));
+            }
+            else
+            {
+                Require(item.ParentEligibility.Reasons.Count == 1
+                    && item.ParentEligibility.Reasons[0].Code == "answer.not-offered");
+            }
+        }
+        else
+        {
+            Require(item.ParentEligibility is null);
+        }
+
+        var inactive = !selected || selection is null;
+        var invalid = !inactive && (selection!.ExcessCount > 0 || candidate is null
+            || ready && candidate.Eligibility.State == EligibilityState.Unmet);
+        var pairs = saved?.Increases.Select(increase =>
+            view.FeatAbilityContributions.SingleOrDefault(contribution =>
+                contribution.SourceOccurrenceId == item.AnswerOccurrenceId
+                && contribution.AbilityElementId == increase.AbilityElementId)).ToArray();
+        var calculated = pairs is not null && pairs.All(pair => pair is { Applied: not null, Suppressed: not null });
+        DecisionState state;
+        AvailabilityState availability;
+        string? reason;
+        if (inactive)
+        {
+            state = DecisionState.Inactive;
+            availability = AvailabilityState.Unavailable;
+            reason = "decision.dormant";
+        }
+        else if (invalid)
+        {
+            state = DecisionState.Invalid;
+            availability = AvailabilityState.Unavailable;
+            reason = "decision.parent-invalid";
+        }
+        else if (!ready)
+        {
+            state = DecisionState.Unresolved;
+            availability = AvailabilityState.Unresolved;
+            reason = "decision.dependencies-unresolved";
+        }
+        else if (!implemented)
+        {
+            state = DecisionState.Unresolved;
+            availability = AvailabilityState.Unavailable;
+            reason = "feat.dependencies-unavailable";
+        }
+        else if (candidate?.Eligibility.State != EligibilityState.Eligible || !active)
+        {
+            state = DecisionState.Unresolved;
+            availability = AvailabilityState.Unresolved;
+            reason = "decision.dependencies-unresolved";
+        }
+        else if (saved is null)
+        {
+            state = DecisionState.Missing;
+            availability = AvailabilityState.Available;
+            reason = "decision.missing";
+        }
+        else if (!calculated)
+        {
+            state = DecisionState.Unresolved;
+            availability = AvailabilityState.Unresolved;
+            reason = "calculation.unresolved";
+        }
+        else
+        {
+            state = DecisionState.Valid;
+            availability = AvailabilityState.Available;
+            reason = null;
+        }
+        Require(item.State == state && item.Availability.State == availability);
+        Require(reason is null ? item.Reasons.Count == 0
+            : item.Reasons.Count == 1 && item.Reasons[0].Code == reason);
+        Require(availability == AvailabilityState.Available ? item.Availability.Reasons.Count == 0
+            : SameProjection(item.Availability.Reasons, item.Reasons));
+
+        var publish = ready && active && implemented && candidate?.Eligibility.State == EligibilityState.Eligible
+            && state is DecisionState.Valid or DecisionState.Unresolved && !inactive && !invalid;
+        if (saved is not null)
+        {
+            for (var index = 0; index < saved.Increases.Count; index++)
+            {
+                var expected = publish ? pairs![index] : null;
+                var actual = item.Intent!.Increases[index];
+                Require(actual.Applied == expected?.Applied && actual.Suppressed == expected?.Suppressed);
             }
         }
     }
@@ -445,6 +602,11 @@ internal static class DndF05EnvelopeValidator
             if (item.State is DecisionState.Valid or DecisionState.Inactive)
             {
                 Require(item.Intent is not null);
+            }
+            if (item.State == DecisionState.Inactive)
+            {
+                Require(item.Availability.State == AvailabilityState.Unavailable
+                    && (item.ParentRelationship != ParentRelationshipState.Selected || genericSelection is null));
             }
             if (item.State == DecisionState.Valid)
             {

@@ -86,6 +86,13 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         json.RootElement.GetProperty("sourceContent").GetProperty("packVersion").GetString().Should().Be(version);
         json.RootElement.GetProperty("sourceRevision").GetInt64().Should().Be(saved.Revision);
         json.RootElement.GetProperty("requiredNewGains").GetArrayLength().Should().Be(2);
+        using var build = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
+        build.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var envelopeJson = JsonDocument.Parse(await build.Content.ReadAsStringAsync(testContext.CancellationToken));
+        envelopeJson.RootElement.GetProperty("partialResults").TryGetProperty("featSenses", out var senses)
+            .Should().Be(version == "1.3.0");
+        if (version == "1.3.0")
+            senses.GetArrayLength().Should().Be(0);
         (await ReadStored(id)).Should().Be(saved);
     }
 
@@ -204,6 +211,47 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         }, valid: false);
         var numeric = envelope.NumericDecisions.Single();
         var increase = numeric.Intent!.Increases.Single();
+        var dormantReason = new CharacterReasonResponse("decision.dormant", "Dormant.",
+            new("selection", numeric.SelectionId, null), []);
+        var falselyDormant = numeric with
+        {
+            State = DndNumericDecisionResponse.DecisionState.Inactive,
+            Reasons = [dormantReason],
+            Availability = new(DndNumericDecisionResponse.AvailabilityState.Unavailable, [dormantReason]),
+            Intent = new([increase with { Applied = null, Suppressed = null }])
+        };
+        ValidateEnvelope(envelope with { NumericDecisions = [falselyDormant] }, valid: false);
+        ValidateEnvelopeSources(envelope with { NumericDecisions = [falselyDormant] }, rules, composition, valid: false);
+        ValidateEnvelopeSources(envelope with
+        {
+            NumericDecisions = [numeric with { Intent = new([increase with { Applied = 1, Suppressed = 1 }]) }]
+        }, rules, composition, valid: false);
+        var unresolvedReason = new CharacterReasonResponse("calculation.unresolved", "Unresolved.",
+            new("selection", numeric.SelectionId, null), []);
+        ValidateEnvelopeSources(envelope with
+        {
+            NumericDecisions = [numeric with
+            {
+                State = DndNumericDecisionResponse.DecisionState.Unresolved,
+                Availability = new(DndNumericDecisionResponse.AvailabilityState.Unresolved, [unresolvedReason]),
+                Reasons = [unresolvedReason], Intent = new([increase with { Applied = null, Suppressed = null }])
+            }]
+        }, rules, composition, valid: false);
+        ValidateEnvelopeSources(envelope with
+        {
+            NumericDecisions = [numeric with
+            {
+                ParentEligibility = new(DndNumericDecisionResponse.QualificationState.Unmet, [unresolvedReason])
+            }]
+        }, rules, composition, valid: false);
+        ValidateEnvelopeSources(envelope with
+        {
+            NumericDecisions = [numeric with
+            {
+                State = DndNumericDecisionResponse.DecisionState.Missing, Intent = null,
+                Reasons = [new("decision.missing", "Missing.", new("selection", selection, null), [])]
+            }]
+        }, rules, composition, valid: false);
         ValidateEnvelope(envelope with
         {
             NumericDecisions = [numeric with { Intent = new([increase with { Applied = increase.Amount + 1 }]) }]
@@ -260,6 +308,9 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         // real HTTP-deserialized copy against the original pin and same immutable view.
         typeof(DndPartialResults).GetProperty("IncludeWeaponFields", BindingFlags.Instance | BindingFlags.NonPublic)!
             .SetValue(envelope.PartialResults, rules.Content.PackVersion is "1.2.0" or "1.3.0");
+        typeof(DndPartialResults).GetProperty("IncludeFeatSenseFields", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(envelope.PartialResults, rules.Content.PackId == "srd-5.2.1-f05"
+                && rules.Content.PackVersion == "1.3.0");
         var view = rules.View(composition);
         if (valid)
         {
@@ -366,7 +417,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task UnsupportedSenseAndUnestablishedSpellcastingDoNotGrantBoonEffects()
+    public async Task TruesightIsSourcedIndependentOfNumericChildAndSpellRecallRemainsUnsupported()
     {
         await _factory.DisposeAsync();
         _factory = new(_directory);
@@ -379,15 +430,19 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         });
         create.StatusCode.Should().Be(HttpStatusCode.Created);
         var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "ability-generation",
+            new ChangeCharacterAbilityGenerationRequest(0, Guid.NewGuid(), "physical-dice", ConfirmReplacement: true));
+        await Action(owner, id, "ability-scores", new AssignCharacterAbilitiesRequest(1, Guid.NewGuid(),
+            new() { ["constitution"] = 14, ["wisdom"] = 15 }));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(2, Guid.NewGuid(), Selection, [Fighter]));
         var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition))
             .Advancement!.Entries.Single().EntryId);
         var pin = new CharacterContentBinding("srd-5.2.1-f05", "1.3.0", "srd521:character:default");
         using (var level = await Write(owner, $"/api/characters/{id}/advancement",
-                   new FighterAdvancementEditRequest(1, pin, Guid.NewGuid(), entry, 19,
+                   new FighterAdvancementEditRequest(3, pin, Guid.NewGuid(), entry, 19,
                        Enumerable.Range(2, 18).Select(value => new FighterFixedGainRequest(value, FixedGainMethod.Fixed)).ToArray())))
             level.StatusCode.Should().Be(HttpStatusCode.OK, await level.Content.ReadAsStringAsync(testContext.CancellationToken));
-        var selection = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:19"], "advancement");
+        var selection = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:6"], "advancement");
         using var read = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
         read.StatusCode.Should().Be(HttpStatusCode.OK);
         using var json = JsonDocument.Parse(await read.Content.ReadAsStringAsync(testContext.CancellationToken));
@@ -395,7 +450,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         var envelope = (await read.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!;
         ValidateEnvelope(envelope, valid: true);
         var annotation = envelope.ChoiceAnnotations.Selections.Single(item => item.SelectionId == selection);
-        var unsupported = annotation.OptionSupports.Single(item => item.OptionId == "srd521:epic-boon:truesight");
+        var unsupported = annotation.OptionSupports.Single(item => item.OptionId == "srd521:epic-boon:spell-recall");
         var altered = annotation with
         {
             OptionSupports = annotation.OptionSupports.Select(item => item == unsupported
@@ -412,36 +467,175 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         var supports = root.GetProperty("choiceAnnotations").GetProperty("selections").EnumerateArray()
             .Single(item => item.GetProperty("selectionId").GetString() == selection).GetProperty("optionSupports");
         var before = await ReadStored(id);
-        foreach (var feat in new[] { "srd521:epic-boon:truesight", "srd521:epic-boon:spell-recall" })
+        const string feat = "srd521:epic-boon:truesight";
+        supports.EnumerateArray().Single(item => item.GetProperty("optionId").GetString() == feat)
+            .GetProperty("implementationSupport").GetProperty("state").GetString().Should().Be("supported");
+        supports.EnumerateArray().Single(item => item.GetProperty("optionId").GetString() == "srd521:epic-boon:spell-recall")
+            .GetProperty("implementationSupport").GetProperty("state").GetString().Should().Be("unsupported");
+        using (var chooseSpell = await Write(owner, $"/api/characters/{id}/choices",
+                   new RecordCharacterChoiceRequest(before.Revision, Guid.NewGuid(), selection, ["srd521:epic-boon:spell-recall"])))
         {
-            supports.EnumerateArray().Single(item => item.GetProperty("optionId").GetString() == feat)
-                .GetProperty("implementationSupport").GetProperty("state").GetString().Should().Be("unsupported");
-            using (var choose = await Write(owner, $"/api/characters/{id}/choices",
-                       new RecordCharacterChoiceRequest(before.Revision, Guid.NewGuid(), selection, [feat])))
-            {
-                if (feat == "srd521:epic-boon:truesight")
-                {
-                    choose.StatusCode.Should().Be(HttpStatusCode.Conflict);
-                    using var choiceProblem = JsonDocument.Parse(await choose.Content.ReadAsStringAsync(testContext.CancellationToken));
-                    choiceProblem.RootElement.GetProperty("code").GetString().Should().Be("character.dependency-unavailable");
-                }
-                else
-                {
-                    // This Fighter has no established Spellcasting occurrence.
-                    choose.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-                }
-            }
-            using var edit = await Write(owner, $"/api/characters/{id}/advancement/ability-increases",
-                new FighterAbilityIncreaseEditRequest(before.Revision, pin, Guid.NewGuid(), selection, feat,
-                    "ability-increase", [new("srd521:ability:wisdom", 1)]));
-            edit.StatusCode.Should().Be(HttpStatusCode.Conflict);
-            using var problem = JsonDocument.Parse(await edit.Content.ReadAsStringAsync(testContext.CancellationToken));
-            problem.RootElement.GetProperty("code").GetString().Should().Be("character.decision-unavailable");
-            (await ReadStored(id)).Should().Be(before);
+            chooseSpell.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         }
-        root.GetProperty("partialResults").GetProperty("entries").EnumerateArray()
-            .Should().NotContain(item => item.GetProperty("id").GetString()!.Contains("truesight")
-                || item.GetProperty("id").GetString()!.Contains("free-casting"));
+        var chosen = await Action(owner, id, "choices",
+            new RecordCharacterChoiceRequest(before.Revision, Guid.NewGuid(), selection, [feat]));
+        var source = FighterChoiceIdentity.Answer(entry, [Fighter, "class-level:6"], "advancement", feat);
+        async Task<DndF05BuildResponse> Current()
+        {
+            using var response = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
+            response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+            return (await response.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!;
+        }
+        var missing = await Current();
+        ValidateEnvelope(missing, true);
+        var sense = missing.PartialResults.FeatSenses.Should().ContainSingle().Subject;
+        sense.EffectId.Should().Be("truesight");
+        sense.State.Should().Be(DndPartialResults.ResultState.Resolved);
+        sense.RangeFeet.Should().Be(60);
+        sense.Sources.Should().Equal(source);
+        missing.NumericDecisions.Single(item => item.FeatId == feat).State.Should().Be(DndNumericDecisionResponse.DecisionState.Missing);
+        missing.Build.SheetReady.Should().BeFalse();
+        missing.Build.Sheet.Should().BeNull();
+        missing.Build.ReadinessIssues.Should().Contain(item => item.Code == "sense.sheet-projection-unavailable");
+        var composition = new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition);
+        using var scope = _factory.Services.CreateScope();
+        var rules = scope.ServiceProvider.GetRequiredService<ICharacterBuildPolicyResolver>().Required("DND5E5", pin);
+        (await new DndCharacterSheetCalculation().CalculateAsync(rules, composition)).Should().BeNull();
+        ValidateEnvelopeSources(missing, (BuildRules)rules, composition, true);
+        ValidateEnvelope(missing with { PartialResults = missing.PartialResults with
+            { FeatSenses = [sense with { RangeFeet = 59 }] } }, false);
+        ValidateEnvelope(missing with { PartialResults = missing.PartialResults with
+            { FeatSenses = [sense with { State = DndPartialResults.ResultState.Unresolved }] } }, false);
+        ValidateEnvelope(missing with { PartialResults = missing.PartialResults with
+            { FeatSenses = null } }, false);
+        ValidateEnvelope(missing with { PartialResults = missing.PartialResults with
+            { FeatSenses = [sense, sense] } }, false);
+        ValidateEnvelope(missing with { PartialResults = missing.PartialResults with
+            { FeatSenses = [sense with { Sources = null! }] } }, false);
+        ValidateEnvelope(missing with { PartialResults = missing.PartialResults with
+            { FeatSenses = [sense with { Kind = (DndPartialResults.SenseKind)99 }] } }, false);
+        ValidateEnvelope(missing with { Build = missing.Build with { ReadinessIssues = [] } }, false);
+        ValidateEnvelopeSources(missing with { PartialResults = missing.PartialResults with
+            { FeatSenses = [sense with { Sources = ["forged"] }] } }, (BuildRules)rules, composition, false);
+        ValidateEnvelopeSources(missing with { PartialResults = missing.PartialResults with
+            { FeatSenses = [] } }, (BuildRules)rules, composition, false);
+        using (var invalid = await Write(owner, $"/api/characters/{id}/advancement/ability-increases",
+                   new FighterAbilityIncreaseEditRequest(chosen.Revision, pin, Guid.NewGuid(), selection, feat,
+                       "ability-increase", [new("srd521:ability:wisdom", 2)])))
+            invalid.StatusCode.Should().NotBe(HttpStatusCode.OK);
+        (await Current()).PartialResults.FeatSenses.Should().ContainSingle(item => item.RangeFeet == 60);
+        using (var edit = await Write(owner, $"/api/characters/{id}/advancement/ability-increases",
+                   new FighterAbilityIncreaseEditRequest(chosen.Revision, pin, Guid.NewGuid(), selection, feat,
+                       "ability-increase", [new("srd521:ability:wisdom", 1)])))
+            edit.StatusCode.Should().Be(HttpStatusCode.OK, await edit.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var valid = await Current();
+        valid.NumericDecisions.Single(item => item.FeatId == feat).State.Should().Be(DndNumericDecisionResponse.DecisionState.Valid);
+        valid.PartialResults.FeatSenses.Should().ContainSingle(item => item.RangeFeet == 60 && item.Sources.Single() == source);
+        var saved = await ReadStored(id);
+        saved.Sheet.Should().BeNull();
+        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+                         .CreateDbContextAsync(testContext.CancellationToken))
+        {
+            var record = await context.Set<CharacterBuildRecord>().SingleAsync(
+                row => row.CharacterId == new CharacterId(id), testContext.CancellationToken);
+            record.Sheet = JsonSerializer.Serialize(new CharacterSheetResponse([], [], [], 0));
+            await context.SaveChangesAsync(testContext.CancellationToken);
+        }
+        var generic = (await owner.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build", testContext.CancellationToken))!;
+        generic.SheetReady.Should().BeFalse();
+        generic.Sheet.Should().BeNull();
+        generic.ReadinessIssues.Should().Contain(item => item.Code == "sense.sheet-projection-unavailable");
+        (await Current()).Build.Sheet.Should().BeNull();
+        foreach (var status in new[] { "pending", "failed" })
+        {
+            await using var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+                .CreateDbContextAsync(testContext.CancellationToken);
+            var record = await context.Set<CharacterBuildRecord>().SingleAsync(
+                row => row.CharacterId == new CharacterId(id), testContext.CancellationToken);
+            record.Status = status;
+            await context.SaveChangesAsync(testContext.CancellationToken);
+            var pending = await Current();
+            pending.PartialResults.FeatSenses.Should().BeNull();
+            pending.Build.Sheet.Should().BeNull();
+            pending.Build.SheetReady.Should().BeFalse();
+            ValidateEnvelope(pending, true);
+            ValidateEnvelope(pending with { PartialResults = pending.PartialResults with
+                { FeatSenses = [sense] } }, false);
+            using var raw = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
+            raw.StatusCode.Should().Be(HttpStatusCode.OK);
+            using var rawJson = JsonDocument.Parse(await raw.Content.ReadAsStringAsync(testContext.CancellationToken));
+            rawJson.RootElement.GetProperty("partialResults").GetProperty("featSenses").ValueKind
+                .Should().Be(JsonValueKind.Null);
+        }
+        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+                         .CreateDbContextAsync(testContext.CancellationToken))
+        {
+            var record = await context.Set<CharacterBuildRecord>().SingleAsync(
+                row => row.CharacterId == new CharacterId(id), testContext.CancellationToken);
+            record.Status = "ready";
+            await context.SaveChangesAsync(testContext.CancellationToken);
+        }
+        using (var lower = await Write(owner, $"/api/characters/{id}/advancement",
+                   new FighterAdvancementEditRequest(saved.Revision, pin, Guid.NewGuid(), entry, 18, [])))
+            lower.StatusCode.Should().Be(HttpStatusCode.OK, await lower.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var unmet = await Current();
+        unmet.PartialResults.FeatSenses.Should().BeEmpty();
+        unmet.NumericDecisions.Single(item => item.FeatId == feat).State.Should().Be(DndNumericDecisionResponse.DecisionState.Invalid);
+        var reduced = await ReadStored(id);
+        using (var lowerAgain = await Write(owner, $"/api/characters/{id}/advancement",
+                   new FighterAdvancementEditRequest(reduced.Revision, pin, Guid.NewGuid(), entry, 5, [])))
+            lowerAgain.StatusCode.Should().Be(HttpStatusCode.OK, await lowerAgain.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var dormant = await Current();
+        dormant.PartialResults.FeatSenses.Should().BeEmpty();
+        dormant.NumericDecisions.Single(item => item.FeatId == feat).State.Should().Be(DndNumericDecisionResponse.DecisionState.Inactive);
+        reduced = await ReadStored(id);
+        using (var restore = await Write(owner, $"/api/characters/{id}/advancement",
+                   new FighterAdvancementEditRequest(reduced.Revision, pin, Guid.NewGuid(), entry, 19, [])))
+            restore.StatusCode.Should().Be(HttpStatusCode.OK, await restore.Content.ReadAsStringAsync(testContext.CancellationToken));
+        (await Current()).PartialResults.FeatSenses.Should().ContainSingle(item => item.RangeFeet == 60 && item.Sources.Single() == source);
+        var restored = await ReadStored(id);
+        var original = (CharacterComposition)new Ruleset().DeserializePersistedComposition(restored.Composition);
+        var facts = BuildRules.Facts(original);
+        var advancement = facts.Advancement!;
+        async Task SeedChoices(IReadOnlyList<FighterAdvancementFacts.ClassChoice> choices)
+        {
+            var altered = new FighterAdvancementFacts(2, advancement.Entries, choices,
+                advancement.HitPointGains, advancement.AbilityIncreases);
+            var seeded = new CharacterComposition(original.Build, new BuildFacts(facts.Choices, facts.Inputs,
+                facts.Receipts, facts.ArmorId, facts.WeaponId, facts.AbilityGeneration, facts.OptionOverrides,
+                facts.SourceIds, altered, facts.WieldIntents));
+            await using var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+                .CreateDbContextAsync(testContext.CancellationToken);
+            var record = await context.Set<CharacterBuildRecord>().SingleAsync(
+                row => row.CharacterId == new CharacterId(id), testContext.CancellationToken);
+            record.Composition = JsonSerializer.Serialize(seeded, typeof(CharacterComposition));
+            await context.SaveChangesAsync(testContext.CancellationToken);
+        }
+        // These are deliberately seeded retained histories, not accepted edits.
+        await SeedChoices(advancement.ClassChoices.Concat([
+            new(entry.ToString("D"), [Fighter, "class-level:8"], "advancement", [feat])
+        ]).ToArray());
+        (await Current()).PartialResults.FeatSenses.Should().BeEmpty();
+        await SeedChoices(advancement.ClassChoices.Select(choice =>
+            choice.DecisionId == "advancement" && choice.GrantPath.SequenceEqual([Fighter, "class-level:6"])
+                ? choice with { Answers = [feat, "srd521:general-feat:ability-score-improvement"] } : choice).ToArray());
+        (await Current()).PartialResults.FeatSenses.Should().BeEmpty();
+        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+                         .CreateDbContextAsync(testContext.CancellationToken))
+        {
+            var record = await context.Set<CharacterBuildRecord>().SingleAsync(
+                row => row.CharacterId == new CharacterId(id), testContext.CancellationToken);
+            record.Composition = restored.Composition;
+            await context.SaveChangesAsync(testContext.CancellationToken);
+        }
+        await _factory.DisposeAsync();
+        _factory = new(_directory);
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var reopened = await SignIn("owner");
+        using var reopenedRead = await reopened.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
+        reopenedRead.StatusCode.Should().Be(HttpStatusCode.OK);
+        var reopenedEnvelope = (await reopenedRead.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!;
+        reopenedEnvelope.PartialResults.FeatSenses.Should().ContainSingle(item => item.RangeFeet == 60 && item.Sources.Single() == source);
     }
 
     [TestMethod]
@@ -696,6 +890,52 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             testContext.CancellationToken))!;
         common.SheetReady.Should().BeTrue();
         common.Sheet!.Attacks.Single().ToHit.Should().Be(12);
+        // Start from the genuinely complete armed sheet, not merely an incomplete
+        // level-19 fixture. A stale pre-Boon cache cannot promote the new result.
+        var epicSelection = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:19"], "advancement");
+        const string truesight = "srd521:epic-boon:truesight";
+        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            complete.Revision, Guid.NewGuid(), epicSelection, [truesight]));
+        using (var senseEdit = await Write(owner, $"/api/characters/{id}/advancement/ability-increases",
+                   new FighterAbilityIncreaseEditRequest(state.Revision, pin, Guid.NewGuid(), epicSelection,
+                       truesight, "ability-increase", [new("srd521:ability:dexterity", 1)])))
+        {
+            senseEdit.StatusCode.Should().Be(HttpStatusCode.OK, await senseEdit.Content.ReadAsStringAsync(testContext.CancellationToken));
+            using var json = JsonDocument.Parse(await senseEdit.Content.ReadAsStringAsync(testContext.CancellationToken));
+            json.RootElement.GetProperty("build").GetProperty("buildComplete").GetBoolean().Should().BeTrue();
+            json.RootElement.GetProperty("build").GetProperty("sheetReady").GetBoolean().Should().BeFalse();
+            json.RootElement.GetProperty("build").GetProperty("sheet").ValueKind.Should().Be(JsonValueKind.Null);
+            json.RootElement.GetProperty("partialResults").GetProperty("featSenses")[0].GetProperty("rangeFeet").GetInt32().Should().Be(60);
+            json.RootElement.GetProperty("partialResults").GetProperty("weaponAttacks")[0].GetProperty("state").GetString().Should().Be("resolved");
+        }
+        var sensed = await ReadStored(id);
+        sensed.Sheet.Should().BeNull();
+        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+                         .CreateDbContextAsync(testContext.CancellationToken))
+        {
+            var record = await context.Set<CharacterBuildRecord>().SingleAsync(
+                row => row.CharacterId == new CharacterId(id), testContext.CancellationToken);
+            record.Sheet = complete.Sheet;
+            await context.SaveChangesAsync(testContext.CancellationToken);
+        }
+        var sensedBuild = (await owner.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build",
+            testContext.CancellationToken))!;
+        sensedBuild.BuildComplete.Should().BeTrue();
+        sensedBuild.SheetReady.Should().BeFalse();
+        sensedBuild.Sheet.Should().BeNull();
+        sensedBuild.ReadinessIssues.Should().Contain(issue => issue.Code == "sense.sheet-projection-unavailable");
+        using (var sensedRead = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
+        {
+            sensedRead.StatusCode.Should().Be(HttpStatusCode.OK);
+            var envelope = (await sensedRead.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!;
+            envelope.Build.SheetReady.Should().BeFalse();
+            envelope.Build.Sheet.Should().BeNull();
+            envelope.PartialResults.FeatSenses.Should().ContainSingle(item => item.RangeFeet == 60);
+        }
+        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            sensed.Revision, Guid.NewGuid(), epicSelection, [feat]));
+        state.SheetReady.Should().BeTrue();
+        complete = await ReadStored(id);
         await _factory.DisposeAsync();
         _factory = new(_directory);
         await _factory.InitializeAsync(testContext.CancellationToken);
@@ -2233,6 +2473,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             response.Headers.CacheControl!.NoStore.Should().BeTrue();
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(testContext.CancellationToken));
             var root = json.RootElement;
+            root.GetProperty("partialResults").TryGetProperty("featSenses", out _).Should().BeFalse();
             root.GetProperty("numericDecisions").GetArrayLength().Should().Be(0);
             var choices = root.GetProperty("historicalClassChoices");
             choices.GetArrayLength().Should().Be(3);
@@ -2543,9 +2784,30 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(testContext.CancellationToken));
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(testContext.CancellationToken));
             json.RootElement.GetProperty("partialResults").TryGetProperty("wieldOffers", out _).Should().BeFalse();
+            json.RootElement.GetProperty("partialResults").TryGetProperty("featSenses", out _).Should().BeFalse();
             var oldEnvelope = (await response.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!;
             ValidateEnvelope(oldEnvelope, valid: true);
             ValidateEnvelope(oldEnvelope with { PartialResults = oldEnvelope.PartialResults with { WieldOffers = [] } }, valid: false);
+            var currentComposition = new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition);
+            var currentRules = (BuildRules)_factory.Services.GetRequiredService<ICharacterBuildPolicyResolver>()
+                .Required("DND5E5", pin);
+            ValidateEnvelopeSources(oldEnvelope, currentRules, currentComposition, valid: true);
+            if (state == "inactive")
+            {
+                var dormant = oldEnvelope.NumericDecisions.Single();
+                var savedIncrease = dormant.Intent!.Increases.Single();
+                var forged = dormant with
+                {
+                    ParentEligibility = new(DndNumericDecisionResponse.QualificationState.Eligible, []),
+                    Availability = new(DndNumericDecisionResponse.AvailabilityState.Available, []),
+                    State = DndNumericDecisionResponse.DecisionState.Valid,
+                    Reasons = [],
+                    Intent = new([savedIncrease with { Applied = 2, Suppressed = 0 }])
+                };
+                ValidateEnvelope(oldEnvelope with { NumericDecisions = [forged] }, valid: false);
+                ValidateEnvelopeSources(oldEnvelope with { NumericDecisions = [forged] },
+                    currentRules, currentComposition, valid: false);
+            }
             var item = json.RootElement.GetProperty("numericDecisions").EnumerateArray().Should().ContainSingle().Subject;
             item.GetProperty("state").GetString().Should().Be(state);
             item.GetProperty("availability").GetProperty("state").GetString().Should().Be(availability);
