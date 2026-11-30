@@ -2425,6 +2425,14 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         var generic = schemas.GetProperty("CharacterBuildResponse").GetProperty("properties");
         generic.TryGetProperty("numericDecisions", out _).Should().BeFalse();
         generic.TryGetProperty("choiceAnnotations", out _).Should().BeFalse();
+        schemas.GetProperty("DndAdvancementResponse").GetProperty("properties").GetProperty("entries")
+            .GetProperty("items").GetProperty("$ref").GetString().Should().Be("#/components/schemas/DndAdvancementEntry");
+        schemas.GetProperty("DndPartialResults").GetProperty("properties").GetProperty("entries")
+            .GetProperty("items").GetProperty("$ref").GetString().Should().Be("#/components/schemas/DndReminderEntry");
+        AssertRequired(schemas.GetProperty("DndAdvancementEntry"),
+            "entryId", "classElementId", "label", "order", "classLevel", "active", "isPrimary");
+        AssertRequired(schemas.GetProperty("DndReminderEntry"),
+            "id", "name", "state", "description", "usage", "sources", "issues");
         var role = schemas.GetProperty("SemanticRole").GetProperty("enum").EnumerateArray().ToArray();
         role.Should().OnlyContain(value => value.ValueKind == JsonValueKind.String);
         role.Select(value => value.GetString()).Should().Equal("character-level", "maximum-hit-points");

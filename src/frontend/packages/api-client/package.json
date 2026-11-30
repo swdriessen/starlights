@@ -20,6 +20,7 @@
     "generate": "node scripts/generate.mjs",
     "dev": "vite",
     "build": "vite build && tsc -p tsconfig.build.json",
+    "test:openapi-http": "node --test tests/dnd-openapi-http.test.mjs",
     "lint": "oxlint --config ../../.oxlintrc.json .",
     "preview": "vite preview"
   },
@@ -31,6 +32,8 @@
   },
   "devDependencies": {
     "@tanstack/react-query": "^5.108.4",
+    "ajv": "8.20.0",
+    "ajv-formats": "2.1.1",
     "typescript": "~7.0.2",
     "vite": "^8.3.8"
   }

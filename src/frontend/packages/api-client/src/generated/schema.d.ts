@@ -2121,6 +2121,18 @@ export interface components {
             /** Format: uuid */
             ruleId: string;
         };
+        DndAdvancementEntry: {
+            /** Format: uuid */
+            entryId: string;
+            classElementId: string;
+            label: string;
+            /** Format: int32 */
+            order: number;
+            /** Format: int32 */
+            classLevel: number;
+            active: boolean;
+            isPrimary: boolean;
+        };
         DndAdvancementResponse: {
             status: components["schemas"]["AdvancementStatus"];
             capabilityId: string;
@@ -2129,7 +2141,7 @@ export interface components {
             reasons: components["schemas"]["CharacterReasonResponse"][];
             /** Format: int32 */
             characterLevel: null | number;
-            entries: components["schemas"]["Entry"][];
+            entries: components["schemas"]["DndAdvancementEntry"][];
             gains: components["schemas"]["Gain"][];
         };
         DndAttackContribution: {
@@ -2194,10 +2206,19 @@ export interface components {
             calculationRevision: number;
             calculationStatus: components["schemas"]["ProcessingStatus"];
             statistics: null | components["schemas"]["Statistic"][];
-            entries: null | components["schemas"]["Entry"][];
+            entries: null | components["schemas"]["DndReminderEntry"][];
             weaponAttacks?: null | components["schemas"]["DndWeaponAttack"][];
             handIntents?: null | components["schemas"]["DndHandIntent"][];
             wieldOffers?: null | components["schemas"]["DndWieldOffer"][];
+        };
+        DndReminderEntry: {
+            id: string;
+            name: string;
+            state: components["schemas"]["ResultState"];
+            description: null | string;
+            usage: null | string;
+            sources: string[];
+            issues: components["schemas"]["CharacterReasonResponse"][];
         };
         DndWeaponAttack: {
             ownedItemId: string;
@@ -2253,18 +2274,6 @@ export interface components {
             name: string;
             type: string;
             description: string;
-        };
-        Entry: {
-            /** Format: uuid */
-            entryId: string;
-            classElementId: string;
-            label: string;
-            /** Format: int32 */
-            order: number;
-            /** Format: int32 */
-            classLevel: number;
-            active: boolean;
-            isPrimary: boolean;
         };
         EquipCharacterRequest: {
             /** Format: int64 */

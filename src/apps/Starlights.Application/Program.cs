@@ -22,6 +22,7 @@ using Starlights.Platform.Hosting;
 using Starlights.Application.Content;
 using Starlights.RuleSets.DND5E5.Endpoints.Advancement;
 using Starlights.RuleSets.DND5E5.Endpoints.Building;
+using Microsoft.AspNetCore.OpenApi;
 
 namespace Starlights.Application;
 
@@ -35,7 +36,15 @@ public sealed class Program
 
         builder.AddIdentityModule();
         builder.Services.AddAuthorization();
-        builder.Services.AddOpenApi(options => options.AddSchemaTransformer<DndF05OpenApiSchemaTransformer>());
+        builder.Services.AddOpenApi(options =>
+        {
+            options.CreateSchemaReferenceId = type => type.Type == typeof(DndAdvancementResponse.Entry)
+                ? "DndAdvancementEntry"
+                : type.Type == typeof(DndPartialResults.Entry)
+                    ? "DndReminderEntry"
+                    : OpenApiOptions.CreateDefaultSchemaReferenceId(type);
+            options.AddSchemaTransformer<DndF05OpenApiSchemaTransformer>();
+        });
         builder.Services.AddValidation();
         builder.Services.AddProblemDetails();
 
