@@ -1462,6 +1462,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{characterId}/advancement/wield": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Atomically select a weapon and permitted hand allocation. */
+        post: operations["EditDndFighterWield"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{characterId}/advancement/wield/clear-intent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clear one retained hand allocation. */
+        post: operations["ClearDndFighterWieldIntent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2098,6 +2132,18 @@ export interface components {
             entries: components["schemas"]["Entry"][];
             gains: components["schemas"]["Gain"][];
         };
+        DndAttackContribution: {
+            kind: components["schemas"]["DndAttackContributionKind"];
+            source: string;
+            /** Format: int32 */
+            value: null | number | string;
+        };
+        /** @enum {unknown} */
+        DndAttackContributionKind: "item-use" | "ability" | "proficiency" | "feat";
+        /** @enum {unknown} */
+        DndAttackDelivery: "melee" | "thrown" | "ammunition";
+        /** @enum {unknown} */
+        DndAttackMode: "melee" | "ranged";
         DndChoiceAnnotations: {
             selections: components["schemas"]["Selection"][];
             retainedAnswers: components["schemas"]["RetainedAnswer"][];
@@ -2110,6 +2156,14 @@ export interface components {
             numericDecisions: components["schemas"]["DndNumericDecisionResponse"][];
             historicalClassChoices: components["schemas"]["DndHistoricalClassChoice"][];
         };
+        DndHandIntent: {
+            ownedItemId: string;
+            handIds: string[];
+            state: components["schemas"]["DndHandState"];
+            reasons: components["schemas"]["CharacterReasonResponse"][];
+        };
+        /** @enum {unknown} */
+        DndHandState: "active" | "inactive" | "invalid" | "unresolved";
         DndHistoricalClassChoice: {
             selectionId: string;
             classOrigin: components["schemas"]["ClassOriginValue"];
@@ -2141,6 +2195,53 @@ export interface components {
             calculationStatus: components["schemas"]["ProcessingStatus"];
             statistics: null | components["schemas"]["Statistic"][];
             entries: null | components["schemas"]["Entry"][];
+            weaponAttacks?: null | components["schemas"]["DndWeaponAttack"][];
+            handIntents?: null | components["schemas"]["DndHandIntent"][];
+            wieldOffers?: null | components["schemas"]["DndWieldOffer"][];
+        };
+        DndWeaponAttack: {
+            ownedItemId: string;
+            elementId: string;
+            useId: string;
+            name: string;
+            mode: components["schemas"]["DndAttackMode"];
+            delivery: components["schemas"]["DndAttackDelivery"];
+            /** Format: int32 */
+            reachFeet: null | number | string;
+            /** Format: int32 */
+            normalRangeFeet: null | number | string;
+            /** Format: int32 */
+            longRangeFeet: null | number | string;
+            state: components["schemas"]["ResultState"];
+            /** Format: int32 */
+            toHit: null | number | string;
+            damage: null | string;
+            contributions: components["schemas"]["DndAttackContribution"][];
+            issues: components["schemas"]["CharacterReasonResponse"][];
+        };
+        DndWieldChoice: {
+            handIds: string[];
+            hands: components["schemas"]["DndWieldHand"][];
+            uses: components["schemas"]["DndWieldUse"][];
+        };
+        DndWieldHand: {
+            id: string;
+            label: string;
+        };
+        DndWieldOffer: {
+            ownedItemId: string;
+            elementId: string;
+            state: components["schemas"]["DndWieldOfferState"];
+            reasons: components["schemas"]["CharacterReasonResponse"][];
+            choices: null | components["schemas"]["DndWieldChoice"][];
+            automaticHandIds: null | string[];
+        };
+        /** @enum {unknown} */
+        DndWieldOfferState: "available" | "unavailable" | "unresolved";
+        DndWieldUse: {
+            id: string;
+            label: string;
+            mode: components["schemas"]["DndAttackMode"];
         };
         ElementComponentId: {
             /** Format: uuid */
@@ -2219,10 +2320,27 @@ export interface components {
             targetClassLevel: number | string;
             newGains: components["schemas"]["FighterFixedGainRequest"][];
         };
+        FighterClearWieldEditRequest: {
+            /** Format: int64 */
+            expectedRevision: number | string;
+            expectedContent: components["schemas"]["CharacterContentBinding"];
+            /** Format: uuid */
+            operationId: string;
+            ownedItemId: string;
+        };
         FighterFixedGainRequest: {
             /** Format: int32 */
             classLevel: number | string;
             method: components["schemas"]["FixedGainMethod"];
+        };
+        FighterWieldEditRequest: {
+            /** Format: int64 */
+            expectedRevision: number | string;
+            expectedContent: components["schemas"]["CharacterContentBinding"];
+            /** Format: uuid */
+            operationId: string;
+            weaponOwnedItemId: null | string;
+            handIds: null | string[];
         };
         FileListResponse: {
             files: components["schemas"]["FileResponse"][];
@@ -6236,6 +6354,122 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FighterAbilityIncreaseEditRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DndF05BuildResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+        };
+    };
+    EditDndFighterWield: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                characterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FighterWieldEditRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DndF05BuildResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+        };
+    };
+    ClearDndFighterWieldIntent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                characterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FighterClearWieldEditRequest"];
             };
         };
         responses: {

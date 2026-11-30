@@ -37,6 +37,22 @@ public static class DndF05BuildEndpoints
             .Produces<CharacterConflictProblem>(400, contentType: "application/problem+json")
             .Produces(401).Produces(404)
             .Produces<CharacterConflictProblem>(409, contentType: "application/problem+json");
+        group.MapPost("/wield", EditWieldAsync)
+            .WithName("EditDndFighterWield")
+            .WithSummary("Atomically select a weapon and permitted hand allocation.")
+            .Accepts<FighterWieldEditRequest>("application/json")
+            .Produces<DndF05BuildResponse>()
+            .Produces<CharacterConflictProblem>(400, contentType: "application/problem+json")
+            .Produces(401).Produces(404)
+            .Produces<CharacterConflictProblem>(409, contentType: "application/problem+json");
+        group.MapPost("/wield/clear-intent", ClearWieldAsync)
+            .WithName("ClearDndFighterWieldIntent")
+            .WithSummary("Clear one retained hand allocation.")
+            .Accepts<FighterClearWieldEditRequest>("application/json")
+            .Produces<DndF05BuildResponse>()
+            .Produces<CharacterConflictProblem>(400, contentType: "application/problem+json")
+            .Produces(401).Produces(404)
+            .Produces<CharacterConflictProblem>(409, contentType: "application/problem+json");
     }
 
     private static async Task<IResult> ReadAsync(Guid characterId, HttpContext context,
@@ -148,6 +164,61 @@ public static class DndF05BuildEndpoints
     private static IResult InvalidAbilityIncrease()
         => Problem(400, "character.invalid-ability-increase", "The Ability increase input is invalid.");
 
+    private static async Task<IResult> EditWieldAsync(Guid characterId, HttpContext context,
+        ICharacterOwnedSnapshotReader snapshots, ICharacterCapabilityEditCoordinator edits,
+        CharacterContentCatalog catalog, ICharacterBuildPolicyResolver policies,
+        IPersistedCompositionContentValidatorResolver validators, CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (await snapshots.ReadAsync(characterId, cancellationToken) is null) return Results.NotFound();
+        if (!context.Request.HasJsonContentType()) return InvalidWield();
+        using var buffer = new MemoryStream();
+        await context.Request.Body.CopyToAsync(buffer, cancellationToken);
+        if (!FighterWieldEditParser.TryParse(buffer.ToArray(), out var request) || request is null)
+            return InvalidWield();
+        try
+        {
+            var result = await edits.EditAsync(characterId, request, request.Command(), cancellationToken);
+            return result is null ? Results.NotFound()
+                : Results.Ok(Project(result.State, catalog, policies, validators, result.AcceptedRevision));
+        }
+        catch (FighterWieldEditException exception)
+        {
+            return exception.InvalidInput ? InvalidWield()
+                : Problem(409, "character.decision-unavailable", "The requested wield allocation is unavailable.");
+        }
+        catch (ArgumentException exception) when (exception.ParamName == "request") { return InvalidWield(); }
+    }
+
+    private static async Task<IResult> ClearWieldAsync(Guid characterId, HttpContext context,
+        ICharacterOwnedSnapshotReader snapshots, ICharacterCapabilityEditCoordinator edits,
+        CharacterContentCatalog catalog, ICharacterBuildPolicyResolver policies,
+        IPersistedCompositionContentValidatorResolver validators, CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (await snapshots.ReadAsync(characterId, cancellationToken) is null) return Results.NotFound();
+        if (!context.Request.HasJsonContentType()) return InvalidWield();
+        using var buffer = new MemoryStream();
+        await context.Request.Body.CopyToAsync(buffer, cancellationToken);
+        if (!FighterWieldEditParser.TryParseClear(buffer.ToArray(), out var request) || request is null)
+            return InvalidWield();
+        try
+        {
+            var result = await edits.EditAsync(characterId, request, request.Command(), cancellationToken);
+            return result is null ? Results.NotFound()
+                : Results.Ok(Project(result.State, catalog, policies, validators, result.AcceptedRevision));
+        }
+        catch (FighterWieldEditException exception)
+        {
+            return exception.InvalidInput ? InvalidWield()
+                : Problem(409, "character.decision-unavailable", "The requested wield allocation is unavailable.");
+        }
+        catch (ArgumentException exception) when (exception.ParamName == "request") { return InvalidWield(); }
+    }
+
+    private static IResult InvalidWield()
+        => Problem(400, "character.invalid-advancement", "The wield input is invalid.");
+
     private static DndF05BuildResponse Project(CharacterEditState state, CharacterContentCatalog catalog,
         ICharacterBuildPolicyResolver policies, IPersistedCompositionContentValidatorResolver validators,
         long? acceptedRevision = null)
@@ -161,7 +232,7 @@ public static class DndF05BuildEndpoints
         }
 
         if (build.RulesetId != "DND5E5" || build.Content.PackId != "srd-5.2.1-f05"
-            || build.Content.PackVersion is not ("1.0.0" or "1.1.0")
+            || build.Content.PackVersion is not ("1.0.0" or "1.1.0" or "1.2.0")
             || build.Content.CharacterElementId != "srd521:character:default")
         {
             throw new CharacterCapabilityEditConflictException("character.capability-unavailable");

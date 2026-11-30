@@ -12,6 +12,18 @@ public sealed record DndPartialResults(
     [property: JsonRequired] IReadOnlyList<DndPartialResults.Statistic>? Statistics,
     [property: JsonRequired] IReadOnlyList<DndPartialResults.Entry>? Entries)
 {
+    /// <summary>Weapon-use calculations, present only for the weapon binding.</summary>
+    public IReadOnlyList<DndWeaponAttack>? WeaponAttacks { get; init; }
+
+    /// <summary>Retained hand allocations, present only for the weapon binding.</summary>
+    public IReadOnlyList<DndHandIntent>? HandIntents { get; init; }
+
+    /// <summary>Owned-weapon hand offers, present only for the weapon binding.</summary>
+    public IReadOnlyList<DndWieldOffer>? WieldOffers { get; init; }
+
+    [JsonIgnore]
+    internal bool IncludeWeaponFields { get; init; }
+
     /// <summary>
     /// Durable processing state.
     /// </summary>

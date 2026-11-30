@@ -75,6 +75,7 @@ public sealed class Program
         builder.Services.AddCharacterWorkflows();
         builder.Services.AddDndBuildProjection();
         builder.Services.AddDndAdvancementOptions();
+        builder.Services.AddDndWeaponJson();
 
         // add the platform services and its modules
         builder.AddStarlightsPlatform(options =>

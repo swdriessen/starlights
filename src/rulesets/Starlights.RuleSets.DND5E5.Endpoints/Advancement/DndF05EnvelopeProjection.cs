@@ -32,6 +32,38 @@ internal static class DndF05EnvelopeProjection
         }
         var advancement = DndAdvancementProjection.Project(state, rules, view, provider);
         var partial = DndPartialProjection.Project(state, rules, view, provider);
+        if (rules.Content.PackVersion == "1.2.0" && state.Status == "ready"
+            && partial.WeaponAttacks is { Count: > 0 } attacks
+            && attacks.All(attack => attack.State == DndPartialResults.ResultState.Resolved)
+            // The generic presentation reason also covers unresolved sheet-entry
+            // templates. Resolving the weapon alone must not mask those failures.
+            && view.Entries.All(entry => entry.CalculationIssues.Count == 0)
+            && view.Statistics.All(statistic => statistic.Value.HasValue)
+            && !DndCharacterBuildSnapshotProjector.HasUnresolvedAdvancement(view,
+                BuildRules.Facts(state.Character.Build!.Composition))
+            && response.ReadinessIssues.Count > 0
+            && response.ReadinessIssues.All(issue => issue.Code == "calculation.unresolved"
+                && issue.Subject.Id == "sheet-presentation"))
+        {
+            var facts = BuildRules.Facts(state.Character.Build!.Composition);
+            var sheet = DndCharacterBuildSnapshotProjector.Sheet(view, facts);
+            response = response with
+            {
+                SheetReady = true,
+                ReadinessIssues = [],
+                Sheet = sheet with
+                {
+                    Attacks = attacks.Select(attack =>
+                    {
+                        var profile = rules.Element(attack.ElementId).Property<WeaponProfileProperty>()!;
+                        var mastery = view.Occurrences.Any(occurrence =>
+                            occurrence.Element.Property<WeaponMasteryProperty>()?.WeaponId == attack.ElementId)
+                            ? profile.Mastery : null;
+                        return new CharacterAttackResponse(attack.Name, attack.ToHit!.Value, attack.Damage!, mastery);
+                    }).ToArray()
+                }
+            };
+        }
         var annotations = Annotate(response, rules);
         var numeric = Numeric(state, response, rules, view, annotations);
         var historical = DndHistoricalChoiceProjection.Project(state, rules, provider, response, annotations);

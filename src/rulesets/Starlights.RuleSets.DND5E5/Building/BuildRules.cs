@@ -150,7 +150,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 throw new ArgumentException("The Selection answers are invalid.");
             }
 
-            if (answers.Any(answer => !IsImplementedAsi(_pack.Elements[answer])))
+            if (answers.Any(answer => !IsImplementedAsi(_pack.Elements[answer])
+                && !IsImplementedArchery(_pack.Elements[answer])))
             {
                 throw new CharacterDependencyUnavailableException();
             }
@@ -1128,7 +1129,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             {
                 var result = evaluated.SingleOrDefault(item => item.Element.Id == answer)?.Eligibility;
                 if (choice is not null && result?.State == EligibilityState.Eligible
-                    && IsContributingAsi(facts, choice, answer))
+                    && (IsContributingAsi(facts, choice, answer)
+                        || IsQualifiedArcheryParent(choice, answer)))
                 {
                     return new RecordedAnswer(opportunity.SelectionId, answer, AnswerState.Active, []);
                 }
@@ -2026,7 +2028,24 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     private bool HasImplementedFeat(ContentElement element)
         => element.Id is "srd521:origin-feat:alert" or "srd521:origin-feat:savage-attacker"
             or "srd521:fighting-style:defense" or "srd521:fighting-style:great-weapon-fighting"
-            || IsTrainingFeat(element);
+            || IsTrainingFeat(element) || IsImplementedArchery(element);
+
+    private bool IsImplementedArchery(ContentElement element)
+        => Content.PackVersion == "1.2.0" && element.Id == "srd521:fighting-style:archery"
+            && element.Rules.Count == 0
+            && element.Property<FeatDefinitionProperty>() is
+            {
+                Category: "fighting-style", Repeat.Kind: "once", AbilityIncrease: null,
+                Prerequisite: { Kind: "feature", ElementId: "srd521:feature:fighting-style" },
+                Effects: [FeatDefinitionProperty.RangedWeaponAttackBonus { Id: "ranged-attack", Value: 2 }]
+            };
+
+    private bool IsQualifiedArcheryParent(FighterAdvancementLifecycle.ClassChoiceProjection parent, string featId)
+        => parent.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified
+            && parent.Capacity is { DeclaredCount: 1, RecordedCount: 1, ExcessCount: 0 }
+            && parent.Choice.DecisionId == "advancement" && parent.Choice.Answers.Count == 1
+            && parent.Choice.Answers[0] == featId && _pack.Elements.TryGetValue(featId, out var element)
+            && IsImplementedArchery(element);
 
     /// <summary>
     /// Reports whether this exact offered option has an implemented choice path.
@@ -2042,7 +2061,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
         if (FighterChoiceIdentity.TryReadSelection(selectionId, out _))
         {
-            return IsImplementedAsi(element);
+            return IsImplementedAsi(element) || IsImplementedArchery(element);
         }
 
         return element.Property<FeatDefinitionProperty>() is null || HasImplementedFeat(element);

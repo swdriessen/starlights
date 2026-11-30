@@ -13,6 +13,9 @@ internal static class FighterWieldOffers
         IReadOnlyList<string> Reasons, IReadOnlyList<Choice>? Choices, IReadOnlyList<string>? AutomaticHandIds);
 
     internal static IReadOnlyList<Offer> Project(BuildRules rules, ICharacterComposition composition)
+        => Project(rules, composition, rules.View(composition));
+
+    internal static IReadOnlyList<Offer> Project(BuildRules rules, ICharacterComposition composition, BuildView view)
     {
         if (rules.Content.PackId != "srd-5.2.1-f05" || rules.Content.PackVersion != "1.2.0"
             || rules.Content.CharacterElementId != "srd521:character:default")
@@ -22,7 +25,6 @@ internal static class FighterWieldOffers
 
         rules.Validate(composition);
         var facts = BuildRules.Facts(composition);
-        var view = rules.View(composition);
         var bodies = view.Occurrences.Where(occurrence =>
             occurrence.Element.Property<HandPositionsProperty>() is not null).ToArray();
         // This frozen binding has exactly the single weapon role and worn armor; no other

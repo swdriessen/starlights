@@ -23,14 +23,17 @@ internal static class DndPartialProjection
         };
         if (status != ProcessingStatus.Ready)
         {
-            return new(state.Revision, status, null, null);
+            return new(state.Revision, status, null, null)
+            {
+                IncludeWeaponFields = rules.Content.PackVersion == "1.2.0"
+            };
         }
 
         var composition = state.Character.Build!.Composition;
         var facts = BuildRules.Facts(composition).Advancement!;
         // These paths are not yet qualified in production. Keep independent level and
         // gain values, but do not label baseline-dependent values as current.
-        var baselineUnverified = provider.HasUnverifiedClassChoices(composition)
+        var baselineUnverified = provider.HasUnverifiedClassChoices(composition, view)
             || facts.Version == 1 && facts.Entries.Any(entry => entry.Active && entry.ClassLevel > 1);
         var hasFighter = advancement.CharacterLevel is not null;
         if (hasFighter && (view.Statistics.Count(statistic => statistic.Id == "level") != 1
@@ -135,7 +138,19 @@ internal static class DndPartialProjection
                 unresolved ? null : entry.Description, unresolved ? null : entry.Usage,
                 entry.Sources, Array.AsReadOnly(issues));
         }).ToArray();
-        return new(state.Revision, status, Array.AsReadOnly(statistics), Array.AsReadOnly(entries));
+        var partial = new DndPartialResults(state.Revision, status, Array.AsReadOnly(statistics), Array.AsReadOnly(entries));
+        if (rules.Content.PackVersion == "1.2.0")
+        {
+            var weapons = DndWeaponProjection.Project(rules, composition, view, provider);
+            partial = partial with
+            {
+                IncludeWeaponFields = true,
+                WeaponAttacks = weapons.Attacks,
+                HandIntents = weapons.Intents,
+                WieldOffers = weapons.Offers
+            };
+        }
+        return partial;
     }
 
     private static CharacterReasonResponse Reason(EligibilityReason reason)

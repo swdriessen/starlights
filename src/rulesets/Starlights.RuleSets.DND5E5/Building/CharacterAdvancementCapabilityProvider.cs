@@ -207,6 +207,26 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
                     && rules.IsContributingAsi(facts, projection, projection.Choice.Answers[0])));
     }
 
+    /// <summary>Checks retained class intent against an already evaluated current view.</summary>
+    public bool HasUnverifiedClassChoices(ICharacterComposition composition, BuildView view)
+    {
+        ValidateAdvancementBuild(composition);
+        var lifecycle = _lifecycle ?? throw new InvalidOperationException("The F05 provider has no Fighter lifecycle.");
+        var facts = BuildRules.Facts(composition);
+        return lifecycle.RevalidateClassChoices(facts.Advancement!)
+            .Where(item => item.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified)
+            .Any(item =>
+            {
+                var selectionId = FighterChoiceIdentity.Selection(Guid.Parse(item.Choice.EntryId),
+                    item.Choice.GrantPath, item.Choice.DecisionId);
+                var selection = view.Selections.SingleOrDefault(value => value.Id == selectionId);
+                return item.Capacity is not { DeclaredCount: 1, RecordedCount: 1, ExcessCount: 0 }
+                    || item.Choice.Answers.Count != 1
+                    || selection?.AnswerStatuses.SingleOrDefault(answer => answer.AnswerId == item.Choice.Answers[0])?.State
+                        != AnswerState.Active;
+            });
+    }
+
     /// <summary>Revalidates retained v1 choice structure without establishing eligibility or effects.</summary>
     public IReadOnlyList<FighterAdvancementLifecycle.ClassChoiceProjection> RevalidateHistoricalClassChoices(
         ICharacterComposition composition)
