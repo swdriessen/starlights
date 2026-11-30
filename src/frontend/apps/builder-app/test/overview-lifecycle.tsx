@@ -3,6 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { ThemeProvider } from "@starlights/ui-framework/theme-provider";
+import type { components } from "@starlights/api-client";
 import "../src/index.css";
 
 type TestBuild = {
@@ -551,6 +552,26 @@ async function runChecks() {
   invariant(!textIncludes("SHEET FOR REVISION 4"), "The prior completed sheet remained current after an incomplete GET.");
 
   await mounted.unmount();
+  const { DndWeaponAttacks } = await import("../src/features/characters/dnd-advancement");
+  const attack: components["schemas"]["DndWeaponAttack"] = {
+    ownedItemId: "sword", elementId: "weapon", useId: "two-handed", name: "Greatsword",
+    mode: "melee", delivery: "melee", reachFeet: 5, normalRangeFeet: null, longRangeFeet: null,
+    state: "resolved", toHit: 5, damage: "2d6+3 slashing", contributions: [], issues: [],
+    mastery: { state: "resolved", effect: "graze",
+      sources: [{ selectionId: "selection", answerId: "answer", answerOccurrenceId: "source" }], issues: [] },
+  };
+  const attackRoot = createRoot(app);
+  await act(async () => attackRoot.render(<DndWeaponAttacks attacks={[attack]} />));
+  invariant(textIncludes("Greatsword") && textIncludes("+5 to hit") && textIncludes("2d6+3 slashing")
+    && textIncludes("Mastery: Graze"), "The current mastery attack was not displayed.");
+  await act(async () => attackRoot.render(<DndWeaponAttacks attacks={[{ ...attack, mastery: {
+    state: "unavailable", effect: null, sources: [],
+    issues: [{ code: "mastery.unavailable", message: "Mastery cannot be established.",
+      subject: { kind: "element", id: "weapon", originId: null }, dependencies: [] }],
+  } }]} />));
+  invariant(textIncludes("Mastery unavailable; not resolved.") && textIncludes("Mastery cannot be established.")
+    && !textIncludes("Graze"), "An unavailable mastery was displayed as resolved.");
+  await act(async () => attackRoot.unmount());
   const failures = observedErrors.filter((error) => !error.toLowerCase().includes("failed to start the connection"));
   invariant(failures.length === 0, `Unexpected browser errors: ${failures.join(" | ")}`);
   invariant(state.unexpectedRequests.length === 0,

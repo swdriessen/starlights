@@ -230,6 +230,8 @@ public sealed class FighterProgressionProjectionTests
             new CharacterBuild(rules, binding, rules.Initialize(binding)));
         character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
         var entryId = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
+        var masterySelectionId = FighterChoiceIdentity.Selection(entryId,
+            ["srd521:character:default/class", "srd521:class:fighter"], "masteries");
         var levelOne = rules.View(character.Build.Composition);
         levelOne.Entries.Should().NotContain(entry => entry.Name == "Action Surge");
         character.ApplyCompositionEdit(rules, provider,
@@ -252,7 +254,7 @@ public sealed class FighterProgressionProjectionTests
         levelFive.Statistics.Single(stat => stat.Id == "level").Value.Should().Be(5);
         levelFive.Statistics.Single(stat => stat.Id == "proficiency-bonus").Value.Should().Be(3);
         levelFive.Statistics.Single(stat => stat.Id == "second-wind-uses").Value.Should().Be(3);
-        levelFive.Selections.Single(selection => selection.Id.EndsWith("/masteries", StringComparison.Ordinal))
+        levelFive.Selections.Single(selection => selection.Id == masterySelectionId)
             .Count.Should().Be(4);
         levelFive.Entries.Should().ContainSingle(entry => entry.Name == "Extra Attack");
         levelFive.Entries.Should().ContainSingle(entry => entry.Name == "Tactical Shift");
@@ -261,7 +263,7 @@ public sealed class FighterProgressionProjectionTests
         reduced.Statistics.Single(stat => stat.Id == "level").Value.Should().Be(2);
         reduced.Statistics.Single(stat => stat.Id == "proficiency-bonus").Value.Should().Be(2);
         reduced.Statistics.Single(stat => stat.Id == "second-wind-uses").Value.Should().Be(2);
-        reduced.Selections.Single(selection => selection.Id.EndsWith("/masteries", StringComparison.Ordinal))
+        reduced.Selections.Single(selection => selection.Id == masterySelectionId)
             .Count.Should().Be(3);
         reduced.Entries.Should().NotContain(entry => entry.Name == "Extra Attack");
     }

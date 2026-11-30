@@ -3425,6 +3425,11 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var roleProperty = schemas.GetProperty("Statistic").GetProperty("properties").GetProperty("semanticRole");
         roleProperty.GetProperty("oneOf").EnumerateArray()
             .Count(value => value.TryGetProperty("type", out var kind) && kind.GetString() == "null").Should().Be(1);
+        schemas.GetProperty("DndWeaponMasteryKind").GetProperty("enum").EnumerateArray()
+            .Should().OnlyContain(value => value.ValueKind == JsonValueKind.String);
+        var masteryEffect = schemas.GetProperty("DndWeaponMasteryResult").GetProperty("properties").GetProperty("effect");
+        masteryEffect.GetProperty("oneOf").EnumerateArray()
+            .Count(value => value.TryGetProperty("type", out var kind) && kind.GetString() == "null").Should().Be(1);
         foreach (var (name, property) in new[]
         {
             ("FighterAdvancementEditRequest", "expectedRevision"),

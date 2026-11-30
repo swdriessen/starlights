@@ -6,6 +6,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { createServer } from "vite";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 const appDirectory = path.dirname(fileURLToPath(import.meta.url));
 
@@ -35,6 +37,44 @@ async function findChromium() {
 }
 
 const chromium = await findChromium();
+
+test("mastery results render once with explicit states and preserve old-pin attacks", async () => {
+  const server = await createServer({
+    configFile: path.join(appDirectory, "vite.config.ts"),
+    logLevel: "silent",
+    server: { middlewareMode: true },
+  });
+  try {
+    const { DndWeaponAttacks } = await server.ssrLoadModule("/src/features/characters/dnd-advancement.tsx");
+    const { CompletedSheet } = await server.ssrLoadModule("/src/features/characters/character-overview-page.tsx");
+    const attack = { ownedItemId: "sword", useId: "two-handed", name: "Greatsword", state: "resolved",
+      toHit: 5, damage: "2d6+3 slashing", issues: [],
+      mastery: { state: "resolved", effect: "graze", sources: [{ answerOccurrenceId: "exact-source" }], issues: [] } };
+    const renderAttacks = (mastery) => renderToStaticMarkup(createElement(DndWeaponAttacks, {
+      attacks: [{ ...attack, mastery }],
+    }));
+    assert.match(renderAttacks(attack.mastery), /Mastery: Graze.*exact-source/);
+    assert.doesNotMatch(renderAttacks({ state: "absent", effect: null, sources: [], issues: [] }), /Mastery:/);
+    for (const state of ["unavailable", "unsupported"]) {
+      const output = renderAttacks({ state, effect: null, sources: [], issues: [{ code: "mastery.test", message: "Not available" }] });
+      assert.match(output, new RegExp(`Mastery ${state}; not resolved`));
+      assert.match(output, /Not available/);
+      assert.doesNotMatch(output, /Graze/);
+    }
+    const build = { revision: 1, sheetReady: true, sheet: { statistics: [], entries: [], gold: 0,
+      attacks: [{ name: "Greatsword", toHit: 5, damage: "2d6+3 slashing", mastery: "Graze" }] },
+    dnd: { partialResults: { weaponAttacks: [attack] } } };
+    const successor = renderToStaticMarkup(createElement(CompletedSheet, { build }));
+    assert.equal((successor.match(/Greatsword/g) ?? []).length, 1);
+    assert.match(successor, /Mastery: Graze/);
+    const oldPin = renderToStaticMarkup(createElement(CompletedSheet, {
+      build: { ...build, dnd: { partialResults: {} } },
+    }));
+    assert.match(oldPin, /Greatsword.*Graze/);
+  } finally {
+    await server.close();
+  }
+});
 
 test("mounted Character overview preserves active/queued edits through failed refresh and cross-tab completion",
   { skip: chromium ? false : "No existing local Chromium browser is installed; no download attempted." }, async () => {

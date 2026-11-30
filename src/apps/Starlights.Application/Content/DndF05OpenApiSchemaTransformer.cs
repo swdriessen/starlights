@@ -17,7 +17,8 @@ internal sealed class DndF05OpenApiSchemaTransformer : IOpenApiSchemaTransformer
             return Task.CompletedTask;
         }
 
-        if (type == typeof(DndPartialResults.SemanticRole) && schema.Enum is { } values)
+        if ((type == typeof(DndPartialResults.SemanticRole) || type == typeof(DndWeaponMasteryKind))
+            && schema.Enum is { } values)
         {
             for (var index = values.Count - 1; index >= 0; index--)
             {

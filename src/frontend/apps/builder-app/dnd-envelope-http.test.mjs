@@ -81,7 +81,71 @@ test("validates real one-read envelopes and rejects conflicting mutations", asyn
   assert.deepEqual(afterRejectedStyle.build.retainedAnswers, fighter.build.retainedAnswers);
   invalid(fighter, (value) => { value.choiceAnnotations.selections.pop(); });
   invalid(fighter, (value) => { value.advancement.gains[0].acceptedBase = null; });
-  const advanced = await post(`${path}/advancement`, { expectedRevision: 3, expectedContent: pin, operationId: randomUUID(),
+
+  let state = fighter.build;
+  for (const [suffix, answer] of [["/species", "srd521:species:human"], ["/size", "srd521:size:medium"]]) {
+    const selection = state.selections.find((item) => item.id.endsWith(suffix));
+    assert.ok(selection);
+    state = await post(`${path}/choices`, { expectedRevision: state.revision, operationId: randomUUID(),
+      selectionId: selection.id, answers: [answer] });
+  }
+  const equipment = state.selections.find((item) => item.id === "srd521:character:default/class/srd521:class:fighter/equipment");
+  assert.ok(equipment);
+  const packageOption = equipment.options.find((item) => item.id.endsWith(":a"));
+  assert.ok(packageOption);
+  state = await post(`${path}/choices`, { expectedRevision: state.revision, operationId: randomUUID(),
+    selectionId: equipment.id, answers: [packageOption.id] });
+  state = await post(`${path}/equipment-claims`, { expectedRevision: state.revision, operationId: randomUUID(),
+    selectionId: equipment.id });
+  const sword = state.ownedItems.find((item) => item.name === "Greatsword");
+  assert.ok(sword);
+  const wielded = await post(`${path}/advancement/wield`, { expectedRevision: state.revision, expectedContent: pin,
+    operationId: randomUUID(), weaponOwnedItemId: sword.id, handIds: ["left", "right"] });
+  validateDndEnvelope(wielded);
+  assert.equal(wielded.partialResults.weaponAttacks[0].mastery.state, "absent");
+  invalid(wielded, (value) => { value.partialResults.weaponAttacks[0].mastery.effect = "graze"; });
+
+  const masterySelection = wielded.build.selections.find((item) =>
+    item.options.some((option) => option.id === "srd521:mastery:greatsword"));
+  assert.ok(masterySelection);
+  state = await post(`${path}/choices`, { expectedRevision: wielded.build.revision, operationId: randomUUID(),
+    selectionId: masterySelection.id, answers: ["srd521:mastery:greatsword", "srd521:mastery:flail", "srd521:mastery:spear"] });
+  const mastered = await get(`${path}/advancement/build`);
+  validateDndEnvelope(mastered);
+  const mastery = mastered.partialResults.weaponAttacks[0].mastery;
+  assert.equal(mastery.state, "resolved");
+  assert.equal(mastery.effect, "graze");
+  assert.equal(mastery.sources.length, 1);
+  const reason = { code: "mastery.test", message: "Mastery unavailable",
+    subject: { kind: "element", id: sword.id, originId: null }, dependencies: [] };
+  invalid(mastered, (value) => { value.partialResults.weaponAttacks[0].mastery.sources[0].answerOccurrenceId = "forged"; });
+  invalid(mastered, (value) => {
+    const source = value.partialResults.weaponAttacks[0].mastery.sources[0];
+    value.choiceAnnotations.retainedAnswers.find((answer) => answer.answerOccurrenceId === source.answerOccurrenceId).answerOccurrenceId = "forged";
+    source.answerOccurrenceId = "forged";
+  });
+  invalid(mastered, (value) => { value.partialResults.weaponAttacks[0].mastery.sources[0].answerId = "forged"; });
+  invalid(mastered, (value) => {
+    const source = value.partialResults.weaponAttacks[0].mastery.sources[0];
+    value.build.retainedAnswers.find((answer) => answer.decisionId === source.selectionId && answer.answerId === source.answerId).state = "invalid";
+    value.build.selections.find((selection) => selection.id === source.selectionId)
+      .recordedAnswers.find((answer) => answer.answerId === source.answerId).state = "invalid";
+  });
+  invalid(mastered, (value) => { value.partialResults.weaponAttacks[0].mastery.sources.push(mastery.sources[0]); });
+  invalid(mastered, (value) => { value.partialResults.weaponAttacks[0].mastery.effect = null; });
+  invalid(mastered, (value) => { value.partialResults.weaponAttacks[0].mastery.issues.push(reason); });
+  for (const status of ["unavailable", "unsupported"]) {
+    const notResolved = structuredClone(mastered);
+    const result = notResolved.partialResults.weaponAttacks[0].mastery;
+    result.state = status;
+    result.effect = null;
+    result.issues = [reason];
+    validateDndEnvelope(notResolved);
+    invalid(notResolved, (value) => { value.partialResults.weaponAttacks[0].mastery.effect = "graze"; });
+    invalid(notResolved, (value) => { value.partialResults.weaponAttacks[0].mastery.issues = []; });
+  }
+
+  const advanced = await post(`${path}/advancement`, { expectedRevision: state.revision, expectedContent: pin, operationId: randomUUID(),
     entryId: fighter.advancement.entries[0].entryId, targetClassLevel: 19,
     newGains: Array.from({ length: 18 }, (_, index) => ({ classLevel: index + 2, method: "fixed" })) });
   validateDndEnvelope(advanced);
@@ -89,7 +153,7 @@ test("validates real one-read envelopes and rejects conflicting mutations", asyn
   const opportunity = advanced.build.selections.find((selection) =>
     selection.options.some((option) => option.id === featId && option.eligibility.state === "eligible"));
   assert.ok(opportunity);
-  await post(`${path}/choices`, { expectedRevision: 4, operationId: randomUUID(), selectionId: opportunity.id, answers: [featId] });
+  await post(`${path}/choices`, { expectedRevision: advanced.build.revision, operationId: randomUUID(), selectionId: opportunity.id, answers: [featId] });
   const sensed = await get(`${path}/advancement/build`);
   validateDndEnvelope(sensed);
   invalid(sensed, (value) => {

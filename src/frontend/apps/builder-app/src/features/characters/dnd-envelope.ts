@@ -35,6 +35,24 @@ function origin(value: Origin | null, kind: string, entries: Envelope["advanceme
 }
 function key(a: string, b: string) { return JSON.stringify([a, b]); }
 
+function fighterIdentity(origin: NonNullable<Origin>, answerId?: string) {
+  const encoder = new TextEncoder();
+  const bytes: number[] = [];
+  const writeInt = (value: number) => bytes.push((value >>> 24) & 255, (value >>> 16) & 255, (value >>> 8) & 255, value & 255);
+  const writeField = (value: string) => {
+    const encoded = encoder.encode(value);
+    writeInt(encoded.length);
+    for (const byte of encoded) bytes.push(byte);
+  };
+  writeField(origin.entryId);
+  writeInt(origin.grantPath.length);
+  origin.grantPath.forEach(writeField);
+  writeField(origin.decisionId);
+  if (answerId !== undefined) writeField(answerId);
+  return `dnd5e5-${answerId === undefined ? "s1" : "a1"}.${btoa(bytes.map((byte) => String.fromCharCode(byte)).join(""))
+    .replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "")}`;
+}
+
 /** Validate the generated wire schema and cross-field rules before displaying any DND result. */
 export function validateDndEnvelope(value: unknown): Envelope {
   check(schema(value));
@@ -135,6 +153,27 @@ export function validateDndEnvelope(value: unknown): Envelope {
       check(nonempty(attack.ownedItemId) && nonempty(attack.elementId) && nonempty(attack.useId)
         && nonempty(attack.name) && build.weaponId === attack.ownedItemId
         && attack.contributions.every((contribution) => nonempty(contribution.source)));
+      const mastery = attack.mastery;
+      check(unique(mastery.sources.map((source) => source.answerOccurrenceId)));
+      if (mastery.state === "absent")
+        check(mastery.effect === null && mastery.sources.length === 0 && mastery.issues.length === 0);
+      else if (mastery.state === "resolved")
+        check(mastery.effect !== null && mastery.sources.length === 1 && mastery.issues.length === 0);
+      else check(mastery.effect === null && mastery.issues.length > 0);
+      for (const source of mastery.sources) {
+        const answer = annotations.retainedAnswers.find((item) => item.decisionId === source.selectionId
+          && item.answerId === source.answerId && item.answerOccurrenceId === source.answerOccurrenceId);
+        check(answer?.originKind === "class" && answer.classOrigin !== null
+          && nonempty(source.answerId) && source.selectionId === fighterIdentity(answer.classOrigin)
+          && source.answerOccurrenceId === fighterIdentity(answer.classOrigin, source.answerId));
+        if (mastery.state === "resolved")
+          check(answer.classOrigin.decisionId === "masteries"
+            && advancement.entries.some((entry) => entry.entryId === answer.classOrigin?.entryId && entry.active)
+            && build.selections.some((selection) => selection.id === source.selectionId
+              && selection.recordedAnswers.some((item) => item.answerId === source.answerId && item.state === "active"))
+            && build.retainedAnswers.some((item) => item.decisionId === source.selectionId
+              && item.answerId === source.answerId && item.state === "active"));
+      }
       if (attack.state === "resolved") {
         check(attack.toHit !== null && attack.damage !== null && attack.issues.length === 0
           && partial.handIntents.some((intent) => intent.ownedItemId === attack.ownedItemId && intent.state === "active")

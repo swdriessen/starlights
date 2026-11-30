@@ -32,6 +32,26 @@ function ReasonList({ reasons }: { reasons: Reasons }) {
   </ul>;
 }
 
+export function DndWeaponAttacks({ attacks }: { attacks: components["schemas"]["DndWeaponAttack"][] | null | undefined }) {
+  if (!attacks?.length) return null;
+  return <section className="space-y-2">
+    <h3 className="font-medium">Attacks</h3>
+    {attacks.map((attack) => <div key={`${attack.ownedItemId}:${attack.useId}`}>
+      <p>{attack.name} · {attack.state}{attack.toHit === null ? "" : ` · ${attack.toHit >= 0 ? "+" : ""}${attack.toHit} to hit`}
+        {attack.damage ? ` · ${attack.damage}` : ""}</p>
+      <ReasonList reasons={attack.issues} />
+      {attack.mastery.state === "resolved" && <p className="text-sm">
+        Mastery: {attack.mastery.effect && attack.mastery.effect[0].toUpperCase() + attack.mastery.effect.slice(1)}
+        {" "}· source <span className="break-all text-xs">{attack.mastery.sources[0].answerOccurrenceId}</span>
+      </p>}
+      {(attack.mastery.state === "unavailable" || attack.mastery.state === "unsupported") && <div>
+        <p className="text-sm">Mastery {attack.mastery.state}; not resolved.</p>
+        <ReasonList reasons={attack.mastery.issues} />
+      </div>}
+    </div>)}
+  </section>;
+}
+
 function NumericDecision({ decision, saved, edit, unsaved }: {
   decision: Decision; saved: CharacterBuild; edit: Props["edit"]; unsaved: boolean;
 }) {
@@ -228,11 +248,7 @@ export function DndAdvancement(props: Props) {
           </div>)}
           <p className="text-xs text-muted-foreground">This is not an exhaustive senses list and does not make the sheet complete.</p>
         </section>}
-        {partial.weaponAttacks?.map((attack) => <div key={`${attack.ownedItemId}:${attack.useId}`}>
-          <p>{attack.name} · {attack.state}{attack.toHit === null ? "" : ` · ${attack.toHit >= 0 ? "+" : ""}${attack.toHit} to hit`}
-            {attack.damage ? ` · ${attack.damage}` : ""}</p>
-          <ReasonList reasons={attack.issues} />
-        </div>)}
+        <DndWeaponAttacks attacks={partial.weaponAttacks} />
       </CardContent>
     </Card>
   </div>;

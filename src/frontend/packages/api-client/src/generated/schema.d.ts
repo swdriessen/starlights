@@ -2240,7 +2240,23 @@ export interface components {
             damage: null | string;
             contributions: components["schemas"]["DndAttackContribution"][];
             issues: components["schemas"]["CharacterReasonResponse"][];
+            mastery: components["schemas"]["DndWeaponMasteryResult"];
         };
+        /** @enum {unknown} */
+        DndWeaponMasteryKind: "cleave" | "graze" | "nick" | "push" | "sap" | "slow" | "topple" | "vex";
+        DndWeaponMasteryResult: {
+            state: components["schemas"]["DndWeaponMasteryState"];
+            effect: null | components["schemas"]["DndWeaponMasteryKind"];
+            sources: components["schemas"]["DndWeaponMasterySource"][];
+            issues: components["schemas"]["CharacterReasonResponse"][];
+        };
+        DndWeaponMasterySource: {
+            selectionId: string;
+            answerId: string;
+            answerOccurrenceId: string;
+        };
+        /** @enum {unknown} */
+        DndWeaponMasteryState: "absent" | "resolved" | "unavailable" | "unsupported";
         DndWieldChoice: {
             handIds: string[];
             hands: components["schemas"]["DndWieldHand"][];

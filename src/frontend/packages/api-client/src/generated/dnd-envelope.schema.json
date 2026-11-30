@@ -1549,7 +1549,8 @@
           "toHit",
           "damage",
           "contributions",
-          "issues"
+          "issues",
+          "mastery"
         ],
         "type": "object",
         "properties": {
@@ -1631,6 +1632,9 @@
             "items": {
               "$ref": "#/components/schemas/CharacterReasonResponse"
             }
+          },
+          "mastery": {
+            "$ref": "#/components/schemas/DndWeaponMasteryResult"
           }
         },
         "additionalProperties": false
@@ -1682,6 +1686,83 @@
           "proficiency",
           "feat"
         ]
+      },
+      "DndWeaponMasteryResult": {
+        "required": [
+          "state",
+          "effect",
+          "sources",
+          "issues"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/DndWeaponMasteryState"
+          },
+          "effect": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DndWeaponMasteryKind"
+              }
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DndWeaponMasterySource"
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterReasonResponse"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "DndWeaponMasteryState": {
+        "enum": [
+          "absent",
+          "resolved",
+          "unavailable",
+          "unsupported"
+        ]
+      },
+      "DndWeaponMasteryKind": {
+        "enum": [
+          "cleave",
+          "graze",
+          "nick",
+          "push",
+          "sap",
+          "slow",
+          "topple",
+          "vex"
+        ]
+      },
+      "DndWeaponMasterySource": {
+        "required": [
+          "selectionId",
+          "answerId",
+          "answerOccurrenceId"
+        ],
+        "type": "object",
+        "properties": {
+          "selectionId": {
+            "type": "string"
+          },
+          "answerId": {
+            "type": "string"
+          },
+          "answerOccurrenceId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "DndHandIntent": {
         "required": [

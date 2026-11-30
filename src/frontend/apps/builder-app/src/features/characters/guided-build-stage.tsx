@@ -446,7 +446,7 @@ function SavedSheet({ saved, unsaved, latestSnapshotUnavailable }: {
             {statistic.issues && reasonList(statistic.issues, "Calculation issues")}
           </div>)}
         </dl>
-        {saved.sheet.attacks.length > 0 && <div className="flex flex-col gap-2">
+        {saved.dnd?.partialResults.weaponAttacks == null && saved.sheet.attacks.length > 0 && <div className="flex flex-col gap-2">
           <h3 className="font-medium">Attacks</h3>
           {saved.sheet.attacks.map((attack, index) => <p key={`${attack.name}:${index}`} className="text-sm">
             {attack.name}: {attack.toHit >= 0 ? "+" : ""}{attack.toHit} to hit / {attack.damage}{attack.mastery ? ` / ${attack.mastery}` : ""}
