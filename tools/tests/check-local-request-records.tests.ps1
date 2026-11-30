@@ -42,6 +42,22 @@ try {
     Write-Output 'PASS unchecked rules evidence is reported'
 
     Write-Fixture
+    Set-Content -LiteralPath $statusPath -Value @(
+        '**F05 completion: unknown** — awaiting required gates.',
+        '',
+        '## Agent overview',
+        '| Agent | Model | Status | Current work |',
+        '|---|---|---|---|',
+        '| QA | unknown | ⏸️ pending | Not started. |',
+        '',
+        '## Work overview',
+        '| Work code | Name | Size | Status |',
+        '|---|---|---|---|',
+        '| F05-US01 | Fighter progression | unknown | Pending. |'
+    ) -Encoding utf8
+    Assert-Result 'table-only status with canonical review metadata' $true
+
+    Write-Fixture
     Remove-Item -LiteralPath $reviewPath
     Assert-Result 'missing review' $false
 

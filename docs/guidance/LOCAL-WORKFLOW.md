@@ -67,6 +67,42 @@ isolated. Existing frozen specification records and the
 requests; their historical verdicts remain attached to their reviewed drafts.
 Do not require new frozen copies or checker fields for an ordinary ticket.
 
+### Feature record organization
+
+For a new broad feature request with story- or gate-scoped artifacts, organize
+its request folder by ownership and lifecycle:
+
+```text
+.agent-work/<request-id>/
+  request.md, clarification.md, permissions, current requirements,
+  specification approvals, plan.md, status.md, feature-wide/current evidence
+  US01/                         # active or planned story-specific artifacts
+  US02/
+  gates/G01/                    # gate-specific records, when present
+  gates/G02/
+  _completed/US01/              # superseded/finalized artifacts for that story
+  _completed/feature/            # superseded feature-wide artifacts
+```
+
+Keep original request/permission history, current approved requirements and
+reviews, the current plan/status, unresolved blockers, and active feature-wide
+policies at the request-folder root. Put story artifacts under their stable
+story ID and gate artifacts under their stable gate ID. Create story/gate
+folders when the first record is assigned; do not add empty folders just to
+mirror a plan. `_completed/<story-id>/` archives finalized or superseded
+**artifacts**, not proof that the corresponding story passed or the feature
+was accepted. Add a short index where needed to state the story's actual
+acceptance status and point to retained approvals, failures and dependencies.
+
+Do not move an existing request's records as routine cleanup. Before any
+reorganization, inventory every inbound and relative reference, hashes,
+provenance and owners; preserve historical approvals/reports byte-for-byte;
+update and verify all affected links/pointers; and ensure the new layout does
+not hide an open gate or failed review. Keep feature-wide/current records at
+the root even when an earlier story has finished. If a complete reference
+audit or safe link update is not possible, leave existing records in place and
+record a proposed mapping instead of moving them.
+
 ### Work hierarchy and plans
 
 For broad requests, use the [planning skill](../../.agents/skills/starlights-planning/SKILL.md)

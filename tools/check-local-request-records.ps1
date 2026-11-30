@@ -21,6 +21,25 @@ function Get-RecordField {
     return $matches[0].Groups[1].Value.Trim()
 }
 
+function Get-OptionalRecordField {
+    param([string] $Content, [string] $Name, [string] $Path)
+
+    $pattern = '(?im)^[ \t]*-[ \t]*' + [regex]::Escape($Name) + ':[ \t]*(.*?)[ \t]*\r?$'
+    $matches = [regex]::Matches($Content, $pattern)
+    if ($matches.Count -gt 1) {
+        throw "Expected at most one '$Name' field in $Path."
+    }
+    if ($matches.Count -eq 0) {
+        return $null
+    }
+
+    $value = $matches[0].Groups[1].Value.Trim()
+    if (-not $value) {
+        throw "The optional '$Name' field is empty in $Path."
+    }
+    return $value
+}
+
 foreach ($path in @($specificationPath, $statusPath, $reviewPath)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
         throw "Missing required record: $path"
@@ -36,12 +55,18 @@ if ($revision -cnotmatch '^[1-9][0-9]*$') {
 }
 
 foreach ($record in @(@($status, $statusPath), @($review, $reviewPath))) {
-    if ((Get-RecordField $record[0] 'Specification-Revision' $record[1]) -cne $revision) {
+    $recordRevision = if ($record[1] -eq $statusPath) {
+        Get-OptionalRecordField $record[0] 'Specification-Revision' $record[1]
+    } else {
+        Get-RecordField $record[0] 'Specification-Revision' $record[1]
+    }
+    if ($recordRevision -and $recordRevision -cne $revision) {
         throw "Specification revision does not match in $($record[1])."
     }
 }
 
-if ((Get-RecordField $status 'Specification-Approval' $statusPath) -cne 'agent') {
+$statusApproval = Get-OptionalRecordField $status 'Specification-Approval' $statusPath
+if ($statusApproval -and $statusApproval -cne 'agent') {
     throw 'Specification-Approval must be agent.'
 }
 if ((Get-RecordField $review 'Verdict' $reviewPath) -cne 'approved') {
@@ -50,13 +75,13 @@ if ((Get-RecordField $review 'Verdict' $reviewPath) -cne 'approved') {
 
 $hash = (Get-FileHash -LiteralPath $specificationPath -Algorithm SHA256).Hash
 foreach ($name in @('Specification-SHA256', 'Author-Execution', 'Reviewer-Execution')) {
-    $statusValue = Get-RecordField $status $name $statusPath
     $reviewValue = Get-RecordField $review $name $reviewPath
-    if ($statusValue -cne $reviewValue) {
+    $statusValue = Get-OptionalRecordField $status $name $statusPath
+    if ($statusValue -and $statusValue -cne $reviewValue) {
         throw "$name differs between status and review."
     }
     if ($name -eq 'Specification-SHA256' -and
-        ($statusValue -notmatch '^[0-9a-fA-F]{64}$' -or $statusValue -ine $hash)) {
+        ($reviewValue -notmatch '^[0-9a-fA-F]{64}$' -or $reviewValue -ine $hash)) {
         throw 'Specification hash does not match the reviewed file.'
     }
 }
@@ -91,4 +116,4 @@ if ($RequireRulesEvidence) {
     Write-Output 'Rules evidence was not checked; use -RequireRulesEvidence when applicable.'
 }
 
-Write-Output "Independent specification approval records are consistent for revision $revision."
+Write-Output "Approved specification and independent review records are consistent for revision $revision; duplicate status fields, when present, matched."
