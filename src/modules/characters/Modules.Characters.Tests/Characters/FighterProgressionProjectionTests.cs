@@ -12,6 +12,55 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 public sealed class FighterProgressionProjectionTests
 {
     [TestMethod]
+    public void ChampionStyleRequiresQualifiedParentAndCannotRepeatAnExistingArcheryFeat()
+    {
+        using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
+            "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05-1.2.0.json")!;
+        var interpreter = new ContentPackInterpreter();
+        var pack = interpreter.Interpret(new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(stream));
+        var binding = new CharacterContentBinding("srd-5.2.1-f05", "1.2.0", "srd521:character:default");
+        var key = new CharacterCapabilityKey("DND5E5", binding.PackId, binding.PackVersion,
+            binding.CharacterElementId, "character-advancement", 1);
+        var provider = new CharacterAdvancementCapabilityProvider(key, pack.RawPackSha256,
+            pack.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!, pack);
+        var rules = new BuildRules(pack, binding);
+        var character = Character.Create(Guid.NewGuid(), "Fighter",
+            new CharacterBuild(rules, binding, rules.Initialize(binding)));
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        const string baseStyle = "srd521:character:default/class/srd521:class:fighter/fighting-style";
+        character.RecordChoice(rules, baseStyle, ["srd521:fighting-style:archery"], provider);
+        var entryId = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 7,
+            Enumerable.Range(2, 6).Select(value =>
+                new FighterAdvancementLifecycle.FixedGainIntent(value, FighterAdvancementFacts.HitPointGainMethod.Fixed)).ToArray()), provider);
+        var subclass = FighterChoiceIdentity.Selection(entryId, ["srd521:class:fighter", "class-level:3"], "subclass");
+        var style = FighterChoiceIdentity.Selection(entryId,
+            ["srd521:class:fighter", "srd521:subclass:champion", "subclass-level:7"], "fighting-style");
+        rules.View(character.Build.Composition).Selections.Should().NotContain(item => item.Id == style);
+        character.RecordChoice(rules, subclass, ["srd521:subclass:champion"], provider);
+        var candidate = rules.View(character.Build.Composition).Selections.Single(item => item.Id == style)
+            .CandidateResults.Single(item => item.Element.Id == "srd521:fighting-style:archery");
+        candidate.Eligibility.State.Should().Be(EligibilityState.Unmet);
+        Action repeat = () => character.RecordChoice(rules, style, ["srd521:fighting-style:archery"], provider);
+        repeat.Should().Throw<ArgumentException>();
+        character.RecordChoice(rules, baseStyle, ["srd521:fighting-style:defense"], provider);
+        character.RecordChoice(rules, style, ["srd521:fighting-style:archery"], provider);
+        var active = rules.View(character.Build.Composition);
+        active.Selections.Single(item => item.Id == style).AnswerStatuses.Single().State.Should().Be(AnswerState.Active);
+        var source = FighterChoiceIdentity.Answer(entryId,
+            ["srd521:class:fighter", "srd521:subclass:champion", "subclass-level:7"],
+            "fighting-style", "srd521:fighting-style:archery");
+        active.Entries.Single(entry => entry.Name == "Archery").Sources.Should().Equal(source);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 6, []), provider);
+        var lowered = rules.View(character.Build.Composition);
+        lowered.Entries.Should().NotContain(entry => entry.Name == "Archery");
+        lowered.RetainedAnswers.Single(answer => answer.DecisionId == style).State.Should().Be(AnswerState.Dormant);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 7, []), provider);
+        rules.View(character.Build.Composition).Entries.Single(entry => entry.Name == "Archery")
+            .Sources.Should().Equal(source);
+    }
+
+    [TestMethod]
     [DataRow(5, 44, 3, 2, 1, 0)]
     [DataRow(11, 92, 4, 3, 1, 1)]
     [DataRow(13, 108, 5, 3, 1, 2)]

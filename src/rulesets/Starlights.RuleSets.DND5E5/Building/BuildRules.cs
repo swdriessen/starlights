@@ -151,7 +151,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             }
 
             if (answers.Any(answer => !IsImplementedAsi(_pack.Elements[answer])
-                && !IsImplementedArchery(_pack.Elements[answer])))
+                && !IsImplementedArchery(_pack.Elements[answer])
+                && !IsDeclaredSubclass(selectionId, answer)))
             {
                 throw new CharacterDependencyUnavailableException();
             }
@@ -538,9 +539,32 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             && issue.Code != "decision.invalid" && issue.Code != "decision.excess"
             && issue.Code != "input.missing" && issue.Code != "input.invalid");
 
+        var classFeatEntries = projectedSelections.SelectMany(selection =>
+        {
+            if (!FighterChoiceIdentity.TryReadSelection(selection.Id, out var origin) || origin is null)
+            {
+                return Array.Empty<SheetEntry>();
+            }
+
+            return selection.AnswerStatuses.Where(answer => answer.State == AnswerState.Active
+                    && _pack.Elements.TryGetValue(answer.AnswerId, out var element)
+                    && IsImplementedArchery(element))
+                .SelectMany(answer =>
+                {
+                    var element = _pack.Elements[answer.AnswerId];
+                    var source = FighterChoiceIdentity.Answer(origin.EntryId, origin.GrantPath,
+                        origin.DecisionId, answer.AnswerId);
+                    return element.Entries.Select(entry => entry with
+                    {
+                        Id = $"{source}/sheet/{entry.Id}",
+                        Sources = [source]
+                    });
+                }).ToArray();
+        }).ToArray();
         return evaluation with
         {
             Selections = Array.AsReadOnly(projectedSelections.ToArray()),
+            Entries = Array.AsReadOnly(evaluation.Entries.Concat(classFeatEntries).ToArray()),
             BuildComplete = isComplete,
             SheetReady = readinessIssues.Count == 0,
             Sources = Array.AsReadOnly(sources),
@@ -916,9 +940,10 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             return null;
         }
 
-        var opportunity = AdvancementLifecycle().ProjectClassOpportunities(advancement)
-            .SingleOrDefault(item => item.SelectionId == selectionId && item.DecisionId == "advancement"
-                && item.FeatCategoryScope == "any");
+        var lifecycle = AdvancementLifecycle();
+        var opportunity = lifecycle.ProjectClassOpportunities(advancement)
+            .SingleOrDefault(item => item.SelectionId == selectionId
+                && item.FeatCategoryScope is "any" or "fighting-style");
         var entry = advancement.Entries.SingleOrDefault(item => item.Active
             && item.EntryId == origin.EntryId.ToString("D"));
         var proposed = new FighterAdvancementFacts.ClassChoice(origin.EntryId.ToString("D"),
@@ -928,6 +953,17 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 _pack.Elements[entry.ClassElementId].Property<FighterAdvancementProperty>()!, proposed))
         {
             return null;
+        }
+        if (opportunity.ParentRequiringQualification is { } parentId)
+        {
+            var parent = lifecycle.RevalidateClassChoices(advancement).SingleOrDefault(item =>
+                FighterChoiceIdentity.Selection(Guid.Parse(item.Choice.EntryId), item.Choice.GrantPath,
+                    item.Choice.DecisionId) == parentId);
+            if (parent?.Choice.Answers is not { Count: 1 } answers
+                || !IsQualifiedSubclassParent(facts, parent, answers[0]))
+            {
+                return null;
+            }
         }
 
         var previewAdvancement = new FighterAdvancementFacts(
@@ -940,7 +976,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             facts.ArmorId, facts.WeaponId, facts.AbilityGeneration, facts.OptionOverrides,
             facts.SourceIds, previewAdvancement, facts.WieldIntents);
         var preview = ViewInternal(Compose(previewFacts), includeClassChoices: false);
-        return QualifySuccessorFeatCandidate(candidate, feat, "any", preview, previewFacts);
+        return QualifySuccessorFeatCandidate(candidate, feat, opportunity.FeatCategoryScope!, preview, previewFacts);
     }
 
     private EligibilityResult EvaluateRequirement(RequirementDeclaration? requirement, BuildView view,
@@ -1074,9 +1110,14 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var sourceIds = ResolveSourceIds(facts);
         var retained = lifecycle.RevalidateClassChoices(advancement);
         var projected = new List<RecordedAnswer>();
-        foreach (var opportunity in lifecycle.ProjectClassOpportunities(advancement)
-                     .Where(item => item.ParentRequiringQualification is null))
+        foreach (var opportunity in lifecycle.ProjectClassOpportunities(advancement))
         {
+            if (opportunity.ParentRequiringQualification is { } parentId
+                && !selections.Any(selection => selection.Id == parentId
+                    && selection.AnswerStatuses.Any(answer => answer.State == AnswerState.Active)))
+            {
+                continue;
+            }
             var choice = retained.SingleOrDefault(item => item.Choice.EntryId == entry.EntryId
                 && item.Choice.DecisionId == opportunity.DecisionId
                 && item.Choice.GrantPath.SequenceEqual(opportunity.GrantPath, StringComparer.Ordinal));
@@ -1130,7 +1171,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 var result = evaluated.SingleOrDefault(item => item.Element.Id == answer)?.Eligibility;
                 if (choice is not null && result?.State == EligibilityState.Eligible
                     && (IsContributingAsi(facts, choice, answer)
-                        || IsQualifiedArcheryParent(choice, answer)))
+                        || IsQualifiedArcheryParent(facts, choice, answer)
+                        || IsQualifiedSubclassParent(facts, choice, answer)))
                 {
                     return new RecordedAnswer(opportunity.SelectionId, answer, AnswerState.Active, []);
                 }
@@ -1150,7 +1192,12 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             }).ToArray();
             projected.AddRange(statuses);
             selections.Add(new Selection(opportunity.SelectionId,
-                opportunity.DecisionId == "subclass" ? "Fighter: subclass" : "Fighter: advancement",
+                opportunity.DecisionId switch
+                {
+                    "subclass" => "Fighter: subclass",
+                    "fighting-style" => "Champion: fighting style",
+                    _ => "Fighter: advancement"
+                },
                 opportunity.Count, answers,
                 evaluated.Where(item => item.Eligibility.State == EligibilityState.Eligible)
                     .Select(item => item.Element).ToArray(),
@@ -1621,6 +1668,27 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 var path = $"{classPath}/progression/{progression.EntryId}/class-level:{grant.GrantingClassLevel}/{grant.ElementId}";
                 Apply(grant.ElementId, path, 1);
             }
+            var declaration = _pack.Elements[entry.ClassElementId].Property<FighterAdvancementProperty>()!;
+            var choices = AdvancementLifecycle().RevalidateClassChoices(facts.Advancement);
+            foreach (var subclass in declaration.Subclasses)
+            {
+                var parent = choices.SingleOrDefault(choice => choice.Choice.EntryId == entry.EntryId
+                    && choice.Choice.DecisionId == "subclass"
+                    && choice.Choice.GrantPath.SequenceEqual(
+                        [entry.ClassElementId, $"class-level:{subclass.Level}"], StringComparer.Ordinal));
+                if (parent is null || !IsQualifiedSubclassParent(facts, parent, subclass.Id))
+                {
+                    continue;
+                }
+
+                foreach (var level in subclass.Levels.Where(level => level.Level <= entry.ClassLevel))
+                {
+                    foreach (var grant in level.Grants)
+                    {
+                        Apply(grant, $"{classPath}/progression/{entry.EntryId}/{subclass.Id}/subclass-level:{level.Level}/{grant}", 1);
+                    }
+                }
+            }
         }
 
         Apply(Content.CharacterElementId, Content.CharacterElementId, 0);
@@ -1952,7 +2020,14 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 || presentedTools.Add(occurrence.Element.Id))
             .SelectMany(occurrence => occurrence.Element.Entries.Select(entry =>
         {
-            var entryResolved = true;
+            // The immutable F05 successor text omits part of Survivor's Defy Death.
+            // Never publish that incomplete reminder as a complete current result.
+            var incompleteSurvivor = F05FactVersion == 2 && occurrence.Element.Id == "srd521:feature:survivor";
+            var entryResolved = !incompleteSurvivor;
+            if (incompleteSurvivor)
+            {
+                presentationReady = false;
+            }
             var nameDependsOnCalculation = false;
             var dependsOnCalculation = false;
             string? Replace(string? template, bool isName = false)
@@ -1997,7 +2072,9 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 NameDependsOnCalculation = nameDependsOnCalculation,
                 DependsOnCalculation = dependsOnCalculation,
                 CalculationIssues = entryResolved ? [] :
-                    [Reason("calculation.unresolved", "The reminder depends on an unresolved current calculation.",
+                    [Reason("calculation.unresolved", incompleteSurvivor
+                            ? "The pinned Survivor reminder omits a required Defy Death effect."
+                            : "The reminder depends on an unresolved current calculation.",
                         new("entry", id, occurrence.Path))]
             };
         })).Concat(toolProficiencies.Select(proficiency => new SheetEntry(proficiency.Name,
@@ -2063,12 +2140,67 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 Effects: [FeatDefinitionProperty.RangedWeaponAttackBonus { Id: "ranged-attack", Value: 2 }]
             };
 
-    private bool IsQualifiedArcheryParent(FighterAdvancementLifecycle.ClassChoiceProjection parent, string featId)
-        => parent.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified
-            && parent.Capacity is { DeclaredCount: 1, RecordedCount: 1, ExcessCount: 0 }
-            && parent.Choice.DecisionId == "advancement" && parent.Choice.Answers.Count == 1
-            && parent.Choice.Answers[0] == featId && _pack.Elements.TryGetValue(featId, out var element)
-            && IsImplementedArchery(element);
+    private bool IsQualifiedArcheryParent(BuildFacts facts,
+        FighterAdvancementLifecycle.ClassChoiceProjection parent, string featId)
+    {
+        if (parent.State != FighterAdvancementLifecycle.ClassChoiceState.Unverified
+            || parent.Capacity is not { DeclaredCount: 1, RecordedCount: 1, ExcessCount: 0 }
+            || parent.Choice.Answers.Count != 1 || parent.Choice.Answers[0] != featId
+            || !_pack.Elements.TryGetValue(featId, out var element) || !IsImplementedArchery(element))
+        {
+            return false;
+        }
+        if (parent.Choice.DecisionId == "advancement")
+        {
+            return true;
+        }
+        if (parent.Choice.DecisionId != "fighting-style" || parent.Choice.GrantPath.Count != 3)
+        {
+            return false;
+        }
+        var subclassId = parent.Choice.GrantPath[1];
+        var subclassParent = AdvancementLifecycle().RevalidateClassChoices(facts.Advancement!)
+            .SingleOrDefault(choice => choice.Choice.EntryId == parent.Choice.EntryId
+                && choice.Choice.DecisionId == "subclass"
+                && choice.Choice.Answers.Contains(subclassId, StringComparer.Ordinal));
+        return subclassParent is not null && IsQualifiedSubclassParent(facts, subclassParent, subclassId);
+    }
+
+    private bool IsDeclaredSubclass(string selectionId, string subclassId)
+    {
+        if (!FighterChoiceIdentity.TryReadSelection(selectionId, out var origin) || origin is null
+            || origin.DecisionId != "subclass" || origin.GrantPath.Count != 2
+            || !_pack.Elements.TryGetValue(origin.GrantPath[0], out var fighter)
+            || fighter.Property<FighterAdvancementProperty>() is not { } declaration)
+        {
+            return false;
+        }
+
+        return declaration.ClassLevels.Any(level => origin.GrantPath[1] == $"class-level:{level.Level}"
+            && level.SubclassChoice == subclassId);
+    }
+
+    private bool IsQualifiedSubclassParent(BuildFacts facts,
+        FighterAdvancementLifecycle.ClassChoiceProjection parent, string subclassId)
+    {
+        if (parent.State != FighterAdvancementLifecycle.ClassChoiceState.Unverified
+            || parent.Capacity is not { DeclaredCount: 1, RecordedCount: 1, ExcessCount: 0 }
+            || parent.Choice.Answers.Count != 1 || parent.Choice.Answers[0] != subclassId
+            || !Guid.TryParse(parent.Choice.EntryId, out var entryId)
+            || !IsDeclaredSubclass(FighterChoiceIdentity.Selection(entryId, parent.Choice.GrantPath,
+                parent.Choice.DecisionId), subclassId)
+            || !_pack.Elements.TryGetValue(subclassId, out var subclass)
+            || subclass.SourceId is null || !ResolveSourceIds(facts).Contains(subclass.SourceId, StringComparer.Ordinal))
+        {
+            return false;
+        }
+
+        var entry = facts.Advancement!.Entries.SingleOrDefault(item =>
+            item.Active && item.EntryId == parent.Choice.EntryId);
+        return entry is not null && parent.Choice.GrantPath[0] == entry.ClassElementId
+            && facts.Choices.TryGetValue(entry.GrantOccurrence, out var selected)
+            && selected.Count == 1 && selected[0] == entry.ClassElementId;
+    }
 
     /// <summary>
     /// Reports whether this exact offered option has an implemented choice path.
@@ -2084,7 +2216,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
         if (FighterChoiceIdentity.TryReadSelection(selectionId, out _))
         {
-            return IsImplementedAsi(element) || IsImplementedArchery(element);
+            return IsImplementedAsi(element) || IsImplementedArchery(element) || IsDeclaredSubclass(selectionId, optionId);
         }
 
         return element.Property<FeatDefinitionProperty>() is null || HasImplementedFeat(element);
