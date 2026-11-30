@@ -13,8 +13,21 @@
     <ProjectReference Include="..\..\modules\characters\Modules.Characters.Domain\Modules.Characters.Domain.csproj" />
     <EmbeddedResource Include="Content\srd-5.2.1.json" />
     <EmbeddedResource Include="Content\srd-5.2.1-reference.json" />
-    <EmbeddedResource Include="Content\srd-5.2.1-f05.json" />
-    <EmbeddedResource Include="Content\srd-5.2.1-f05-1.1.0.json" />
-    <EmbeddedResource Include="Content\srd-5.2.1-f05-1.2.0.json" />
+    <_F05PinnedResource Include="Content\srd-5.2.1-f05.json" ExpectedSha256="0739FCA0A30F7D2051252E102D0EEFE786D4A1E15920F5AA56E647CACC7F380D" />
+    <_F05PinnedResource Include="Content\srd-5.2.1-f05-1.1.0.json" ExpectedSha256="F71B71F81E55BE47B72C326DC2AFC2176563427EF26507E91A5E1F91418FD1A4" />
+    <_F05PinnedResource Include="Content\srd-5.2.1-f05-1.2.0.json" ExpectedSha256="565BA5627FAA8B1F107E82B9882A230DE18AE9031BCAFBD65C03EBF667F82E04" />
+    <_F05PinnedResource Include="Content\srd-5.2.1-f05-1.3.0.json" ExpectedSha256="5ABCD0A39402AFCF3E96C0F7F76EFB89BCA254D7D9F87F594DA951BB91259E59" />
+    <EmbeddedResource Include="@(_F05PinnedResource)" />
   </ItemGroup>
+
+  <!-- Hash raw source on every build, including no-op builds, before resource embedding. -->
+  <Target Name="VerifyF05PinnedResources" BeforeTargets="PrepareResourceNames;CoreCompile">
+    <Error Condition="!Exists('%(_F05PinnedResource.Identity)')"
+           Text="Required F05 content is missing: %(_F05PinnedResource.Identity)." />
+    <GetFileHash Files="@(_F05PinnedResource)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_F05HashedResource" />
+    </GetFileHash>
+    <Error Condition="'%(_F05HashedResource.FileHash)' != '%(_F05HashedResource.ExpectedSha256)'"
+           Text="F05 content bytes do not match the pinned SHA-256: %(_F05HashedResource.Identity)." />
+  </Target>
 </Project>
