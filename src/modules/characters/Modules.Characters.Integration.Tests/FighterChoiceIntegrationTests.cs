@@ -519,6 +519,44 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         restoredJson.RootElement.GetProperty("build").GetProperty("sheetReady").GetBoolean().Should().BeTrue();
         restoredJson.RootElement.GetProperty("build").GetProperty("sheet").GetProperty("attacks")[0]
             .GetProperty("toHit").GetInt32().Should().Be(12);
+        // Keep the same owned bow and retained advancement while decreasing through
+        // the reference thresholds. Mastery capacity changes with Fighter level.
+        var masteries = new[] { "srd521:mastery:greatclub", "srd521:mastery:flail", "srd521:mastery:spear",
+            "srd521:mastery:greatsword", "srd521:mastery:javelin", "srd521:mastery:shortbow" };
+        foreach (var (level, count, hp, toHit) in new[]
+        {
+            (17, 6, 157, 11), (13, 5, 121, 10), (11, 5, 103, 9), (5, 4, 49, 5), (1, 3, 12, 4)
+        })
+        {
+            var before = await ReadStored(id);
+            using (var step = await Write(reopened, $"/api/characters/{id}/advancement",
+                       new FighterAdvancementEditRequest(before.Revision, pin, Guid.NewGuid(), entry, level, [])))
+                step.StatusCode.Should().Be(HttpStatusCode.OK, await step.Content.ReadAsStringAsync(testContext.CancellationToken));
+            var current = (await reopened.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build",
+                testContext.CancellationToken))!;
+            var mastery = current.Selections.Single(item => item.Id.EndsWith("/masteries", StringComparison.Ordinal));
+            if (mastery.RecordedAnswers.Count != count)
+            {
+                current = await Action(reopened, id, "choices", new RecordCharacterChoiceRequest(
+                    current.Revision, Guid.NewGuid(), mastery.Id, masteries.Take(count).ToArray()));
+            }
+            current.SheetReady.Should().BeTrue($"at level {level}: {string.Join(", ", current.ReadinessIssues.Select(issue => issue.Code))}");
+            current.Sheet!.Statistics.Single(item => item.Id == "hit-points").Value.Should().Be(hp, $"at level {level}");
+            current.Sheet.Attacks.Single().ToHit.Should().Be(toHit, $"at level {level}");
+            current.Sheet.Statistics.Single(item => item.Id == "armor-class").Value.Should().Be(17);
+        }
+        var atOne = await ReadStored(id);
+        using (var restoreTwenty = await Write(reopened, $"/api/characters/{id}/advancement",
+                   new FighterAdvancementEditRequest(atOne.Revision, pin, Guid.NewGuid(), entry, 20, [])))
+            restoreTwenty.StatusCode.Should().Be(HttpStatusCode.OK, await restoreTwenty.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var afterTwenty = (await reopened.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build",
+            testContext.CancellationToken))!;
+        var restoredMastery = afterTwenty.Selections.Single(item => item.Id.EndsWith("/masteries", StringComparison.Ordinal));
+        afterTwenty = await Action(reopened, id, "choices", new RecordCharacterChoiceRequest(
+            afterTwenty.Revision, Guid.NewGuid(), restoredMastery.Id, masteries));
+        afterTwenty.SheetReady.Should().BeTrue();
+        afterTwenty.Sheet!.Statistics.Single(item => item.Id == "hit-points").Value.Should().Be(184);
+        afterTwenty.Sheet.Attacks.Single().ToHit.Should().Be(12);
         var restoredState = await ReadStored(id);
         using var clear = await Write(reopened, $"/api/characters/{id}/advancement/wield/clear-intent",
             new FighterClearWieldEditRequest(restoredState.Revision, pin, Guid.NewGuid(), bow.Id));
