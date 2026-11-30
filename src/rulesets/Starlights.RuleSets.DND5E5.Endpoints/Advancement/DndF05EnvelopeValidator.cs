@@ -67,7 +67,7 @@ internal static class DndF05EnvelopeValidator
         else
         {
             Require(partial.WeaponAttacks is not null && partial.HandIntents is not null && partial.WieldOffers is not null);
-            ValidateWeapons(build, partial);
+            ValidateWeapons(envelope);
         }
 
         Require(advancement.Status == DndAdvancementResponse.AdvancementStatus.Supported
@@ -326,8 +326,10 @@ internal static class DndF05EnvelopeValidator
     private static bool SameProjection<T>(IReadOnlyList<T>? actual, IReadOnlyList<T> expected)
         => actual is not null && JsonSerializer.Serialize(actual) == JsonSerializer.Serialize(expected);
 
-    private static void ValidateWeapons(CharacterBuildResponse build, DndPartialResults partial)
+    private static void ValidateWeapons(DndF05BuildResponse envelope)
     {
+        var build = envelope.Build;
+        var partial = envelope.PartialResults;
         var offers = partial.WieldOffers!;
         var intents = partial.HandIntents!;
         var attacks = partial.WeaponAttacks!;
@@ -390,6 +392,29 @@ internal static class DndF05EnvelopeValidator
                 && Enum.IsDefined(attack.Mode) && Enum.IsDefined(attack.Delivery)
                 && build.WeaponId == attack.OwnedItemId);
             Require(attack.Contributions.All(value => Enum.IsDefined(value.Kind) && !string.IsNullOrWhiteSpace(value.Source)));
+            var mastery = attack.Mastery;
+            Require(Enum.IsDefined(mastery.State) && (mastery.Effect is null || Enum.IsDefined(mastery.Effect.Value))
+                && Unique(mastery.Sources.Select(source => source.AnswerOccurrenceId)));
+            Require(mastery.State switch
+            {
+                DndWeaponMasteryState.Absent => mastery.Effect is null && mastery.Sources.Count == 0 && mastery.Issues.Count == 0,
+                DndWeaponMasteryState.Resolved => mastery.Effect is not null && mastery.Sources.Count == 1 && mastery.Issues.Count == 0,
+                _ => mastery.Effect is null && mastery.Issues.Count > 0
+            });
+            foreach (var source in mastery.Sources)
+            {
+                Require(FighterChoiceIdentity.TryReadSelection(source.SelectionId, out var origin) && origin is not null
+                    && source.AnswerOccurrenceId == FighterChoiceIdentity.Answer(origin.EntryId, origin.GrantPath,
+                        origin.DecisionId, source.AnswerId)
+                    && envelope.ChoiceAnnotations.RetainedAnswers.Count(answer =>
+                        answer.DecisionId == source.SelectionId && answer.AnswerId == source.AnswerId
+                        && answer.AnswerOccurrenceId == source.AnswerOccurrenceId) == 1);
+                if (mastery.State == DndWeaponMasteryState.Resolved)
+                {
+                    Require(build.RetainedAnswers.Count(answer => answer.DecisionId == source.SelectionId
+                        && answer.AnswerId == source.AnswerId && answer.State == "active") == 1);
+                }
+            }
             if (attack.State == ResultState.Resolved)
             {
                 Require(intents.Any(intent => intent.OwnedItemId == attack.OwnedItemId && intent.State == DndHandState.Active)

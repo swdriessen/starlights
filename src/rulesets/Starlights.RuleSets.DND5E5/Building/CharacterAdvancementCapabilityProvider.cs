@@ -203,6 +203,7 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         var rules = new BuildRules(_pack!, Key.Content);
         return lifecycle.RevalidateClassChoices(facts.Advancement!)
             .Any(projection => projection.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified
+                && FighterAdvancementReferenceValidator.RootMasteryRule(_pack!, projection.Choice) is null
                 && !(projection.Choice.Answers.Count == 1
                     && rules.IsContributingNumericFeat(facts, projection, projection.Choice.Answers[0])));
     }

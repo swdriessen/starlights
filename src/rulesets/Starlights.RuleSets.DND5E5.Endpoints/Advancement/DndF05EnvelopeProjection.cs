@@ -57,10 +57,8 @@ internal static class DndF05EnvelopeProjection
                 {
                     Attacks = attacks.Select(attack =>
                     {
-                        var profile = rules.Element(attack.ElementId).Property<WeaponProfileProperty>()!;
-                        var mastery = view.Occurrences.Any(occurrence =>
-                            occurrence.Element.Property<WeaponMasteryProperty>()?.WeaponId == attack.ElementId)
-                            ? profile.Mastery : null;
+                        var mastery = attack.Mastery.State == DndWeaponMasteryState.Resolved
+                            ? attack.Mastery.Effect!.Value.ToString() : null;
                         return new CharacterAttackResponse(attack.Name, attack.ToHit!.Value, attack.Damage!, mastery);
                     }).ToArray()
                 }

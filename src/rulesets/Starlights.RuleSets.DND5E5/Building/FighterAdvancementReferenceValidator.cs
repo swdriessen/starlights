@@ -75,7 +75,9 @@ internal sealed class FighterAdvancementReferenceValidator
 
         foreach (var choice in facts.ClassChoices)
         {
-            if (!entries.ContainsKey(choice.EntryId)
+            if (!entries.TryGetValue(choice.EntryId, out var entry)
+                || (RootMasteryRule(_pack, choice) is not null
+                    && !choice.GrantPath.SequenceEqual([entry.GrantOccurrence, entry.ClassElementId], StringComparer.Ordinal))
                 || !IsChoiceReferenceSupported(_pack, _advancement, choice))
             {
                 throw Invalid();
@@ -97,6 +99,15 @@ internal sealed class FighterAdvancementReferenceValidator
         FighterAdvancementProperty advancement,
         FighterAdvancementFacts.ClassChoice choice)
     {
+        if (RootMasteryRule(pack, choice) is { } mastery)
+        {
+            return choice.Answers.All(answer => pack.Elements.TryGetValue(answer, out var element)
+                && ContentPack.Matches(mastery, element)
+                && element.Property<WeaponMasteryProperty>() is { } property
+                && pack.Elements.TryGetValue(property.WeaponId, out var weapon)
+                && (weapon.Property<WeaponProfileProperty>() is not null || weapon.Property<WeaponProperty>() is not null));
+        }
+
         if (choice.GrantPath.Count == 2
             && StringComparer.Ordinal.Equals(choice.GrantPath[0], FighterElementId)
             && TryReadCanonicalLevel(choice.GrantPath[1], "class-level:", out var classLevel))
@@ -163,6 +174,21 @@ internal sealed class FighterAdvancementReferenceValidator
         }
 
         return choice.Answers.All(answer => HasElement(pack, answer, declaredChoice.Type));
+    }
+
+    // The pinned root host, not a suffix or a display label, declares this decision.
+    internal static ContentRule? RootMasteryRule(ContentPack pack, FighterAdvancementFacts.ClassChoice choice)
+    {
+        if (pack.PackId != F05PackId || pack.Version is not ("1.1.0" or "1.2.0" or "1.3.0")
+            || choice.DecisionId != "masteries"
+            || !choice.GrantPath.SequenceEqual(["srd521:character:default/class", FighterElementId], StringComparer.Ordinal)
+            || !pack.Elements.TryGetValue(FighterElementId, out var fighter))
+        {
+            return null;
+        }
+
+        var rules = fighter.Rules.Where(rule => rule.Id == "masteries" && rule.Kind == "selection").Take(2).ToArray();
+        return rules.Length == 1 ? rules[0] : null;
     }
 
     // Reference validity is independent of whether the retained parent answer is currently active.

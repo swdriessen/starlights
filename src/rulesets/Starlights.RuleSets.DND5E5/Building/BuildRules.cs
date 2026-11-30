@@ -120,7 +120,10 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         if (facts.Advancement is { } advancement)
         {
             var classSelectionId = $"{Content.CharacterElementId}/class";
-            if (advancement.Entries.Any(entry => entry.ClassElementId != "srd521:class:fighter"
+            if (F05FactVersion == 2 && facts.Choices.Keys.Any(key =>
+                    key == $"{classSelectionId}/srd521:class:fighter/masteries"
+                    || FighterChoiceIdentity.TryReadSelection(key, out _))
+                || advancement.Entries.Any(entry => entry.ClassElementId != "srd521:class:fighter"
                     || entry.GrantOccurrence != classSelectionId
                     || entry.Order != 0
                     || !_pack.Elements.TryGetValue(entry.ClassElementId, out var element)
@@ -143,16 +146,20 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             ?? throw new ArgumentException("The Selection is unavailable.");
         if (F05FactVersion == 2 && FighterChoiceIdentity.TryReadSelection(selectionId, out _))
         {
+            var rootMastery = IsRootMasterySelection(facts, selectionId);
             if (answers.Count > selection.Count || answers.Distinct(StringComparer.Ordinal).Count() != answers.Count
                 || answers.Any(answer => !selection.CandidateResults.Any(candidate =>
-                    candidate.Element.Id == answer && candidate.Eligibility.State == EligibilityState.Eligible)))
+                    candidate.Element.Id == answer && candidate.Eligibility.State == EligibilityState.Eligible)
+                    && !(rootMastery && selection.AnswerStatuses.Any(retained =>
+                        retained.AnswerId == answer && retained.State == AnswerState.Active))))
             {
                 throw new ArgumentException("The Selection answers are invalid.");
             }
 
             if (answers.Any(answer => !IsImplementedNumericFeat(_pack.Elements[answer])
                 && !IsImplementedClassFeat(_pack.Elements[answer])
-                && !IsDeclaredSubclass(selectionId, answer)))
+                && !IsDeclaredSubclass(selectionId, answer)
+                && !rootMastery))
             {
                 throw new CharacterDependencyUnavailableException();
             }
@@ -429,8 +436,9 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         bool includeClassFeatOccurrences = true)
     {
         var storedFacts = Facts(composition);
-        var facts = WithFacts(storedFacts, sourceIds: ResolveSourceIds(storedFacts));
-        var classFeats = includeClassFeatOccurrences ? QualifiedClassFeatOccurrences(facts) : [];
+        var persistedFacts = WithFacts(storedFacts, sourceIds: ResolveSourceIds(storedFacts));
+        var classFeats = includeClassFeatOccurrences ? QualifiedClassFeatOccurrences(persistedFacts) : [];
+        var facts = RootMasteryEvaluationFacts(persistedFacts);
         var cycleAnswers = new HashSet<AnswerIdentity>();
         var noChoices = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
         var activeChoices = facts.Choices;
@@ -496,7 +504,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         }
 
         var classRetained = includeClassChoices && F05FactVersion == 2
-            ? ProjectClassSelections(composition, facts, projectedSelections)
+            ? ProjectClassSelections(composition, persistedFacts, projectedSelections)
             : [];
         var retainedAnswers = Array.AsReadOnly(
             ProjectRetainedAnswers(facts, projectedSelections, cycleAnswers).Concat(classRetained).ToArray());
@@ -505,7 +513,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         {
             var missingNumeric = AdvancementLifecycle().RevalidateClassChoices(classFacts)
                 .Where(parent => parent.Choice.Answers.Count == 1
-                    && IsContributingNumericFeat(facts, parent, parent.Choice.Answers[0]))
+                    && IsContributingNumericFeat(persistedFacts, parent, parent.Choice.Answers[0]))
                 .Where(parent => !classFacts.AbilityIncreases!.Any(child =>
                     child.EntryId == parent.Choice.EntryId && child.DecisionId == parent.Choice.DecisionId
                     && child.GrantPath.SequenceEqual(parent.Choice.GrantPath, StringComparer.Ordinal)
@@ -992,7 +1000,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     {
         var facts = Facts(composition);
         return AdvancementLifecycle().RevalidateClassChoices(facts.Advancement!)
-            .Where(item => item.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified)
+            .Where(item => item.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified
+                && FighterAdvancementReferenceValidator.RootMasteryRule(_pack, item.Choice) is null)
             .Any(item =>
             {
                 var selectionId = FighterChoiceIdentity.Selection(Guid.Parse(item.Choice.EntryId),
@@ -1309,7 +1318,15 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var entry = advancement.Entries.SingleOrDefault(item => item.Active);
         if (entry is null)
         {
-            return [];
+            return Array.AsReadOnly(lifecycle.RevalidateClassChoices(advancement).SelectMany(item =>
+            {
+                var selectionId = FighterChoiceIdentity.Selection(Guid.Parse(item.Choice.EntryId),
+                    item.Choice.GrantPath, item.Choice.DecisionId);
+                return item.Choice.Answers.Select(answer => new RecordedAnswer(selectionId, answer,
+                    item.State == FighterAdvancementLifecycle.ClassChoiceState.Invalid ? AnswerState.Invalid : AnswerState.Dormant,
+                    [Reason("decision.unavailable", "The class decision is not currently offered.",
+                        new("selection", selectionId, null))]));
+            }).ToArray());
         }
 
         var declaration = _pack.Elements[entry.ClassElementId].Property<FighterAdvancementProperty>()!;
@@ -1803,11 +1820,23 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             occurrences.Add((path, element, decision));
             foreach (var declaredRule in element.Rules)
             {
+                if (F05FactVersion == 2 && element.Id == "srd521:class:fighter"
+                    && declaredRule.Id == "masteries" && declaredRule.Kind == "selection"
+                    && (fighterEntry is null || path != fighterPath))
+                {
+                    // A dormant or inconsistent class host must not expose a raw-path alternative.
+                    continue;
+                }
+
                 var rule = progression is not null && path == fighterPath && declaredRule.Id == "masteries"
                     && declaredRule.Kind == "selection"
                     ? declaredRule with { Count = progression.WeaponMasteryChoices }
                     : declaredRule;
-                var origin = $"{path}/{rule.Id}";
+                var origin = progression is not null && path == fighterPath && rule.Id == "masteries"
+                    && rule.Kind == "selection"
+                    ? FighterChoiceIdentity.Selection(Guid.Parse(fighterEntry!.EntryId),
+                        [fighterEntry.GrantOccurrence, fighterEntry.ClassElementId], rule.Id)
+                    : $"{path}/{rule.Id}";
                 if (rule.Kind == "grant" && disabledRules?.Contains(origin) != true
                     && RuleInputRequirementIsSatisfied(rule.Requirement, facts))
                 {
@@ -1822,7 +1851,10 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                         foreach (var answer in (answers.Count <= rule.Count ? answers : [])
                             .Where(answer => _pack.Elements.TryGetValue(answer, out var candidate) && ContentPack.Matches(rule, candidate)))
                         {
-                            Apply(answer, $"{origin}/{answer}", depth + 1, origin);
+                            var answerPath = FighterChoiceIdentity.TryReadSelection(origin, out var classOrigin) && classOrigin is not null
+                                ? FighterChoiceIdentity.Answer(classOrigin.EntryId, classOrigin.GrantPath, classOrigin.DecisionId, answer)
+                                : $"{origin}/{answer}";
+                            Apply(answer, answerPath, depth + 1, origin);
                         }
                     }
                 }
@@ -2446,6 +2478,47 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             && level.SubclassChoice == subclassId);
     }
 
+    private bool IsRootMasterySelection(BuildFacts facts, string selectionId)
+    {
+        if (F05FactVersion != 2 || facts.Advancement is not { } advancement
+            || !FighterChoiceIdentity.TryReadSelection(selectionId, out var origin) || origin is null)
+        {
+            return false;
+        }
+
+        var entry = advancement.Entries.SingleOrDefault(item => item.Active);
+        return entry is not null && entry.EntryId == origin.EntryId.ToString("D")
+            && origin.GrantPath.SequenceEqual([entry.GrantOccurrence, entry.ClassElementId], StringComparer.Ordinal)
+            && FighterAdvancementReferenceValidator.RootMasteryRule(_pack,
+                new(entry.EntryId, origin.GrantPath, origin.DecisionId, [])) is not null;
+    }
+
+    // Calculation-only adapter: persisted ClassChoices remain the sole authority.
+    // Feeding the pinned rule through the existing solver preserves qualification,
+    // over-capacity and retained-answer semantics without a second persisted answer.
+    private BuildFacts RootMasteryEvaluationFacts(BuildFacts facts)
+    {
+        if (F05FactVersion != 2 || facts.Advancement is not { } advancement)
+        {
+            return facts;
+        }
+
+        var choices = facts.Choices.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+        foreach (var choice in advancement.ClassChoices)
+        {
+            var selectionId = FighterChoiceIdentity.Selection(Guid.Parse(choice.EntryId), choice.GrantPath, choice.DecisionId);
+            if (IsRootMasterySelection(facts, selectionId))
+            {
+                if (!choices.TryAdd(selectionId, choice.Answers))
+                {
+                    throw new InvalidSavedBuildCompositionException("A class mastery answer has duplicate authority.");
+                }
+            }
+        }
+
+        return WithFacts(facts, choices: choices);
+    }
+
     private bool IsQualifiedSubclassParent(BuildFacts facts,
         FighterAdvancementLifecycle.ClassChoiceProjection parent, string subclassId)
     {
@@ -2482,7 +2555,11 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
         if (FighterChoiceIdentity.TryReadSelection(selectionId, out _))
         {
-            return IsImplementedNumericFeat(element) || IsImplementedClassFeat(element) || IsDeclaredSubclass(selectionId, optionId);
+            _ = FighterChoiceIdentity.TryReadSelection(selectionId, out var origin);
+            var rootRule = FighterAdvancementReferenceValidator.RootMasteryRule(_pack,
+                new(origin!.EntryId.ToString("D"), origin.GrantPath, origin.DecisionId, []));
+            return IsImplementedNumericFeat(element) || IsImplementedClassFeat(element) || IsDeclaredSubclass(selectionId, optionId)
+                || rootRule is not null && ContentPack.Matches(rootRule, element);
         }
 
         return element.Property<FeatDefinitionProperty>() is null || HasImplementedFeat(element);

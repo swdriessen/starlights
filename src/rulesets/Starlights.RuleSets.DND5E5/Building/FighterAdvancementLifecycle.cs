@@ -160,11 +160,17 @@ public sealed class FighterAdvancementLifecycle
         var entries = facts.Entries.ToDictionary(entry => entry.EntryId, StringComparer.Ordinal);
         return Array.AsReadOnly(facts.ClassChoices.Select(choice =>
         {
+            var rootMastery = FighterAdvancementReferenceValidator.RootMasteryRule(_pack, choice) is not null;
+            var rootEntry = rootMastery ? entries.GetValueOrDefault(choice.EntryId) : null;
             var capacity = ProjectSelectionCapacity(
-                ResolveDeclaredSelectionCount(_advancement, choice),
+                rootMastery
+                    ? _advancement.ClassLevels.SingleOrDefault(level => level.Level == rootEntry?.ClassLevel)?.WeaponMasteryChoices
+                    : ResolveDeclaredSelectionCount(_advancement, choice),
                 choice.Answers.Count);
             var referenceValid = FighterAdvancementReferenceValidator.IsChoiceReferenceSupported(
-                _pack, _advancement, choice);
+                _pack, _advancement, choice)
+                && (!rootMastery || rootEntry is not null
+                    && choice.GrantPath.SequenceEqual([rootEntry.GrantOccurrence, rootEntry.ClassElementId], StringComparer.Ordinal));
             ClassChoiceState state;
             string reason;
             if (!referenceValid)
@@ -579,6 +585,11 @@ public sealed class FighterAdvancementLifecycle
 
     private int? ChoiceClassLevel(FighterAdvancementFacts.ClassChoice choice)
     {
+        if (FighterAdvancementReferenceValidator.RootMasteryRule(_pack, choice) is not null)
+        {
+            return 1;
+        }
+
         if (choice.GrantPath.Count == 2
             && choice.GrantPath[0] == FighterElementId
             && TryReadLevel(choice.GrantPath[1], "class-level:", out var classLevel))

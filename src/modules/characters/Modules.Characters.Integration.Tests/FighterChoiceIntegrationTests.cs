@@ -32,7 +32,7 @@ namespace Starlights.Modules.Characters.Integration.Tests;
 
 [TestClass]
 [DoNotParallelize]
-public sealed class FighterChoiceIntegrationTests(TestContext testContext)
+public sealed partial class FighterChoiceIntegrationTests(TestContext testContext)
 {
     private const string Password = "Character-fixture-only-42!";
     private const string Selection = "srd521:character:default/class";
@@ -784,7 +784,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             testContext.CancellationToken))!;
         async Task Choose(string suffix, params string[] answers)
         {
-            var selection = state.Selections.Single(item => item.Id.EndsWith(suffix, StringComparison.Ordinal));
+            var selection = state.Selections.Single(item => MatchesMasterySelection(item.Id, suffix));
             state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
                 state.Revision, Guid.NewGuid(), selection.Id, answers));
         }
@@ -1040,7 +1040,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
                 step.StatusCode.Should().Be(HttpStatusCode.OK, await step.Content.ReadAsStringAsync(testContext.CancellationToken));
             var current = (await reopened.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build",
                 testContext.CancellationToken))!;
-            var mastery = current.Selections.Single(item => item.Id.EndsWith("/masteries", StringComparison.Ordinal));
+            var mastery = current.Selections.Single(item => MatchesMasterySelection(item.Id, "/masteries"));
             if (mastery.RecordedAnswers.Count != count)
             {
                 current = await Action(reopened, id, "choices", new RecordCharacterChoiceRequest(
@@ -1057,7 +1057,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             restoreTwenty.StatusCode.Should().Be(HttpStatusCode.OK, await restoreTwenty.Content.ReadAsStringAsync(testContext.CancellationToken));
         var afterTwenty = (await reopened.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build",
             testContext.CancellationToken))!;
-        var restoredMastery = afterTwenty.Selections.Single(item => item.Id.EndsWith("/masteries", StringComparison.Ordinal));
+        var restoredMastery = afterTwenty.Selections.Single(item => MatchesMasterySelection(item.Id, "/masteries"));
         afterTwenty = await Action(reopened, id, "choices", new RecordCharacterChoiceRequest(
             afterTwenty.Revision, Guid.NewGuid(), restoredMastery.Id, masteries));
         afterTwenty.SheetReady.Should().BeTrue();
@@ -1102,7 +1102,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             testContext.CancellationToken))!;
         async Task Choose(string suffix, params string[] answers)
         {
-            var selection = state.Selections.Single(item => item.Id.EndsWith(suffix, StringComparison.Ordinal));
+            var selection = state.Selections.Single(item => MatchesMasterySelection(item.Id, suffix));
             state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
                 state.Revision, Guid.NewGuid(), selection.Id, answers));
         }
@@ -1585,7 +1585,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             stats.Single(value => value.GetProperty("id").GetString() == "second-wind-uses").GetProperty("value").GetInt32().Should().Be(2);
             json.RootElement.GetProperty("advancement").GetProperty("gains").GetArrayLength().Should().Be(1);
             json.RootElement.GetProperty("build").GetProperty("selections").EnumerateArray()
-                .Single(selection => selection.GetProperty("id").GetString()!.EndsWith("/masteries", StringComparison.Ordinal))
+                .Single(selection => MatchesMasterySelection(selection.GetProperty("id").GetString()!, "/masteries"))
                 .GetProperty("count").GetInt32().Should().Be(3);
         }
         var previousLevel = 1;
@@ -1622,7 +1622,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             Value("fighter-indomitable-uses").Should().Be(indomitable == 0 ? null : indomitable);
             Value("second-wind-uses").Should().Be(level < 4 ? 2 : level < 10 ? 3 : 4);
             json.RootElement.GetProperty("build").GetProperty("selections").EnumerateArray()
-                .Single(selection => selection.GetProperty("id").GetString()!.EndsWith("/masteries", StringComparison.Ordinal))
+                .Single(selection => MatchesMasterySelection(selection.GetProperty("id").GetString()!, "/masteries"))
                 .GetProperty("count").GetInt32().Should().Be(level < 4 ? 3 : level < 10 ? 4 : level < 16 ? 5 : 6);
             var advancement = json.RootElement.GetProperty("advancement");
             advancement.GetProperty("characterLevel").GetInt32().Should().Be(level);
@@ -1762,7 +1762,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             if (version == "1.3.0" && level == 17)
             {
                 var selection = json.RootElement.GetProperty("build").GetProperty("selections").EnumerateArray()
-                    .Single(item => item.GetProperty("id").GetString()!.EndsWith("/masteries", StringComparison.Ordinal))
+                    .Single(item => MatchesMasterySelection(item.GetProperty("id").GetString()!, "/masteries"))
                     .GetProperty("id").GetString()!;
                 var chosen = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
                     saved.Revision, Guid.NewGuid(), selection,
