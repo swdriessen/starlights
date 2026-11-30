@@ -67,8 +67,11 @@ internal static class DndF05EnvelopeProjection
         var annotations = Annotate(response, rules);
         var numeric = Numeric(state, response, rules, view, annotations);
         var historical = DndHistoricalChoiceProjection.Project(state, rules, provider, response, annotations);
-        return new(response with { AcceptedRevision = acceptedRevision }, advancement, partial, annotations, numeric,
-            historical);
+        var envelope = new DndF05BuildResponse(response with { AcceptedRevision = acceptedRevision }, advancement,
+            partial, annotations, numeric, historical);
+        DndF05EnvelopeValidator.Validate(envelope);
+        DndF05EnvelopeValidator.ValidateSources(envelope, rules, state.Character.Build!.Composition);
+        return envelope;
     }
 
     private static DndChoiceAnnotations Annotate(CharacterBuildResponse response, BuildRules rules)

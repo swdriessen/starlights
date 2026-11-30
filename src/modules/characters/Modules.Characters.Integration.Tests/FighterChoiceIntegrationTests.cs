@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Reflection;
 using System.Security.Claims;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -141,7 +142,113 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         using var result = JsonDocument.Parse(await read.Content.ReadAsStringAsync(testContext.CancellationToken));
         result.RootElement.GetProperty("build").GetProperty("content").GetProperty("packVersion").GetString().Should().Be("1.3.0");
         result.RootElement.GetProperty("numericDecisions")[0].GetProperty("state").GetString().Should().Be("valid");
+        var envelope = (await read.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!;
+        ValidateEnvelope(envelope, valid: true);
+        var composition = new Ruleset().DeserializePersistedComposition(saved.Composition);
+        var rules = (BuildRules)_factory.Services.GetRequiredService<ICharacterBuildPolicyResolver>()
+            .Required("DND5E5", pin);
+        ValidateEnvelopeSources(envelope, rules, composition, valid: true);
+        ValidateEnvelopeSources(envelope with { NumericDecisions = [] }, rules, composition, valid: false);
+        ValidateEnvelope(envelope with
+        {
+            PartialResults = envelope.PartialResults with { CalculationRevision = envelope.Build.Revision + 1 }
+        }, valid: false);
+        ValidateEnvelope(envelope with
+        {
+            PartialResults = envelope.PartialResults with { Statistics = null }
+        }, valid: false);
+        ValidateEnvelope(envelope with
+        {
+            PartialResults = envelope.PartialResults with { CalculationStatus = DndPartialResults.ProcessingStatus.Pending }
+        }, valid: false);
+        ValidateEnvelope(envelope with
+        {
+            Build = envelope.Build with { SheetReady = true, Sheet = null }
+        }, valid: false);
+        var statistics = envelope.PartialResults.Statistics!.ToArray();
+        var resolved = Array.FindIndex(statistics, statistic => statistic.State == DndPartialResults.ResultState.Resolved);
+        resolved.Should().BeGreaterThanOrEqualTo(0);
+        statistics[resolved] = statistics[resolved] with { Value = null };
+        ValidateEnvelope(envelope with
+        {
+            PartialResults = envelope.PartialResults with { Statistics = statistics }
+        }, valid: false);
+        ValidateEnvelope(envelope with
+        {
+            ChoiceAnnotations = envelope.ChoiceAnnotations with { Selections = [] }
+        }, valid: false);
+        var firstAnnotation = envelope.ChoiceAnnotations.Selections.First(item => item.OptionSupports.Count > 0);
+        ValidateEnvelope(envelope with
+        {
+            ChoiceAnnotations = envelope.ChoiceAnnotations with
+            {
+                Selections = envelope.ChoiceAnnotations.Selections.Select(item => item == firstAnnotation
+                    ? item with { OptionSupports = item.OptionSupports.Skip(1).ToArray() } : item).ToArray()
+            }
+        }, valid: false);
+        var numeric = envelope.NumericDecisions.Single();
+        var increase = numeric.Intent!.Increases.Single();
+        ValidateEnvelope(envelope with
+        {
+            NumericDecisions = [numeric with { Intent = new([increase with { Applied = increase.Amount + 1 }]) }]
+        }, valid: false);
+        ValidateEnvelopeSources(envelope with
+        {
+            NumericDecisions = [numeric with { Intent = new([increase with { Amount = 1 }]) }]
+        }, rules, composition, valid: false);
+        ValidateEnvelope(envelope with
+        {
+            NumericDecisions = [numeric with { AnswerOccurrenceId = "wrong-occurrence" }]
+        }, valid: false);
+        ValidateEnvelope(envelope with
+        {
+            NumericDecisions = [numeric with
+            {
+                ImplementationSupport = new(DndNumericDecisionResponse.SupportState.Unsupported, [])
+            }]
+        }, valid: false);
+        ValidateEnvelope(envelope with
+        {
+            HistoricalClassChoices =
+            [
+                new(numeric.SelectionId, numeric.ClassOrigin, DndHistoricalClassChoice.ChoiceState.Unresolved,
+                    numeric.Reasons, [new(numeric.FeatId, "Feat", numeric.AnswerOccurrenceId)])
+            ]
+        }, valid: false);
         (await ReadStored(id)).Should().Be(saved);
+    }
+
+    private static void ValidateEnvelope(DndF05BuildResponse envelope, bool valid)
+    {
+        var validator = typeof(DndF05BuildResponse).Assembly.GetType(
+            "Starlights.RuleSets.DND5E5.Endpoints.Advancement.DndF05EnvelopeValidator", throwOnError: true)!;
+        var method = validator.GetMethod("Validate", BindingFlags.Static | BindingFlags.NonPublic)!;
+        if (valid)
+        {
+            method.Invoke(null, [envelope]);
+            return;
+        }
+        Action invoke = () => method.Invoke(null, [envelope]);
+        var failure = invoke.Should().Throw<TargetInvocationException>().Which.InnerException
+            .Should().BeOfType<CharacterCapabilityEditConflictException>().Which;
+        failure.Code.Should().Be("character.calculation-unavailable");
+    }
+
+    private static void ValidateEnvelopeSources(DndF05BuildResponse envelope, BuildRules rules,
+        ICharacterComposition composition, bool valid)
+    {
+        var validator = typeof(DndF05BuildResponse).Assembly.GetType(
+            "Starlights.RuleSets.DND5E5.Endpoints.Advancement.DndF05EnvelopeValidator", throwOnError: true)!;
+        var method = validator.GetMethod("ValidateSources", BindingFlags.Static | BindingFlags.NonPublic)!;
+        if (valid)
+        {
+            method.Invoke(null, [envelope, rules, composition]);
+            return;
+        }
+        Action invoke = () => method.Invoke(null, [envelope, rules, composition]);
+        var failure = invoke.Should().Throw<TargetInvocationException>().Which.InnerException
+            .Should().BeOfType<CharacterCapabilityEditConflictException>().Which;
+        failure.Code.Should().Be("character.calculation-unavailable");
     }
 
     [TestMethod]
@@ -264,6 +371,23 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         read.StatusCode.Should().Be(HttpStatusCode.OK);
         using var json = JsonDocument.Parse(await read.Content.ReadAsStringAsync(testContext.CancellationToken));
         var root = json.RootElement;
+        var envelope = (await read.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!;
+        ValidateEnvelope(envelope, valid: true);
+        var annotation = envelope.ChoiceAnnotations.Selections.Single(item => item.SelectionId == selection);
+        var unsupported = annotation.OptionSupports.Single(item => item.OptionId == "srd521:epic-boon:truesight");
+        var altered = annotation with
+        {
+            OptionSupports = annotation.OptionSupports.Select(item => item == unsupported
+                ? item with { ImplementationSupport = new(DndNumericDecisionResponse.SupportState.Unsupported, []) }
+                : item).ToArray()
+        };
+        ValidateEnvelope(envelope with
+        {
+            ChoiceAnnotations = envelope.ChoiceAnnotations with
+            {
+                Selections = envelope.ChoiceAnnotations.Selections.Select(item => item == annotation ? altered : item).ToArray()
+            }
+        }, valid: false);
         var supports = root.GetProperty("choiceAnnotations").GetProperty("selections").EnumerateArray()
             .Single(item => item.GetProperty("selectionId").GetString() == selection).GetProperty("optionSupports");
         var before = await ReadStored(id);
@@ -2013,6 +2137,14 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             choices[1].GetProperty("answers")[0].GetProperty("answerOccurrenceId").GetString().Should().NotBe(
                 choices[2].GetProperty("answers")[0].GetProperty("answerOccurrenceId").GetString());
             root.GetProperty("build").GetProperty("sheet").ValueKind.Should().Be(JsonValueKind.Null);
+            var envelope = (await response.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!;
+            ValidateEnvelope(envelope, valid: true);
+            var historical = envelope.HistoricalClassChoices.ToArray();
+            historical[0] = historical[0] with { Reasons = [] };
+            ValidateEnvelope(envelope with { HistoricalClassChoices = historical }, valid: false);
+            historical = envelope.HistoricalClassChoices.ToArray();
+            historical[0] = historical[0] with { Answers = [historical[0].Answers[0] with { AnswerOccurrenceId = "wrong" }] };
+            ValidateEnvelope(envelope with { HistoricalClassChoices = historical }, valid: false);
         }
         using (var response = await other.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
             response.StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -2583,6 +2715,12 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
                 partial.GetProperty("statistics").ValueKind.Should().Be(JsonValueKind.Null);
                 partial.GetProperty("entries").ValueKind.Should().Be(JsonValueKind.Null);
                 json.RootElement.GetProperty("build").GetProperty("sheet").ValueKind.Should().Be(JsonValueKind.Null);
+                var envelope = (await response.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!;
+                ValidateEnvelope(envelope, valid: true);
+                ValidateEnvelope(envelope with
+                {
+                    PartialResults = envelope.PartialResults with { Statistics = [] }
+                }, valid: false);
                 foreach (var gain in json.RootElement.GetProperty("advancement").GetProperty("gains").EnumerateArray())
                 {
                     gain.GetProperty("currentConstitutionModifier").ValueKind.Should().Be(JsonValueKind.Null);
