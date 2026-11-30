@@ -15,7 +15,6 @@ public sealed class ContentPack
     private const string ReferenceSourceId = "source:srd-5.2.1";
     private const string ReferenceSourceName = "SRD 5.2.1";
     private const string F05PackId = "srd-5.2.1-f05";
-    private const string F05PackVersion = "1.0.0";
     private const string F05FighterElementId = "srd521:class:fighter";
 
     private static readonly IReadOnlyDictionary<string, Func<JsonElement, IElementProperty>> ElementDeclarationHandlers =
@@ -26,9 +25,14 @@ public sealed class ContentPack
         RegisterHandlers(
             ("armor", ParseArmor),
             ("weapon", ParseWeapon),
+            ("weapon-v2", WeaponProfileProperty.Parse),
+            ("hand-positions", HandPositionsProperty.Parse),
+            ("ammunition", AmmunitionProperty.Parse),
             ("weapon-mastery", ParseWeaponMastery),
             ("standard-array", ParseStandardArray),
             ("starting-package", ParseStartingPackage),
+            ("tool-proficiency", ParseToolProficiency),
+            ("feat-definition", FeatDefinitionProperty.Parse),
             ("fighter-advancement", FighterAdvancementProperty.Parse));
 
     private static readonly IReadOnlyDictionary<string, Func<JsonElement, ContentRule>> RuleHandlers =
@@ -55,7 +59,10 @@ public sealed class ContentPack
 
         document.ValidateInterpretationEnvelope();
         var isReferencePackIdentity = document.Id == ReferencePackId && document.Version == ReferencePackVersion;
-        var isF05PackIdentity = document.Id == F05PackId && document.Version == F05PackVersion;
+        // Interpretation alone does not register a binding or establish its trusted digest.
+        var isF05PackIdentity = document.Id == F05PackId && document.Version is "1.0.0" or "1.1.0" or "1.2.0" or "1.3.0";
+        var isF05SuccessorIdentity = document.Id == F05PackId && document.Version is "1.1.0" or "1.2.0" or "1.3.0";
+        var isF05WeaponSuccessor = document.Id == F05PackId && document.Version is "1.2.0" or "1.3.0";
         if (isReferencePackIdentity && document.RawPackSha256 != ReferencePackSha256)
         {
             throw new InvalidOperationException("The published reference content identity has conflicting bytes.");
@@ -63,6 +70,7 @@ public sealed class ContentPack
 
         PackId = document.Id;
         Version = document.Version;
+        RawPackSha256 = document.RawPackSha256;
         var sources = document.Sources.ToDictionary(source => source.Id, StringComparer.Ordinal);
         if (isReferencePackIdentity)
         {
@@ -118,12 +126,42 @@ public sealed class ContentPack
                     {
                         throw Invalid();
                     }
+                    if (property is FeatDefinitionProperty && !isF05SuccessorIdentity)
+                    {
+                        throw Invalid();
+                    }
+                    if (property is ToolProficiencyProperty
+                        && (!isF05SuccessorIdentity || commonElement.Type is not ("tool" or "gaming-set")))
+                    {
+                        throw Invalid();
+                    }
+                    if (property is WeaponProfileProperty or AmmunitionProperty
+                        && (!isF05WeaponSuccessor || commonElement.Type != "item"))
+                    {
+                        throw Invalid();
+                    }
+                    if (property is HandPositionsProperty
+                        && (!isF05WeaponSuccessor || commonElement.Type != "species"
+                            || commonElement.Id != "srd521:species:human"))
+                    {
+                        throw Invalid();
+                    }
 
                     properties.Add(property);
                 }
             }
 
             if (properties.GroupBy(property => property.GetType()).Any(group => group.Count() > 1))
+            {
+                throw Invalid();
+            }
+            if (properties.OfType<WeaponProperty>().Any()
+                && (isF05WeaponSuccessor || properties.OfType<WeaponProfileProperty>().Any()))
+            {
+                throw Invalid();
+            }
+            if (properties.OfType<AmmunitionProperty>().Any()
+                && (properties.OfType<WeaponProperty>().Any() || properties.OfType<WeaponProfileProperty>().Any()))
             {
                 throw Invalid();
             }
@@ -135,6 +173,10 @@ public sealed class ContentPack
 
             var rules = rawRules.EnumerateArray().Select(ParseRule).ToArray();
             if (rules.Select(rule => rule.Id).Distinct(StringComparer.Ordinal).Count() != rules.Length)
+            {
+                throw Invalid();
+            }
+            if (properties.OfType<ToolProficiencyProperty>().Any() && rules.Length != 0)
             {
                 throw Invalid();
             }
@@ -211,6 +253,46 @@ public sealed class ContentPack
         {
             throw Invalid();
         }
+        if (isF05WeaponSuccessor)
+        {
+            var requiredUses = new Dictionary<string, (string Id, string Mode, string Delivery, int Hands)[]>(StringComparer.Ordinal)
+            {
+                ["srd521:item:greatsword"] = [("melee", "melee", "melee", 2)],
+                ["srd521:item:flail"] = [("melee", "melee", "melee", 1)],
+                ["srd521:item:javelin"] = [("melee", "melee", "melee", 1), ("thrown", "ranged", "thrown", 1)],
+                ["srd521:item:spear"] = [("melee-one", "melee", "melee", 1), ("melee-two", "melee", "melee", 2),
+                    ("thrown", "ranged", "thrown", 1)],
+                ["srd521:item:shortbow"] = [("ranged", "ranged", "ammunition", 2)]
+            };
+            foreach (var (id, uses) in requiredUses)
+            {
+                if (!elements.TryGetValue(id, out var item) || item.Type != "item"
+                    || item.Property<WeaponProfileProperty>() is not { } profile
+                    || uses.Any(required => !profile.Uses.Any(use => use.Id == required.Id && use.Mode == required.Mode
+                        && use.Delivery == required.Delivery && use.Hands == required.Hands)))
+                {
+                    throw Invalid();
+                }
+            }
+            if (!elements.TryGetValue("srd521:species:human", out var human)
+                || human.Type != "species" || human.Property<HandPositionsProperty>() is null)
+            {
+                throw Invalid();
+            }
+            foreach (var name in new[] { "spear", "shortbow" })
+            {
+                if (!elements.TryGetValue($"srd521:mastery:{name}", out var mastery)
+                    || mastery.Type != "mastery"
+                    || mastery.Property<WeaponMasteryProperty>()?.WeaponId != $"srd521:item:{name}")
+                {
+                    throw Invalid();
+                }
+            }
+            if (document.Version == "1.3.0")
+            {
+                ValidateFighterContentSuccessor(elements);
+            }
+        }
 
         if (elements.Values.SelectMany(element => element.Properties.OfType<AbilityProperty>())
             .GroupBy(ability => ability.Prefix, StringComparer.Ordinal).Any(group => group.Count() > 1))
@@ -222,6 +304,7 @@ public sealed class ContentPack
             .Select(ability => ability.Prefix).ToHashSet(StringComparer.Ordinal);
         foreach (var element in elements.Values)
         {
+            element.Property<FeatDefinitionProperty>()?.ValidateReferences(element.Type, elements);
             ValidateRequirementReferences(element.Requirement, abilityPrefixes, elements);
             var offeredOptionIds = new HashSet<string>(StringComparer.Ordinal);
             var offeredOptionTargets = new HashSet<string>(StringComparer.Ordinal);
@@ -316,9 +399,24 @@ public sealed class ContentPack
             }
 
             if (element.Property<WeaponMasteryProperty>() is { } mastery
-                && (!elements.TryGetValue(mastery.WeaponId, out var weaponDefinition) || weaponDefinition.Property<WeaponProperty>() is null))
+                && (!elements.TryGetValue(mastery.WeaponId, out var weaponDefinition)
+                    || (weaponDefinition.Property<WeaponProperty>() is null
+                        && weaponDefinition.Property<WeaponProfileProperty>() is null)))
             {
                 throw Invalid();
+            }
+            if (element.Property<WeaponProfileProperty>() is { } profile)
+            {
+                foreach (var use in profile.Uses)
+                {
+                    if (use.Abilities.Any(ability => !abilityPrefixes.Contains(ability))
+                        || (use.AmmunitionItemId is not null
+                            && (!elements.TryGetValue(use.AmmunitionItemId, out var ammunition)
+                                || ammunition.Type != "item" || ammunition.Property<AmmunitionProperty>() is null)))
+                    {
+                        throw Invalid();
+                    }
+                }
             }
 
             foreach (var value in element.SheetValues.Values.Where(value => value.Kind == "element-name"))
@@ -391,6 +489,62 @@ public sealed class ContentPack
         Elements = elements;
     }
 
+    private static void ValidateFighterContentSuccessor(IReadOnlyDictionary<string, ContentElement> elements)
+    {
+        var required = new (string Name, string Mastery)[]
+        {
+            ("greatsword", "Graze"), ("flail", "Sap"), ("javelin", "Slow"),
+            ("spear", "Sap"), ("shortbow", "Vex"), ("greatclub", "Push"),
+            ("mace", "Sap"), ("greataxe", "Cleave"), ("maul", "Topple")
+        };
+        var fighter = elements[F05FighterElementId];
+        var selection = fighter.Rules.SingleOrDefault(rule => rule.Id == "masteries" && rule.Kind == "selection");
+        if (selection is null)
+        {
+            throw Invalid();
+        }
+        foreach (var (name, masteryName) in required)
+        {
+            var itemId = $"srd521:item:{name}";
+            if (!elements.TryGetValue(itemId, out var item) || item.Type != "item"
+                || item.SourceId != ReferenceSourceId
+                || item.Property<WeaponProfileProperty>() is not { } profile || profile.Mastery != masteryName
+                || !elements.TryGetValue($"srd521:mastery:{name}", out var mastery)
+                || mastery.Type != "mastery" || mastery.SourceId != ReferenceSourceId
+                || mastery.Property<WeaponMasteryProperty>()?.WeaponId != itemId
+                || !Matches(selection, mastery))
+            {
+                throw Invalid();
+            }
+        }
+        var choices = elements.Values.Where(candidate => Matches(selection, candidate))
+            .Select(candidate => candidate.Property<WeaponMasteryProperty>()?.WeaponId).ToArray();
+        if (choices.Length < 7 || choices.Any(string.IsNullOrEmpty)
+            || choices.Distinct(StringComparer.Ordinal).Count() != choices.Length)
+        {
+            throw Invalid();
+        }
+        var added = new (string Name, string Training, string Damage, string DamageType, int Hands, string[] Traits)[]
+        {
+            ("greatclub", "simple", "1d8", "bludgeoning", 2, ["two-handed"]),
+            ("mace", "simple", "1d6", "bludgeoning", 1, []),
+            ("greataxe", "martial", "1d12", "slashing", 2, ["heavy", "two-handed"]),
+            ("maul", "martial", "2d6", "bludgeoning", 2, ["heavy", "two-handed"])
+        };
+        foreach (var (name, training, damage, damageType, hands, traits) in added)
+        {
+            var profile = elements[$"srd521:item:{name}"].Property<WeaponProfileProperty>()!;
+            if (profile.Classification != "melee" || profile.TrainingCategory != training
+                || !profile.Traits.SequenceEqual(traits, StringComparer.Ordinal)
+                || profile.Uses is not [var use] || use.Id != "melee" || use.Mode != "melee"
+                || use.Delivery != "melee" || !use.Abilities.SequenceEqual(["strength"], StringComparer.Ordinal)
+                || use.Damage != damage || use.DamageType != damageType || use.Hands != hands || use.ReachFeet != 5)
+            {
+                throw Invalid();
+            }
+        }
+    }
+
     /// <summary>
     /// Gets the exact pack identifier from the shared document.
     /// </summary>
@@ -400,6 +554,11 @@ public sealed class ContentPack
     /// Gets the exact semantic version string from the shared document.
     /// </summary>
     public string Version { get; }
+
+    /// <summary>
+    /// Gets the SHA-256 digest of the original bytes interpreted into this immutable pack.
+    /// </summary>
+    public string RawPackSha256 { get; }
 
     /// <summary>
     /// Gets the immutable publication Source index for the exact interpreted pack.
@@ -697,6 +856,17 @@ public sealed class ContentPack
     {
         Fields(raw, "kind", "weapon");
         return new WeaponMasteryProperty(Text(raw, "weapon"));
+    }
+
+    private static IElementProperty ParseToolProficiency(JsonElement raw)
+    {
+        Fields(raw, "kind");
+        if (raw.EnumerateObject().Count() != 1 || Text(raw, "kind") != "tool-proficiency")
+        {
+            throw Invalid();
+        }
+
+        return new ToolProficiencyProperty();
     }
 
     private static IElementProperty ParseStandardArray(JsonElement raw)

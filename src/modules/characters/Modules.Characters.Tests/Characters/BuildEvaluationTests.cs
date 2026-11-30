@@ -663,8 +663,13 @@ public sealed class BuildEvaluationTests
         issue.Dependencies.Should().ContainSingle()
             .Which.Should().Be(new DiagnosticSubject("statistic", "probe.missing", null));
         view.ReadinessIssues.Should().ContainSingle().Which.Should().Be(issue);
-        view.Entries.Single(entry => entry.Id == $"{RootId}/sheet/required-result")
-            .Usage.Should().Be("Unavailable");
+        var unresolvedEntry = view.Entries.Single(entry => entry.Id == $"{RootId}/sheet/required-result");
+        unresolvedEntry.Usage.Should().Be("Unavailable");
+        unresolvedEntry.Sources.Should().Equal(RootId);
+        unresolvedEntry.CalculationIssues.Should().ContainSingle()
+            .Which.Should().BeEquivalentTo(new EligibilityReason("calculation.unresolved",
+                "The reminder depends on an unresolved current calculation.",
+                new("entry", $"{RootId}/sheet/required-result", RootId), []));
         view.Stages.Single(stage => stage.Id == "review").State.Should().Be("unavailable");
     }
 

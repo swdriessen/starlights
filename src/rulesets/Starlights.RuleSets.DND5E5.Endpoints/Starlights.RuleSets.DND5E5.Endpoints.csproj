@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="Modules.Characters.Tests" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <ProjectReference Include="..\Starlights.RuleSets.DND5E5\Starlights.RuleSets.DND5E5.csproj" />
+    <ProjectReference Include="..\..\modules\characters\Modules.Characters.Endpoints\Modules.Characters.Endpoints.csproj" />
+  </ItemGroup>
+</Project>

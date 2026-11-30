@@ -1,13 +1,14 @@
 using Starlights.Modules.Characters.Building;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
+using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Content;
 
-namespace Starlights.Modules.Characters.Endpoints.Building;
+namespace Starlights.RuleSets.DND5E5.Endpoints.Building;
 
-internal sealed class CharacterMechanics
+internal sealed class DndBuildPolicyResolver : ICharacterBuildPolicyResolver
 {
     private const string ReferencePackId = "srd-5.2.1";
     private const string ReferencePackVersion = "0.2.0";
@@ -16,13 +17,11 @@ internal sealed class CharacterMechanics
     private readonly Dictionary<CharacterContentBinding, BuildRules> _rules = [];
     private readonly CharacterContentCatalog _catalog;
 
-    public CharacterMechanics(CharacterContentCatalog catalog,
+    public DndBuildPolicyResolver(CharacterContentCatalog catalog,
         IEnumerable<IRulesetContentInterpreter<ContentPack>> interpreters)
     {
         _catalog = catalog;
-        var options = catalog.AvailableOptions
-            .Where(option => option.RulesetId == "DND5E5")
-            .ToArray();
+        var options = catalog.AvailableOptions.Where(option => option.RulesetId == "DND5E5").ToArray();
         var registered = interpreters.ToArray();
         if (options.Length == 0 && registered.Length == 0)
         {
@@ -42,7 +41,6 @@ internal sealed class CharacterMechanics
                     && document.RawPackSha256 == ReferencePackSha256;
             if (!hasSupportedSourceMetadata)
             {
-                // Source-less legacy packs remain readable/initializable, but do not support F04 build actions.
                 continue;
             }
 
@@ -53,28 +51,22 @@ internal sealed class CharacterMechanics
 
     public bool Supports(CharacterContentBinding content) => _rules.ContainsKey(content);
 
-    public BuildRules Required(string rulesetId, CharacterContentBinding content)
+    public ICharacterBuildRules Required(string rulesetId, CharacterContentBinding content)
     {
         if (!_catalog.AvailableOptions.Any(option => option.RulesetId == rulesetId && option.Content == content))
         {
             throw new CharacterContentUnavailableException();
         }
 
-        return _rules.GetValueOrDefault(content) ?? throw new CharacterBuildUnsupportedException();
+        return _rules.GetValueOrDefault(content)
+            ?? throw new UnsupportedCharacterBuildException("The pinned binding has no supported build policy.");
     }
 
-    public BuildRules Required(CharacterContentBinding content)
-        => Required("DND5E5", content);
-
-    public BuildRules ValidatePinnedState(string rulesetId, CharacterContentBinding content,
+    public ICharacterBuildRules ValidatePinnedState(string rulesetId, CharacterContentBinding content,
         ICharacterComposition composition)
     {
-        // Resolve the exact pin before classifying persisted Facts; missing content keeps its approved precedence.
         var rules = Required(rulesetId, content);
         rules.Validate(composition);
         return rules;
     }
-
-    public BuildView View(BuildRules rules, ICharacterComposition composition)
-        => rules.View(composition);
 }

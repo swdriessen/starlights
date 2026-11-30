@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint --config ../../.oxlintrc.json .",
-    "test": "node --test vite.config.test.mjs reliable-edit-state.test.mjs character-build-projection.test.mjs character-overview-mounted.test.mjs",
+    "test": "node --test vite.config.test.mjs reliable-edit-state.test.mjs character-build-projection.test.mjs character-overview-mounted.test.mjs dnd-advancement-options.test.mjs dnd-receipt.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -20,6 +20,8 @@
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-query-devtools": "^5.108.4",
+    "ajv": "8.20.0",
+    "ajv-formats": "2.1.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.79.0",

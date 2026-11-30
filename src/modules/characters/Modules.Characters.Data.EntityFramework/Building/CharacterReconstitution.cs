@@ -178,7 +178,8 @@ internal static class CharacterReconstitution
     }
 
     public static Character Reconstitute(SavedState state, CharacterId id, Guid ownerId,
-        ICharacterRuleset ruleset)
+        ICharacterRuleset ruleset,
+        IPersistedCompositionContentValidatorResolver contentValidatorResolver)
     {
         var decoder = ruleset as IPersistedCharacterCompositionDecoder
             ?? throw new InvalidOperationException("The selected Ruleset does not provide persisted composition decoding.");
@@ -200,7 +201,61 @@ internal static class CharacterReconstitution
         }
 
         var navigation = ReadNavigation(state.NavigationJson);
-        return Character.Reconstitute(id, ownerId, ReadName(state), new(ruleset, binding, composition), navigation);
+        var build = new CharacterBuild(ruleset, binding, composition);
+        ValidatePersistedContent(ruleset, binding, composition, contentValidatorResolver);
+        return Character.Reconstitute(id, ownerId, ReadName(state), build, navigation);
+    }
+
+    private static void ValidatePersistedContent(
+        ICharacterRuleset ruleset,
+        CharacterContentBinding binding,
+        ICharacterComposition composition,
+        IPersistedCompositionContentValidatorResolver resolver)
+    {
+        if (ruleset is not IRequiredCompositionContentValidation policy)
+        {
+            return;
+        }
+
+        var requiredKeys = policy.RequiredValidatorKeys;
+        if (requiredKeys.Distinct().Count() != requiredKeys.Count)
+        {
+            throw new CompositionContentValidatorConfigurationException(
+                "The Ruleset declares a duplicate persisted-composition validator key.");
+        }
+
+        var key = policy.RequiredValidatorFor(binding);
+        if (key is null)
+        {
+            if (requiredKeys.Any(required => required.Content == binding))
+            {
+                throw new CompositionContentValidatorConfigurationException(
+                    "The Ruleset omitted a validator required by the exact saved content binding.");
+            }
+
+            return;
+        }
+
+        if (key.RulesetId != ruleset.Id
+            || key.Content != binding
+            || requiredKeys.Count(required => required == key) != 1)
+        {
+            throw new CompositionContentValidatorConfigurationException(
+                "The Ruleset selected a validator for a different content binding or capability.");
+        }
+
+        var validator = resolver.ResolveRequired(key, ruleset.CompositionType);
+        if (validator.Key != key
+            || validator.CompositionType != ruleset.CompositionType
+            || !StringComparer.Ordinal.Equals(
+                validator.ValidatedRawPackSha256,
+                validator.ExpectedRawPackSha256))
+        {
+            throw new CompositionContentValidatorConfigurationException(
+                "The resolved persisted-composition validator does not match the exact Ruleset content binding.");
+        }
+
+        validator.ValidatePersistedComposition(composition);
     }
 
     private static CharacterContentBinding ReadBinding(SavedState state)

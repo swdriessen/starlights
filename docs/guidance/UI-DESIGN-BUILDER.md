@@ -134,3 +134,27 @@ cards remain unchanged.
 - Full and concise authored descriptions use Markdown; descriptions do not
   replace missing mechanics or silently supply missing player choices.
 
+### Fighter advancement (F05 pinned builds)
+
+The existing workshop also displays a Fighter advancement card from one
+revision-qualified DND envelope. Fighter is chosen through the normal Class
+decision; the starting HP grant appears in history only after acceptance.
+The level control requires a fresh server options review and explicit fixed
+gain selections. Restored levels are identified separately. Retained HP gains,
+numeric feat intent, dormant historical choices and their reasons remain
+visible without treating inactive results as applied. Numeric controls use
+the server's patterns and allowed abilities, never client-calculated scores.
+
+Current-revision statistics, features, weapon attacks and Fighter feat senses
+are labelled partial, with unresolved states and sources. Truesight appears
+under Senses only when resolved; these results do not imply an exhaustive
+sheet. Equipment remains selected, claimed and wielded separately; available
+server hand allocations are presented when required. Unsupported candidates
+remain previewable with eligibility and implementation reasons. Save,
+calculation and sheet readiness remain distinct; rejected or unconfirmed
+edits retain their intent and do not silently replay stale options.
+
+The added 1.3.0 `featSenses` field is incompatible with older strict 1.3
+clients. Coordinated rollout is required; this design is not authorization
+to expose a changed server to older clients or deploy it.
+

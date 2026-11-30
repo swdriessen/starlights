@@ -1,5 +1,4 @@
 using Starlights.Modules.Characters.Domain.Building;
-using Starlights.RuleSets.DND5E5.Building;
 
 namespace Starlights.Modules.Characters.Endpoints.Building;
 
@@ -11,5 +10,5 @@ public interface ICharacterSheetCalculation
     /// <summary>
     /// Calculates from an immutable accepted snapshot, without a browser cancellation token.
     /// </summary>
-    Task<BuildView> CalculateAsync(BuildRules rules, ICharacterComposition composition);
+    Task<CharacterSheetResponse?> CalculateAsync(ICharacterBuildRules rules, ICharacterComposition composition);
 }

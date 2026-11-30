@@ -1,4 +1,5 @@
 using Starlights.Modules.Characters.Data.EntityFramework;
+using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Platform.Components.Serilog;
 using Starlights.Platform.Hosting;
 
@@ -20,6 +21,8 @@ public sealed class Program
         var builder = Host.CreateApplicationBuilder(args);
         builder.AddServiceDefaults();
         builder.Services.AddSingleton<ICurrentUser, MigrationCurrentUser>();
+        builder.Services.AddSingleton<IPersistedCompositionContentValidatorResolver,
+            UnavailablePersistedCompositionContentValidatorResolver>();
 
         builder.AddStarlightsPlatform(options =>
         {
@@ -30,5 +33,15 @@ public sealed class Program
         builder.Services.AddHostedService<Worker>();
 
         return builder.Build();
+    }
+
+    private sealed class UnavailablePersistedCompositionContentValidatorResolver
+        : IPersistedCompositionContentValidatorResolver
+    {
+        public IPersistedCompositionContentValidator ResolveRequired(
+            CharacterCapabilityKey key,
+            Type expectedCompositionType)
+            => throw new CompositionContentValidatorConfigurationException(
+                "The Characters migration service does not host persisted-content providers.");
     }
 }

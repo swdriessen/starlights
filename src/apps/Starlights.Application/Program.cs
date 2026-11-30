@@ -20,6 +20,9 @@ using Starlights.Platform.Components.Serilog;
 using Starlights.Platform.Eventing.EventPublisher;
 using Starlights.Platform.Hosting;
 using Starlights.Application.Content;
+using Starlights.RuleSets.DND5E5.Endpoints.Advancement;
+using Starlights.RuleSets.DND5E5.Endpoints.Building;
+using Microsoft.AspNetCore.OpenApi;
 
 namespace Starlights.Application;
 
@@ -33,7 +36,15 @@ public sealed class Program
 
         builder.AddIdentityModule();
         builder.Services.AddAuthorization();
-        builder.Services.AddOpenApi();
+        builder.Services.AddOpenApi(options =>
+        {
+            options.CreateSchemaReferenceId = type => type.Type == typeof(DndAdvancementResponse.Entry)
+                ? "DndAdvancementEntry"
+                : type.Type == typeof(DndPartialResults.Entry)
+                    ? "DndReminderEntry"
+                    : OpenApiOptions.CreateDefaultSchemaReferenceId(type);
+            options.AddSchemaTransformer<DndF05OpenApiSchemaTransformer>();
+        });
         builder.Services.AddValidation();
         builder.Services.AddProblemDetails();
 
@@ -66,9 +77,16 @@ public sealed class Program
                 services.GetServices<CharacterContentRegistration>(), services);
             catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1.json");
             catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json");
+            catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, F05CharacterAdvancementContent.ResourceName);
+            catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, F05CharacterAdvancementContent.SuccessorResourceName);
+            catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, F05CharacterAdvancementContent.WeaponResourceName);
+            catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, F05CharacterAdvancementContent.FighterSuccessorResourceName);
             return catalog;
         });
         builder.Services.AddCharacterWorkflows();
+        builder.Services.AddDndBuildProjection();
+        builder.Services.AddDndAdvancementOptions();
+        builder.Services.AddDndWeaponJson();
 
         // add the platform services and its modules
         builder.AddStarlightsPlatform(options =>
@@ -100,6 +118,8 @@ public sealed class Program
         app.MapIdentity();
         app.MapFileManagement();
         app.MapCharacters();
+        app.MapDndAdvancementOptions();
+        app.MapDndF05Build();
         _ = app.Services.GetRequiredService<CharacterContentCatalog>();
         app.MapDefaultEndpoints();
 

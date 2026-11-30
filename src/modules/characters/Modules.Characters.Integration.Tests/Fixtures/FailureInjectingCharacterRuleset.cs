@@ -3,7 +3,9 @@ using Starlights.RuleSets.DND5E5.Rules;
 
 namespace Starlights.Modules.Characters.Integration.Tests.Fixtures;
 
-internal sealed class FailureInjectingCharacterRuleset : ICharacterRuleset, IPersistedCharacterCompositionDecoder
+internal sealed class FailureInjectingCharacterRuleset : ICharacterRuleset,
+    IContentBoundCharacterCompositionValidator, IRequiredCompositionContentValidation,
+    IPersistedCharacterCompositionDecoder
 {
     private readonly Ruleset _inner = new();
     private int _validationFailureKind;
@@ -15,6 +17,11 @@ internal sealed class FailureInjectingCharacterRuleset : ICharacterRuleset, IPer
     public Type CompositionType => _inner.CompositionType;
 
     public int PersistedDecodeCount => Volatile.Read(ref _persistedDecodeCount);
+
+    public IReadOnlyList<CharacterCapabilityKey> RequiredValidatorKeys => _inner.RequiredValidatorKeys;
+
+    public CharacterCapabilityKey? RequiredValidatorFor(CharacterContentBinding content)
+        => _inner.RequiredValidatorFor(content);
 
     public ICharacterComposition Initialize(CharacterContentBinding content)
         => _inner.Initialize(content);
@@ -51,6 +58,18 @@ internal sealed class FailureInjectingCharacterRuleset : ICharacterRuleset, IPer
 
     public void Validate(ICharacterComposition composition)
     {
+        ThrowConfiguredValidationFailure();
+        _inner.Validate(composition);
+    }
+
+    public void Validate(CharacterContentBinding content, ICharacterComposition composition)
+    {
+        ThrowConfiguredValidationFailure();
+        _inner.Validate(content, composition);
+    }
+
+    private void ThrowConfiguredValidationFailure()
+    {
         switch (Volatile.Read(ref _validationFailureKind))
         {
             case 1:
@@ -58,7 +77,5 @@ internal sealed class FailureInjectingCharacterRuleset : ICharacterRuleset, IPer
             case 2:
                 throw new InvalidOperationException("Injected test Ruleset validation failure.");
         }
-
-        _inner.Validate(composition);
     }
 }

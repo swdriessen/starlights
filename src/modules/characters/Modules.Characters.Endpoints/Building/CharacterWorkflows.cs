@@ -24,7 +24,8 @@ internal sealed class CharacterWorkflows(
     ICurrentUser currentUser, CharacterRulesets rulesets, CharacterContentCatalog catalog,
     ICharacterBuildStore builds, ICharacterOwnership ownership, IPersistence persistence,
     ICharacterCreationService legacyCreation, IElementsModuleQueries elements,
-    ILogger<CharacterWorkflows> logger, CharacterMechanics mechanics) : ICharacterWorkflows
+    ILogger<CharacterWorkflows> logger, ICharacterBuildPolicyResolver mechanics,
+    ICharacterBuildSnapshotProjector projector) : ICharacterWorkflows
 {
     private Guid OwnerId => currentUser.UserId
         ?? throw new InvalidOperationException("Character access requires an authenticated owner.");
@@ -62,13 +63,13 @@ internal sealed class CharacterWorkflows(
             throw new CharacterRequestException("Select an available exact Character content version.");
         logger.LogInformation("Initializing Character with Ruleset {RulesetId}", ruleset.Id);
         var composition = mechanics.Supports(option.Content)
-            ? mechanics.Required(option.Content).Initialize(option.Content) : ruleset.Initialize(option.Content);
+            ? mechanics.Required(ruleset.Id, option.Content).Initialize(option.Content) : ruleset.Initialize(option.Content);
         var character = Character.Create(OwnerId, request.Name, new(ruleset, option.Content, composition));
         if (mechanics.Supports(option.Content))
         {
-            var firstStage = mechanics.View(mechanics.Required(ruleset.Id, option.Content), composition).Stages.FirstOrDefault()
+            var firstStage = projector.Summarize(mechanics.Required(ruleset.Id, option.Content), composition).StageIds.FirstOrDefault()
                 ?? throw new CharacterBuildUnsupportedException();
-            character.EnsureNavigation(firstStage.Id);
+            character.EnsureNavigation(firstStage);
         }
 
         await builds.CreateAsync(character, cancellationToken);
@@ -129,7 +130,7 @@ internal sealed class CharacterWorkflows(
         }
 
         var supportedRules = mechanics.ValidatePinnedState(build.RulesetId, build.Content, build.Composition);
-        var complete = mechanics.View(supportedRules, build.Composition).BuildComplete;
+        var complete = projector.Summarize(supportedRules, build.Composition).BuildComplete;
         return new() { Character = new()
         {
             CharacterId = character.Id, Name = character.Name, RulesetId = build.RulesetId,

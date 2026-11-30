@@ -11,6 +11,7 @@ namespace Starlights.Modules.Characters.Data.EntityFramework.Building;
 internal sealed class CharacterBuildStore(
     IDbContextFactory<CharactersContext> factory,
     CharacterRulesets rulesets,
+    IPersistedCompositionContentValidatorResolver contentValidatorResolver,
     ILogger<CharacterBuildStore> logger) : ICharacterBuildStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -83,7 +84,8 @@ internal sealed class CharacterBuildStore(
             throw new InvalidCharacterStateException("Saved Character Ruleset is not canonical.");
         }
 
-        var restored = CharacterReconstitution.Reconstitute(state, id, ownerId, ruleset);
+        var restored = CharacterReconstitution.Reconstitute(
+            state, id, ownerId, ruleset, contentValidatorResolver);
         logger.LogInformation("Reconstituted Character {CharacterId} with Ruleset {RulesetId}", characterId, ruleset.Id);
         return restored;
     }

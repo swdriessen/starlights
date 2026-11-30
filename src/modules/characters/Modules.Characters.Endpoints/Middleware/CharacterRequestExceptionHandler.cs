@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Starlights.Modules.Characters.Endpoints.Building;
+using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
 
 namespace Starlights.Modules.Characters.Endpoints.Middleware;
@@ -10,6 +11,25 @@ internal sealed class CharacterRequestExceptionHandler(ILogger<CharacterRequestE
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken cancellationToken)
     {
+        if (exception is CharacterDependencyUnavailableException)
+        {
+            logger.LogWarning("Rejected Character decision because its implementation dependency is unavailable");
+            await Conflict(context, new("urn:starlights:character:dependency-unavailable",
+                "Character decision is unavailable.", 409,
+                "The selected decision requires implementation support that is not available.",
+                "character.dependency-unavailable"));
+            return true;
+        }
+
+        if (exception is CharacterCapabilityEditConflictException capabilityConflict)
+        {
+            logger.LogWarning("Rejected Character capability edit with code {Code}", capabilityConflict.Code);
+            await Conflict(context, new($"urn:starlights:{capabilityConflict.Code.Replace('.', ':')}",
+                "Character capability edit unavailable.", 409,
+                "Reload the current Character before reviewing this operation.", capabilityConflict.Code));
+            return true;
+        }
+
         if (exception is CharacterRevisionConflictException)
         {
             logger.LogWarning("Rejected stale or mismatched Character operation");

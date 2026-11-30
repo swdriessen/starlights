@@ -58,7 +58,7 @@ public sealed class FighterAdvancementContentTests
             choice.ContainsKey("includesEpicBoon").Should().BeFalse();
         }
 
-        foreach (var level in new[] { 4, 19 })
+        foreach (var level in new[] { 4, 6, 8, 12, 14, 16, 19 })
         {
             var contradictory = Clone(original);
             contradictory["elements"]!.AsArray()
@@ -79,14 +79,17 @@ public sealed class FighterAdvancementContentTests
             .Elements["srd521:class:fighter"]
             .Property<FighterAdvancementProperty>()!;
         var levelFourOpportunity = advancement.ClassLevels.Single(level => level.Level == 4);
-        const int currentFighterClassLevel = 3;
-        const int otherClassLevel = 1;
+        const int currentFighterClassLevel = 4;
+        const int otherClassLevel = 15;
         const int currentCharacterLevel = currentFighterClassLevel + otherClassLevel;
-        const int grapplerMinimumCharacterLevel = 4;
+        const int epicBoonMinimumCharacterLevel = 19;
 
         currentCharacterLevel.Should().BeGreaterThan(currentFighterClassLevel);
-        currentCharacterLevel.Should().BeGreaterThanOrEqualTo(grapplerMinimumCharacterLevel);
-        currentFighterClassLevel.Should().BeLessThan(levelFourOpportunity.Level);
+        currentCharacterLevel.Should().BeGreaterThanOrEqualTo(epicBoonMinimumCharacterLevel);
+        currentFighterClassLevel.Should().Be(levelFourOpportunity.Level);
+        currentFighterClassLevel.Should().BeLessThan(epicBoonMinimumCharacterLevel);
+        levelFourOpportunity.AdvancementChoice!.FeatCategoryScope.Should().Be("any");
+        levelFourOpportunity.AdvancementChoice.IncludesEpicBoon.Should().BeNull();
         levelFourOpportunity.AdvancementChoice!.LevelPrerequisiteContext.Should().Be(
             FighterAdvancementProperty.FeatLevelPrerequisiteContext
                 .CharacterLevelUnlessFeatSpecifiesClassLevel);

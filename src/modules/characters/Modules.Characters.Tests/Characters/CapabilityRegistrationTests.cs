@@ -24,15 +24,73 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
             if (includeCatalog)
             {
                 var catalog = host.Services.GetRequiredService<CharacterContentCatalog>();
-                catalog.AvailableOptions.Should().NotContain(option =>
-                    option.Content.PackId == F05CharacterAdvancementContent.PackId);
+                catalog.AvailableOptions.Should().Contain(option =>
+                    option.Content == F05CharacterAdvancementContent.Key.Content);
+                catalog.AvailableOptions.Should().Contain(option =>
+                    option.Content == F05CharacterAdvancementContent.SuccessorKey.Content);
+                catalog.Options.Should().Contain(option =>
+                    option.Content == F05CharacterAdvancementContent.FighterSuccessorKey.Content);
+                catalog.Options.Should().NotContain(option =>
+                    option.Content == F05CharacterAdvancementContent.Key.Content);
+                catalog.AvailableOptions.Should().Contain(option =>
+                    option.Content == F05CharacterAdvancementContent.WeaponKey.Content);
+                catalog.AvailableOptions.Should().Contain(option =>
+                    option.Content == F05CharacterAdvancementContent.FighterSuccessorKey.Content);
+                foreach (var descriptor in new[]
+                {
+                    F05CharacterAdvancementContent.RequiredBinding, F05CharacterAdvancementContent.SuccessorRequiredBinding,
+                    F05CharacterAdvancementContent.WeaponRequiredBinding, F05CharacterAdvancementContent.FighterSuccessorRequiredBinding
+                })
+                {
+                    catalog.GetRequired(descriptor.Key.RulesetId, descriptor.Key.Content).Content.Should().Be(descriptor.Key.Content);
+                    catalog.GetContentPackDocument(descriptor.Key.Content).RawPackSha256.Should().Be(descriptor.ExpectedRawPackSha256);
+                }
+                Action unavailable = () => catalog.GetRequired("DND5E5",
+                    new("srd-5.2.1-f05", "1.4.0", "srd521:character:default"));
+                unavailable.Should().Throw<InvalidOperationException>();
             }
 
             await host.StartAsync(testContext.CancellationToken);
 
             var registry = host.Services.GetRequiredService<CharacterCapabilityRegistry>();
+            var fighterSuccessorProvider = registry.GetRequired(F05CharacterAdvancementContent.FighterSuccessorKey)
+                .Should().BeOfType<CharacterAdvancementCapabilityProvider>().Subject;
+            fighterSuccessorProvider.ExpectedRawPackSha256.Should().Be(F05CharacterAdvancementContent.FighterSuccessorExpectedRawPackSha256);
+            fighterSuccessorProvider.ValidatedRawPackSha256.Should().Be(F05CharacterAdvancementContent.FighterSuccessorExpectedRawPackSha256);
+            var weaponProvider = registry.GetRequired(F05CharacterAdvancementContent.WeaponKey)
+                .Should().BeOfType<CharacterAdvancementCapabilityProvider>().Subject;
+            weaponProvider.ExpectedRawPackSha256.Should().Be(F05CharacterAdvancementContent.WeaponExpectedRawPackSha256);
+            weaponProvider.ValidatedRawPackSha256.Should().Be(F05CharacterAdvancementContent.WeaponExpectedRawPackSha256);
+            using (var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(F05CharacterAdvancementContent.WeaponResourceName))
+            {
+                stream.Should().NotBeNull();
+                var document = host.Services.GetRequiredService<ContentPackReader>().Read(stream!);
+                document.RawPackSha256.Should().Be(F05CharacterAdvancementContent.WeaponExpectedRawPackSha256);
+                document.Version.Should().Be("1.2.0");
+            }
+            var successor = registry.GetRequired(F05CharacterAdvancementContent.SuccessorKey)
+                .Should().BeOfType<CharacterAdvancementCapabilityProvider>().Subject;
+            successor.ExpectedRawPackSha256.Should().Be(F05CharacterAdvancementContent.SuccessorExpectedRawPackSha256);
+            successor.ValidatedRawPackSha256.Should().Be(F05CharacterAdvancementContent.SuccessorExpectedRawPackSha256);
+            successor.Key.Should().Be(F05CharacterAdvancementContent.SuccessorKey);
             var provider = registry.GetRequired(F05CharacterAdvancementContent.Key)
                 .Should().BeOfType<CharacterAdvancementCapabilityProvider>().Subject;
+            var resolver = host.Services.GetRequiredService<IPersistedCompositionContentValidatorResolver>();
+            resolver.Should().BeSameAs(registry);
+            host.Services.GetRequiredService<ICharacterCompositionReconcilerResolver>().Should().BeSameAs(registry);
+            var persistedValidator = resolver.ResolveRequired(
+                F05CharacterAdvancementContent.Key, typeof(CharacterComposition));
+            persistedValidator.Should().BeSameAs(provider);
+            var reconciliation = host.Services.GetRequiredService<ICharacterCompositionReconcilerResolver>();
+            reconciliation.Resolve("DND5E5", F05CharacterAdvancementContent.Key.Content, typeof(CharacterComposition))
+                .Should().BeSameAs(provider);
+            reconciliation.Resolve("DND5E5", new("srd-5.2.1", "0.2.0", "srd521:character:default"),
+                typeof(CharacterComposition)).Should().BeNull();
+            var wrongType = () => reconciliation.Resolve("DND5E5",
+                F05CharacterAdvancementContent.Key.Content, typeof(string));
+            wrongType.Should().Throw<InvalidOperationException>();
+            persistedValidator.ValidatedRawPackSha256.Should()
+                .Be(F05CharacterAdvancementContent.ExpectedRawPackSha256);
             provider.Key.Should().Be(F05CharacterAdvancementContent.Key);
             provider.ExpectedRawPackSha256.Should().Be(F05CharacterAdvancementContent.ExpectedRawPackSha256);
             provider.Advancement.ClassLevels.Should().HaveCount(20);
@@ -76,13 +134,36 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task Host_RejectsMissingDuplicateOrMismatchedPersistedValidatorResolverAlias()
+    {
+        await StartupFails(services =>
+            services.RemoveAll<IPersistedCompositionContentValidatorResolver>());
+        await StartupFails(services => services.AddSingleton<IPersistedCompositionContentValidatorResolver>(
+            new RejectingPersistedCompositionContentValidatorResolver()));
+        await StartupFails(services =>
+        {
+            services.RemoveAll<IPersistedCompositionContentValidatorResolver>();
+            services.AddSingleton<IPersistedCompositionContentValidatorResolver>(
+                new RejectingPersistedCompositionContentValidatorResolver());
+        });
+    }
+
+    [TestMethod]
+    public async Task Host_RejectsMissingOrDuplicateReconcilerResolverAlias()
+    {
+        await StartupFails(services => services.RemoveAll<ICharacterCompositionReconcilerResolver>());
+        await StartupFails(services => services.AddSingleton<ICharacterCompositionReconcilerResolver>(
+            services => services.GetRequiredService<CharacterCapabilityRegistry>()));
+    }
+
+    [TestMethod]
     public async Task Host_RejectsProviderRegistrationInEitherOrderInsteadOfSelectingByOrder()
     {
         foreach (var fakeFirst in new[] { true, false })
         {
             await StartupFails(services =>
             {
-                var realProvider = services.Single(descriptor =>
+                var realProvider = services.First(descriptor =>
                     descriptor.ServiceType == typeof(ICharacterCapabilityProvider));
                 services.Remove(realProvider);
                 var fake = ServiceDescriptor.Singleton<ICharacterCapabilityProvider>(
@@ -145,11 +226,12 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
             var altered = CreateAlteredAdvancement();
             altered.ClassLevels.Should().HaveCount(20);
             altered.Subclasses.Should().HaveCount(1);
-            services.AddSingleton<ICharacterCapabilityProvider>(
+            services.AddSingleton<ICharacterCapabilityProvider>(_ =>
                 new CharacterAdvancementCapabilityProvider(
                     F05CharacterAdvancementContent.Key,
                     F05CharacterAdvancementContent.ExpectedRawPackSha256,
-                    altered));
+                    altered,
+                    ReadEmbeddedPack()));
         });
     }
 
@@ -189,6 +271,9 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
         provider.Advancement.ClassLevels[1].Grants.Should().NotContain("forged:grant");
         provider.Advancement.Subclasses.Single().Levels.Should().HaveCount(5);
         provider.Advancement.Subclasses[0].Levels[0].Grants.Should().NotContain("forged:grant");
+        var exposedGrants = (IList<string>)provider.Advancement.ClassLevels[1].Grants;
+        var mutate = () => exposedGrants.Add("forged:after-startup");
+        mutate.Should().Throw<NotSupportedException>();
     }
 
     [TestMethod]
@@ -209,6 +294,78 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task Host_RejectsMissingDuplicateOrMismatchedSuccessorBinding()
+    {
+        await StartupFails(services =>
+        {
+            var successor = services.Single(descriptor =>
+                descriptor.ImplementationInstance is RequiredCapabilityDescriptor binding
+                && binding.Key == F05CharacterAdvancementContent.SuccessorKey);
+            services.Remove(successor);
+        });
+        await StartupFails(services => services.AddSingleton(F05CharacterAdvancementContent.SuccessorRequiredBinding));
+        await StartupFails(services =>
+        {
+            var successor = services.Single(descriptor =>
+                descriptor.ImplementationInstance is RequiredCapabilityDescriptor binding
+                && binding.Key == F05CharacterAdvancementContent.SuccessorKey);
+            services.Remove(successor);
+            services.AddSingleton(F05CharacterAdvancementContent.SuccessorRequiredBinding with
+                { ExpectedRawPackSha256 = new string('A', 64) });
+        });
+        await StartupFails(services => services.AddSingleton(F05CharacterAdvancementContent.SuccessorAdvertisement));
+        await StartupFails(services =>
+            services.AddSingleton<ICharacterCapabilityProvider>(FakeProvider(F05CharacterAdvancementContent.SuccessorKey)));
+    }
+
+    [TestMethod]
+    public async Task Host_RejectsMissingDuplicateOrMismatchedFighterSuccessorBinding()
+    {
+        await StartupFails(services =>
+        {
+            var registration = services.Single(item =>
+                item.ImplementationInstance is RequiredCapabilityDescriptor binding
+                && binding.Key == F05CharacterAdvancementContent.FighterSuccessorKey);
+            services.Remove(registration);
+        });
+        await StartupFails(services => services.AddSingleton(F05CharacterAdvancementContent.FighterSuccessorRequiredBinding));
+        await StartupFails(services =>
+        {
+            var registration = services.Single(item =>
+                item.ImplementationInstance is RequiredCapabilityDescriptor binding
+                && binding.Key == F05CharacterAdvancementContent.FighterSuccessorKey);
+            services.Remove(registration);
+            services.AddSingleton(F05CharacterAdvancementContent.FighterSuccessorRequiredBinding with
+                { ExpectedRawPackSha256 = new string('A', 64) });
+        });
+        await StartupFails(services => services.AddSingleton(F05CharacterAdvancementContent.FighterSuccessorAdvertisement));
+        await StartupFails(services => services.AddSingleton<ICharacterCapabilityProvider>(
+            FakeProvider(F05CharacterAdvancementContent.FighterSuccessorKey)));
+    }
+
+    [TestMethod]
+    public void Ruleset_InitializesExactFactVersionsAndRejectsCrossPinFacts()
+    {
+        var ruleset = new Ruleset();
+        var old = ruleset.Initialize(F05CharacterAdvancementContent.Key.Content);
+        var successor = ruleset.Initialize(F05CharacterAdvancementContent.SuccessorKey.Content);
+        var weapon = ruleset.Initialize(F05CharacterAdvancementContent.WeaponKey.Content);
+        var fighterSuccessor = ruleset.Initialize(F05CharacterAdvancementContent.FighterSuccessorKey.Content);
+        BuildRules.Facts(old).Advancement!.Version.Should().Be(1);
+        BuildRules.Facts(successor).Advancement!.Version.Should().Be(2);
+        BuildRules.Facts(weapon).WieldIntents.Should().BeEmpty();
+        BuildRules.Facts(fighterSuccessor).WieldIntents.Should().BeEmpty();
+        ruleset.Validate(F05CharacterAdvancementContent.Key.Content, old);
+        ruleset.Validate(F05CharacterAdvancementContent.SuccessorKey.Content, successor);
+        ruleset.Validate(F05CharacterAdvancementContent.WeaponKey.Content, weapon);
+        ruleset.Validate(F05CharacterAdvancementContent.FighterSuccessorKey.Content, fighterSuccessor);
+        Action oldWithSuccessor = () => ruleset.Validate(F05CharacterAdvancementContent.Key.Content, successor);
+        Action successorWithOld = () => ruleset.Validate(F05CharacterAdvancementContent.SuccessorKey.Content, old);
+        oldWithSuccessor.Should().Throw<InvalidSavedBuildCompositionException>();
+        successorWithOld.Should().Throw<InvalidSavedBuildCompositionException>();
+    }
+
+    [TestMethod]
     public void Registry_AllowsOrdinaryUnadvertisedBindingsWithoutCapabilityProviders()
     {
         var registry = new CharacterCapabilityRegistry([], []);
@@ -226,19 +383,45 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task Provider_ReconciliationFailsClosedBeforeAnApprovedConsumerExists()
+    public void Registry_RejectsProviderWithoutTheDigestVerifiedPackForPersistedValidation()
+    {
+        var advancement = ReadEmbeddedAdvancement();
+        var provider = new CharacterAdvancementCapabilityProvider(
+            F05CharacterAdvancementContent.Key,
+            F05CharacterAdvancementContent.ExpectedRawPackSha256,
+            advancement);
+        var registry = new CharacterCapabilityRegistry(
+            [F05CharacterAdvancementContent.Advertisement],
+            [provider]);
+
+        var resolve = () => registry.ResolveRequired(
+            F05CharacterAdvancementContent.Key, typeof(CharacterComposition));
+
+        resolve.Should().Throw<CompositionContentValidatorConfigurationException>();
+    }
+
+    [TestMethod]
+    public async Task Provider_ReconcilesInitialFighterSelectionIntoOneStableEntryAndGain()
     {
         using var host = CreateHost();
         await host.StartAsync(testContext.CancellationToken);
         var reconciler = host.Services.GetRequiredService<CharacterCapabilityRegistry>()
             .GetRequired(F05CharacterAdvancementContent.Key).Reconciler;
-        var composition = new CharacterComposition(new BuildPart("awaiting-choices"));
+        var binding = F05CharacterAdvancementContent.Key.Content;
+        var rules = new BuildRules(ReadEmbeddedPack(), binding);
+        var before = rules.Initialize(binding);
+        const string classSelectionId = "srd521:character:default/class";
+        var candidate = rules.RecordChoice(before, classSelectionId, ["srd521:class:fighter"]);
 
-        var reconcile = () => reconciler.Reconcile(
-            composition, composition, new CompositionEditContext(CompositionEditKind.CapabilityEdit, null));
-
-        reconcile.Should().Throw<InvalidOperationException>()
-            .WithMessage("*approved consumer is registered*");
+        var reconciled = reconciler.Reconcile(
+            before, candidate, new CompositionEditContext(CompositionEditKind.Choice, classSelectionId));
+        var facts = BuildRules.Facts(reconciled).Advancement!;
+        facts.Entries.Should().ContainSingle();
+        facts.HitPointGains.Should().ContainSingle();
+        facts.HitPointGains[0].EntryId.Should().Be(facts.Entries[0].EntryId);
+        var repeated = reconciler.Reconcile(reconciled, reconciled,
+            new CompositionEditContext(CompositionEditKind.Choice, classSelectionId));
+        BuildRules.Facts(repeated).Advancement.Should().BeEquivalentTo(facts);
         await host.StopAsync(testContext.CancellationToken);
     }
 
@@ -283,6 +466,10 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
                     typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1.json");
                 catalog.AddEmbeddedPack(
                     typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json");
+                catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, F05CharacterAdvancementContent.ResourceName);
+                catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, F05CharacterAdvancementContent.SuccessorResourceName);
+                catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, F05CharacterAdvancementContent.WeaponResourceName);
+                catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, F05CharacterAdvancementContent.FighterSuccessorResourceName);
                 return catalog;
             });
         }
@@ -297,7 +484,7 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
         if (includeCatalog)
         {
             host.Services.GetRequiredService<CharacterContentCatalog>().AvailableOptions.Should()
-                .NotContain(option => option.Content.PackId == F05CharacterAdvancementContent.PackId);
+                .Contain(option => option.Content.PackId == F05CharacterAdvancementContent.PackId);
         }
 
         var start = async () => await host.StartAsync();
@@ -317,24 +504,28 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
     }
 
     private static FighterAdvancementProperty ReadEmbeddedAdvancement()
+        => ReadEmbeddedPack().Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!;
+
+    private static ContentPack ReadEmbeddedPack()
     {
         using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
             "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05.json")!;
         using var reader = new StreamReader(stream);
         var contentReader = new ContentPackReader(new RulesetContentRegistry([new ContentPackInterpreter()]));
         var document = contentReader.Read(reader.ReadToEnd());
-        var interpreted = new ContentPackInterpreter().Interpret(document);
-        return interpreted.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!;
+        return new ContentPackInterpreter().Interpret(document);
     }
 
     private static void ReplaceAdvertisement(
         IServiceCollection services,
         Func<CapabilityAdvertisement, CapabilityAdvertisement> update)
     {
-        var existing = services.Single(descriptor => descriptor.ServiceType == typeof(CapabilityAdvertisement))
-            .ImplementationInstance as CapabilityAdvertisement;
+        var registration = services.Single(descriptor =>
+            descriptor.ImplementationInstance is CapabilityAdvertisement advertisement
+            && advertisement.Key == F05CharacterAdvancementContent.Key);
+        var existing = registration.ImplementationInstance as CapabilityAdvertisement;
         existing.Should().NotBeNull();
-        services.RemoveAll<CapabilityAdvertisement>();
+        services.Remove(registration);
         services.AddSingleton(update(existing!));
     }
 
@@ -342,11 +533,23 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
         IServiceCollection services,
         Func<RequiredCapabilityDescriptor, RequiredCapabilityDescriptor> update)
     {
-        var existing = services.Single(descriptor => descriptor.ServiceType == typeof(RequiredCapabilityDescriptor))
-            .ImplementationInstance as RequiredCapabilityDescriptor;
+        var registration = services.Single(descriptor =>
+            descriptor.ImplementationInstance is RequiredCapabilityDescriptor binding
+            && binding.Key == F05CharacterAdvancementContent.Key);
+        var existing = registration.ImplementationInstance as RequiredCapabilityDescriptor;
         existing.Should().NotBeNull();
-        services.RemoveAll<RequiredCapabilityDescriptor>();
+        services.Remove(registration);
         services.AddSingleton(update(existing!));
+    }
+
+    private sealed class RejectingPersistedCompositionContentValidatorResolver
+        : IPersistedCompositionContentValidatorResolver
+    {
+        public IPersistedCompositionContentValidator ResolveRequired(
+            CharacterCapabilityKey key,
+            Type expectedCompositionType)
+            => throw new CompositionContentValidatorConfigurationException(
+                "The injected test resolver does not serve the F05 capability.");
     }
 
     private static ICharacterCapabilityProvider FakeProvider(CharacterCapabilityKey key) =>

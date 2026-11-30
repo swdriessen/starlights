@@ -11,6 +11,7 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\rulesets\Starlights.RuleSets.DND5E5\Starlights.RuleSets.DND5E5.csproj" />
+		<ProjectReference Include="..\..\rulesets\Starlights.RuleSets.DND5E5.Endpoints\Starlights.RuleSets.DND5E5.Endpoints.csproj" />
 		<PackageReference Include="Microsoft.AspNetCore.OpenApi" />
 		<PackageReference Include="Scalar.AspNetCore" />
 	</ItemGroup>
