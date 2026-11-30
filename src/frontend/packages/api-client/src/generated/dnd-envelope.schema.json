@@ -1,0 +1,2386 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$ref": "#/components/schemas/DndF05BuildResponse",
+  "components": {
+    "schemas": {
+      "DndF05BuildResponse": {
+        "required": [
+          "build",
+          "advancement",
+          "partialResults",
+          "choiceAnnotations",
+          "numericDecisions",
+          "historicalClassChoices"
+        ],
+        "type": "object",
+        "properties": {
+          "build": {
+            "$ref": "#/components/schemas/CharacterBuildResponse"
+          },
+          "advancement": {
+            "$ref": "#/components/schemas/DndAdvancementResponse"
+          },
+          "partialResults": {
+            "$ref": "#/components/schemas/DndPartialResults"
+          },
+          "choiceAnnotations": {
+            "$ref": "#/components/schemas/DndChoiceAnnotations"
+          },
+          "numericDecisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DndNumericDecisionResponse"
+            }
+          },
+          "historicalClassChoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DndHistoricalClassChoice"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "CharacterBuildResponse": {
+        "required": [
+          "characterId",
+          "name",
+          "revision",
+          "status",
+          "operationId",
+          "failure",
+          "buildComplete",
+          "sheetReady",
+          "selections",
+          "abilities",
+          "equipmentClaims",
+          "ownedItems",
+          "armorId",
+          "weaponId",
+          "sheet",
+          "abilityInputOptions",
+          "abilityGeneration",
+          "content",
+          "navigation",
+          "stages",
+          "sources",
+          "characterOptionGroups",
+          "retainedAnswers",
+          "completionIssues",
+          "readinessIssues"
+        ],
+        "type": "object",
+        "properties": {
+          "characterId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "status": {
+            "type": "string"
+          },
+          "operationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "failure": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "buildComplete": {
+            "type": "boolean"
+          },
+          "sheetReady": {
+            "type": "boolean"
+          },
+          "selections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterSelectionResponse"
+            }
+          },
+          "abilities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterAbilityResponse"
+            }
+          },
+          "equipmentClaims": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterEquipmentClaimResponse"
+            }
+          },
+          "ownedItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterOwnedItemResponse"
+            }
+          },
+          "armorId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "weaponId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sheet": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CharacterSheetResponse"
+              }
+            ]
+          },
+          "abilityInputOptions": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          "abilityGeneration": {
+            "$ref": "#/components/schemas/CharacterAbilityGenerationResponse"
+          },
+          "acceptedRevision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "content": {
+            "$ref": "#/components/schemas/CharacterBuildContentResponse"
+          },
+          "navigation": {
+            "$ref": "#/components/schemas/CharacterNavigationResponse"
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterBuildStageResponse"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterSourceResponse"
+            }
+          },
+          "characterOptionGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterOptionGroupResponse"
+            }
+          },
+          "retainedAnswers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterRecordedAnswerResponse"
+            }
+          },
+          "completionIssues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterReasonResponse"
+            }
+          },
+          "readinessIssues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterReasonResponse"
+            }
+          }
+        }
+      },
+      "CharacterSelectionResponse": {
+        "required": [
+          "id",
+          "name",
+          "count",
+          "answers",
+          "options",
+          "originId",
+          "stageId",
+          "required",
+          "recordedCount",
+          "remainingCount",
+          "excessCount",
+          "recordedAnswers"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterOptionResponse"
+            }
+          },
+          "originId": {
+            "type": "string"
+          },
+          "stageId": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "recordedCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "remainingCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "excessCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "recordedAnswers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterRecordedAnswerResponse"
+            }
+          }
+        }
+      },
+      "CharacterOptionResponse": {
+        "required": [
+          "id",
+          "name",
+          "description",
+          "sourceId",
+          "eligibility",
+          "decisions",
+          "mechanics"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceId": {
+            "type": "string"
+          },
+          "eligibility": {
+            "$ref": "#/components/schemas/CharacterEligibilityResponse"
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterDecisionSummaryResponse"
+            }
+          },
+          "mechanics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterMechanicSummaryResponse"
+            }
+          }
+        }
+      },
+      "CharacterEligibilityResponse": {
+        "required": [
+          "state",
+          "reasons"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterReasonResponse"
+            }
+          }
+        }
+      },
+      "CharacterReasonResponse": {
+        "required": [
+          "code",
+          "message",
+          "subject",
+          "dependencies"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/CharacterReasonSubjectResponse"
+          },
+          "dependencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterReasonSubjectResponse"
+            }
+          }
+        }
+      },
+      "CharacterReasonSubjectResponse": {
+        "required": [
+          "kind",
+          "id",
+          "originId"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "originId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CharacterDecisionSummaryResponse": {
+        "required": [
+          "id",
+          "name",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "CharacterMechanicSummaryResponse": {
+        "required": [
+          "id",
+          "kind",
+          "summary"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          }
+        }
+      },
+      "CharacterRecordedAnswerResponse": {
+        "required": [
+          "decisionId",
+          "answerId",
+          "state",
+          "reasons"
+        ],
+        "type": "object",
+        "properties": {
+          "decisionId": {
+            "type": "string"
+          },
+          "answerId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterReasonResponse"
+            }
+          }
+        }
+      },
+      "CharacterAbilityResponse": {
+        "required": [
+          "id",
+          "name",
+          "input",
+          "score",
+          "modifier",
+          "ordinaryScore",
+          "maximum",
+          "isFallback",
+          "issue",
+          "sources",
+          "issues"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "input": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "score": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "modifier": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "ordinaryScore": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "maximum": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "isFallback": {
+            "type": "boolean"
+          },
+          "issue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterReasonResponse"
+            }
+          }
+        }
+      },
+      "CharacterEquipmentClaimResponse": {
+        "required": [
+          "selectionId",
+          "name",
+          "claimed"
+        ],
+        "type": "object",
+        "properties": {
+          "selectionId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "claimed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CharacterOwnedItemResponse": {
+        "required": [
+          "id",
+          "name",
+          "quantity",
+          "canWear",
+          "canWield"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "canWear": {
+            "type": "boolean"
+          },
+          "canWield": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CharacterSheetResponse": {
+        "required": [
+          "statistics",
+          "attacks",
+          "entries",
+          "gold"
+        ],
+        "type": "object",
+        "properties": {
+          "statistics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterStatisticResponse"
+            }
+          },
+          "attacks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterAttackResponse"
+            }
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterSheetEntryResponse"
+            }
+          },
+          "gold": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "CharacterStatisticResponse": {
+        "required": [
+          "id",
+          "name",
+          "value",
+          "sources",
+          "issues"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterReasonResponse"
+            }
+          }
+        }
+      },
+      "CharacterAttackResponse": {
+        "required": [
+          "name",
+          "toHit",
+          "damage",
+          "mastery"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "toHit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "damage": {
+            "type": "string"
+          },
+          "mastery": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CharacterSheetEntryResponse": {
+        "required": [
+          "name",
+          "description",
+          "usage"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "usage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "default": ""
+          }
+        }
+      },
+      "CharacterAbilityGenerationResponse": {
+        "required": [
+          "method",
+          "rolls",
+          "pointsSpent",
+          "pointsRemaining"
+        ],
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string"
+          },
+          "rolls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterAbilityRollResponse"
+            }
+          },
+          "pointsSpent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pointsRemaining": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "CharacterAbilityRollResponse": {
+        "required": [
+          "dice",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "dice": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "CharacterBuildContentResponse": {
+        "required": [
+          "packId",
+          "packVersion",
+          "characterElementId"
+        ],
+        "type": "object",
+        "properties": {
+          "packId": {
+            "type": "string"
+          },
+          "packVersion": {
+            "type": "string"
+          },
+          "characterElementId": {
+            "type": "string"
+          }
+        }
+      },
+      "CharacterNavigationResponse": {
+        "required": [
+          "lastStageId",
+          "lastStageStatus",
+          "details"
+        ],
+        "type": "object",
+        "properties": {
+          "lastStageId": {
+            "type": "string"
+          },
+          "lastStageStatus": {
+            "type": "string"
+          },
+          "details": {
+            "$ref": "#/components/schemas/CharacterDetailsResponse"
+          }
+        }
+      },
+      "CharacterDetailsResponse": {
+        "required": [
+          "concept",
+          "appearance",
+          "personality",
+          "backstory"
+        ],
+        "type": "object",
+        "properties": {
+          "concept": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "appearance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "personality": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "backstory": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CharacterBuildStageResponse": {
+        "required": [
+          "id",
+          "label",
+          "state",
+          "reasons",
+          "sections"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterReasonResponse"
+            }
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterBuildSectionResponse"
+            }
+          }
+        }
+      },
+      "CharacterBuildSectionResponse": {
+        "required": [
+          "id",
+          "kind",
+          "decisionIds",
+          "abilityIds",
+          "offerIds"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "decisionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "abilityIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "offerIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CharacterSourceResponse": {
+        "required": [
+          "id",
+          "name",
+          "selected"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "selected": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CharacterOptionGroupResponse": {
+        "required": [
+          "id",
+          "name",
+          "offers"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "offers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterOptionOfferResponse"
+            }
+          }
+        }
+      },
+      "CharacterOptionOfferResponse": {
+        "required": [
+          "id",
+          "targetElementId",
+          "name",
+          "description",
+          "sourceId",
+          "offerDefault",
+          "elementDefault",
+          "override",
+          "effectiveEnabled",
+          "defaultSource",
+          "originId",
+          "decisions",
+          "mechanics"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "targetElementId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceId": {
+            "type": "string"
+          },
+          "offerDefault": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "elementDefault": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "override": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "effectiveEnabled": {
+            "type": "boolean"
+          },
+          "defaultSource": {
+            "type": "string"
+          },
+          "originId": {
+            "type": "string"
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterDecisionSummaryResponse"
+            }
+          },
+          "mechanics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterMechanicSummaryResponse"
+            }
+          }
+        }
+      },
+      "DndAdvancementResponse": {
+        "required": [
+          "status",
+          "capabilityId",
+          "capabilityVersion",
+          "reasons",
+          "characterLevel",
+          "entries",
+          "gains"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/AdvancementStatus"
+          },
+          "capabilityId": {
+            "type": "string"
+          },
+          "capabilityVersion": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterReasonResponse"
+            }
+          },
+          "characterLevel": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DndAdvancementEntry"
+            }
+          },
+          "gains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Gain"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "AdvancementStatus": {
+        "enum": [
+          "supported"
+        ]
+      },
+      "DndAdvancementEntry": {
+        "required": [
+          "entryId",
+          "classElementId",
+          "label",
+          "order",
+          "classLevel",
+          "active",
+          "isPrimary"
+        ],
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "classElementId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "order": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "classLevel": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "isPrimary": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Gain": {
+        "required": [
+          "gainId",
+          "entryId",
+          "classLevel",
+          "role",
+          "method",
+          "rawInput",
+          "state",
+          "activity",
+          "constitutionModifierAtGain",
+          "acceptedBase",
+          "currentConstitutionModifier",
+          "currentAdjustment",
+          "currentContribution",
+          "issues"
+        ],
+        "type": "object",
+        "properties": {
+          "gainId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "classLevel": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "role": {
+            "$ref": "#/components/schemas/HitPointGainRole"
+          },
+          "method": {
+            "$ref": "#/components/schemas/HitPointGainMethod"
+          },
+          "rawInput": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "state": {
+            "$ref": "#/components/schemas/HitPointGainState"
+          },
+          "activity": {
+            "$ref": "#/components/schemas/GainActivity"
+          },
+          "constitutionModifierAtGain": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "acceptedBase": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "currentConstitutionModifier": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "currentAdjustment": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "currentContribution": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterReasonResponse"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "HitPointGainRole": {
+        "enum": [
+          "primary-starting",
+          "class-level-gain"
+        ]
+      },
+      "HitPointGainMethod": {
+        "enum": [
+          "starting",
+          "fixed"
+        ]
+      },
+      "HitPointGainState": {
+        "enum": [
+          "pending",
+          "accepted"
+        ]
+      },
+      "GainActivity": {
+        "enum": [
+          "active",
+          "dormant"
+        ]
+      },
+      "DndPartialResults": {
+        "required": [
+          "calculationRevision",
+          "calculationStatus",
+          "statistics",
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "calculationRevision": {
+            "maximum": 9223372036854776000,
+            "minimum": -9223372036854776000,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int64"
+          },
+          "calculationStatus": {
+            "$ref": "#/components/schemas/ProcessingStatus"
+          },
+          "statistics": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Statistic"
+            }
+          },
+          "entries": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DndReminderEntry"
+            }
+          },
+          "weaponAttacks": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DndWeaponAttack"
+            }
+          },
+          "handIntents": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DndHandIntent"
+            }
+          },
+          "wieldOffers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DndWieldOffer"
+            }
+          },
+          "featSenses": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FeatSense"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProcessingStatus": {
+        "enum": [
+          "pending",
+          "ready",
+          "failed"
+        ]
+      },
+      "Statistic": {
+        "required": [
+          "id",
+          "name",
+          "semanticRole",
+          "state",
+          "value",
+          "unit",
+          "sources",
+          "issues"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "semanticRole": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SemanticRole"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/ResultState"
+          },
+          "value": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterReasonResponse"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "SemanticRole": {
+        "enum": [
+          "character-level",
+          "maximum-hit-points"
+        ]
+      },
+      "ResultState": {
+        "enum": [
+          "resolved",
+          "unresolved"
+        ]
+      },
+      "DndReminderEntry": {
+        "required": [
+          "id",
+          "name",
+          "state",
+          "description",
+          "usage",
+          "sources",
+          "issues"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ResultState"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "usage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterReasonResponse"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "DndWeaponAttack": {
+        "required": [
+          "ownedItemId",
+          "elementId",
+          "useId",
+          "name",
+          "mode",
+          "delivery",
+          "reachFeet",
+          "normalRangeFeet",
+          "longRangeFeet",
+          "state",
+          "toHit",
+          "damage",
+          "contributions",
+          "issues"
+        ],
+        "type": "object",
+        "properties": {
+          "ownedItemId": {
+            "type": "string"
+          },
+          "elementId": {
+            "type": "string"
+          },
+          "useId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/DndAttackMode"
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/DndAttackDelivery"
+          },
+          "reachFeet": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "normalRangeFeet": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "longRangeFeet": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ResultState"
+          },
+          "toHit": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "damage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contributions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DndAttackContribution"
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterReasonResponse"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "DndAttackMode": {
+        "enum": [
+          "melee",
+          "ranged"
+        ]
+      },
+      "DndAttackDelivery": {
+        "enum": [
+          "melee",
+          "thrown",
+          "ammunition"
+        ]
+      },
+      "DndAttackContribution": {
+        "required": [
+          "kind",
+          "source",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/DndAttackContributionKind"
+          },
+          "source": {
+            "type": "string"
+          },
+          "value": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DndAttackContributionKind": {
+        "enum": [
+          "item-use",
+          "ability",
+          "proficiency",
+          "feat"
+        ]
+      },
+      "DndHandIntent": {
+        "required": [
+          "ownedItemId",
+          "handIds",
+          "state",
+          "reasons"
+        ],
+        "type": "object",
+        "properties": {
+          "ownedItemId": {
+            "type": "string"
+          },
+          "handIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state": {
+            "$ref": "#/components/schemas/DndHandState"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterReasonResponse"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "DndHandState": {
+        "enum": [
+          "active",
+          "inactive",
+          "invalid",
+          "unresolved"
+        ]
+      },
+      "DndWieldOffer": {
+        "required": [
+          "ownedItemId",
+          "elementId",
+          "state",
+          "reasons",
+          "choices",
+          "automaticHandIds"
+        ],
+        "type": "object",
+        "properties": {
+          "ownedItemId": {
+            "type": "string"
+          },
+          "elementId": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/DndWieldOfferState"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterReasonResponse"
+            }
+          },
+          "choices": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DndWieldChoice"
+            }
+          },
+          "automaticHandIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "DndWieldOfferState": {
+        "enum": [
+          "available",
+          "unavailable",
+          "unresolved"
+        ]
+      },
+      "DndWieldChoice": {
+        "required": [
+          "handIds",
+          "hands",
+          "uses"
+        ],
+        "type": "object",
+        "properties": {
+          "handIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DndWieldHand"
+            }
+          },
+          "uses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DndWieldUse"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "DndWieldHand": {
+        "required": [
+          "id",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DndWieldUse": {
+        "required": [
+          "id",
+          "label",
+          "mode"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/DndAttackMode"
+          }
+        },
+        "additionalProperties": false
+      },
+      "FeatSense": {
+        "required": [
+          "effectId",
+          "kind",
+          "state",
+          "rangeFeet",
+          "sources",
+          "issues"
+        ],
+        "type": "object",
+        "properties": {
+          "effectId": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SenseKind"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ResultState"
+          },
+          "rangeFeet": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterReasonResponse"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "SenseKind": {
+        "enum": [
+          "truesight"
+        ]
+      },
+      "DndChoiceAnnotations": {
+        "required": [
+          "selections",
+          "retainedAnswers"
+        ],
+        "type": "object",
+        "properties": {
+          "selections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Selection"
+            }
+          },
+          "retainedAnswers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RetainedAnswer"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "Selection": {
+        "required": [
+          "selectionId",
+          "originKind",
+          "classOrigin",
+          "optionSupports"
+        ],
+        "type": "object",
+        "properties": {
+          "selectionId": {
+            "type": "string"
+          },
+          "originKind": {
+            "$ref": "#/components/schemas/OriginKind"
+          },
+          "classOrigin": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ClassOriginValue"
+              }
+            ]
+          },
+          "optionSupports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OptionSupport"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "OriginKind": {
+        "enum": [
+          "class",
+          "other"
+        ]
+      },
+      "ClassOriginValue": {
+        "required": [
+          "entryId",
+          "grantPath",
+          "decisionId"
+        ],
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grantPath": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "decisionId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "OptionSupport": {
+        "required": [
+          "optionId",
+          "implementationSupport"
+        ],
+        "type": "object",
+        "properties": {
+          "optionId": {
+            "type": "string"
+          },
+          "implementationSupport": {
+            "$ref": "#/components/schemas/ImplementationSupportValue"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ImplementationSupportValue": {
+        "required": [
+          "state",
+          "reasons"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/SupportState"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterReasonResponse"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "SupportState": {
+        "enum": [
+          "supported",
+          "unsupported",
+          "unresolved"
+        ]
+      },
+      "RetainedAnswer": {
+        "required": [
+          "decisionId",
+          "answerId",
+          "originKind",
+          "classOrigin",
+          "answerOccurrenceId"
+        ],
+        "type": "object",
+        "properties": {
+          "decisionId": {
+            "type": "string"
+          },
+          "answerId": {
+            "type": "string"
+          },
+          "originKind": {
+            "$ref": "#/components/schemas/OriginKind"
+          },
+          "classOrigin": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ClassOriginValue"
+              }
+            ]
+          },
+          "answerOccurrenceId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "DndNumericDecisionResponse": {
+        "required": [
+          "selectionId",
+          "classOrigin",
+          "featId",
+          "answerOccurrenceId",
+          "childDecisionId",
+          "parentRelationship",
+          "parentEligibility",
+          "implementationSupport",
+          "availability",
+          "allowedAbilities",
+          "options",
+          "maximum",
+          "state",
+          "reasons",
+          "intent"
+        ],
+        "type": "object",
+        "properties": {
+          "selectionId": {
+            "type": "string"
+          },
+          "classOrigin": {
+            "$ref": "#/components/schemas/ClassOriginValue"
+          },
+          "featId": {
+            "type": "string"
+          },
+          "answerOccurrenceId": {
+            "type": "string"
+          },
+          "childDecisionId": {
+            "type": "string"
+          },
+          "parentRelationship": {
+            "$ref": "#/components/schemas/ParentRelationshipState"
+          },
+          "parentEligibility": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ParentEligibilityValue"
+              }
+            ]
+          },
+          "implementationSupport": {
+            "$ref": "#/components/schemas/ImplementationSupportValue"
+          },
+          "availability": {
+            "$ref": "#/components/schemas/AvailabilityValue"
+          },
+          "allowedAbilities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AllowedAbility"
+            }
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            }
+          },
+          "maximum": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "state": {
+            "$ref": "#/components/schemas/DecisionState"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterReasonResponse"
+            }
+          },
+          "intent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RetainedIntent"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "ParentRelationshipState": {
+        "enum": [
+          "selected",
+          "replaced",
+          "absent"
+        ]
+      },
+      "ParentEligibilityValue": {
+        "required": [
+          "state",
+          "reasons"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/QualificationState"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterReasonResponse"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "QualificationState": {
+        "enum": [
+          "eligible",
+          "unmet",
+          "unresolved"
+        ]
+      },
+      "AvailabilityValue": {
+        "required": [
+          "state",
+          "reasons"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/AvailabilityState"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterReasonResponse"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "AvailabilityState": {
+        "enum": [
+          "available",
+          "unavailable",
+          "unresolved"
+        ]
+      },
+      "AllowedAbility": {
+        "required": [
+          "abilityId",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "abilityId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Option": {
+        "required": [
+          "count",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "amount": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DecisionState": {
+        "enum": [
+          "missing",
+          "valid",
+          "invalid",
+          "unresolved",
+          "inactive"
+        ]
+      },
+      "RetainedIntent": {
+        "required": [
+          "increases"
+        ],
+        "type": "object",
+        "properties": {
+          "increases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Increase"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "Increase": {
+        "required": [
+          "abilityId",
+          "amount",
+          "applied",
+          "suppressed",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "abilityId": {
+            "type": "string"
+          },
+          "amount": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "applied": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "suppressed": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DndHistoricalClassChoice": {
+        "required": [
+          "selectionId",
+          "classOrigin",
+          "state",
+          "reasons",
+          "answers"
+        ],
+        "type": "object",
+        "properties": {
+          "selectionId": {
+            "type": "string"
+          },
+          "classOrigin": {
+            "$ref": "#/components/schemas/ClassOriginValue"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ChoiceState"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterReasonResponse"
+            }
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Answer"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChoiceState": {
+        "enum": [
+          "dormant",
+          "invalid",
+          "unresolved"
+        ]
+      },
+      "Answer": {
+        "required": [
+          "answerId",
+          "answerName",
+          "answerOccurrenceId"
+        ],
+        "type": "object",
+        "properties": {
+          "answerId": {
+            "type": "string"
+          },
+          "answerName": {
+            "type": "string"
+          },
+          "answerOccurrenceId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

@@ -1,4 +1,8 @@
 // --- HTTP Client ---
+import dndSchema from "./generated/dnd-envelope.schema.json";
+
+/** Generated from the same OpenAPI document as the client declarations. */
+export const dndEnvelopeSchema: object = dndSchema;
 export { createApiClient } from "./client/generated-client";
 export type { paths, components, operations } from "./generated/schema";
 export { createHttpClient } from "./client/http-client.ts";

@@ -12,6 +12,6 @@
     "forceConsistentCasingInFileNames": true,
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.build.tsbuildinfo"
   },
-  "include": ["src"],
+  "include": ["src", "src/generated/*.json"],
   "exclude": ["src/**/*.test.*", "src/**/*.spec.*"]
 }
