@@ -1570,11 +1570,35 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         var saved = await ReadStored(id);
         var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition))
             .Advancement!.Entries.Single().EntryId);
+        using (var initial = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
+        {
+            initial.StatusCode.Should().Be(HttpStatusCode.OK, await initial.Content.ReadAsStringAsync(testContext.CancellationToken));
+            using var json = JsonDocument.Parse(await initial.Content.ReadAsStringAsync(testContext.CancellationToken));
+            json.RootElement.GetProperty("advancement").GetProperty("characterLevel").GetInt32().Should().Be(1);
+            json.RootElement.GetProperty("advancement").GetProperty("entries").EnumerateArray().Single()
+                .GetProperty("classLevel").GetInt32().Should().Be(1);
+            var stats = json.RootElement.GetProperty("partialResults").GetProperty("statistics").EnumerateArray().ToArray();
+            stats.Single(value => value.GetProperty("id").GetString() == "hit-points").GetProperty("value").GetInt32().Should().Be(12);
+            stats.Single(value => value.GetProperty("id").GetString() == "proficiency-bonus").GetProperty("value").GetInt32().Should().Be(2);
+            stats.Single(value => value.GetProperty("id").GetString() == "second-wind-uses").GetProperty("value").GetInt32().Should().Be(2);
+            json.RootElement.GetProperty("advancement").GetProperty("gains").GetArrayLength().Should().Be(1);
+            json.RootElement.GetProperty("build").GetProperty("selections").EnumerateArray()
+                .Single(selection => selection.GetProperty("id").GetString()!.EndsWith("/masteries", StringComparison.Ordinal))
+                .GetProperty("count").GetInt32().Should().Be(3);
+        }
         var previousLevel = 1;
         foreach (var (level, hp, proficiency, attacks, surge, indomitable) in new[]
         {
-            (5, 44, 3, 2, 1, 0), (7, 60, 3, 2, 1, 0), (11, 92, 4, 3, 1, 1), (13, 108, 5, 3, 1, 2),
-            (17, 140, 6, 3, 2, 3), (20, 164, 6, 4, 2, 3)
+            (2, 20, 2, (int?)null, 1, 0), (3, 28, 2, (int?)null, 1, 0),
+            (4, 36, 2, (int?)null, 1, 0), (5, 44, 3, (int?)2, 1, 0),
+            (6, 52, 3, (int?)2, 1, 0), (7, 60, 3, (int?)2, 1, 0),
+            (8, 68, 3, (int?)2, 1, 0), (9, 76, 4, (int?)2, 1, 1),
+            (10, 84, 4, (int?)2, 1, 1), (11, 92, 4, (int?)3, 1, 1),
+            (12, 100, 4, (int?)3, 1, 1), (13, 108, 5, (int?)3, 1, 2),
+            (14, 116, 5, (int?)3, 1, 2), (15, 124, 5, (int?)3, 1, 2),
+            (16, 132, 5, (int?)3, 1, 2), (17, 140, 6, (int?)3, 2, 3),
+            (18, 148, 6, (int?)3, 2, 3), (19, 156, 6, (int?)3, 2, 3),
+            (20, 164, 6, (int?)4, 2, 3)
         })
         {
             var gains = Enumerable.Range(previousLevel + 1, level - previousLevel)
@@ -1594,12 +1618,73 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             Value("fighter-attack-action-on-own-turn-attacks").Should().Be(attacks);
             Value("fighter-action-surge-uses").Should().Be(surge);
             Value("fighter-indomitable-uses").Should().Be(indomitable == 0 ? null : indomitable);
-            Value("second-wind-uses").Should().Be(level < 10 ? 3 : 4);
+            Value("second-wind-uses").Should().Be(level < 4 ? 2 : level < 10 ? 3 : 4);
             json.RootElement.GetProperty("build").GetProperty("selections").EnumerateArray()
                 .Single(selection => selection.GetProperty("id").GetString()!.EndsWith("/masteries", StringComparison.Ordinal))
-                .GetProperty("count").GetInt32().Should().Be(level < 10 ? 4 : level < 16 ? 5 : 6);
+                .GetProperty("count").GetInt32().Should().Be(level < 4 ? 3 : level < 10 ? 4 : level < 16 ? 5 : 6);
+            var advancement = json.RootElement.GetProperty("advancement");
+            advancement.GetProperty("characterLevel").GetInt32().Should().Be(level);
+            advancement.GetProperty("entries").EnumerateArray().Single().GetProperty("classLevel").GetInt32().Should().Be(level);
+            advancement.GetProperty("gains").GetArrayLength().Should().Be(level);
+            foreach (var opportunity in new[] { 4, 6, 8, 12, 14, 16, 19 })
+            {
+                var opportunityId = FighterChoiceIdentity.Selection(entry, [Fighter, $"class-level:{opportunity}"], "advancement");
+                var present = json.RootElement.GetProperty("build").GetProperty("selections").EnumerateArray()
+                    .Any(selection => selection.GetProperty("id").GetString() == opportunityId);
+                present.Should().Be(level >= opportunity, $"level {level} and opportunity {opportunity}");
+            }
+            using (var read = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
+            {
+                read.StatusCode.Should().Be(HttpStatusCode.OK, await read.Content.ReadAsStringAsync(testContext.CancellationToken));
+                using var reopenedJson = JsonDocument.Parse(await read.Content.ReadAsStringAsync(testContext.CancellationToken));
+                reopenedJson.RootElement.GetProperty("build").GetProperty("revision").GetInt64()
+                    .Should().Be(json.RootElement.GetProperty("build").GetProperty("revision").GetInt64());
+                reopenedJson.RootElement.GetProperty("build").GetProperty("content").GetProperty("packVersion").GetString().Should().Be(version);
+                reopenedJson.RootElement.GetProperty("advancement").GetRawText().Should().Be(advancement.GetRawText());
+                reopenedJson.RootElement.GetProperty("partialResults").GetProperty("statistics").GetRawText()
+                    .Should().Be(json.RootElement.GetProperty("partialResults").GetProperty("statistics").GetRawText());
+            }
             var reminders = json.RootElement.GetProperty("partialResults").GetProperty("entries").EnumerateArray()
                 .Select(value => value.GetProperty("name").GetString()).ToArray();
+            if (version == "1.3.0")
+            {
+                var entries = json.RootElement.GetProperty("partialResults").GetProperty("entries").EnumerateArray().ToArray();
+                var expectations = new (string Name, int Threshold, string[] Fragments)[]
+                {
+                    ("Action Surge", 2, ["your turn", "Magic action", "once per turn"]),
+                    ("Tactical Mind", 2, ["failing an ability check", "1d10", "not expended"]),
+                    ("Extra Attack", 5, ["Attack action", "your turn"]),
+                    ("Tactical Shift", 5, ["Second Wind", "half your Speed", "without provoking"]),
+                    ("Indomitable", 9, ["saving throw", "Fighter level", "must use"]),
+                    ("Tactical Master", 9, ["mastery property", "Push, Sap or Slow"]),
+                    ("Studied Attacks", 13, ["missing a creature", "Advantage", "end of your next turn"]),
+                    ("Improved Critical", 4, ["weapons", "Unarmed Strikes", "19 or 20"]),
+                    ("Remarkable Athlete", 4, ["Initiative", "Athletics", "half your Speed"]),
+                    ("Additional Fighting Style", 7, ["Fighting Style"]),
+                    ("Heroic Warrior", 10, ["combat", "start of your turn", "if you lack it"]),
+                    ("Superior Critical", 15, ["weapons", "Unarmed Strikes", "18, 19 or 20"]),
+                    ("Survivor", 18, ["Death Saving Throws", "18–20", "1 Hit Point", "Bloodied",
+                        "at least 1 Hit Point", "5 + your Constitution modifier"])
+                };
+                foreach (var (name, threshold, fragments) in expectations)
+                {
+                    var matching = entries.Where(value => value.GetProperty("name").GetString() == name).ToArray();
+                    matching.Should().HaveCount(level >= threshold ? 1 : 0, $"level {level}: {name}");
+                    if (matching.Length == 1)
+                    {
+                        matching[0].GetProperty("state").GetString().Should().Be("resolved");
+                        matching[0].GetProperty("sources").GetArrayLength().Should().BeGreaterThan(0);
+                        var description = matching[0].GetProperty("description").GetString();
+                        foreach (var fragment in fragments)
+                        {
+                            description.Should().Contain(fragment, $"level {level}: {name}");
+                        }
+                    }
+                }
+                var wind = entries.Single(value => value.GetProperty("name").GetString() == "Second Wind");
+                wind.GetProperty("description").GetString().Should().Contain("Bonus Action").And.Contain("1d10 + Fighter level");
+                wind.GetProperty("usage").GetString().Should().Contain("one after a Short Rest").And.Contain("all after a Long Rest");
+            }
             if (level >= 13)
             {
                 reminders.Should().Contain("Studied Attacks");
@@ -1620,11 +1705,11 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
                     archery.GetProperty("state").GetString().Should().Be("resolved");
                     archery.GetProperty("sources").GetArrayLength().Should().Be(1);
                 }
-                if (level >= 17)
+                if (level >= 15)
                 {
                     reminders.Should().Contain("Superior Critical");
                 }
-                if (level == 20)
+                if (level >= 18)
                 {
                     var survivor = json.RootElement.GetProperty("partialResults").GetProperty("entries").EnumerateArray()
                         .Single(value => value.GetProperty("name").GetString() == "Survivor");
@@ -1642,14 +1727,25 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
                 }
             }
             saved = await ReadStored(id);
-            if (level == 5)
+            if (level == 3)
             {
                 var selection = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:3"], "subclass");
+                json.RootElement.GetProperty("build").GetProperty("selections").EnumerateArray()
+                    .Single(item => item.GetProperty("id").GetString() == selection)
+                    .GetProperty("options").EnumerateArray().Select(option => option.GetProperty("id").GetString())
+                    .Should().Equal("srd521:subclass:champion");
                 var chosen = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
                     saved.Revision, Guid.NewGuid(), selection, ["srd521:subclass:champion"]));
                 chosen.Selections.Single(item => item.Id == selection).RecordedAnswers
                     .Single().State.Should().Be("active");
                 saved = await ReadStored(id);
+                using var championRead = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
+                championRead.StatusCode.Should().Be(HttpStatusCode.OK, await championRead.Content.ReadAsStringAsync(testContext.CancellationToken));
+                using var championJson = JsonDocument.Parse(await championRead.Content.ReadAsStringAsync(testContext.CancellationToken));
+                var championNames = championJson.RootElement.GetProperty("partialResults").GetProperty("entries").EnumerateArray()
+                    .Select(value => value.GetProperty("name").GetString()).ToArray();
+                championNames.Should().Contain(["Improved Critical", "Remarkable Athlete"])
+                    .And.NotContain("Additional Fighting Style");
             }
             if (level == 7)
             {
@@ -1910,21 +2006,23 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task IsolatedWeaponPinPersistsConditionalClassFeatRemindersWithoutDormantEffects()
+    [DataRow("1.2.0")]
+    [DataRow("1.3.0")]
+    public async Task IsolatedWeaponPinPersistsConditionalClassFeatRemindersWithoutDormantEffects(string version)
     {
         await _factory.DisposeAsync();
-        _factory = new(_directory, configure: AddWeaponFixture);
+        _factory = new(_directory, configure: version == "1.2.0" ? AddWeaponFixture : null);
         await _factory.InitializeAsync(testContext.CancellationToken);
         using var owner = await SignIn("owner");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
         {
-            RulesetId = "DND5E5", PackId = "srd-5.2.1-f05", PackVersion = "1.2.0",
+            RulesetId = "DND5E5", PackId = "srd-5.2.1-f05", PackVersion = version,
             CharacterElementId = "srd521:character:default", Name = "Conditional feat fixture"
         });
         create.StatusCode.Should().Be(HttpStatusCode.Created);
         var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
         await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
-        var pin = new CharacterContentBinding("srd-5.2.1-f05", "1.2.0", "srd521:character:default");
+        var pin = new CharacterContentBinding("srd-5.2.1-f05", version, "srd521:character:default");
         var saved = await ReadStored(id);
         var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition))
             .Advancement!.Entries.Single().EntryId);
@@ -1945,7 +2043,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             selected.Revision, Guid.NewGuid(), style, ["srd521:fighting-style:great-weapon-fighting"]));
         saved = await ReadStored(id);
         await _factory.DisposeAsync();
-        _factory = new(_directory, configure: AddWeaponFixture);
+        _factory = new(_directory, configure: version == "1.2.0" ? AddWeaponFixture : null);
         await _factory.InitializeAsync(testContext.CancellationToken);
         using var reopened = await SignIn("owner");
         using (var read = await reopened.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
@@ -1982,16 +2080,18 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task IsolatedWeaponPinPersistsQualifiedClassStatisticsAndRepeatedSkilledChoices()
+    [DataRow("1.2.0")]
+    [DataRow("1.3.0")]
+    public async Task IsolatedWeaponPinPersistsQualifiedClassStatisticsAndRepeatedSkilledChoices(string version)
     {
         await _factory.DisposeAsync();
-        _factory = new(_directory, configure: AddWeaponFixture);
+        _factory = new(_directory, configure: version == "1.2.0" ? AddWeaponFixture : null);
         await _factory.InitializeAsync(testContext.CancellationToken);
         using var owner = await SignIn("owner");
         using var other = await SignIn("other");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
         {
-            RulesetId = "DND5E5", PackId = "srd-5.2.1-f05", PackVersion = "1.2.0",
+            RulesetId = "DND5E5", PackId = "srd-5.2.1-f05", PackVersion = version,
             CharacterElementId = "srd521:character:default", Name = "Class feat fixture"
         });
         create.StatusCode.Should().Be(HttpStatusCode.Created);
@@ -2001,7 +2101,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         state = await Action(owner, id, "ability-scores", new AssignCharacterAbilitiesRequest(state.Revision, Guid.NewGuid(),
             new Dictionary<string, int> { ["dexterity"] = 12 }));
         state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), Selection, [Fighter]));
-        var pin = new CharacterContentBinding("srd-5.2.1-f05", "1.2.0", "srd521:character:default");
+        var pin = new CharacterContentBinding("srd-5.2.1-f05", version, "srd521:character:default");
         var saved = await ReadStored(id);
         var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition))
             .Advancement!.Entries.Single().EntryId);
@@ -2048,7 +2148,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await ReadStored(id)).Should().Be(saved);
         await _factory.DisposeAsync();
-        _factory = new(_directory, configure: AddWeaponFixture);
+        _factory = new(_directory, configure: version == "1.2.0" ? AddWeaponFixture : null);
         await _factory.InitializeAsync(testContext.CancellationToken);
         using var reopened = await SignIn("owner");
         using (var read = await reopened.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
