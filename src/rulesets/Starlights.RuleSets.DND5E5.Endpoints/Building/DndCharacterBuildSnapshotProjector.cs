@@ -75,7 +75,8 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
         {
             var element = rules.Element(item.ElementId);
             return new CharacterOwnedItemResponse(item.Id, element.Name, item.Quantity,
-                element.Property<ArmorProperty>() is not null, element.Property<WeaponProperty>() is not null);
+                element.Property<ArmorProperty>() is not null,
+                element.Property<WeaponProperty>() is not null || element.Property<WeaponProfileProperty>() is not null);
         }).ToArray();
         var navigation = state.Character.Navigation ?? CharacterNavigation.Initial(view.Stages.FirstOrDefault()?.Id
             ?? throw new UnsupportedCharacterBuildException("The selected build has no navigation stage."));

@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Starlights.Modules.Characters.Data;
+using Starlights.Modules.Characters.Building;
 using Starlights.Modules.Characters.Data.EntityFramework;
 using Starlights.Modules.Characters.Data.EntityFramework.Building;
 using Starlights.Modules.Characters.Domain.Characters;
@@ -20,6 +21,8 @@ using Starlights.Modules.Identity.Features.SignIn;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Endpoints.Advancement;
 using Starlights.RuleSets.DND5E5.Rules;
+using Starlights.RuleSets.Core.Content;
+using Starlights.Application.Content;
 
 namespace Starlights.Modules.Characters.Integration.Tests;
 
@@ -50,6 +53,79 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     {
         await _factory.DisposeAsync();
         Directory.Delete(_directory, recursive: true);
+    }
+
+    [TestMethod]
+    public async Task IsolatedWeaponPinClaimsBothPackagesAndRecognizesTypedOwnedWeapons()
+    {
+        await _factory.DisposeAsync();
+        _factory = new(_directory, configure: services =>
+        {
+            services.RemoveAll<CharacterContentCatalog>();
+            services.AddSingleton(provider =>
+            {
+                var catalog = new CharacterContentCatalog(provider.GetRequiredService<ContentPackReader>(),
+                    provider.GetRequiredService<RulesetContentRegistry>(), provider.GetRequiredService<CharacterRulesets>(),
+                    provider.GetServices<CharacterContentRegistration>(), provider);
+                var assembly = typeof(Ruleset).Assembly;
+                catalog.AddEmbeddedPack(assembly, F05CharacterAdvancementContent.ResourceName);
+                catalog.AddEmbeddedPack(assembly, F05CharacterAdvancementContent.SuccessorResourceName);
+                catalog.AddEmbeddedPack(assembly, F05CharacterAdvancementContent.WeaponResourceName);
+                return catalog;
+            });
+        });
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var owner = await SignIn("owner");
+        using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
+        {
+            RulesetId = "DND5E5", PackId = "srd-5.2.1-f05", PackVersion = "1.2.0",
+            CharacterElementId = "srd521:character:default", Name = "Weapon fixture"
+        });
+        create.StatusCode.Should().Be(HttpStatusCode.Created, await create.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
+        var state = (await owner.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build",
+            testContext.CancellationToken))!;
+        async Task Choose(string suffix, string answer)
+        {
+            var selection = state.Selections.Single(item => item.Id.EndsWith(suffix, StringComparison.Ordinal));
+            state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+                state.Revision, Guid.NewGuid(), selection.Id, [answer]));
+        }
+        await Choose("/class", Fighter);
+        await Choose("/species", "srd521:species:human");
+        await Choose("/background", "srd521:background:soldier");
+        await Choose("/gaming-set", "srd521:gaming-set:dice");
+        var selections = state.Selections.Where(item => item.Id.EndsWith("/equipment", StringComparison.Ordinal)).ToArray();
+        selections.Should().HaveCount(2);
+        foreach (var selection in selections)
+        {
+            var option = selection.Options.Single(item => item.Id.EndsWith(":a", StringComparison.Ordinal));
+            state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+                state.Revision, Guid.NewGuid(), selection.Id, [option.Id]));
+        }
+        foreach (var selection in selections)
+        {
+            state = await Action(owner, id, "equipment-claims",
+                new ClaimCharacterEquipmentRequest(state.Revision, Guid.NewGuid(), selection.Id));
+        }
+
+        state.OwnedItems.Single(item => item.Name == "Greatsword").CanWield.Should().BeTrue();
+        state.OwnedItems.Single(item => item.Name == "Shortbow").CanWield.Should().BeTrue();
+        state.OwnedItems.Single(item => item.Name == "Spear").CanWield.Should().BeTrue();
+        state.OwnedItems.Single(item => item.Name == "Arrows").Quantity.Should().Be(20);
+        state.OwnedItems.Single(item => item.Name == "Arrows").CanWield.Should().BeFalse();
+        var saved = await ReadStored(id);
+        var savedFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition));
+        savedFacts.Receipts.Sum(receipt => receipt.Gold).Should().Be(18);
+        savedFacts.Receipts.Should().HaveCount(2);
+        await _factory.DisposeAsync();
+        // The real catalog still hides the incomplete 1.2.0 lifecycle.
+        _factory = new(_directory);
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        _factory.Services.GetRequiredService<CharacterContentCatalog>().AvailableOptions
+            .Should().NotContain(option => option.Content.PackId == "srd-5.2.1-f05"
+                && option.Content.PackVersion == "1.2.0");
+        (await ReadStored(id)).Should().Be(saved);
     }
 
     [TestMethod]
