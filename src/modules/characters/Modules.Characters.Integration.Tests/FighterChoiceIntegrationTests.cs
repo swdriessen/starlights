@@ -1282,6 +1282,108 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task FixedLevelReplayReturnsCurrentEnvelopeAndOriginalReceiptAfterRestart()
+    {
+        await _factory.DisposeAsync();
+        _factory = new(_directory);
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var owner = await SignIn("owner");
+        using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
+        {
+            RulesetId = "DND5E5", PackId = "srd-5.2.1-f05", PackVersion = "1.3.0",
+            CharacterElementId = "srd521:character:default", Name = "Replay current"
+        });
+        create.StatusCode.Should().Be(HttpStatusCode.Created);
+        var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition))
+            .Advancement!.Entries.Single().EntryId);
+        var pin = new CharacterContentBinding("srd-5.2.1-f05", "1.3.0", "srd521:character:default");
+        var advance = new FighterAdvancementEditRequest(1, pin, Guid.NewGuid(), entry, 3,
+            [new(2, FixedGainMethod.Fixed), new(3, FixedGainMethod.Fixed)]);
+        using (var accepted = await Write(owner, $"/api/characters/{id}/advancement", advance))
+        {
+            accepted.StatusCode.Should().Be(HttpStatusCode.OK, await accepted.Content.ReadAsStringAsync(testContext.CancellationToken));
+            using var json = JsonDocument.Parse(await accepted.Content.ReadAsStringAsync(testContext.CancellationToken));
+            json.RootElement.GetProperty("build").GetProperty("acceptedRevision").GetInt64().Should().Be(2);
+            json.RootElement.GetProperty("advancement").GetProperty("characterLevel").GetInt32().Should().Be(3);
+        }
+        using (var lower = await Write(owner, $"/api/characters/{id}/advancement",
+                   new FighterAdvancementEditRequest(2, pin, Guid.NewGuid(), entry, 1, [])))
+            lower.StatusCode.Should().Be(HttpStatusCode.OK, await lower.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var saved = await ReadStored(id);
+        saved.Revision.Should().Be(3);
+
+        async Task AssertReplay(HttpClient client)
+        {
+            using var current = await client.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
+            current.StatusCode.Should().Be(HttpStatusCode.OK);
+            using var currentJson = JsonDocument.Parse(await current.Content.ReadAsStringAsync(testContext.CancellationToken));
+            using var replay = await Write(client, $"/api/characters/{id}/advancement", advance);
+            replay.StatusCode.Should().Be(HttpStatusCode.OK, await replay.Content.ReadAsStringAsync(testContext.CancellationToken));
+            using var json = JsonDocument.Parse(await replay.Content.ReadAsStringAsync(testContext.CancellationToken));
+            var root = json.RootElement;
+            root.GetProperty("build").GetProperty("acceptedRevision").GetInt64().Should().Be(2);
+            root.GetProperty("build").GetProperty("revision").GetInt64().Should().Be(3);
+            root.GetProperty("advancement").GetProperty("characterLevel").GetInt32().Should().Be(1);
+            root.GetProperty("advancement").GetProperty("gains").EnumerateArray()
+                .Count(gain => gain.GetProperty("activity").GetString() == "dormant").Should().Be(2);
+            root.GetProperty("partialResults").GetProperty("calculationRevision").GetInt64().Should().Be(3);
+            root.GetProperty("partialResults").GetProperty("calculationStatus").GetString().Should().Be("ready");
+            foreach (var section in new[] { "advancement", "partialResults", "choiceAnnotations",
+                         "numericDecisions", "historicalClassChoices" })
+                root.GetProperty(section).GetRawText().Should().Be(currentJson.RootElement.GetProperty(section).GetRawText(), section);
+            (await ReadStored(id)).Should().Be(saved);
+        }
+
+        await AssertReplay(owner);
+        foreach (var status in new[] { "pending", "failed" })
+        {
+            await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+                .CreateDbContextAsync(testContext.CancellationToken))
+            {
+                var record = await context.Set<CharacterBuildRecord>().SingleAsync(
+                    row => row.CharacterId == new CharacterId(id), testContext.CancellationToken);
+                record.Status = status;
+                record.SheetRevision = 2; // deliberately stale accepted-revision cache marker
+                await context.SaveChangesAsync(testContext.CancellationToken);
+            }
+            var before = await ReadStored(id);
+            using var replay = await Write(owner, $"/api/characters/{id}/advancement", advance);
+            replay.StatusCode.Should().Be(HttpStatusCode.OK, await replay.Content.ReadAsStringAsync(testContext.CancellationToken));
+            using var json = JsonDocument.Parse(await replay.Content.ReadAsStringAsync(testContext.CancellationToken));
+            var root = json.RootElement;
+            root.GetProperty("build").GetProperty("acceptedRevision").GetInt64().Should().Be(2);
+            root.GetProperty("build").GetProperty("revision").GetInt64().Should().Be(3);
+            root.GetProperty("build").GetProperty("sheet").ValueKind.Should().Be(JsonValueKind.Null);
+            root.GetProperty("partialResults").GetProperty("calculationRevision").GetInt64().Should().Be(3);
+            root.GetProperty("partialResults").GetProperty("calculationStatus").GetString().Should().Be(status);
+            root.GetProperty("partialResults").GetProperty("statistics").ValueKind.Should().Be(JsonValueKind.Null);
+            root.GetProperty("partialResults").GetProperty("entries").ValueKind.Should().Be(JsonValueKind.Null);
+            foreach (var field in new[] { "weaponAttacks", "handIntents", "wieldOffers" })
+                root.GetProperty("partialResults").GetProperty(field).ValueKind.Should().Be(JsonValueKind.Null);
+            foreach (var gain in root.GetProperty("advancement").GetProperty("gains").EnumerateArray())
+                gain.GetProperty("currentContribution").ValueKind.Should().Be(JsonValueKind.Null);
+            (await ReadStored(id)).Should().Be(before);
+        }
+        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            .CreateDbContextAsync(testContext.CancellationToken))
+        {
+            var record = await context.Set<CharacterBuildRecord>().SingleAsync(
+                row => row.CharacterId == new CharacterId(id), testContext.CancellationToken);
+            record.Status = "ready";
+            record.SheetRevision = 3;
+            await context.SaveChangesAsync(testContext.CancellationToken);
+        }
+        (await ReadStored(id)).Should().Be(saved);
+        await _factory.DisposeAsync();
+        _factory = new(_directory);
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var reopened = await SignIn("owner");
+        await AssertReplay(reopened);
+    }
+
+    [TestMethod]
     public async Task AdvancementBuildAndFixedLevelHttpJourneyUsesCurrentOwnedSnapshotAndReceipt()
     {
         using var owner = await SignIn("owner");
