@@ -84,6 +84,24 @@ public sealed class FighterProgressionProjectionTests
         var restored = rules.View(character.Build.Composition);
         restored.Entries.Single(entry => entry.Name == "Great Weapon Fighting").Sources.Should().Equal(greatWeaponSource);
         restored.Entries.Single(entry => entry.Name == "Savage Attacker").Sources.Should().Equal(savageSource);
+
+        var original = (CharacterComposition)character.Build.Composition;
+        var facts = BuildRules.Facts(original);
+        var advancement = facts.Advancement!;
+        var excessChoices = advancement.ClassChoices.Select(choice => choice.DecisionId == "advancement"
+            ? choice with { Answers = ["srd521:origin-feat:savage-attacker", "srd521:origin-feat:alert"] }
+            : choice).ToArray();
+        var excess = new FighterAdvancementFacts(2, advancement.Entries, excessChoices,
+            advancement.HitPointGains, advancement.AbilityIncreases);
+        var invalid = new CharacterComposition(original.Build,
+            new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
+                facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, excess));
+        var invalidView = rules.View(invalid);
+        invalidView.Entries.Should().NotContain(entry => entry.Name == "Savage Attacker");
+        invalidView.RetainedAnswers.Single(answer => answer.DecisionId == fourthLevel
+            && answer.AnswerId == "srd521:origin-feat:savage-attacker").State.Should().Be(AnswerState.Invalid);
+        invalidView.Entries.Single(entry => entry.Name == "Great Weapon Fighting").Sources.Should().Equal(greatWeaponSource);
+        rules.View(original).Entries.Single(entry => entry.Name == "Savage Attacker").Sources.Should().Equal(savageSource);
     }
 
     [TestMethod]
