@@ -1521,18 +1521,18 @@ export interface components {
         };
         AdvancementOptionsResponse: {
             /** Format: int64 */
-            sourceRevision: number | string;
+            sourceRevision: number;
             sourceContent: components["schemas"]["AdvancementContentResponse"];
             capabilityId: string;
             /** Format: int32 */
-            capabilityVersion: number | string;
+            capabilityVersion: number;
             /** Format: uuid */
             entryId: string;
             /** Format: int32 */
-            currentClassLevel: number | string;
+            currentClassLevel: number;
             /** Format: int32 */
-            targetClassLevel: number | string;
-            restoredClassLevels: (number | string)[];
+            targetClassLevel: number;
+            restoredClassLevels: number[];
             requiredNewGains: components["schemas"]["RequiredNewGainResponse"][];
         };
         /** @enum {unknown} */
@@ -2125,10 +2125,10 @@ export interface components {
             status: components["schemas"]["AdvancementStatus"];
             capabilityId: string;
             /** Format: int32 */
-            capabilityVersion: number | string;
+            capabilityVersion: number;
             reasons: components["schemas"]["CharacterReasonResponse"][];
             /** Format: int32 */
-            characterLevel: null | number | string;
+            characterLevel: null | number;
             entries: components["schemas"]["Entry"][];
             gains: components["schemas"]["Gain"][];
         };
@@ -2136,7 +2136,7 @@ export interface components {
             kind: components["schemas"]["DndAttackContributionKind"];
             source: string;
             /** Format: int32 */
-            value: null | number | string;
+            value: null | number;
         };
         /** @enum {unknown} */
         DndAttackContributionKind: "item-use" | "ability" | "proficiency" | "feat";
@@ -2184,14 +2184,14 @@ export interface components {
             allowedAbilities: components["schemas"]["AllowedAbility"][];
             options: components["schemas"]["Option"][];
             /** Format: int32 */
-            maximum: number | string;
+            maximum: number;
             state: components["schemas"]["DecisionState"];
             reasons: components["schemas"]["CharacterReasonResponse"][];
             intent: null | components["schemas"]["RetainedIntent"];
         };
         DndPartialResults: {
             /** Format: int64 */
-            calculationRevision: number | string;
+            calculationRevision: number;
             calculationStatus: components["schemas"]["ProcessingStatus"];
             statistics: null | components["schemas"]["Statistic"][];
             entries: null | components["schemas"]["Entry"][];
@@ -2207,14 +2207,14 @@ export interface components {
             mode: components["schemas"]["DndAttackMode"];
             delivery: components["schemas"]["DndAttackDelivery"];
             /** Format: int32 */
-            reachFeet: null | number | string;
+            reachFeet: null | number;
             /** Format: int32 */
-            normalRangeFeet: null | number | string;
+            normalRangeFeet: null | number;
             /** Format: int32 */
-            longRangeFeet: null | number | string;
+            longRangeFeet: null | number;
             state: components["schemas"]["ResultState"];
             /** Format: int32 */
-            toHit: null | number | string;
+            toHit: null | number;
             damage: null | string;
             contributions: components["schemas"]["DndAttackContribution"][];
             issues: components["schemas"]["CharacterReasonResponse"][];
@@ -2260,9 +2260,9 @@ export interface components {
             classElementId: string;
             label: string;
             /** Format: int32 */
-            order: number | string;
+            order: number;
             /** Format: int32 */
-            classLevel: number | string;
+            classLevel: number;
             active: boolean;
             isPrimary: boolean;
         };
@@ -2294,8 +2294,12 @@ export interface components {
         };
         FighterAbilityIncreaseEditRequest: {
             /** Format: int64 */
-            expectedRevision: number | string;
-            expectedContent: components["schemas"]["CharacterContentBinding"];
+            expectedRevision: number;
+            expectedContent: {
+                packId: string;
+                packVersion: string;
+                characterElementId: string;
+            } & WithRequired<components["schemas"]["CharacterContentBinding"], "packId" | "packVersion" | "characterElementId">;
             /** Format: uuid */
             operationId: string;
             selectionId: string;
@@ -2306,37 +2310,49 @@ export interface components {
         FighterAbilityIncreaseRequest: {
             abilityId: string;
             /** Format: int32 */
-            amount: number | string;
+            amount: number;
         };
         FighterAdvancementEditRequest: {
             /** Format: int64 */
-            expectedRevision: number | string;
-            expectedContent: components["schemas"]["CharacterContentBinding"];
+            expectedRevision: number;
+            expectedContent: {
+                packId: string;
+                packVersion: string;
+                characterElementId: string;
+            } & WithRequired<components["schemas"]["CharacterContentBinding"], "packId" | "packVersion" | "characterElementId">;
             /** Format: uuid */
             operationId: string;
             /** Format: uuid */
             entryId: string;
             /** Format: int32 */
-            targetClassLevel: number | string;
+            targetClassLevel: number;
             newGains: components["schemas"]["FighterFixedGainRequest"][];
         };
         FighterClearWieldEditRequest: {
             /** Format: int64 */
-            expectedRevision: number | string;
-            expectedContent: components["schemas"]["CharacterContentBinding"];
+            expectedRevision: number;
+            expectedContent: {
+                packId: string;
+                packVersion: string;
+                characterElementId: string;
+            } & WithRequired<components["schemas"]["CharacterContentBinding"], "packId" | "packVersion" | "characterElementId">;
             /** Format: uuid */
             operationId: string;
             ownedItemId: string;
         };
         FighterFixedGainRequest: {
             /** Format: int32 */
-            classLevel: number | string;
+            classLevel: number;
             method: components["schemas"]["FixedGainMethod"];
         };
         FighterWieldEditRequest: {
             /** Format: int64 */
-            expectedRevision: number | string;
-            expectedContent: components["schemas"]["CharacterContentBinding"];
+            expectedRevision: number;
+            expectedContent: {
+                packId: string;
+                packVersion: string;
+                characterElementId: string;
+            } & WithRequired<components["schemas"]["CharacterContentBinding"], "packId" | "packVersion" | "characterElementId">;
             /** Format: uuid */
             operationId: string;
             weaponOwnedItemId: null | string;
@@ -2365,7 +2381,7 @@ export interface components {
             method: components["schemas"]["FixedGainMethod"];
             label: string;
             /** Format: int32 */
-            rawInput: number | string;
+            rawInput: number;
         };
         Gain: {
             /** Format: uuid */
@@ -2373,23 +2389,23 @@ export interface components {
             /** Format: uuid */
             entryId: string;
             /** Format: int32 */
-            classLevel: number | string;
+            classLevel: number;
             role: components["schemas"]["HitPointGainRole"];
             method: components["schemas"]["HitPointGainMethod"];
             /** Format: int32 */
-            rawInput: number | string;
+            rawInput: number;
             state: components["schemas"]["HitPointGainState"];
             activity: components["schemas"]["GainActivity"];
             /** Format: int32 */
-            constitutionModifierAtGain: null | number | string;
+            constitutionModifierAtGain: null | number;
             /** Format: int32 */
-            acceptedBase: null | number | string;
+            acceptedBase: null | number;
             /** Format: int32 */
-            currentConstitutionModifier: null | number | string;
+            currentConstitutionModifier: null | number;
             /** Format: int32 */
-            currentAdjustment: null | number | string;
+            currentAdjustment: null | number;
             /** Format: int32 */
-            currentContribution: null | number | string;
+            currentContribution: null | number;
             issues: components["schemas"]["CharacterReasonResponse"][];
         };
         /** @enum {unknown} */
@@ -2605,11 +2621,11 @@ export interface components {
         Increase: {
             abilityId: string;
             /** Format: int32 */
-            amount: number | string;
+            amount: number;
             /** Format: int32 */
-            applied: null | number | string;
+            applied: null | number;
             /** Format: int32 */
-            suppressed: null | number | string;
+            suppressed: null | number;
             source: string;
         };
         LanguageDataModel: {
@@ -2632,9 +2648,9 @@ export interface components {
         };
         Option: {
             /** Format: int32 */
-            count: number | string;
+            count: number;
             /** Format: int32 */
-            amount: number | string;
+            amount: number;
         };
         OptionSupport: {
             optionId: string;
@@ -2708,7 +2724,7 @@ export interface components {
         };
         RequiredNewGainResponse: {
             /** Format: int32 */
-            classLevel: number | string;
+            classLevel: number;
             methods: components["schemas"]["FixedGainMethodResponse"][];
         };
         /** @enum {unknown} */
@@ -2782,7 +2798,7 @@ export interface components {
             name: string;
         };
         /** @enum {unknown} */
-        SemanticRole: "character-level" | "maximum-hit-points" | null;
+        SemanticRole: "character-level" | "maximum-hit-points";
         SessionResponse: {
             /** Format: uuid */
             userId: string;
@@ -2845,7 +2861,7 @@ export interface components {
             semanticRole: null | components["schemas"]["SemanticRole"];
             state: components["schemas"]["ResultState"];
             /** Format: int32 */
-            value: null | number | string;
+            value: null | number;
             unit: null | string;
             sources: string[];
             issues: components["schemas"]["CharacterReasonResponse"][];
@@ -6517,3 +6533,6 @@ export interface operations {
         };
     };
 }
+type WithRequired<T, K extends keyof T> = T & {
+    [P in K]-?: T[P];
+};

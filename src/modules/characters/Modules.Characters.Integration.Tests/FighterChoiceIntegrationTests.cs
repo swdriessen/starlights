@@ -2285,6 +2285,128 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         var generic = schemas.GetProperty("CharacterBuildResponse").GetProperty("properties");
         generic.TryGetProperty("numericDecisions", out _).Should().BeFalse();
         generic.TryGetProperty("choiceAnnotations", out _).Should().BeFalse();
+        var role = schemas.GetProperty("SemanticRole").GetProperty("enum").EnumerateArray().ToArray();
+        role.Should().OnlyContain(value => value.ValueKind == JsonValueKind.String);
+        role.Select(value => value.GetString()).Should().Equal("character-level", "maximum-hit-points");
+        var roleProperty = schemas.GetProperty("Statistic").GetProperty("properties").GetProperty("semanticRole");
+        roleProperty.GetProperty("oneOf").EnumerateArray()
+            .Count(value => value.TryGetProperty("type", out var kind) && kind.GetString() == "null").Should().Be(1);
+        foreach (var (name, property) in new[]
+        {
+            ("FighterAdvancementEditRequest", "expectedRevision"),
+            ("FighterAdvancementEditRequest", "targetClassLevel"),
+            ("FighterAbilityIncreaseRequest", "amount"),
+            ("DndNumericDecisionResponse", "maximum"),
+            ("DndPartialResults", "calculationRevision")
+        })
+        {
+            var value = schemas.GetProperty(name).GetProperty("properties").GetProperty(property);
+            value.GetRawText().Should().Contain("\"integer\"").And.NotContain("\"string\"");
+        }
+        schemas.GetProperty("AdvancementOptionsResponse").GetProperty("properties").GetProperty("restoredClassLevels")
+            .GetProperty("items").GetRawText().Should().Contain("\"integer\"").And.NotContain("\"string\"");
+        schemas.GetProperty("FighterFixedGainRequest").GetProperty("properties").GetProperty("classLevel")
+            .GetProperty("maximum").GetInt64().Should().Be(int.MaxValue);
+        foreach (var name in new[] { "FighterAdvancementEditRequest", "FighterAbilityIncreaseEditRequest",
+            "FighterWieldEditRequest", "FighterClearWieldEditRequest", "FighterFixedGainRequest",
+            "FighterAbilityIncreaseRequest" })
+        {
+            schemas.GetProperty(name).GetProperty("additionalProperties").GetBoolean().Should().BeFalse(name);
+        }
+        foreach (var name in new[] { "FighterAdvancementEditRequest", "FighterAbilityIncreaseEditRequest",
+            "FighterWieldEditRequest", "FighterClearWieldEditRequest" })
+        {
+            var binding = schemas.GetProperty(name).GetProperty("properties").GetProperty("expectedContent");
+            binding.GetProperty("additionalProperties").GetBoolean().Should().BeFalse(name);
+            AssertRequired(binding, "packId", "packVersion", "characterElementId");
+        }
+    }
+
+    [TestMethod]
+    public async Task DndOpenApiStrictWireAndNullableRolesMatchRuntime()
+    {
+        using var owner = await SignIn("owner");
+        var id = await CreateSuccessor(owner);
+        using var openApi = JsonDocument.Parse(await owner.GetStringAsync("/openapi/v1.json", testContext.CancellationToken));
+        var schemas = openApi.RootElement.GetProperty("components").GetProperty("schemas");
+        var roleSchema = schemas.GetProperty("SemanticRole").GetProperty("enum").EnumerateArray().ToArray();
+        var branches = schemas.GetProperty("Statistic").GetProperty("properties").GetProperty("semanticRole")
+            .GetProperty("oneOf").EnumerateArray().ToArray();
+        using var read = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
+        read.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var response = JsonDocument.Parse(await read.Content.ReadAsStringAsync(testContext.CancellationToken));
+        response.RootElement.GetProperty("partialResults").GetProperty("calculationRevision").ValueKind
+            .Should().Be(JsonValueKind.Number);
+        var roles = response.RootElement.GetProperty("partialResults").GetProperty("statistics").EnumerateArray()
+            .Select(statistic => statistic.GetProperty("semanticRole")).ToArray();
+        roles.Should().Contain(role => role.ValueKind == JsonValueKind.Null);
+        foreach (var role in roles)
+        {
+            var matches = branches.Count(branch =>
+                branch.TryGetProperty("type", out var type) && type.GetString() == "null" && role.ValueKind == JsonValueKind.Null
+                || branch.TryGetProperty("$ref", out var reference)
+                    && reference.GetString() == "#/components/schemas/SemanticRole"
+                    && roleSchema.Any(value => value.ValueKind == role.ValueKind
+                        && value.ValueKind == JsonValueKind.String && value.GetString() == role.GetString()));
+            matches.Should().Be(1);
+        }
+
+        var levelSchema = schemas.GetProperty("FighterAdvancementEditRequest");
+        levelSchema.GetProperty("properties").GetProperty("expectedRevision").GetRawText()
+            .Should().Contain("\"integer\"").And.NotContain("\"string\"");
+        levelSchema.GetProperty("additionalProperties").GetBoolean().Should().BeFalse();
+        levelSchema.GetProperty("properties").GetProperty("expectedContent").GetProperty("additionalProperties")
+            .GetBoolean().Should().BeFalse();
+        var pin = new { packId = "srd-5.2.1-f05", packVersion = "1.1.0", characterElementId = "srd521:character:default" };
+        var operation = Guid.NewGuid();
+        var entry = Guid.NewGuid();
+        var endpoint = $"/api/characters/{id}/advancement";
+        using var valid = await Write(owner, endpoint, new
+        {
+            expectedRevision = 0, expectedContent = pin, operationId = operation, entryId = entry,
+            targetClassLevel = 2, newGains = Array.Empty<object>()
+        });
+        valid.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        using var validProblem = JsonDocument.Parse(await valid.Content.ReadAsStringAsync(testContext.CancellationToken));
+        validProblem.RootElement.GetProperty("code").GetString().Should().Be("character.entry-unavailable");
+        using var quoted = await Write(owner, endpoint, new
+        {
+            expectedRevision = "0", expectedContent = pin, operationId = operation, entryId = entry,
+            targetClassLevel = 2, newGains = Array.Empty<object>()
+        });
+        quoted.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var extra = await Write(owner, endpoint, new
+        {
+            expectedRevision = 0, expectedContent = pin, operationId = operation, entryId = entry,
+            targetClassLevel = 2, newGains = Array.Empty<object>(), unexpected = 1
+        });
+        extra.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var nestedExtra = await Write(owner, endpoint, new
+        {
+            expectedRevision = 0, expectedContent = new { pin.packId, pin.packVersion, pin.characterElementId, unexpected = 1 },
+            operationId = operation, entryId = entry, targetClassLevel = 2, newGains = Array.Empty<object>()
+        });
+        nestedExtra.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var overflow = await Write(owner, endpoint, new
+        {
+            expectedRevision = 0, expectedContent = pin, operationId = operation, entryId = entry,
+            targetClassLevel = (long)int.MaxValue + 1, newGains = Array.Empty<object>()
+        });
+        overflow.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var numericQuoted = await Write(owner, $"/api/characters/{id}/advancement/ability-increases", new
+        {
+            expectedRevision = 0, expectedContent = pin, operationId = operation, selectionId = "not-a-selection",
+            featId = "not-a-feat", childDecisionId = "ability-increase",
+            increases = new[] { new { abilityId = "srd521:ability:strength", amount = "1" } }
+        });
+        numericQuoted.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var wieldExtra = await Write(owner, $"/api/characters/{id}/advancement/wield", new
+        {
+            expectedRevision = 0, expectedContent = pin, operationId = operation,
+            weaponOwnedItemId = (string?)null, handIds = (string[]?)null, unexpected = 1
+        });
+        wieldExtra.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadStored(id)).Revision.Should().Be(0);
     }
 
     [TestMethod]

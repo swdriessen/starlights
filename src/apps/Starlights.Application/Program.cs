@@ -35,7 +35,7 @@ public sealed class Program
 
         builder.AddIdentityModule();
         builder.Services.AddAuthorization();
-        builder.Services.AddOpenApi();
+        builder.Services.AddOpenApi(options => options.AddSchemaTransformer<DndF05OpenApiSchemaTransformer>());
         builder.Services.AddValidation();
         builder.Services.AddProblemDetails();
 
