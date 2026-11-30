@@ -24,6 +24,20 @@ public sealed class DndCharacterSheetCalculation : ICharacterSheetCalculation
         var typedSheet = DndCharacterBuildSnapshotProjector.TypedFighterSheet(dnd, composition, view, facts);
         var canCache = facts.Advancement is null
             || view.SheetReady && !DndCharacterBuildSnapshotProjector.HasUnresolvedAdvancement(view, facts, dnd);
-        return Task.FromResult(typedSheet ?? (canCache ? DndCharacterBuildSnapshotProjector.Sheet(view, facts) : null));
+        if (typedSheet is not null)
+        {
+            return Task.FromResult<CharacterSheetResponse?>(typedSheet);
+        }
+
+        if (!canCache)
+        {
+            return Task.FromResult<CharacterSheetResponse?>(null);
+        }
+
+        var sheet = DndCharacterBuildSnapshotProjector.Sheet(view, facts) with
+        {
+            Attacks = DndCharacterBuildSnapshotProjector.GenericAttacks(dnd, composition, view, facts)
+        };
+        return Task.FromResult<CharacterSheetResponse?>(sheet);
     }
 }

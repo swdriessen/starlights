@@ -222,6 +222,80 @@ public sealed partial class FighterChoiceIntegrationTests
     }
 
     [TestMethod]
+    public async Task MasteryReadyOnePointTwoGenericFallbackUsesValidatedTypedResult()
+    {
+        await UseMasteryHost("1.2.0");
+        using var owner = await SignIn("owner");
+        var id = await CreateMasteryCharacter(owner, "1.2.0");
+        var state = (await owner.GetFromJsonAsync<CharacterBuildResponse>(
+            $"/api/characters/{id}/build", testContext.CancellationToken))!;
+        async Task Choose(string suffix, params string[] answers)
+        {
+            var selection = state.Selections.Single(item => MatchesMasterySelection(item.Id, suffix));
+            state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+                state.Revision, Guid.NewGuid(), selection.Id, answers));
+        }
+
+        await Choose("/class", Fighter);
+        await Choose("/species", "srd521:species:human");
+        await Choose("/background", "srd521:background:soldier");
+        await Choose("/size", "srd521:size:medium");
+        state = await Action(owner, id, "ability-generation",
+            new ChangeCharacterAbilityGenerationRequest(state.Revision, Guid.NewGuid(), "physical-dice", ConfirmReplacement: true));
+        state = await Action(owner, id, "ability-scores", new AssignCharacterAbilitiesRequest(
+            state.Revision, Guid.NewGuid(),
+            new() { ["strength"] = 16, ["dexterity"] = 14, ["constitution"] = 14, ["intelligence"] = 10, ["wisdom"] = 10, ["charisma"] = 10 }));
+        await Choose("/ability-increases", "srd521:soldier-increases:str-con");
+        await Choose("/skills", "srd521:skill:insight", "srd521:skill:survival");
+        await Choose("/skillful", "srd521:skill:perception");
+        await Choose("/gaming-set", "srd521:gaming-set:dice");
+        await Choose("/versatile", "srd521:origin-feat:alert");
+        await Choose("/fighting-style", "srd521:fighting-style:defense");
+        await Choose("/masteries", MasteryAnswers[0], MasteryAnswers[1], MasteryAnswers[2]);
+        await Choose("/languages", "srd521:language:dwarvish", "srd521:language:elvish");
+        foreach (var selection in state.Selections.Where(item => item.Id.EndsWith("/equipment", StringComparison.Ordinal)).ToArray())
+        {
+            var option = selection.Options.Single(item => item.Id.EndsWith(":a", StringComparison.Ordinal));
+            state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+                state.Revision, Guid.NewGuid(), selection.Id, [option.Id]));
+            state = await Action(owner, id, "equipment-claims",
+                new ClaimCharacterEquipmentRequest(state.Revision, Guid.NewGuid(), selection.Id));
+        }
+
+        var composition = new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition);
+        var facts = BuildRules.Facts(composition);
+        var entry = facts.Advancement!.Entries.Single();
+        var selectionId = FighterChoiceIdentity.Selection(Guid.Parse(entry.EntryId),
+            [entry.GrantOccurrence, entry.ClassElementId], "masteries");
+        var greatsword = facts.Receipts.SelectMany(receipt => receipt.Items)
+            .Single(item => item.ElementId == "srd521:item:greatsword");
+        var pin = new CharacterContentBinding("srd-5.2.1-f05", "1.2.0", "srd521:character:default");
+        using (var wield = await Write(owner, $"/api/characters/{id}/advancement/wield",
+                   new FighterWieldEditRequest(state.Revision, pin, Guid.NewGuid(), greatsword.Id, ["left", "right"])))
+        {
+            wield.StatusCode.Should().Be(HttpStatusCode.OK, await wield.Content.ReadAsStringAsync(testContext.CancellationToken));
+            state = (await wield.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!.Build;
+        }
+
+        var envelope = await ReadMasteryEnvelope(owner, id);
+        envelope.Build.Content.PackVersion.Should().Be("1.2.0");
+        envelope.Build.SheetReady.Should().BeTrue();
+        envelope.Build.Sheet!.Attacks.Should().ContainSingle().Which.Mastery.Should().Be("Graze");
+        var typedAttack = envelope.PartialResults.WeaponAttacks!.Should().ContainSingle().Subject;
+        typedAttack.Mastery.State.Should().Be(DndWeaponMasteryState.Resolved);
+        typedAttack.Mastery.Effect.Should().Be(DndWeaponMasteryKind.Graze);
+        var source = typedAttack.Mastery.Sources.Should().ContainSingle().Subject;
+        source.SelectionId.Should().Be(selectionId);
+        source.AnswerId.Should().Be(MasteryAnswers[0]);
+        source.AnswerOccurrenceId.Should().Be(envelope.ChoiceAnnotations.RetainedAnswers
+            .Single(answer => answer.DecisionId == selectionId && answer.AnswerId == source.AnswerId).AnswerOccurrenceId);
+
+        var stored = await ReadStored(id);
+        composition = new Ruleset().DeserializePersistedComposition(stored.Composition);
+        AssertGenericMasteryProjectionFailsClosed(MasteryRules("1.2.0"), composition);
+    }
+
+    [TestMethod]
     public async Task MasteryMalformedWrongEntryWrongPathAndDuplicateAnswersFailWithoutPersistence()
     {
         await UseMasteryHost();
@@ -377,6 +451,31 @@ public sealed partial class FighterChoiceIntegrationTests
         dormantView.RetainedAnswers.Where(answer => answer.AnswerId == MasteryAnswers[0])
             .Should().ContainSingle().Which.State.Should().Be(AnswerState.Dormant);
         Project(BuildRules.Facts(dormant), dormantView).State.Should().Be(DndWeaponMasteryState.Unavailable);
+    }
+
+    private static void AssertGenericMasteryProjectionFailsClosed(BuildRules rules, ICharacterComposition composition)
+    {
+        var view = rules.View(composition) with
+        {
+            Attacks = [new Attack("Greatsword", 5, "2d6+3 slashing", "Graze")]
+        };
+        var projector = typeof(DndF05BuildResponse).Assembly.GetType(
+            "Starlights.RuleSets.DND5E5.Endpoints.Building.DndCharacterBuildSnapshotProjector", throwOnError: true)!
+            .GetMethod("GenericAttacks", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var facts = BuildRules.Facts(composition);
+        IReadOnlyList<CharacterAttackResponse> Project(BuildView input) =>
+            (IReadOnlyList<CharacterAttackResponse>)projector.Invoke(null, [rules, composition, input, facts])!;
+        foreach (var answerState in new[] { AnswerState.Invalid, AnswerState.Dormant })
+        {
+            var invalid = view with { RetainedAnswers = view.RetainedAnswers.Select(answer =>
+                answer.AnswerId == MasteryAnswers[0] ? answer with { State = answerState } : answer).ToArray() };
+            Project(invalid).Should().ContainSingle().Which.Mastery.Should().BeNull();
+        }
+        var ambiguous = view with
+        {
+            RetainedAnswers = [.. view.RetainedAnswers, view.RetainedAnswers.Single(answer => answer.AnswerId == MasteryAnswers[0])]
+        };
+        Project(ambiguous).Should().ContainSingle().Which.Mastery.Should().BeNull();
     }
 
     private async Task UseMasteryHost(string version = "1.3.0")
