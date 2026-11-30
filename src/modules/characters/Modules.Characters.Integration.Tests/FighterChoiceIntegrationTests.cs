@@ -1408,8 +1408,8 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             json.RootElement.GetProperty("build").GetProperty("acceptedRevision").GetInt64().Should().Be(2);
             json.RootElement.GetProperty("advancement").GetProperty("characterLevel").GetInt32().Should().Be(3);
         }
-        using (var lower = await Write(owner, $"/api/characters/{id}/advancement",
-                   new FighterAdvancementEditRequest(2, pin, Guid.NewGuid(), entry, 1, [])))
+        var lowerRequest = new FighterAdvancementEditRequest(2, pin, Guid.NewGuid(), entry, 1, []);
+        using (var lower = await Write(owner, $"/api/characters/{id}/advancement", lowerRequest))
             lower.StatusCode.Should().Be(HttpStatusCode.OK, await lower.Content.ReadAsStringAsync(testContext.CancellationToken));
         var saved = await ReadStored(id);
         saved.Revision.Should().Be(3);
@@ -1481,6 +1481,74 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         await _factory.InitializeAsync(testContext.CancellationToken);
         using var reopened = await SignIn("owner");
         await AssertReplay(reopened);
+
+        // Simulate process interruption after the real level edit's atomic accept:
+        // retain its actual receipt/fingerprint/facts, but leave processing pending.
+        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            .CreateDbContextAsync(testContext.CancellationToken))
+        {
+            var characterId = new CharacterId(id);
+            var record = await context.Set<CharacterBuildRecord>().SingleAsync(
+                row => row.CharacterId == characterId, testContext.CancellationToken);
+            var operation = await context.Set<CharacterEditOperationRecord>().SingleAsync(
+                row => row.CharacterId == characterId && row.OperationId == lowerRequest.OperationId,
+                testContext.CancellationToken);
+            record.Status = "pending";
+            record.SheetRevision = 2;
+            operation.Status = "pending";
+            await context.SaveChangesAsync(testContext.CancellationToken);
+        }
+        await _factory.DisposeAsync();
+        _factory = new(_directory);
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var recoveredOwner = await SignIn("owner");
+        using (var recovered = await recoveredOwner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
+        {
+            recovered.StatusCode.Should().Be(HttpStatusCode.OK);
+            using var json = JsonDocument.Parse(await recovered.Content.ReadAsStringAsync(testContext.CancellationToken));
+            json.RootElement.GetProperty("build").GetProperty("revision").GetInt64().Should().Be(3);
+            json.RootElement.GetProperty("build").GetProperty("status").GetString().Should().Be("failed");
+            json.RootElement.GetProperty("build").GetProperty("sheet").ValueKind.Should().Be(JsonValueKind.Null);
+            json.RootElement.GetProperty("partialResults").GetProperty("calculationRevision").GetInt64().Should().Be(3);
+            json.RootElement.GetProperty("partialResults").GetProperty("calculationStatus").GetString().Should().Be("failed");
+            json.RootElement.GetProperty("partialResults").GetProperty("statistics").ValueKind.Should().Be(JsonValueKind.Null);
+            json.RootElement.GetProperty("advancement").GetProperty("characterLevel").GetInt32().Should().Be(1);
+        }
+        var afterRecovery = await ReadStored(id);
+        afterRecovery.Composition.Should().Be(saved.Composition);
+        afterRecovery.ReceiptCount.Should().Be(saved.ReceiptCount);
+        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            .CreateDbContextAsync(testContext.CancellationToken))
+        {
+            var characterId = new CharacterId(id);
+            var record = await context.Set<CharacterBuildRecord>().SingleAsync(
+                row => row.CharacterId == characterId, testContext.CancellationToken);
+            var operation = await context.Set<CharacterEditOperationRecord>().SingleAsync(
+                row => row.CharacterId == characterId && row.OperationId == lowerRequest.OperationId,
+                testContext.CancellationToken);
+            record.Status.Should().Be("failed");
+            record.Sheet.Should().BeNull();
+            record.SheetRevision.Should().BeNull();
+            operation.Status.Should().Be("failed");
+            operation.Failure.Should().NotBeNullOrWhiteSpace();
+        }
+        using (var replay = await Write(recoveredOwner, $"/api/characters/{id}/advancement", advance))
+        {
+            replay.StatusCode.Should().Be(HttpStatusCode.OK);
+            using var json = JsonDocument.Parse(await replay.Content.ReadAsStringAsync(testContext.CancellationToken));
+            json.RootElement.GetProperty("build").GetProperty("acceptedRevision").GetInt64().Should().Be(2);
+            json.RootElement.GetProperty("build").GetProperty("revision").GetInt64().Should().Be(3);
+            json.RootElement.GetProperty("partialResults").GetProperty("calculationStatus").GetString().Should().Be("failed");
+            json.RootElement.GetProperty("partialResults").GetProperty("entries").ValueKind.Should().Be(JsonValueKind.Null);
+        }
+        using (var interruptedReplay = await Write(recoveredOwner, $"/api/characters/{id}/advancement", lowerRequest))
+        {
+            interruptedReplay.StatusCode.Should().Be(HttpStatusCode.OK);
+            using var json = JsonDocument.Parse(await interruptedReplay.Content.ReadAsStringAsync(testContext.CancellationToken));
+            json.RootElement.GetProperty("build").GetProperty("acceptedRevision").GetInt64().Should().Be(3);
+            json.RootElement.GetProperty("partialResults").GetProperty("calculationStatus").GetString().Should().Be("failed");
+        }
+        (await ReadStored(id)).Should().Be(afterRecovery);
     }
 
     [TestMethod]
