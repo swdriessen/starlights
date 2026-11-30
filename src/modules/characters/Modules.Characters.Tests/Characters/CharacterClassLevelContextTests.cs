@@ -11,6 +11,29 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 public sealed class CharacterClassLevelContextTests
 {
     [TestMethod]
+    public void ProductionContextRequiresSelectedAuthorizedFighterSource()
+    {
+        using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
+            "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05-1.3.0.json")!;
+        var interpreter = new ContentPackInterpreter();
+        var pack = interpreter.Interpret(new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(stream));
+        var lifecycle = new FighterAdvancementLifecycle(pack,
+            pack.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!);
+        var advancement = lifecycle.StartFighter(FighterAdvancementFacts.EmptySuccessor,
+            Guid.NewGuid(), "srd521:character:default/class", null);
+        var choices = new Dictionary<string, IReadOnlyList<string>>
+        {
+            ["srd521:character:default/class"] = ["srd521:class:fighter"]
+        };
+        BuildFacts Facts(IReadOnlyList<string>? sources) => new(choices, new Dictionary<string, int>(),
+            [], null, null, sourceIds: sources, advancement: advancement);
+        CharacterClassLevelContext.Resolve(Facts(pack.Sources.Keys.ToArray()), pack,
+            "srd521:character:default/class")!.CharacterLevel.Should().Be(1);
+        CharacterClassLevelContext.Resolve(Facts([]), pack, "srd521:character:default/class").Should().BeNull();
+        CharacterClassLevelContext.Resolve(Facts(null), pack, "srd521:character:default/class").Should().BeNull();
+    }
+
+    [TestMethod]
     public void SyntheticCompleteClassContextSumsOnlyActiveLevelsWithoutEnablingMulticlass()
     {
         var fighter = new FighterAdvancementFacts.ClassEntry(Guid.NewGuid().ToString("D"),
@@ -60,7 +83,8 @@ internal static class QualifiedNumericFixtureContext
         {
             ["srd521:character:default/class"] = ["srd521:class:fighter"]
         };
-        var build = new BuildFacts(choices, new Dictionary<string, int>(), [], null, null, advancement: facts);
+        var build = new BuildFacts(choices, new Dictionary<string, int>(), [], null, null,
+            sourceIds: pack.Sources.Keys.ToArray(), advancement: facts);
         return lifecycle.SetQualifiedAbilityIncrease(facts, selectionId, featId, childDecisionId, increases,
             qualification, parent, CharacterClassLevelContext.Resolve(build, pack, "srd521:character:default/class"));
     }

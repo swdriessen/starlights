@@ -28,6 +28,8 @@ internal sealed class CharacterClassLevelContext
         if (active.Length != 1 || active[0].ClassElementId != "srd521:class:fighter"
             || active[0].GrantOccurrence != classSelection
             || !pack.Elements.TryGetValue(active[0].ClassElementId, out var element) || element.Type != "class"
+            || element.SourceId is null || facts.SourceIds is null
+            || !facts.SourceIds.Contains(element.SourceId, StringComparer.Ordinal)
             || !facts.Choices.TryGetValue(classSelection, out var choices)
             || choices is not { Count: 1 } || choices[0] != active[0].ClassElementId)
         {
