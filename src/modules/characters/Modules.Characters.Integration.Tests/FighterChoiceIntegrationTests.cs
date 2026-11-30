@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Reflection;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
@@ -3669,8 +3671,12 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         await Action(owner, id, "ability-generation",
             new ChangeCharacterAbilityGenerationRequest(0, Guid.NewGuid(), "physical-dice", ConfirmReplacement: true));
         var request = new RecordCharacterChoiceRequest(1, Guid.NewGuid(), Selection, [Fighter]);
+        var before = await ReadStored(id);
+        var beforeReceipts = await ReadReceipts(id);
         var accepted = await Action(owner, id, "choices", request);
         accepted.AcceptedRevision.Should().Be(2);
+        accepted.Revision.Should().Be(2);
+        accepted.OperationId.Should().Be(request.OperationId);
         accepted.SheetReady.Should().BeFalse();
         accepted.Sheet.Should().BeNull();
         accepted.ReadinessIssues.Should().Contain(issue => issue.Code == "constitution-unresolved");
@@ -3678,6 +3684,9 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         stored.Revision.Should().Be(2);
         stored.ReceiptCount.Should().Be(2);
         stored.Sheet.Should().BeNull();
+        await AssertAcceptedReceipt(id, request, beforeReceipts, stored);
+        var originalReceipt = (await ReadReceipts(id)).Single(receipt => receipt.OperationId == request.OperationId);
+        before.Revision.Should().Be(1);
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(stored.Composition));
         facts.Choices[Selection].Should().Equal(Fighter);
         var entry = facts.Advancement!.Entries.Should().ContainSingle().Subject;
@@ -3700,12 +3709,16 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
 
         var replay = await Action(owner, id, "choices", request);
         replay.AcceptedRevision.Should().Be(2);
+        replay.Revision.Should().Be(2);
+        replay.OperationId.Should().Be(request.OperationId);
         (await ReadStored(id)).Should().Be(stored);
+        await AssertAcceptedReceipt(id, request, beforeReceipts, stored);
 
         var resolved = await Action(owner, id, "ability-scores",
             new AssignCharacterAbilitiesRequest(2, Guid.NewGuid(), new() { ["constitution"] = 10 }));
         resolved.AcceptedRevision.Should().Be(3);
         var after = await ReadStored(id);
+        var afterReceipts = await ReadReceipts(id);
         var afterFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(after.Composition));
         var resolvedGain = afterFacts.Advancement!.HitPointGains.Should().ContainSingle().Subject;
         resolvedGain.GainId.Should().Be(gain.GainId);
@@ -3715,7 +3728,11 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         var lateReplay = await Action(owner, id, "choices", request);
         lateReplay.AcceptedRevision.Should().Be(2);
         lateReplay.Revision.Should().Be(3);
+        lateReplay.OperationId.Should().NotBe(request.OperationId);
         (await ReadStored(id)).Should().Be(after);
+        (await ReadReceipts(id)).Should().BeEquivalentTo(afterReceipts);
+        afterReceipts.Single(receipt => receipt.OperationId == request.OperationId)
+            .Should().Be(originalReceipt);
 
         var unresolvedAgain = await Action(owner, id, "ability-scores",
             new AssignCharacterAbilitiesRequest(3, Guid.NewGuid(), new()));
@@ -3745,13 +3762,23 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             new ChangeCharacterAbilityGenerationRequest(0, Guid.NewGuid(), "physical-dice", ConfirmReplacement: true));
         await Action(owner, id, "ability-scores",
             new AssignCharacterAbilitiesRequest(1, Guid.NewGuid(), new() { ["constitution"] = 14 }));
-        var result = await Action(owner, id, "choices",
-            new RecordCharacterChoiceRequest(2, Guid.NewGuid(), Selection, [Fighter]));
+        var before = await ReadStored(id);
+        var beforeReceipts = await ReadReceipts(id);
+        var request = new RecordCharacterChoiceRequest(2, Guid.NewGuid(), Selection, [Fighter]);
+        var result = await Action(owner, id, "choices", request);
         result.AcceptedRevision.Should().Be(3);
+        result.Revision.Should().Be(3);
+        result.OperationId.Should().Be(request.OperationId);
         var stored = await ReadStored(id);
+        before.Revision.Should().Be(2);
+        stored.Revision.Should().Be(3);
         stored.ReceiptCount.Should().Be(3);
+        await AssertAcceptedReceipt(id, request, beforeReceipts, stored);
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(stored.Composition));
+        facts.Choices[Selection].Should().Equal(Fighter);
+        var entry = facts.Advancement!.Entries.Should().ContainSingle().Subject;
         var gain = facts.Advancement!.HitPointGains.Should().ContainSingle().Subject;
+        gain.EntryId.Should().Be(entry.EntryId);
         gain.State.Should().Be(FighterAdvancementFacts.HitPointGainState.Accepted);
         gain.ConstitutionModifierAtGain.Should().Be(2);
         gain.AcceptedBase.Should().Be(12);
@@ -4055,26 +4082,44 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         using var other = await SignIn("other");
         var id = await CreateForPin(owner, version);
         var before = await ReadStored(id);
+        var beforeReceipts = await ReadReceipts(id);
         var valid = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]);
         using (var hidden = await Write(other, $"/api/characters/{id}/choices", valid))
             hidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ReadStored(id)).Should().Be(before);
+        (await ReadReceipts(id)).Should().BeEquivalentTo(beforeReceipts);
         using (var anonymous = _factory.Browser())
         using (var unauthenticated = await anonymous.PostAsJsonAsync($"/api/characters/{id}/choices", valid, testContext.CancellationToken))
             unauthenticated.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await ReadStored(id)).Should().Be(before);
+        (await ReadReceipts(id)).Should().BeEquivalentTo(beforeReceipts);
         using (var invalid = await Write(owner, $"/api/characters/{id}/choices", valid with { Answers = ["not-an-option"] }))
             invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadStored(id)).Should().Be(before);
+        (await ReadReceipts(id)).Should().BeEquivalentTo(beforeReceipts);
         using (var stale = await Write(owner, $"/api/characters/{id}/choices", valid with { ExpectedRevision = 1 }))
             stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await ReadStored(id)).Should().Be(before);
+        (await ReadReceipts(id)).Should().BeEquivalentTo(beforeReceipts);
 
-        await Action(owner, id, "choices", valid);
+        var response = await Action(owner, id, "choices", valid);
+        response.AcceptedRevision.Should().Be(1);
+        response.Revision.Should().Be(1);
+        response.OperationId.Should().Be(valid.OperationId);
         var accepted = await ReadStored(id);
+        await AssertAcceptedReceipt(id, valid, beforeReceipts, accepted);
+        var acceptedReceipts = await ReadReceipts(id);
         using (var changed = await Write(owner, $"/api/characters/{id}/choices", valid with { Answers = [] }))
             changed.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadStored(id)).Should().Be(accepted);
+        (await ReadReceipts(id)).Should().BeEquivalentTo(acceptedReceipts);
+        var removeRequest = new RecordCharacterChoiceRequest(1, Guid.NewGuid(), Selection, []);
         using (var remove = await Write(owner, $"/api/characters/{id}/choices",
-            new RecordCharacterChoiceRequest(1, Guid.NewGuid(), Selection, [])))
+            removeRequest))
             remove.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ReadStored(id)).Should().Be(accepted);
+        (await ReadReceipts(id)).Should().BeEquivalentTo(acceptedReceipts);
+        acceptedReceipts.Should().NotContain(receipt => receipt.OperationId == removeRequest.OperationId);
     }
 
     [TestMethod]
@@ -4085,6 +4130,8 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         await UseGatedStore();
         using var owner = await SignIn("owner");
         var id = await CreateForPin(owner, version);
+        var before = await ReadStored(id);
+        var beforeReceipts = await ReadReceipts(id);
         var request = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]);
         var sends = Task.WhenAll(
             Write(owner, $"/api/characters/{id}/choices", request),
@@ -4100,12 +4147,16 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
                     await response.Content.ReadAsStringAsync(testContext.CancellationToken));
                 var result = await response.Content.ReadFromJsonAsync<CharacterBuildResponse>(testContext.CancellationToken);
                 result!.AcceptedRevision.Should().Be(1);
+                result.Revision.Should().Be(1);
+                result.OperationId.Should().Be(request.OperationId);
             }
         }
 
         var stored = await ReadStored(id);
         stored.Revision.Should().Be(1);
+        before.Revision.Should().Be(0);
         stored.ReceiptCount.Should().Be(1);
+        await AssertAcceptedReceipt(id, request, beforeReceipts, stored);
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(stored.Composition));
         facts.Advancement!.Entries.Should().ContainSingle();
         facts.Advancement.HitPointGains.Should().ContainSingle();
@@ -4125,6 +4176,8 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         await UseGatedStore();
         using var owner = await SignIn("owner");
         var id = await CreateForPin(owner, version);
+        var before = await ReadStored(id);
+        var beforeReceipts = await ReadReceipts(id);
         var first = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]);
         var second = first with { OperationId = Guid.NewGuid() };
         var sends = Task.WhenAll(
@@ -4137,6 +4190,16 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         {
             responses.Select(response => response.StatusCode)
                 .Should().BeEquivalentTo([HttpStatusCode.OK, HttpStatusCode.Conflict]);
+            var winnerIndex = Array.FindIndex(responses, response => response.StatusCode == HttpStatusCode.OK);
+            var winner = winnerIndex == 0 ? first : second;
+            var loser = winnerIndex == 0 ? second : first;
+            var result = (await responses[winnerIndex].Content.ReadFromJsonAsync<CharacterBuildResponse>(testContext.CancellationToken))!;
+            result.AcceptedRevision.Should().Be(1);
+            result.Revision.Should().Be(1);
+            result.OperationId.Should().Be(winner.OperationId);
+            var winningState = await ReadStored(id);
+            await AssertAcceptedReceipt(id, winner, beforeReceipts, winningState);
+            (await ReadReceipts(id)).Should().NotContain(receipt => receipt.OperationId == loser.OperationId);
         }
         finally
         {
@@ -4145,6 +4208,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
 
         var stored = await ReadStored(id);
         stored.Revision.Should().Be(1);
+        before.Revision.Should().Be(0);
         stored.ReceiptCount.Should().Be(1);
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(stored.Composition));
         facts.Choices[Selection].Should().Equal(Fighter);
@@ -4164,10 +4228,14 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         using var owner = await SignIn("owner");
         var id = await CreateForPin(owner, version);
         var before = await ReadStored(id);
+        var beforeReceipts = await ReadReceipts(id);
+        var request = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]);
         using var response = await Write(owner, $"/api/characters/{id}/choices",
-            new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+            request);
         response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
         (await ReadStored(id)).Should().Be(before);
+        (await ReadReceipts(id)).Should().BeEquivalentTo(beforeReceipts);
+        beforeReceipts.Should().NotContain(receipt => receipt.OperationId == request.OperationId);
     }
 
     [TestMethod]
@@ -4183,6 +4251,7 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         using var owner = await SignIn("owner");
         var id = await CreateForPin(owner, version);
         var before = await ReadStored(id);
+        var beforeReceipts = await ReadReceipts(id);
         var request = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]);
 
         failure.FailNextInsert = true;
@@ -4192,6 +4261,8 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         failure.FailNextInsert.Should().BeFalse();
         var after = await ReadStored(id);
         after.Should().Be(before);
+        (await ReadReceipts(id)).Should().BeEquivalentTo(beforeReceipts);
+        beforeReceipts.Should().NotContain(receipt => receipt.OperationId == request.OperationId);
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(after.Composition));
         facts.Choices.Should().NotContainKey(Selection);
         facts.Advancement!.Entries.Should().BeEmpty();
@@ -4199,9 +4270,12 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
 
         var retry = await Action(owner, id, "choices", request);
         retry.AcceptedRevision.Should().Be(1);
+        retry.Revision.Should().Be(1);
+        retry.OperationId.Should().Be(request.OperationId);
         var accepted = await ReadStored(id);
         accepted.Revision.Should().Be(1);
         accepted.ReceiptCount.Should().Be(1);
+        await AssertAcceptedReceipt(id, request, beforeReceipts, accepted);
     }
 
     [TestMethod]
@@ -4216,21 +4290,101 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
         await _factory.InitializeAsync(testContext.CancellationToken);
         using var owner = await SignIn("owner");
         var id = await CreateForPin(owner, version);
+        var before = await ReadStored(id);
+        var beforeReceipts = await ReadReceipts(id);
         var request = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]);
         var response = await Action(owner, id, "choices", request);
         response.Status.Should().Be("failed");
         response.AcceptedRevision.Should().Be(1);
+        response.Revision.Should().Be(1);
+        response.OperationId.Should().Be(request.OperationId);
         response.Sheet.Should().BeNull();
         var stored = await ReadStored(id);
         stored.Revision.Should().Be(1);
+        before.Revision.Should().Be(0);
         stored.ReceiptCount.Should().Be(1);
+        await AssertAcceptedReceipt(id, request, beforeReceipts, stored, failed: true);
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(stored.Composition));
         facts.Choices[Selection].Should().Equal(Fighter);
         facts.Advancement!.Entries.Should().ContainSingle();
         facts.Advancement.HitPointGains.Should().ContainSingle();
         var replay = await Action(owner, id, "choices", request);
         replay.AcceptedRevision.Should().Be(1);
+        replay.Revision.Should().Be(1);
+        replay.OperationId.Should().Be(request.OperationId);
         (await ReadStored(id)).Should().Be(stored);
+        await AssertAcceptedReceipt(id, request, beforeReceipts, stored, failed: true);
+    }
+
+    [TestMethod]
+    [DataRow("1.0.0")]
+    [DataRow("1.3.0")]
+    public async Task PreclaimedBackgroundPackage_SurvivesInitialFighterChoiceAndReplay(string version)
+    {
+        if (version == "1.3.0")
+        {
+            await _factory.DisposeAsync();
+            _factory = new(_directory);
+            await _factory.InitializeAsync(testContext.CancellationToken);
+        }
+
+        using var owner = await SignIn("owner");
+        var id = await CreateForPin(owner, version);
+        var state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            0, Guid.NewGuid(), "srd521:character:default/background", ["srd521:background:soldier"]));
+        var gaming = state.Selections.Single(item => item.Id.EndsWith("/gaming-set", StringComparison.Ordinal));
+        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            state.Revision, Guid.NewGuid(), gaming.Id, ["srd521:gaming-set:dice"]));
+        var equipment = state.Selections.Single(item => item.Id.EndsWith("/equipment", StringComparison.Ordinal));
+        var package = equipment.Options.Single(item => item.Id.EndsWith(":a", StringComparison.Ordinal));
+        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            state.Revision, Guid.NewGuid(), equipment.Id, [package.Id]));
+        var claim = new ClaimCharacterEquipmentRequest(state.Revision, Guid.NewGuid(), equipment.Id);
+        var beforeClaimReceipts = await ReadReceipts(id);
+        state = await Action(owner, id, "equipment-claims", claim);
+        state.AcceptedRevision.Should().Be(claim.ExpectedRevision + 1);
+        state.Revision.Should().Be(claim.ExpectedRevision + 1);
+        state.OperationId.Should().Be(claim.OperationId);
+        var before = await ReadStored(id);
+        await AssertAcceptedReceipt(id, claim, beforeClaimReceipts, before);
+        var beforeReceipts = await ReadReceipts(id);
+        var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(before.Composition));
+        facts.Choices.Should().NotContainKey(Selection);
+        facts.Advancement!.Entries.Should().BeEmpty();
+        facts.Advancement.HitPointGains.Should().BeEmpty();
+        var originalPackage = facts.Receipts.Should().ContainSingle().Subject;
+        originalPackage.SelectionId.Should().Be(equipment.Id);
+        originalPackage.OptionId.Should().Be(package.Id);
+        originalPackage.Items.Should().NotBeEmpty();
+        originalPackage.Items.Select(item => item.Id).Should().OnlyHaveUniqueItems();
+        var originalClaimReceipt = beforeReceipts.Single(receipt => receipt.OperationId == claim.OperationId);
+
+        var choice = new RecordCharacterChoiceRequest(before.Revision, Guid.NewGuid(), Selection, [Fighter]);
+        var accepted = await Action(owner, id, "choices", choice);
+        accepted.AcceptedRevision.Should().Be(before.Revision + 1);
+        accepted.Revision.Should().Be(before.Revision + 1);
+        accepted.OperationId.Should().Be(choice.OperationId);
+        var saved = await ReadStored(id);
+        await AssertAcceptedReceipt(id, choice, beforeReceipts, saved);
+        var savedReceipts = await ReadReceipts(id);
+        savedReceipts.Single(receipt => receipt.OperationId == claim.OperationId).Should().Be(originalClaimReceipt);
+        var savedFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition));
+        savedFacts.Choices[Selection].Should().Equal(Fighter);
+        var entry = savedFacts.Advancement!.Entries.Should().ContainSingle().Subject;
+        var gain = savedFacts.Advancement.HitPointGains.Should().ContainSingle().Subject;
+        gain.EntryId.Should().Be(entry.EntryId);
+        savedFacts.Receipts.Should().ContainSingle().Which.Should().BeEquivalentTo(originalPackage);
+
+        var replay = await Action(owner, id, "choices", choice);
+        replay.AcceptedRevision.Should().Be(before.Revision + 1);
+        replay.Revision.Should().Be(saved.Revision);
+        replay.OperationId.Should().Be(choice.OperationId);
+        (await ReadStored(id)).Should().Be(saved);
+        (await ReadReceipts(id)).Should().BeEquivalentTo(savedReceipts);
+        var replayFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition));
+        replayFacts.Receipts.Should().ContainSingle().Which.Should().BeEquivalentTo(originalPackage);
+        replayFacts.Advancement!.Entries.Should().ContainSingle().Which.EntryId.Should().Be(entry.EntryId);
+        replayFacts.Advancement.HitPointGains.Should().ContainSingle().Which.GainId.Should().Be(gain.GainId);
     }
 
     [TestMethod]
@@ -4955,6 +5109,54 @@ public sealed class FighterChoiceIntegrationTests(TestContext testContext)
             testContext.CancellationToken);
         return new(record.Composition, record.Revision, count, record.Sheet);
     }
+
+    private async Task<Receipt[]> ReadReceipts(Guid id)
+    {
+        await using var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            .CreateDbContextAsync(testContext.CancellationToken);
+        var characterId = new CharacterId(id);
+        var rows = await context.Set<CharacterEditOperationRecord>().AsNoTracking()
+            .Where(row => row.CharacterId == characterId).OrderBy(row => row.Revision)
+            .ToArrayAsync(testContext.CancellationToken);
+        return rows.Select(row => new Receipt(row.CharacterId, row.OperationId, row.Revision, row.Fingerprint,
+            row.Status, row.Failure, row.Sheet)).ToArray();
+    }
+
+    private async Task AssertAcceptedReceipt(Guid id, ICharacterEditRequest request, Receipt[] before, Stored stored, bool failed = false)
+    {
+        var receipts = await ReadReceipts(id);
+        receipts.Should().HaveCount(before.Length + 1);
+        receipts.Where(receipt => receipt.OperationId != request.OperationId).Should().BeEquivalentTo(before);
+        var receipt = receipts.Should().ContainSingle(item => item.OperationId == request.OperationId).Subject;
+        receipt.CharacterId.Should().Be(new CharacterId(id));
+        receipt.Revision.Should().Be(request.ExpectedRevision + 1);
+        stored.Revision.Should().Be(receipt.Revision);
+        receipt.Fingerprint.Should().Be(RequestFingerprint(request));
+        receipt.Status.Should().Be(failed ? "failed" : "ready");
+        receipt.Failure.Should().Be(failed ? "Calculation failed. Submit an edit to recalculate." : null);
+        receipt.Sheet.Should().Be(stored.Sheet);
+        if (failed)
+        {
+            receipt.Sheet.Should().BeNull();
+        }
+    }
+
+    private static string RequestFingerprint(ICharacterEditRequest request)
+    {
+        var raw = JsonSerializer.SerializeToElement(request, request.GetType());
+        static string Canonical(JsonElement element) => element.ValueKind switch
+        {
+            JsonValueKind.Object => "{" + string.Join(",", element.EnumerateObject()
+                .OrderBy(property => property.Name, StringComparer.Ordinal)
+                .Select(property => JsonSerializer.Serialize(property.Name) + ":" + Canonical(property.Value))) + "}",
+            JsonValueKind.Array => "[" + string.Join(",", element.EnumerateArray().Select(Canonical)) + "]",
+            _ => element.GetRawText()
+        };
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(request.GetType().Name + Canonical(raw))));
+    }
+
+    private sealed record Receipt(CharacterId CharacterId, Guid OperationId, long Revision, string Fingerprint,
+        string Status, string? Failure, string? Sheet);
 
     private sealed record Stored(string Composition, long Revision, int ReceiptCount, string? Sheet);
 }
