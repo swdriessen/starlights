@@ -55,7 +55,9 @@ internal static class DndAdvancementProjection
             }).ToArray();
         return new(DndAdvancementResponse.AdvancementStatus.Supported,
             provider.Key.CapabilityId, provider.Key.ContractVersion, [],
-            entries.Any(entry => entry.Active) ? hitPoints.CharacterLevel : null,
+            rules.Content.PackVersion == "1.3.0"
+                ? rules.CharacterLevel(buildFacts, view)
+                : entries.Any(entry => entry.Active) ? hitPoints.CharacterLevel : null,
             Array.AsReadOnly(entries.Select(entry => new DndAdvancementResponse.Entry(
                 Guid.Parse(entry.EntryId), entry.ClassElementId, rules.Element(entry.ClassElementId).Name,
                 entry.Order, entry.ClassLevel, entry.Active, entry.Order == 0)).ToArray()),

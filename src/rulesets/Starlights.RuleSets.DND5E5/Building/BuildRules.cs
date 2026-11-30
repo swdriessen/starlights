@@ -879,11 +879,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         ContentElement candidate, FeatDefinitionProperty feat, string categoryScope,
         BuildView preview, BuildFacts facts)
     {
-        var entries = facts.Advancement?.Entries.Where(entry => entry.Active).ToArray() ?? [];
-        int? characterLevel = entries.Length == 1
-            && preview.Occurrences.Any(occurrence => occurrence.Element.Id == entries[0].ClassElementId
-                && occurrence.Path == $"{entries[0].GrantOccurrence}/{entries[0].ClassElementId}")
-            ? entries[0].ClassLevel : null;
+        var characterLevel = CharacterLevel(facts, preview);
         var abilities = _pack.Elements.Values.Where(element => element.Property<AbilityProperty>() is not null)
             .ToDictionary(element => element.Id, element =>
             {
@@ -926,6 +922,15 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
         return FighterFeatQualification.Evaluate(candidate.Id, feat, categoryScope, characterLevel,
             abilities, features, otherFeats);
+    }
+
+    internal int? CharacterLevel(BuildFacts facts, BuildView view)
+    {
+        var context = CharacterClassLevelContext.Resolve(facts, _pack, $"{Content.CharacterElementId}/class");
+        var entry = context?.Advancement.Entries.Single(entry => entry.Active);
+        return entry is not null && view.Occurrences.Any(occurrence => occurrence.Element.Id == entry.ClassElementId
+            && occurrence.Path == $"{entry.GrantOccurrence}/{entry.ClassElementId}")
+                ? context!.CharacterLevel : null;
     }
 
     internal bool HasUnverifiedClassChoices(ICharacterComposition composition, BuildView view)
@@ -991,8 +996,9 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 is { State: FeatPrerequisiteEvaluator.State.Eligible, Reasons.Count: 0 };
         }
 
+        var context = CharacterClassLevelContext.Resolve(facts, _pack, classSelection);
         var prerequisite = feat.Prerequisite;
-        return FeatPrerequisiteEvaluator.Evaluate(prerequisite, entry.ClassLevel,
+        return FeatPrerequisiteEvaluator.Evaluate(prerequisite, context?.CharacterLevel,
             new Dictionary<string, int?>(), new Dictionary<string, bool?>()) == FeatPrerequisiteEvaluator.State.Eligible;
     }
 

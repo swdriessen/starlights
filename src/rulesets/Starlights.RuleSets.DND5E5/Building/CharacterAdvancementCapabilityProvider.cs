@@ -328,7 +328,8 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         }
 
         var updated = lifecycle.SetQualifiedAbilityIncrease(advancement, command.SelectionId, command.FeatId,
-            command.ChildDecisionId, command.Increases, qualification, qualified);
+            command.ChildDecisionId, command.Increases, qualification, qualified,
+            CharacterClassLevelContext.Resolve(facts, pack, $"{Key.Content.CharacterElementId}/class"));
         var candidate = new CharacterComposition(((CharacterComposition)before).Build,
             new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
                 facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, updated, facts.WieldIntents));

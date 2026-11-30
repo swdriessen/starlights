@@ -482,7 +482,8 @@ public sealed class FighterAdvancementLifecycle
         string childDecisionId,
         IReadOnlyList<FighterAdvancementFacts.AbilityIncrease> increases,
         FighterFeatQualification.Result qualification,
-        ClassChoiceProjection parent)
+        ClassChoiceProjection parent,
+        CharacterClassLevelContext? classContext)
     {
         ArgumentNullException.ThrowIfNull(facts);
         ArgumentNullException.ThrowIfNull(increases);
@@ -504,7 +505,9 @@ public sealed class FighterAdvancementLifecycle
             && candidate.GrantPath.SequenceEqual(origin.GrantPath, StringComparer.Ordinal));
         var activeLevel = facts.Entries.SingleOrDefault(entry => entry.EntryId == origin.EntryId.ToString("D") && entry.Active)
             ?.ClassLevel;
-        if (choice is null || activeLevel is null || qualification.CharacterLevel != activeLevel
+        if (choice is null || activeLevel is null || classContext is null
+            || !ReferenceEquals(classContext.Advancement, facts)
+            || qualification.CharacterLevel != classContext.CharacterLevel
             || choice.Answers.Count != 1 || choice.Answers[0] != featId
             || !ReferenceEquals(parent.Choice, choice) || parent.State != ClassChoiceState.Active
             || parent.Capacity is null || parent.Capacity.ExcessCount > 0
