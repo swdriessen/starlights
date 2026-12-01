@@ -37,13 +37,23 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
         character.EnsureNavigation(initialStage);
         if (request.ExpectedRevision < 0 || request.ExpectedRevision == long.MaxValue || request.OperationId == Guid.Empty)
             throw new CharacterRequestException("A valid expected revision and operation identity are required.");
-        var fingerprint = Fingerprint(request);
-        var receipt = await store.FindOperationAsync(characterId, OwnerId, request.OperationId, cancellationToken);
-        if (receipt is not null)
+        var operationKind = $"character-build-edit:{request.GetType().Name}";
+        var fingerprint = CharacterOperationFingerprint.Create(
+            characterId, operationKind, build.Content, request.ExpectedRevision, request);
+        var operation = new CharacterEditOperationRequest(
+            request.OperationId, operationKind, build.Content, request.ExpectedRevision, fingerprint);
+        var legacyFingerprint = LegacyFingerprint(request);
+        var prior = await store.FindOperationAsync(characterId, OwnerId, request.OperationId, cancellationToken);
+        if (prior is not null)
         {
-            if (receipt.Fingerprint != fingerprint) throw new CharacterRevisionConflictException();
+            if (!MatchesDirectReplay(prior, operation, legacyFingerprint))
+            {
+                throw new CharacterRevisionConflictException();
+            }
+
             // Return a fresh authoritative read, but never relabel a later revision as this operation's acceptance.
-            return Snapshot((await store.ReadAsync(characterId, OwnerId, cancellationToken))!) with { AcceptedRevision = receipt.AcceptedRevision };
+            return Snapshot((await store.ReadAsync(characterId, OwnerId, cancellationToken))!)
+                with { AcceptedRevision = AcceptedRevision(prior) };
         }
         if (state.Revision != request.ExpectedRevision) throw new CharacterRevisionConflictException();
         var resolvers = reconcilerResolvers.ToArray();
@@ -96,11 +106,16 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
             throw new CharacterRequestException(exception.Message);
         }
         catch (ArgumentException) { throw new CharacterRequestException("The named action's input is invalid."); }
-        if (!await store.AcceptAsync(character, request.ExpectedRevision, request.OperationId, fingerprint, cancellationToken))
+        if (!await store.AcceptAsync(character, operation, cancellationToken))
         {
-            receipt = await store.FindOperationAsync(characterId, OwnerId, request.OperationId, cancellationToken);
-            if (receipt is null || receipt.Fingerprint != fingerprint) throw new CharacterRevisionConflictException();
-            return Snapshot((await store.ReadAsync(characterId, OwnerId, cancellationToken))!) with { AcceptedRevision = receipt.AcceptedRevision };
+            prior = await store.FindOperationAsync(characterId, OwnerId, request.OperationId, cancellationToken);
+            if (prior is null || !MatchesDirectReplay(prior, operation, legacyFingerprint))
+            {
+                throw new CharacterRevisionConflictException();
+            }
+
+            return Snapshot((await store.ReadAsync(characterId, OwnerId, cancellationToken))!)
+                with { AcceptedRevision = AcceptedRevision(prior) };
         }
         var revision = request.ExpectedRevision + 1;
         await CompleteAcceptedAsync(characterId, request.OperationId, revision, character, rules);
@@ -127,17 +142,22 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
             throw new CharacterRequestException("A valid operation identity is required.");
         }
 
-        var fingerprint = Fingerprint(request);
-        var receipt = await store.FindOperationAsync(characterId, OwnerId, request.OperationId, cancellationToken);
-        if (receipt is not null)
+        var operationKind = $"character-capability-edit:{request.GetType().Name}";
+        var fingerprint = CharacterOperationFingerprint.Create(
+            characterId, operationKind, request.ExpectedContent, request.ExpectedRevision, request);
+        var operation = new CharacterEditOperationRequest(
+            request.OperationId, operationKind, request.ExpectedContent, request.ExpectedRevision, fingerprint);
+        var legacyFingerprint = LegacyFingerprint(request);
+        var prior = await store.FindOperationAsync(characterId, OwnerId, request.OperationId, cancellationToken);
+        if (prior is not null)
         {
-            if (receipt.Fingerprint != fingerprint)
+            if (!MatchesDirectReplay(prior, operation, legacyFingerprint))
             {
                 throw new CharacterCapabilityEditConflictException("character.operation-id-reuse");
             }
 
             var current = await snapshots.ReadAsync(characterId, cancellationToken);
-            return CapabilityResult(current, receipt.AcceptedRevision);
+            return CapabilityResult(current, AcceptedRevision(prior));
         }
 
         if (request.ExpectedContent is null || request.ExpectedRevision < 0
@@ -172,21 +192,21 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
             ?? throw new CharacterBuildUnsupportedException();
         character.EnsureNavigation(initialStage);
         character.ApplyCompositionEdit(rules, edit, command, reconciler);
-        if (!await store.AcceptAsync(character, request.ExpectedRevision, request.OperationId, fingerprint, cancellationToken))
+        if (!await store.AcceptAsync(character, operation, cancellationToken))
         {
-            receipt = await store.FindOperationAsync(characterId, OwnerId, request.OperationId, cancellationToken);
-            if (receipt is null)
+            prior = await store.FindOperationAsync(characterId, OwnerId, request.OperationId, cancellationToken);
+            if (prior is null)
             {
                 throw new CharacterCapabilityEditConflictException("character.stale-revision");
             }
 
-            if (receipt.Fingerprint != fingerprint)
+            if (!MatchesDirectReplay(prior, operation, legacyFingerprint))
             {
                 throw new CharacterCapabilityEditConflictException("character.operation-id-reuse");
             }
 
             var current = await snapshots.ReadAsync(characterId, cancellationToken);
-            return CapabilityResult(current, receipt.AcceptedRevision);
+            return CapabilityResult(current, AcceptedRevision(prior));
         }
 
         var revision = request.ExpectedRevision + 1;
@@ -244,7 +264,29 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
         return projector.Project(state, rules);
     }
 
-    private static string Fingerprint(ICharacterEditRequest request)
+    private static bool MatchesDirectReplay(
+        CharacterOperationResult result,
+        CharacterEditOperationRequest operation,
+        string legacyFingerprint)
+        => result switch
+        {
+            CharacterLegacyOperationReceipt legacy => legacy.Fingerprint == legacyFingerprint,
+            CharacterAcceptedOperationReceipt accepted =>
+                accepted.Fingerprint == operation.Fingerprint
+                && accepted.OperationKind == operation.OperationKind
+                && accepted.ExpectedRevision == operation.ExpectedRevision,
+            _ => false
+        };
+
+    private static long AcceptedRevision(CharacterOperationResult result)
+        => result switch
+        {
+            CharacterLegacyOperationReceipt legacy => legacy.AcceptedRevision,
+            CharacterAcceptedOperationReceipt accepted => accepted.AcceptedRevision,
+            _ => throw new CharacterRevisionConflictException()
+        };
+
+    private static string LegacyFingerprint(ICharacterEditRequest request)
     {
         var raw = JsonSerializer.SerializeToElement(request, request.GetType());
         string Canonical(JsonElement element) => element.ValueKind switch

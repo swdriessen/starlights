@@ -1,3 +1,4 @@
+using System.Data;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
@@ -58,7 +59,7 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
             state.ReadFailure(), state.ReadSheet(), state.ReadSheetRevision());
     }
 
-    public async Task<CharacterAcceptedOperation?> FindOperationAsync(Guid characterId, Guid ownerId, Guid operationId, CancellationToken cancellationToken)
+    public async Task<CharacterOperationResult?> FindOperationAsync(Guid characterId, Guid ownerId, Guid operationId, CancellationToken cancellationToken)
     {
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
         var id = new CharacterId(characterId);
@@ -73,69 +74,404 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
         }
 
         operation.ValidateLifecycle();
-        if (operation.LifecycleState != CharacterEditOperationLifecycle.Accepted)
+        ValidatePayloadDigest(operation);
+        if (operation.FingerprintVersion == 1)
         {
-            throw new InvalidOperationException("A preview operation cannot be replayed as an accepted receipt.");
+            return new CharacterLegacyOperationReceipt(
+                operation.OperationId,
+                operation.Fingerprint,
+                operation.Revision!.Value,
+                operation.Status!);
         }
 
-        if (operation.FingerprintVersion != 1)
-        {
-            throw new InvalidCharacterStateException(
-                "A version-2 operation requires the lifecycle-aware replay path.");
-        }
-
-        return new(operation.OperationId, operation.Revision!.Value, operation.Fingerprint, operation.Status!,
-            operation.FingerprintVersion, operation.OperationKind);
+        return ToResult(operation);
     }
 
-    public async Task<bool> AcceptAsync(Character character, long expectedRevision, Guid operationId, string fingerprint, CancellationToken cancellationToken)
+    public async Task<bool> AcceptAsync(
+        Character character,
+        CharacterEditOperationRequest operation,
+        CancellationToken cancellationToken,
+        string? capabilityPayload = null)
     {
+        ValidateOperation(operation);
+        if (capabilityPayload is not null && string.IsNullOrWhiteSpace(capabilityPayload))
+        {
+            throw new ArgumentException("An opaque capability payload cannot be empty.", nameof(capabilityPayload));
+        }
+
         using var activity = CharactersInstrumentation.StartActivity("Character.Persistence.AcceptEdit");
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
-        var state = await context.Set<CharacterBuildRecord>().Include(record => record.Character)
-            .SingleOrDefaultAsync(record => record.CharacterId == character.Id && record.Character.OwnerId == character.OwnerId, cancellationToken);
-        if (state is null || state.Revision != expectedRevision) return false;
+        await using var transaction = await context.Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted, cancellationToken);
+        if (character.Build?.Content != operation.ExpectedContent)
+        {
+            return false;
+        }
+
         var build = character.Build!;
         rulesets.GetRequired(build.RulesetId).Validate(build.Composition);
-        state.Composition = JsonSerializer.Serialize(build.Composition, build.Composition.GetType());
-        state.NavigationJson = character.Navigation is null
-            ? throw new InvalidOperationException("Accepted Character edits require initialized navigation.")
-            : JsonSerializer.Serialize(character.Navigation, JsonOptions);
-        context.Entry(state.Character).Property(root => root.Name).CurrentValue = character.Name;
-        state.Revision = checked(expectedRevision + 1);
-        state.Status = "pending";
-        state.OperationId = operationId;
-        state.Failure = null;
-        state.Sheet = null;
-        state.SheetRevision = null;
+        var navigation = character.Navigation
+            ?? throw new InvalidOperationException("Accepted Character edits require initialized navigation.");
+        var nextRevision = checked(operation.ExpectedRevision + 1);
+        var composition = JsonSerializer.Serialize(build.Composition, build.Composition.GetType());
+        var navigationJson = JsonSerializer.Serialize(navigation, JsonOptions);
+        var updated = await context.Set<CharacterBuildRecord>()
+            .Where(record => record.CharacterId == character.Id
+                && record.Revision == operation.ExpectedRevision
+                && record.Character.OwnerId == character.OwnerId
+                && record.PackId == operation.ExpectedContent.PackId
+                && record.PackVersion == operation.ExpectedContent.PackVersion
+                && record.CharacterElementId == operation.ExpectedContent.CharacterElementId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(record => record.Composition, composition)
+                .SetProperty(record => record.NavigationJson, navigationJson)
+                .SetProperty(record => record.Revision, nextRevision)
+                .SetProperty(record => record.Status, CharacterEditOperationStatuses.Pending)
+                .SetProperty(record => record.OperationId, operation.OperationId)
+                .SetProperty(record => record.Failure, (string?)null)
+                .SetProperty(record => record.Sheet, (string?)null)
+                .SetProperty(record => record.SheetRevision, (long?)null),
+                cancellationToken);
+        if (updated == 0)
+        {
+            return false;
+        }
+
+        var root = await context.Set<Character>().SingleAsync(
+            item => item.Id == character.Id && item.OwnerId == character.OwnerId, cancellationToken);
+        context.Entry(root).Property(item => item.Name).CurrentValue = character.Name;
         context.Add(new CharacterEditOperationRecord
         {
             CharacterId = character.Id,
-            OperationId = operationId,
-            Revision = state.Revision,
-            Fingerprint = fingerprint,
-            FingerprintVersion = 1,
-            OperationKind = null,
-            ExpectedRevision = null,
+            OperationId = operation.OperationId,
+            Revision = nextRevision,
+            Fingerprint = operation.Fingerprint,
+            FingerprintVersion = 2,
+            OperationKind = operation.OperationKind,
+            ExpectedRevision = operation.ExpectedRevision,
             LifecycleState = CharacterEditOperationLifecycle.Accepted,
-            Status = CharacterEditOperationStatuses.Pending
+            Status = CharacterEditOperationStatuses.Pending,
+            CapabilityPayload = capabilityPayload,
+            CapabilityPayloadDigest = capabilityPayload is null
+                ? null
+                : CharacterOperationPayload.Digest(capabilityPayload)
         });
         try
         {
-            // EF's transaction includes both the revision-guarded update and the receipt.
             await context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
-        catch (DbUpdateConcurrencyException) { return false; }
+        catch (DbUpdateConcurrencyException)
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            return false;
+        }
         catch (DbUpdateException)
         {
-            // A unique operation/revision race must be reported as conflict, not overwrite.
+            await transaction.RollbackAsync(CancellationToken.None);
             await using var check = await factory.CreateDbContextAsync(cancellationToken);
             if (await check.Set<CharacterEditOperationRecord>().AnyAsync(record => record.CharacterId == character.Id
-                && (record.OperationId == operationId || record.Revision == expectedRevision + 1), cancellationToken)) return false;
+                && (record.OperationId == operation.OperationId
+                    || record.Revision == operation.ExpectedRevision + 1), cancellationToken))
+            {
+                return false;
+            }
+
             throw;
         }
-        logger.LogInformation("Accepted Character {CharacterId} revision {Revision} operation {OperationId}", character.Id, state.Revision, operationId);
+        logger.LogInformation("Accepted Character {CharacterId} revision {Revision} operation {OperationId}",
+            character.Id, nextRevision, operation.OperationId);
         return true;
+    }
+
+    public async Task<CharacterOperationResult> PreparePreviewAsync(
+        Guid characterId,
+        Guid ownerId,
+        CharacterEditOperationRequest operation,
+        Func<CancellationToken, Task<string>> generatePayload,
+        CancellationToken cancellationToken)
+    {
+        ValidateOperation(operation);
+        ArgumentNullException.ThrowIfNull(generatePayload);
+        if (characterId == Guid.Empty || ownerId == Guid.Empty)
+        {
+            throw new ArgumentException("A valid Character and owner identity are required.");
+        }
+
+        var existing = await FindOperationAsync(characterId, ownerId, operation.OperationId, cancellationToken);
+        if (existing is not null)
+        {
+            return ResolvePrepareRetry(existing, operation);
+        }
+
+        using var activity = CharactersInstrumentation.StartActivity("Character.Persistence.PrepareOperation");
+        await using var context = await factory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted, cancellationToken);
+
+        var build = await context.Set<CharacterBuildRecord>().AsNoTracking()
+            .Include(record => record.Character)
+            .SingleOrDefaultAsync(record => record.CharacterId == new CharacterId(characterId)
+                && record.Character.OwnerId == ownerId, cancellationToken);
+        if (build is null || build.Revision != operation.ExpectedRevision
+            || !ContentMatches(build, operation.ExpectedContent))
+        {
+            throw new CharacterOperationConflictException();
+        }
+
+        var record = new CharacterEditOperationRecord
+        {
+            CharacterId = new CharacterId(characterId),
+            OperationId = operation.OperationId,
+            Revision = null,
+            Fingerprint = operation.Fingerprint,
+            FingerprintVersion = 2,
+            OperationKind = operation.OperationKind,
+            ExpectedRevision = operation.ExpectedRevision,
+            LifecycleState = CharacterEditOperationLifecycle.PreviewReady,
+            Status = null,
+            // This complete placeholder exists only inside the uncommitted transaction.
+            CapabilityPayload = "{}",
+            CapabilityPayloadDigest = CharacterOperationPayload.Digest("{}")
+        };
+        context.Add(record);
+        try
+        {
+            // The primary-key insert acquires the database arbitration point before generation.
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            var winner = await FindOperationAsync(characterId, ownerId, operation.OperationId, cancellationToken);
+            if (winner is not null)
+            {
+                return ResolvePrepareRetry(winner, operation);
+            }
+
+            throw;
+        }
+
+        string payload;
+        try
+        {
+            payload = await generatePayload(cancellationToken);
+            if (string.IsNullOrWhiteSpace(payload))
+            {
+                throw new InvalidOperationException("The capability preview payload cannot be empty.");
+            }
+
+            record.CapabilityPayload = payload;
+            record.CapabilityPayloadDigest = CharacterOperationPayload.Digest(payload);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            throw;
+        }
+
+        try
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            try
+            {
+                await transaction.DisposeAsync();
+                await context.DisposeAsync();
+            }
+            catch
+            {
+                // Continue by resolving the original key on a fresh context.
+            }
+
+            var outcome = await FindOperationAsync(
+                characterId, ownerId, operation.OperationId, CancellationToken.None);
+            if (outcome is not null)
+            {
+                return ResolvePrepareRetry(outcome, operation);
+            }
+
+            throw new CharacterOperationOutcomeUnknownException(exception);
+        }
+
+        record.ValidateLifecycle();
+        ValidatePayloadDigest(record);
+        logger.LogInformation("Prepared Character operation {OperationId} at expected revision {ExpectedRevision}",
+            operation.OperationId, operation.ExpectedRevision);
+        return ToResult(record);
+    }
+
+    public async Task<CharacterOperationResult> ConfirmPreviewAsync(
+        Character character,
+        Guid ownerId,
+        CharacterEditOperationRequest operation,
+        Func<Character, string, CancellationToken, Task<Character>> applyPreparedOperation,
+        CancellationToken cancellationToken)
+    {
+        ValidateOperation(operation);
+        ArgumentNullException.ThrowIfNull(character);
+        ArgumentNullException.ThrowIfNull(applyPreparedOperation);
+        if (ownerId == Guid.Empty || character.OwnerId != ownerId
+            || character.Build?.Content != operation.ExpectedContent)
+        {
+            throw new CharacterOperationConflictException();
+        }
+
+        using var activity = CharactersInstrumentation.StartActivity("Character.Persistence.ConfirmOperation");
+        await using var context = await factory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted, cancellationToken);
+        var record = await FindOwnedRecordAsync(
+            context, character.Id.Value, ownerId, operation.OperationId, cancellationToken);
+        if (record is null)
+        {
+            throw new CharacterOperationConflictException();
+        }
+
+        record.ValidateLifecycle();
+        ValidatePayloadDigest(record);
+        ValidateMatches(record, operation);
+        if (record.LifecycleState != CharacterEditOperationLifecycle.PreviewReady)
+        {
+            return ToResult(record);
+        }
+
+        var current = await context.Set<CharacterBuildRecord>().AsNoTracking()
+            .Include(state => state.Character)
+            .SingleOrDefaultAsync(state => state.CharacterId == character.Id
+                && state.Character.OwnerId == ownerId, cancellationToken);
+        if (current is null)
+        {
+            throw new CharacterOperationConflictException();
+        }
+
+        if (current.Revision != operation.ExpectedRevision
+            || !ContentMatches(current, operation.ExpectedContent))
+        {
+            await TrySetPreviewStateAsync(context, record, CharacterEditOperationLifecycle.PreviewStale,
+                cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return await FindOperationAsync(character.Id.Value, ownerId, operation.OperationId, cancellationToken)
+                ?? throw new InvalidCharacterStateException("The operation disappeared after its state transition.");
+        }
+
+        var acceptedRevision = checked(operation.ExpectedRevision + 1);
+        var accepted = await context.Set<CharacterEditOperationRecord>()
+            .Where(item => item.CharacterId == character.Id
+                && item.OperationId == operation.OperationId
+                && item.FingerprintVersion == 2
+                && item.Fingerprint == operation.Fingerprint
+                && item.OperationKind == operation.OperationKind
+                && item.ExpectedRevision == operation.ExpectedRevision
+                && item.LifecycleState == CharacterEditOperationLifecycle.PreviewReady)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(item => item.LifecycleState, CharacterEditOperationLifecycle.Accepted)
+                .SetProperty(item => item.Revision, acceptedRevision)
+                .SetProperty(item => item.Status, CharacterEditOperationStatuses.Pending),
+                cancellationToken);
+        if (accepted == 0)
+        {
+            var terminal = await FindOperationAsync(character.Id.Value, ownerId, operation.OperationId, cancellationToken);
+            if (terminal is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+                return ResolveLifecycleRetry(terminal, operation);
+            }
+
+            throw new CharacterOperationConflictException();
+        }
+
+        var acceptedCharacter = await applyPreparedOperation(
+            character, record.CapabilityPayload!, cancellationToken);
+        ArgumentNullException.ThrowIfNull(acceptedCharacter);
+        if (acceptedCharacter.Id != character.Id
+            || acceptedCharacter.OwnerId != ownerId
+            || acceptedCharacter.Build?.Content != operation.ExpectedContent)
+        {
+            throw new CharacterOperationConflictException();
+        }
+
+        var composition = acceptedCharacter.Build!.Composition;
+        rulesets.GetRequired(acceptedCharacter.Build.RulesetId).Validate(composition);
+        var navigation = acceptedCharacter.Navigation
+            ?? throw new InvalidOperationException("Accepted Character edits require initialized navigation.");
+        var serializedComposition = JsonSerializer.Serialize(composition, composition.GetType());
+        var serializedNavigation = JsonSerializer.Serialize(navigation, JsonOptions);
+        var changed = await context.Set<CharacterBuildRecord>()
+            .Where(state => state.CharacterId == character.Id
+                && state.Revision == operation.ExpectedRevision
+                && state.Character.OwnerId == ownerId
+                && state.PackId == operation.ExpectedContent.PackId
+                && state.PackVersion == operation.ExpectedContent.PackVersion
+                && state.CharacterElementId == operation.ExpectedContent.CharacterElementId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(state => state.Composition, serializedComposition)
+                .SetProperty(state => state.NavigationJson, serializedNavigation)
+                .SetProperty(state => state.Revision, acceptedRevision)
+                .SetProperty(state => state.Status, CharacterEditOperationStatuses.Pending)
+                .SetProperty(state => state.OperationId, operation.OperationId)
+                .SetProperty(state => state.Failure, (string?)null)
+                .SetProperty(state => state.Sheet, (string?)null)
+                .SetProperty(state => state.SheetRevision, (long?)null),
+                cancellationToken);
+        if (changed == 0)
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            return await MarkStaleAfterRaceAsync(character.Id.Value, ownerId, operation, cancellationToken);
+        }
+
+        var root = await context.Set<Character>().SingleAsync(
+            item => item.Id == character.Id, cancellationToken);
+        context.Entry(root).Property(item => item.Name).CurrentValue = acceptedCharacter.Name;
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        var acceptedRecord = await FindOperationAsync(
+            character.Id.Value, ownerId, operation.OperationId, cancellationToken);
+        return acceptedRecord is CharacterAcceptedOperationReceipt receipt
+            ? receipt
+            : throw new InvalidCharacterStateException("The accepted operation receipt is missing.");
+    }
+
+    public async Task<CharacterOperationResult> CancelPreviewAsync(
+        Guid characterId,
+        Guid ownerId,
+        CharacterEditOperationRequest operation,
+        CancellationToken cancellationToken)
+    {
+        ValidateOperation(operation);
+        if (characterId == Guid.Empty || ownerId == Guid.Empty)
+        {
+            throw new ArgumentException("A valid Character and owner identity are required.");
+        }
+
+        using var activity = CharactersInstrumentation.StartActivity("Character.Persistence.CancelOperation");
+        await using var context = await factory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted, cancellationToken);
+        var record = await FindOwnedRecordAsync(
+            context, characterId, ownerId, operation.OperationId, cancellationToken);
+        if (record is null)
+        {
+            throw new CharacterOperationConflictException();
+        }
+
+        record.ValidateLifecycle();
+        ValidatePayloadDigest(record);
+        ValidateMatches(record, operation);
+        if (record.LifecycleState != CharacterEditOperationLifecycle.PreviewReady)
+        {
+            return ToResult(record);
+        }
+
+        await TrySetPreviewStateAsync(
+            context, record, CharacterEditOperationLifecycle.PreviewCancelled, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return await FindOperationAsync(characterId, ownerId, operation.OperationId, cancellationToken)
+            ?? throw new InvalidCharacterStateException("The operation disappeared after its state transition.");
     }
 
     public async Task CompleteAsync(Guid characterId, long revision, Guid operationId, string? sheet, string? failure, CancellationToken cancellationToken)
@@ -217,4 +553,187 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
         await context.SaveChangesAsync(cancellationToken);
         if (pending.Count > 0) logger.LogWarning("Explicitly failed {OperationCount} interrupted Character calculations", pending.Count);
     }
+
+    private async Task<CharacterOperationResult> MarkStaleAfterRaceAsync(
+        Guid characterId,
+        Guid ownerId,
+        CharacterEditOperationRequest operation,
+        CancellationToken cancellationToken)
+    {
+        await using var context = await factory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted, cancellationToken);
+        var current = await context.Set<CharacterBuildRecord>().AsNoTracking()
+            .Include(state => state.Character)
+            .SingleOrDefaultAsync(state => state.CharacterId == new CharacterId(characterId)
+                && state.Character.OwnerId == ownerId, cancellationToken);
+        if (current is null)
+        {
+            throw new CharacterOperationConflictException();
+        }
+
+        if (current.Revision != operation.ExpectedRevision
+            || !ContentMatches(current, operation.ExpectedContent))
+        {
+            var record = await FindOwnedRecordAsync(
+                context, characterId, ownerId, operation.OperationId, cancellationToken)
+                ?? throw new CharacterOperationConflictException();
+            record.ValidateLifecycle();
+            ValidatePayloadDigest(record);
+            ValidateMatches(record, operation);
+            await TrySetPreviewStateAsync(
+                context, record, CharacterEditOperationLifecycle.PreviewStale, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return await FindOperationAsync(characterId, ownerId, operation.OperationId, cancellationToken)
+                ?? throw new InvalidCharacterStateException("The operation disappeared after its state transition.");
+        }
+
+        await transaction.RollbackAsync(CancellationToken.None);
+        var terminal = await FindOperationAsync(characterId, ownerId, operation.OperationId, cancellationToken);
+        if (terminal is not null && terminal is not CharacterPreviewOperation
+            { LifecycleState: CharacterEditOperationLifecycle.PreviewReady })
+        {
+            return ResolveLifecycleRetry(terminal, operation);
+        }
+
+        throw new CharacterOperationConflictException();
+    }
+
+    private static async Task<CharacterEditOperationRecord?> FindOwnedRecordAsync(
+        CharactersContext context,
+        Guid characterId,
+        Guid ownerId,
+        Guid operationId,
+        CancellationToken cancellationToken)
+        => await (from record in context.Set<CharacterEditOperationRecord>()
+                  join character in context.Set<Character>() on record.CharacterId equals character.Id
+                  where record.CharacterId == new CharacterId(characterId)
+                      && record.OperationId == operationId
+                      && character.OwnerId == ownerId
+                  select record)
+            .SingleOrDefaultAsync(cancellationToken);
+
+    private static async Task<int> TrySetPreviewStateAsync(
+        CharactersContext context,
+        CharacterEditOperationRecord record,
+        string lifecycleState,
+        CancellationToken cancellationToken)
+        => await context.Set<CharacterEditOperationRecord>()
+            .Where(item => item.CharacterId == record.CharacterId
+                && item.OperationId == record.OperationId
+                && item.FingerprintVersion == 2
+                && item.Fingerprint == record.Fingerprint
+                && item.LifecycleState == CharacterEditOperationLifecycle.PreviewReady)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.LifecycleState, lifecycleState),
+                cancellationToken);
+
+    private static CharacterOperationResult ResolvePrepareRetry(
+        CharacterOperationResult result,
+        CharacterEditOperationRequest operation)
+    {
+        if (result is CharacterLegacyOperationReceipt
+            || result.FingerprintVersion != 2
+            || result.Fingerprint != operation.Fingerprint
+            || result is not (CharacterAcceptedOperationReceipt or CharacterPreviewOperation))
+        {
+            throw new CharacterOperationConflictException();
+        }
+
+        var matches = result switch
+        {
+            CharacterAcceptedOperationReceipt accepted =>
+                accepted.OperationKind == operation.OperationKind
+                && accepted.ExpectedRevision == operation.ExpectedRevision,
+            CharacterPreviewOperation preview =>
+                preview.OperationKind == operation.OperationKind
+                && preview.ExpectedRevision == operation.ExpectedRevision,
+            _ => false
+        };
+        return matches ? result : throw new CharacterOperationConflictException();
+    }
+
+    private static CharacterOperationResult ResolveLifecycleRetry(
+        CharacterOperationResult result,
+        CharacterEditOperationRequest operation)
+        => ResolvePrepareRetry(result, operation);
+
+    private static void ValidateMatches(
+        CharacterEditOperationRecord record,
+        CharacterEditOperationRequest operation)
+    {
+        if (record.FingerprintVersion != 2
+            || record.Fingerprint != operation.Fingerprint
+            || record.OperationKind != operation.OperationKind
+            || record.ExpectedRevision != operation.ExpectedRevision)
+        {
+            throw new CharacterOperationConflictException();
+        }
+    }
+
+    private static void ValidateOperation(CharacterEditOperationRequest operation)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        if (operation.OperationId == Guid.Empty
+            || string.IsNullOrWhiteSpace(operation.OperationKind)
+            || operation.OperationKind.Length > 100
+            || operation.ExpectedContent is null
+            || operation.ExpectedRevision < 0
+            || operation.ExpectedRevision == long.MaxValue
+            || operation.Fingerprint is null
+            || operation.Fingerprint.Length != 64
+            || !operation.Fingerprint.All(Uri.IsHexDigit))
+        {
+            throw new ArgumentException("The version-2 Character operation identity is invalid.", nameof(operation));
+        }
+    }
+
+    private static CharacterOperationResult ToResult(CharacterEditOperationRecord record)
+    {
+        record.ValidateLifecycle();
+        ValidatePayloadDigest(record);
+        if (record.FingerprintVersion == 1)
+        {
+            return new CharacterLegacyOperationReceipt(
+                record.OperationId, record.Fingerprint, record.Revision!.Value, record.Status!);
+        }
+
+        if (record.LifecycleState == CharacterEditOperationLifecycle.Accepted)
+        {
+            return new CharacterAcceptedOperationReceipt(
+                record.OperationId,
+                record.Fingerprint,
+                record.OperationKind!,
+                record.ExpectedRevision!.Value,
+                record.Revision!.Value,
+                record.Status!,
+                record.CapabilityPayload,
+                record.CapabilityPayloadDigest);
+        }
+
+        return new CharacterPreviewOperation(
+            record.OperationId,
+            record.Fingerprint,
+            record.OperationKind!,
+            record.ExpectedRevision!.Value,
+            record.LifecycleState,
+            record.CapabilityPayload!,
+            record.CapabilityPayloadDigest!);
+    }
+
+    private static void ValidatePayloadDigest(CharacterEditOperationRecord record)
+    {
+        if (record.CapabilityPayload is not null
+            && !string.Equals(
+                CharacterOperationPayload.Digest(record.CapabilityPayload),
+                record.CapabilityPayloadDigest,
+                StringComparison.Ordinal))
+        {
+            throw new InvalidCharacterStateException("Saved Character operation payload integrity is invalid.");
+        }
+    }
+
+    private static bool ContentMatches(CharacterBuildRecord record, CharacterContentBinding content)
+        => record.PackId == content.PackId
+            && record.PackVersion == content.PackVersion
+            && record.CharacterElementId == content.CharacterElementId;
 }

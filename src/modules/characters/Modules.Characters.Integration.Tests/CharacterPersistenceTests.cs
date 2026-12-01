@@ -213,6 +213,20 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         (await unchanged.Set<CharacterBuildRecord>().SingleAsync(testContext.CancellationToken)).Composition.Should().Be(json);
     }
 
+    private static CharacterEditOperationRequest CreateOperation(
+        Guid characterId,
+        CharacterContentBinding content,
+        long expectedRevision,
+        string operationKind,
+        object intent,
+        Guid? operationId = null)
+    {
+        var id = operationId ?? Guid.NewGuid();
+        var fingerprint = CharacterOperationFingerprint.Create(
+            characterId, operationKind, content, expectedRevision, intent);
+        return new(id, operationKind, content, expectedRevision, fingerprint);
+    }
+
     private CharacterBuildStore Store(
         CharacterRulesets registry,
         IPersistedCompositionContentValidatorResolver? contentValidatorResolver = null)
@@ -238,7 +252,9 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         root.Rename("Unsaved");
         var edits = EditStore(registry);
         _failure.FailNextInsert = true;
-        var save = () => edits.AcceptAsync(root, 0, Guid.NewGuid(), "fingerprint", testContext.CancellationToken);
+        var operation = new CharacterEditOperationRequest(
+            Guid.NewGuid(), "test-character-edit", content, 0, new string('A', 64));
+        var save = () => edits.AcceptAsync(root, operation, testContext.CancellationToken);
         await save.Should().ThrowAsync<DbUpdateException>();
         var saved = await edits.ReadAsync(root.Id, owner, testContext.CancellationToken);
         saved!.Character.Name.Should().Be("Before");
@@ -246,6 +262,286 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         saved.Status.Should().Be("ready");
         await using var context = new CharactersContext(_options);
         (await context.Set<CharacterEditOperationRecord>().CountAsync(testContext.CancellationToken)).Should().Be(0);
+    }
+
+    [TestMethod]
+    public async Task PreparePreview_StoresOpaqueResultOnceAndReservesDirectWriteKey()
+    {
+        var ruleset = new Ruleset();
+        var registry = new CharacterRulesets([ruleset]);
+        var content = new CharacterContentBinding("srd-5.2.1", "0.2.0", "srd521:character:default");
+        var owner = Guid.NewGuid();
+        var character = Character.Create(owner, "Preview", new(ruleset, content, ruleset.Initialize(content)));
+        character.EnsureNavigation("concept");
+        var characterStore = Store(registry);
+        await characterStore.CreateAsync(character, testContext.CancellationToken);
+        var editStore = EditStore(registry);
+        var request = CreateOperation(character.Id.Value, content, 0,
+            "dnd-advancement-level-edit", new { level = 2, method = "application-roll" });
+        var generated = 0;
+        Task<string> Generate(CancellationToken _)
+        {
+            Interlocked.Increment(ref generated);
+            return Task.FromResult("{\"opaque\":\"saved\"}");
+        }
+
+        var first = await editStore.PreparePreviewAsync(
+            character.Id.Value, owner, request, Generate, testContext.CancellationToken);
+        first.Should().BeOfType<CharacterPreviewOperation>();
+        var preview = (CharacterPreviewOperation)first;
+        preview.LifecycleState.Should().Be(CharacterEditOperationLifecycle.PreviewReady);
+        preview.ExpectedRevision.Should().Be(0);
+        preview.CapabilityPayload.Should().Be("{\"opaque\":\"saved\"}");
+        preview.CapabilityPayloadDigest.Should().Be(CharacterOperationPayload.Digest(preview.CapabilityPayload));
+
+        var replay = await editStore.PreparePreviewAsync(
+            character.Id.Value, owner, request, Generate, testContext.CancellationToken);
+        replay.Should().BeEquivalentTo(first);
+        generated.Should().Be(1);
+
+        var directCharacter = (await editStore.ReadAsync(
+            character.Id.Value, owner, testContext.CancellationToken))!.Character;
+        directCharacter.Rename("Must not accept");
+        var direct = CreateOperation(character.Id.Value, content, 0,
+            "character-build-edit:NameCharacterRequest", new { name = "Must not accept" }, request.OperationId);
+        (await editStore.AcceptAsync(directCharacter, direct, testContext.CancellationToken)).Should().BeFalse();
+
+        var altered = CreateOperation(character.Id.Value, content, 0,
+            request.OperationKind, new { level = 3, method = "application-roll" }, request.OperationId);
+        Func<Task> reuse = () => editStore.PreparePreviewAsync(
+            character.Id.Value, owner, altered, Generate, testContext.CancellationToken);
+        await reuse.Should().ThrowAsync<CharacterOperationConflictException>();
+        generated.Should().Be(1);
+
+        await using var context = new CharactersContext(_options);
+        var row = await context.Set<CharacterEditOperationRecord>().SingleAsync(
+            item => item.CharacterId == character.Id && item.OperationId == request.OperationId,
+            testContext.CancellationToken);
+        row.ValidateLifecycle();
+        row.FingerprintVersion.Should().Be(2);
+        row.OperationKind.Should().Be(request.OperationKind);
+        row.LifecycleState.Should().Be(CharacterEditOperationLifecycle.PreviewReady);
+        row.Revision.Should().BeNull();
+        row.Status.Should().BeNull();
+    }
+
+    [TestMethod]
+    public async Task PreviewTransitions_AcceptOnceCancelAndMarkStaleWithoutAcceptedRevision()
+    {
+        var ruleset = new Ruleset();
+        var registry = new CharacterRulesets([ruleset]);
+        var content = new CharacterContentBinding("srd-5.2.1", "0.2.0", "srd521:character:default");
+        var owner = Guid.NewGuid();
+        var acceptedCharacter = Character.Create(owner, "Confirm", new(ruleset, content, ruleset.Initialize(content)));
+        acceptedCharacter.EnsureNavigation("concept");
+        var characters = Store(registry);
+        await characters.CreateAsync(acceptedCharacter, testContext.CancellationToken);
+        var edits = EditStore(registry);
+
+        var confirmRequest = CreateOperation(acceptedCharacter.Id.Value, content, 0,
+            "dnd-advancement-level-edit", new { level = 2, method = "physical-roll", die = 7 });
+        await edits.PreparePreviewAsync(acceptedCharacter.Id.Value, owner, confirmRequest,
+            _ => Task.FromResult("{\"accepted\":\"payload\"}"), testContext.CancellationToken);
+        var edited = (await edits.ReadAsync(
+            acceptedCharacter.Id.Value, owner, testContext.CancellationToken))!.Character;
+        static Task<Character> Apply(Character current, string payload, CancellationToken _)
+        {
+            payload.Should().Be("{\"accepted\":\"payload\"}");
+            current.Rename("Confirmed");
+            return Task.FromResult(current);
+        }
+
+        var alteredConfirm = CreateOperation(acceptedCharacter.Id.Value, content, 0,
+            "dnd-advancement-level-edit", new { level = 3, method = "physical-roll", die = 7 },
+            confirmRequest.OperationId);
+        Func<Task> mismatch = () => edits.ConfirmPreviewAsync(
+            edited, owner, alteredConfirm,
+            (_, _, _) => throw new InvalidOperationException("Altered confirmation must not apply."),
+            testContext.CancellationToken);
+        await mismatch.Should().ThrowAsync<CharacterOperationConflictException>();
+        var failedApply = () => edits.ConfirmPreviewAsync(
+            edited, owner, confirmRequest,
+            (_, _, _) => throw new InvalidOperationException("injected acceptance failure"),
+            testContext.CancellationToken);
+        await failedApply.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("injected acceptance failure");
+        var stillPreview = await edits.FindOperationAsync(
+            acceptedCharacter.Id.Value, owner, confirmRequest.OperationId, testContext.CancellationToken);
+        stillPreview.Should().BeOfType<CharacterPreviewOperation>()
+            .Which.LifecycleState.Should().Be(CharacterEditOperationLifecycle.PreviewReady);
+        (await edits.ReadAsync(acceptedCharacter.Id.Value, owner, testContext.CancellationToken))!
+            .Revision.Should().Be(0);
+
+        var accepted = await edits.ConfirmPreviewAsync(
+            edited, owner, confirmRequest, Apply, testContext.CancellationToken);
+        accepted.Should().BeOfType<CharacterAcceptedOperationReceipt>();
+        var receipt = (CharacterAcceptedOperationReceipt)accepted;
+        receipt.ExpectedRevision.Should().Be(0);
+        receipt.AcceptedRevision.Should().Be(1);
+        receipt.Status.Should().Be(CharacterEditOperationStatuses.Pending);
+        receipt.CapabilityPayload.Should().Be("{\"accepted\":\"payload\"}");
+        var replay = await edits.ConfirmPreviewAsync(
+            edited, owner, confirmRequest,
+            (_, _, _) => throw new InvalidOperationException("Accepted replay must not apply twice."),
+            testContext.CancellationToken);
+        replay.Should().BeEquivalentTo(accepted);
+        (await edits.ReadAsync(acceptedCharacter.Id.Value, owner, testContext.CancellationToken))!
+            .Revision.Should().Be(1);
+
+        var cancelledCharacter = Character.Create(owner, "Cancel", new(ruleset, content, ruleset.Initialize(content)));
+        cancelledCharacter.EnsureNavigation("concept");
+        await characters.CreateAsync(cancelledCharacter, testContext.CancellationToken);
+        var cancelRequest = CreateOperation(cancelledCharacter.Id.Value, content, 0,
+            "dnd-advancement-level-edit", new { level = 2, method = "physical-roll", die = 4 });
+        await edits.PreparePreviewAsync(cancelledCharacter.Id.Value, owner, cancelRequest,
+            _ => Task.FromResult("{\"cancel\":\"payload\"}"), testContext.CancellationToken);
+        var alteredCancel = CreateOperation(cancelledCharacter.Id.Value, content, 0,
+            cancelRequest.OperationKind, new { level = 3, method = "physical-roll", die = 4 },
+            cancelRequest.OperationId);
+        Func<Task> cancelMismatch = () => edits.CancelPreviewAsync(
+            cancelledCharacter.Id.Value, owner, alteredCancel, testContext.CancellationToken);
+        await cancelMismatch.Should().ThrowAsync<CharacterOperationConflictException>();
+        var cancelled = await edits.CancelPreviewAsync(
+            cancelledCharacter.Id.Value, owner, cancelRequest, testContext.CancellationToken);
+        cancelled.Should().BeOfType<CharacterPreviewOperation>()
+            .Which.LifecycleState.Should().Be(CharacterEditOperationLifecycle.PreviewCancelled);
+        (await edits.CancelPreviewAsync(
+            cancelledCharacter.Id.Value, owner, cancelRequest, testContext.CancellationToken))
+            .Should().BeEquivalentTo(cancelled);
+        (await edits.ConfirmPreviewAsync(
+            (await edits.ReadAsync(cancelledCharacter.Id.Value, owner, testContext.CancellationToken))!.Character,
+            owner, cancelRequest,
+            (_, _, _) => throw new InvalidOperationException("Cancelled preview must not be applied."),
+            testContext.CancellationToken))
+            .Should().BeEquivalentTo(cancelled);
+        (await edits.ReadAsync(cancelledCharacter.Id.Value, owner, testContext.CancellationToken))!
+            .Revision.Should().Be(0);
+
+        var staleCharacter = Character.Create(owner, "Stale", new(ruleset, content, ruleset.Initialize(content)));
+        staleCharacter.EnsureNavigation("concept");
+        await characters.CreateAsync(staleCharacter, testContext.CancellationToken);
+        var staleRequest = CreateOperation(staleCharacter.Id.Value, content, 0,
+            "dnd-advancement-level-edit", new { level = 2, method = "application-roll" });
+        await edits.PreparePreviewAsync(staleCharacter.Id.Value, owner, staleRequest,
+            _ => Task.FromResult("{\"stale\":\"payload\"}"), testContext.CancellationToken);
+        var unrelated = (await edits.ReadAsync(
+            staleCharacter.Id.Value, owner, testContext.CancellationToken))!.Character;
+        unrelated.Rename("Unrelated accepted edit");
+        var direct = CreateOperation(staleCharacter.Id.Value, content, 0,
+            "character-build-edit:NameCharacterRequest", new { name = "Unrelated accepted edit" });
+        (await edits.AcceptAsync(unrelated, direct, testContext.CancellationToken)).Should().BeTrue();
+        var collision = CreateOperation(staleCharacter.Id.Value, content, 0,
+            "dnd-advancement-level-edit", new { level = 2, method = "application-roll" }, direct.OperationId);
+        var generationAfterDirectWrite = 0;
+        Func<Task> prepareCollision = async () => await edits.PreparePreviewAsync(
+            staleCharacter.Id.Value, owner, collision, _ =>
+            {
+                Interlocked.Increment(ref generationAfterDirectWrite);
+                return Task.FromResult("{\"must-not\":\"generate\"}");
+            }, testContext.CancellationToken);
+        await prepareCollision.Should().ThrowAsync<CharacterOperationConflictException>();
+        generationAfterDirectWrite.Should().Be(0);
+
+        var stale = await edits.ConfirmPreviewAsync(
+            staleCharacter, owner, staleRequest,
+            (_, _, _) => throw new InvalidOperationException("Stale preview must not be applied."),
+            testContext.CancellationToken);
+        stale.Should().BeOfType<CharacterPreviewOperation>()
+            .Which.LifecycleState.Should().Be(CharacterEditOperationLifecycle.PreviewStale);
+        var unchangedAfterStale = await edits.ReadAsync(
+            staleCharacter.Id.Value, owner, testContext.CancellationToken);
+        unchangedAfterStale!.Revision.Should().Be(1);
+        unchangedAfterStale.Character.Name.Should().Be("Unrelated accepted edit");
+        await using var persisted = new CharactersContext(_options);
+        var staleRow = await persisted.Set<CharacterEditOperationRecord>().SingleAsync(
+            item => item.CharacterId == staleCharacter.Id && item.OperationId == staleRequest.OperationId,
+            testContext.CancellationToken);
+        staleRow.ValidateLifecycle();
+        staleRow.LifecycleState.Should().Be(CharacterEditOperationLifecycle.PreviewStale);
+        staleRow.Revision.Should().BeNull();
+        staleRow.Status.Should().BeNull();
+    }
+
+    [TestMethod]
+    public async Task PreviewGenerationFailure_RollsBackTheUncommittedKeyAndPayload()
+    {
+        var ruleset = new Ruleset();
+        var registry = new CharacterRulesets([ruleset]);
+        var content = new CharacterContentBinding("srd-5.2.1", "0.2.0", "srd521:character:default");
+        var owner = Guid.NewGuid();
+        var character = Character.Create(owner, "Rollback", new(ruleset, content, ruleset.Initialize(content)));
+        character.EnsureNavigation("concept");
+        await Store(registry).CreateAsync(character, testContext.CancellationToken);
+        var edits = EditStore(registry);
+        var request = CreateOperation(character.Id.Value, content, 0,
+            "dnd-advancement-level-edit", new { level = 2, method = "application-roll" });
+        var fail = () => edits.PreparePreviewAsync(character.Id.Value, owner, request,
+            _ => throw new InvalidOperationException("generation failed"), testContext.CancellationToken);
+        await fail.Should().ThrowAsync<InvalidOperationException>().WithMessage("generation failed");
+        (await edits.FindOperationAsync(
+            character.Id.Value, owner, request.OperationId, testContext.CancellationToken)).Should().BeNull();
+
+        var recovered = await edits.PreparePreviewAsync(character.Id.Value, owner, request,
+            _ => Task.FromResult("{\"retry\":\"same-key\"}"), testContext.CancellationToken);
+        recovered.Should().BeOfType<CharacterPreviewOperation>()
+            .Which.CapabilityPayload.Should().Be("{\"retry\":\"same-key\"}");
+    }
+
+    [TestMethod]
+    public async Task DirectAcceptedCorrection_CanRetainOpaqueCapabilityPayloadAndDigest()
+    {
+        var ruleset = new Ruleset();
+        var registry = new CharacterRulesets([ruleset]);
+        var content = new CharacterContentBinding("srd-5.2.1", "0.2.0", "srd521:character:default");
+        var owner = Guid.NewGuid();
+        var character = Character.Create(owner, "Correction", new(ruleset, content, ruleset.Initialize(content)));
+        character.EnsureNavigation("concept");
+        await Store(registry).CreateAsync(character, testContext.CancellationToken);
+        var edits = EditStore(registry);
+        var operation = CreateOperation(character.Id.Value, content, 0,
+            "dnd-hp-gain-correction", new { gainId = Guid.NewGuid(), method = "physical-roll", die = 5 });
+        const string payload = "{\"target\":\"opaque\"}";
+
+        (await edits.AcceptAsync(character, operation, testContext.CancellationToken, payload)).Should().BeTrue();
+        var result = await edits.FindOperationAsync(
+            character.Id.Value, owner, operation.OperationId, testContext.CancellationToken);
+        result.Should().BeOfType<CharacterAcceptedOperationReceipt>();
+        var receipt = (CharacterAcceptedOperationReceipt)result!;
+        receipt.ExpectedRevision.Should().Be(0);
+        receipt.AcceptedRevision.Should().Be(1);
+        receipt.Status.Should().Be(CharacterEditOperationStatuses.Pending);
+        receipt.CapabilityPayload.Should().Be(payload);
+        receipt.CapabilityPayloadDigest.Should().Be(CharacterOperationPayload.Digest(payload));
+    }
+
+    [TestMethod]
+    public void VersionTwoFingerprint_CanonicalizesObjectOrderAndBindsOperationContextAndOrderedIntent()
+    {
+        var characterId = Guid.NewGuid();
+        var content = new CharacterContentBinding("srd-5.2.1-f05", "1.0.0", "srd521:character:default");
+        var first = CharacterOperationFingerprint.Create(
+            characterId, "dnd-advancement-level-edit", content, 4, new { alpha = 1, beta = 2 });
+        var reordered = CharacterOperationFingerprint.Create(
+            characterId, "dnd-advancement-level-edit", content, 4, new { beta = 2, alpha = 1 });
+        first.Should().Be(reordered);
+
+        CharacterOperationFingerprint.Create(
+            characterId, "dnd-hp-gain-correction", content, 4, new { alpha = 1, beta = 2 })
+            .Should().NotBe(first);
+        CharacterOperationFingerprint.Create(
+            characterId, "dnd-advancement-level-edit", content, 5, new { alpha = 1, beta = 2 })
+            .Should().NotBe(first);
+        CharacterOperationFingerprint.Create(
+            characterId, "dnd-advancement-level-edit",
+            new CharacterContentBinding("srd-5.2.1-f05", "1.1.0", "srd521:character:default"),
+            4, new { alpha = 1, beta = 2 }).Should().NotBe(first);
+        CharacterOperationFingerprint.Create(
+            Guid.NewGuid(), "dnd-advancement-level-edit", content, 4, new { alpha = 1, beta = 2 })
+            .Should().NotBe(first);
+        CharacterOperationFingerprint.Create(
+            characterId, "dnd-advancement-level-edit", content, 4, new { values = new[] { 1, 2 } })
+            .Should().NotBe(CharacterOperationFingerprint.Create(
+                characterId, "dnd-advancement-level-edit", content, 4, new { values = new[] { 2, 1 } }));
     }
 
     [TestMethod]
@@ -266,7 +562,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
                 LifecycleState = lifecycleState,
                 Status = null,
                 CapabilityPayload = "{}",
-                CapabilityPayloadDigest = new string('1', 64)
+                CapabilityPayloadDigest = CharacterOperationPayload.Digest("{}")
             };
 
         var ruleset = new Ruleset();

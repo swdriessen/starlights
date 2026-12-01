@@ -2,8 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Reflection;
 using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
@@ -4858,11 +4856,25 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             return inner.ReadAsync(characterId, ownerId, cancellationToken);
         }
 
-        public Task<CharacterAcceptedOperation?> FindOperationAsync(Guid characterId, Guid ownerId, Guid operationId, CancellationToken cancellationToken)
+        public Task<CharacterOperationResult?> FindOperationAsync(Guid characterId, Guid ownerId, Guid operationId, CancellationToken cancellationToken)
             => inner.FindOperationAsync(characterId, ownerId, operationId, cancellationToken);
 
-        public Task<bool> AcceptAsync(Character character, long expectedRevision, Guid operationId, string fingerprint, CancellationToken cancellationToken)
-            => inner.AcceptAsync(character, expectedRevision, operationId, fingerprint, cancellationToken);
+        public Task<bool> AcceptAsync(Character character, CharacterEditOperationRequest operation,
+            CancellationToken cancellationToken, string? capabilityPayload = null)
+            => inner.AcceptAsync(character, operation, cancellationToken, capabilityPayload);
+
+        public Task<CharacterOperationResult> PreparePreviewAsync(Guid characterId, Guid ownerId, CharacterEditOperationRequest operation,
+            Func<CancellationToken, Task<string>> generatePayload, CancellationToken cancellationToken)
+            => inner.PreparePreviewAsync(characterId, ownerId, operation, generatePayload, cancellationToken);
+
+        public Task<CharacterOperationResult> ConfirmPreviewAsync(Character character, Guid ownerId,
+            CharacterEditOperationRequest operation, Func<Character, string, CancellationToken, Task<Character>> applyPreparedOperation,
+            CancellationToken cancellationToken)
+            => inner.ConfirmPreviewAsync(character, ownerId, operation, applyPreparedOperation, cancellationToken);
+
+        public Task<CharacterOperationResult> CancelPreviewAsync(Guid characterId, Guid ownerId,
+            CharacterEditOperationRequest operation, CancellationToken cancellationToken)
+            => inner.CancelPreviewAsync(characterId, ownerId, operation, cancellationToken);
 
         public Task CompleteAsync(Guid characterId, long revision, Guid operationId, string? sheet, string? failure, CancellationToken cancellationToken)
             => inner.CompleteAsync(characterId, revision, operationId, sheet, failure, cancellationToken);
@@ -4893,11 +4905,25 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             return state;
         }
 
-        public Task<CharacterAcceptedOperation?> FindOperationAsync(Guid characterId, Guid ownerId, Guid operationId, CancellationToken cancellationToken)
+        public Task<CharacterOperationResult?> FindOperationAsync(Guid characterId, Guid ownerId, Guid operationId, CancellationToken cancellationToken)
             => inner.FindOperationAsync(characterId, ownerId, operationId, cancellationToken);
 
-        public Task<bool> AcceptAsync(Character character, long expectedRevision, Guid operationId, string fingerprint, CancellationToken cancellationToken)
-            => inner.AcceptAsync(character, expectedRevision, operationId, fingerprint, cancellationToken);
+        public Task<bool> AcceptAsync(Character character, CharacterEditOperationRequest operation,
+            CancellationToken cancellationToken, string? capabilityPayload = null)
+            => inner.AcceptAsync(character, operation, cancellationToken, capabilityPayload);
+
+        public Task<CharacterOperationResult> PreparePreviewAsync(Guid characterId, Guid ownerId, CharacterEditOperationRequest operation,
+            Func<CancellationToken, Task<string>> generatePayload, CancellationToken cancellationToken)
+            => inner.PreparePreviewAsync(characterId, ownerId, operation, generatePayload, cancellationToken);
+
+        public Task<CharacterOperationResult> ConfirmPreviewAsync(Character character, Guid ownerId,
+            CharacterEditOperationRequest operation, Func<Character, string, CancellationToken, Task<Character>> applyPreparedOperation,
+            CancellationToken cancellationToken)
+            => inner.ConfirmPreviewAsync(character, ownerId, operation, applyPreparedOperation, cancellationToken);
+
+        public Task<CharacterOperationResult> CancelPreviewAsync(Guid characterId, Guid ownerId,
+            CharacterEditOperationRequest operation, CancellationToken cancellationToken)
+            => inner.CancelPreviewAsync(characterId, ownerId, operation, cancellationToken);
 
         public Task CompleteAsync(Guid characterId, long revision, Guid operationId, string? sheet, string? failure, CancellationToken cancellationToken)
             => inner.CompleteAsync(characterId, revision, operationId, sheet, failure, cancellationToken);
@@ -4939,15 +4965,28 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         public Task<CharacterEditState?> ReadAsync(Guid characterId, Guid ownerId, CancellationToken cancellationToken)
             => inner.ReadAsync(characterId, ownerId, cancellationToken);
 
-        public Task<CharacterAcceptedOperation?> FindOperationAsync(Guid characterId, Guid ownerId, Guid operationId, CancellationToken cancellationToken)
+        public Task<CharacterOperationResult?> FindOperationAsync(Guid characterId, Guid ownerId, Guid operationId, CancellationToken cancellationToken)
             => inner.FindOperationAsync(characterId, ownerId, operationId, cancellationToken);
 
-        public async Task<bool> AcceptAsync(Character character, long expectedRevision, Guid operationId, string fingerprint, CancellationToken cancellationToken)
+        public async Task<bool> AcceptAsync(Character character, CharacterEditOperationRequest operation,
+            CancellationToken cancellationToken, string? capabilityPayload = null)
         {
             await gate.WaitAsync(character, cancellationToken);
-            return await inner.AcceptAsync(character, expectedRevision, operationId, fingerprint, cancellationToken);
+            return await inner.AcceptAsync(character, operation, cancellationToken, capabilityPayload);
         }
 
+        public Task<CharacterOperationResult> PreparePreviewAsync(Guid characterId, Guid ownerId, CharacterEditOperationRequest operation,
+            Func<CancellationToken, Task<string>> generatePayload, CancellationToken cancellationToken)
+            => inner.PreparePreviewAsync(characterId, ownerId, operation, generatePayload, cancellationToken);
+
+        public Task<CharacterOperationResult> ConfirmPreviewAsync(Character character, Guid ownerId,
+            CharacterEditOperationRequest operation, Func<Character, string, CancellationToken, Task<Character>> applyPreparedOperation,
+            CancellationToken cancellationToken)
+            => inner.ConfirmPreviewAsync(character, ownerId, operation, applyPreparedOperation, cancellationToken);
+
+        public Task<CharacterOperationResult> CancelPreviewAsync(Guid characterId, Guid ownerId,
+            CharacterEditOperationRequest operation, CancellationToken cancellationToken)
+            => inner.CancelPreviewAsync(characterId, ownerId, operation, cancellationToken);
         public Task CompleteAsync(Guid characterId, long revision, Guid operationId, string? sheet, string? failure, CancellationToken cancellationToken)
             => inner.CompleteAsync(characterId, revision, operationId, sheet, failure, cancellationToken);
 
@@ -5136,7 +5175,8 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         receipt.CharacterId.Should().Be(new CharacterId(id));
         receipt.Revision.Should().Be(request.ExpectedRevision + 1);
         stored.Revision.Should().Be(receipt.Revision);
-        receipt.Fingerprint.Should().Be(RequestFingerprint(request));
+        receipt.Fingerprint.Should().Be(RequestFingerprint(
+            id, request, await ReadContentBinding(id)));
         receipt.Status.Should().Be(failed ? "failed" : "ready");
         receipt.Failure.Should().Be(failed ? "Calculation failed. Submit an edit to recalculate." : null);
         receipt.Sheet.Should().Be(stored.Sheet);
@@ -5146,18 +5186,25 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
     }
 
-    private static string RequestFingerprint(ICharacterEditRequest request)
+    private static string RequestFingerprint(
+        Guid characterId,
+        ICharacterEditRequest request,
+        CharacterContentBinding content)
     {
-        var raw = JsonSerializer.SerializeToElement(request, request.GetType());
-        static string Canonical(JsonElement element) => element.ValueKind switch
-        {
-            JsonValueKind.Object => "{" + string.Join(",", element.EnumerateObject()
-                .OrderBy(property => property.Name, StringComparer.Ordinal)
-                .Select(property => JsonSerializer.Serialize(property.Name) + ":" + Canonical(property.Value))) + "}",
-            JsonValueKind.Array => "[" + string.Join(",", element.EnumerateArray().Select(Canonical)) + "]",
-            _ => element.GetRawText()
-        };
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(request.GetType().Name + Canonical(raw))));
+        var operationKind = request is ICharacterCapabilityEditRequest
+            ? $"character-capability-edit:{request.GetType().Name}"
+            : $"character-build-edit:{request.GetType().Name}";
+        return CharacterOperationFingerprint.Create(
+            characterId, operationKind, content, request.ExpectedRevision, request);
+    }
+
+    private async Task<CharacterContentBinding> ReadContentBinding(Guid id)
+    {
+        await using var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            .CreateDbContextAsync(testContext.CancellationToken);
+        var record = await context.Set<CharacterBuildRecord>().SingleAsync(
+            row => row.CharacterId == new CharacterId(id), testContext.CancellationToken);
+        return new(record.PackId, record.PackVersion, record.CharacterElementId);
     }
 
     private sealed record Receipt(CharacterId CharacterId, Guid OperationId, long Revision, string Fingerprint,

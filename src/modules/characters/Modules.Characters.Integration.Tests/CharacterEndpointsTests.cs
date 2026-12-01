@@ -1,6 +1,8 @@
 using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Routing;
@@ -607,9 +609,9 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         {
             var receipt = await context.Set<CharacterEditOperationRecord>().SingleAsync(
                 record => record.OperationId == original.OperationId, testContext.CancellationToken);
-            receipt.FingerprintVersion.Should().Be(1);
-            receipt.OperationKind.Should().BeNull();
-            receipt.ExpectedRevision.Should().BeNull();
+            receipt.FingerprintVersion.Should().Be(2);
+            receipt.OperationKind.Should().Be("character-build-edit:NameCharacterRequest");
+            receipt.ExpectedRevision.Should().Be(0);
             receipt.LifecycleState.Should().Be(CharacterEditOperationLifecycle.Accepted);
             receipt.Revision.Should().Be(1);
             receipt.Status.Should().Be(CharacterEditOperationStatuses.Ready);
@@ -652,6 +654,47 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         hiddenWrite.StatusCode.Should().Be(HttpStatusCode.NotFound);
         await using var receipts = await contexts.CreateDbContextAsync(testContext.CancellationToken);
         (await receipts.Set<CharacterEditOperationRecord>().CountAsync(testContext.CancellationToken)).Should().Be(3);
+    }
+
+    [TestMethod]
+    public async Task LegacyReceipt_ReplaysOnlyItsExactHistoricalRouteAndTypeBeforeStaleRevision()
+    {
+        using var browser = await SignIn("owner");
+        var id = await Create(browser, ReferenceContent());
+        var original = new NameCharacterRequest(0, Guid.NewGuid(), "Legacy accepted");
+        var first = await Action(browser, id, "name", original);
+        first.Revision.Should().Be(1);
+
+        var contexts = _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
+        await using (var context = await contexts.CreateDbContextAsync(testContext.CancellationToken))
+        {
+            var receipt = await context.Set<CharacterEditOperationRecord>().SingleAsync(
+                record => record.CharacterId == new CharacterId(id)
+                    && record.OperationId == original.OperationId,
+                testContext.CancellationToken);
+            receipt.Fingerprint = LegacyRequestFingerprint(original);
+            receipt.FingerprintVersion = 1;
+            receipt.OperationKind = null;
+            receipt.ExpectedRevision = null;
+            receipt.CapabilityPayload = null;
+            receipt.CapabilityPayloadDigest = null;
+            await context.SaveChangesAsync(testContext.CancellationToken);
+        }
+
+        var current = await Action(browser, id, "name",
+            new NameCharacterRequest(1, Guid.NewGuid(), "Current"));
+        current.Revision.Should().Be(2);
+        var replay = await Action(browser, id, "name", original);
+        replay.Revision.Should().Be(2);
+        replay.AcceptedRevision.Should().Be(1);
+        replay.Name.Should().Be("Current");
+
+        using var crossRoute = await Write(browser, $"/api/characters/{id}/details",
+            new SaveCharacterDetailsRequest(0, original.OperationId, "different route", null, null, null));
+        crossRoute.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        using var altered = await Write(browser, $"/api/characters/{id}/name",
+            original with { Name = "Not the historical request" });
+        altered.StatusCode.Should().Be(HttpStatusCode.Conflict);
     }
 
     [TestMethod]
@@ -915,6 +958,21 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
             PackVersion = "0.2.0",
             CharacterElementId = "srd521:character:default"
         };
+
+    private static string LegacyRequestFingerprint(ICharacterEditRequest request)
+    {
+        var raw = JsonSerializer.SerializeToElement(request, request.GetType());
+        static string Canonical(JsonElement element) => element.ValueKind switch
+        {
+            JsonValueKind.Object => "{" + string.Join(",", element.EnumerateObject()
+                .OrderBy(property => property.Name, StringComparer.Ordinal)
+                .Select(property => JsonSerializer.Serialize(property.Name) + ":" + Canonical(property.Value))) + "}",
+            JsonValueKind.Array => "[" + string.Join(",", element.EnumerateArray().Select(Canonical)) + "]",
+            _ => element.GetRawText()
+        };
+        return Convert.ToHexString(SHA256.HashData(
+            Encoding.UTF8.GetBytes(request.GetType().Name + Canonical(raw))));
+    }
 
     private async Task<Guid> Create(HttpClient browser, CreateCharacterRequest request)
     {

@@ -53,9 +53,11 @@ internal sealed class CharacterEditOperationRecord
             }
 
             if (FingerprintVersion != 2 || string.IsNullOrWhiteSpace(OperationKind)
-                || ExpectedRevision is null || ExpectedRevision < 0
+                || ExpectedRevision is null || ExpectedRevision < 0 || ExpectedRevision == long.MaxValue
                 || Revision != ExpectedRevision + 1
-                || (CapabilityPayload is null) != (CapabilityPayloadDigest is null))
+                || (CapabilityPayload is null) != (CapabilityPayloadDigest is null)
+                || (CapabilityPayload is not null
+                    && CapabilityPayloadDigest != CharacterOperationPayload.Digest(CapabilityPayload)))
             {
                 throw InvalidLifecycle();
             }
@@ -64,10 +66,12 @@ internal sealed class CharacterEditOperationRecord
         }
 
         if (FingerprintVersion != 2 || string.IsNullOrWhiteSpace(OperationKind)
-            || ExpectedRevision is null || ExpectedRevision < 0
+            || ExpectedRevision is null || ExpectedRevision < 0 || ExpectedRevision == long.MaxValue
             || Revision is not null || Status is not null
+            || Failure is not null || Sheet is not null
             || string.IsNullOrWhiteSpace(CapabilityPayload)
-            || string.IsNullOrWhiteSpace(CapabilityPayloadDigest))
+            || string.IsNullOrWhiteSpace(CapabilityPayloadDigest)
+            || CapabilityPayloadDigest != CharacterOperationPayload.Digest(CapabilityPayload))
         {
             throw InvalidLifecycle();
         }
