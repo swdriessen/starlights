@@ -13,6 +13,24 @@ It distinguishes application-build saves from content-pin migrations and
 preserves current-snapshot acceptance. Replace and remove it when the reviewed
 release compatibility contract is adopted.
 
+## Prototype increments
+
+Until the first product release, deliver useful increments without expanding
+them to implement unavailable adjacent capabilities. When a missing dependency
+is not essential to the current story's core outcome, defer its dependent
+behavior to a later planned story and record the owning story, prerequisites
+and remaining acceptance. Keep unavailable behavior explicitly unsupported;
+do not fabricate results or present it as complete.
+
+Update the affected plan and acceptance boundaries, and obtain independent
+requirements review when the change meets the
+[review criteria](./SPECIFICATION-GUIDANCE.md#review-and-handoff). Ask the
+requester if no suitable follow-up exists, the dependency is essential to the
+requested outcome, or the request explicitly requires it now. Deferral does
+not waive ownership, data safety, correctness or current-increment tests, and
+the parent feature remains incomplete until its full requirements pass.
+Remove this temporary guidance when the release contract is adopted.
+
 ## Permissions
 
 - Routine dependency registry access, downloads and restores needed for
