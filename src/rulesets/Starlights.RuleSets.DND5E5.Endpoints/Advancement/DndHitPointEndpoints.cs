@@ -212,12 +212,6 @@ internal static class DndHitPointEndpoints
                 return Results.NotFound();
             }
 
-            if (result.Operation is CharacterAcceptedOperationReceipt)
-            {
-                return Conflict("character.operation-conflict",
-                    "The operation identity is already reserved by a direct accepted edit.");
-            }
-
             var payload = ReadPayload(result.Operation);
             if (payload is null || payload.OperationId != request.OperationId
                 || payload.OperationKind != LevelOperationKind || payload.IntentKind != LevelIntentKind
@@ -380,12 +374,6 @@ internal static class DndHitPointEndpoints
                 return Results.NotFound();
             }
 
-            if (result.Operation is CharacterAcceptedOperationReceipt)
-            {
-                return Conflict("character.operation-conflict",
-                    "The operation identity is already reserved by a direct accepted correction.");
-            }
-
             var payload = ReadPayload(result.Operation);
             if (payload is null || payload.OperationId != request.OperationId
                 || payload.OperationKind != CorrectionOperationKind
@@ -421,6 +409,10 @@ internal static class DndHitPointEndpoints
         catch (CharacterCapabilityEditConflictException exception)
         {
             return Conflict(exception.Code, "Reload the current Character before reviewing this operation.");
+        }
+        catch (ArgumentException)
+        {
+            return Invalid("character.invalid-hit-point-correction", "The Hit Point correction input is invalid.");
         }
     }
 

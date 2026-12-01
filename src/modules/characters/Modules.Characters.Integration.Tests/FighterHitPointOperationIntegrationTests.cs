@@ -179,6 +179,52 @@ public sealed partial class FighterChoiceIntegrationTests
         replay.AcceptedRevision.Should().Be(accepted.AcceptedRevision);
         replay.Gains.Should().BeEquivalentTo(accepted.Gains);
         (await ReadStored(fixture.CharacterId)).Should().Be(committed);
+
+        var savedAccepted = await ReadOperation(fixture.CharacterId, request.OperationId);
+        var later = await Action(owner, fixture.CharacterId, "name",
+            new NameCharacterRequest(committed.Revision, Guid.NewGuid(), "Later revision"));
+        var afterLater = await ReadStored(fixture.CharacterId);
+        using var other = await SignIn("other");
+        using (var denied = await Write(other,
+                   $"/api/characters/{fixture.CharacterId}/advancement/gains/preview", request))
+        {
+            denied.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await denied.Content.ReadAsStringAsync(testContext.CancellationToken))
+                .Should().NotContain("application-roll").And.NotContain("\"rawInput\"");
+        }
+
+        using var acceptedPrepare = await Write(owner,
+            $"/api/characters/{fixture.CharacterId}/advancement/gains/preview", request);
+        acceptedPrepare.StatusCode.Should().Be(HttpStatusCode.OK,
+            await acceptedPrepare.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var prepareReplay = (await acceptedPrepare.Content.ReadFromJsonAsync<DndHitPointOperationResponse>(
+            testContext.CancellationToken))!;
+        prepareReplay.LifecycleState.Should().Be(DndHitPointOperationState.Accepted);
+        prepareReplay.OperationId.Should().Be(request.OperationId);
+        prepareReplay.AcceptedRevision.Should().Be(accepted.AcceptedRevision);
+        prepareReplay.Build.Build.AcceptedRevision.Should().Be(accepted.AcceptedRevision);
+        prepareReplay.Build.Build.Revision.Should().Be(later.Revision);
+        prepareReplay.Gains.Should().BeEquivalentTo(accepted.Gains);
+        var replayedOperation = await ReadOperation(fixture.CharacterId, request.OperationId);
+        replayedOperation.CapabilityPayload.Should().Be(savedAccepted.CapabilityPayload);
+        replayedOperation.CapabilityPayloadDigest.Should().Be(savedAccepted.CapabilityPayloadDigest);
+        (await ReadStored(fixture.CharacterId)).Should().Be(afterLater);
+
+        using (var changedAccepted = await Write(owner,
+                   $"/api/characters/{fixture.CharacterId}/advancement/gains/preview",
+                   request with { TargetClassLevel = 3 }))
+        {
+            changedAccepted.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        }
+        using (var crossKind = await Write(owner,
+                   $"/api/characters/{fixture.CharacterId}/advancement/gains/corrections/preview",
+                   new FighterGainCorrectionRequest(request.ExpectedRevision, request.ExpectedContent,
+                       request.OperationId, accepted.Gains[2].GainId!.Value,
+                       FighterHitPointGainMethod.ApplicationRoll, null)))
+        {
+            crossKind.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        }
+        (await ReadStored(fixture.CharacterId)).Should().Be(afterLater);
     }
 
     [TestMethod]
@@ -423,6 +469,20 @@ public sealed partial class FighterChoiceIntegrationTests
         }
 
         var current = await ReadStored(fixture.CharacterId);
+        using (var directLevelCollision = await Write(owner,
+                   $"/api/characters/{fixture.CharacterId}/advancement/gains/preview",
+                   gains with
+                   {
+                       NewGains =
+                       [
+                           new(2, FighterHitPointGainMethod.ApplicationRoll, null),
+                           new(3, FighterHitPointGainMethod.PhysicalRoll, 5)
+                       ]
+                   }))
+        {
+            directLevelCollision.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        }
+        (await ReadStored(fixture.CharacterId)).Should().Be(current);
         using var buildResponse = await owner.GetAsync(
             $"/api/characters/{fixture.CharacterId}/advancement/build", testContext.CancellationToken);
         var build = (await buildResponse.Content.ReadFromJsonAsync<DndF05BuildResponse>(
@@ -478,6 +538,38 @@ public sealed partial class FighterChoiceIntegrationTests
         replay.Gains.Single().RawInput.Should().Be(savedRoll);
         (await ReadStored(fixture.CharacterId)).Should().Be(acceptedState);
 
+        var acceptedOperation = await ReadOperation(fixture.CharacterId, correction.OperationId);
+        using var prepareReplay = await Write(owner,
+            $"/api/characters/{fixture.CharacterId}/advancement/gains/corrections/preview", correction);
+        prepareReplay.StatusCode.Should().Be(HttpStatusCode.OK,
+            await prepareReplay.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var retriedCorrection = (await prepareReplay.Content.ReadFromJsonAsync<DndHitPointOperationResponse>(
+            testContext.CancellationToken))!;
+        retriedCorrection.LifecycleState.Should().Be(DndHitPointOperationState.Accepted);
+        retriedCorrection.OperationId.Should().Be(correction.OperationId);
+        retriedCorrection.AcceptedRevision.Should().Be(corrected.AcceptedRevision);
+        retriedCorrection.Build.Build.Revision.Should().Be(acceptedState.Revision);
+        retriedCorrection.Gains.Should().BeEquivalentTo(corrected.Gains);
+        var retriedOperation = await ReadOperation(fixture.CharacterId, correction.OperationId);
+        retriedOperation.CapabilityPayload.Should().Be(acceptedOperation.CapabilityPayload);
+        retriedOperation.CapabilityPayloadDigest.Should().Be(acceptedOperation.CapabilityPayloadDigest);
+        (await ReadStored(fixture.CharacterId)).Should().Be(acceptedState);
+
+        using var other = await SignIn("other");
+        using (var denied = await Write(other,
+                   $"/api/characters/{fixture.CharacterId}/advancement/gains/corrections/preview", correction))
+        {
+            denied.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await denied.Content.ReadAsStringAsync(testContext.CancellationToken))
+                .Should().NotContain("application-roll").And.NotContain("\"rawInput\"");
+        }
+        using (var changedCorrection = await Write(owner,
+                   $"/api/characters/{fixture.CharacterId}/advancement/gains/corrections/preview",
+                   correction with { GainId = build.Advancement.Gains.Single(gain => gain.ClassLevel == 2).GainId }))
+        {
+            changedCorrection.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        }
+
         var physical = new FighterGainCorrectionRequest(
             acceptedState.Revision,
             fixture.Pin,
@@ -500,6 +592,76 @@ public sealed partial class FighterChoiceIntegrationTests
             $"/api/characters/{fixture.CharacterId}/advancement/gains/corrections", physical);
         physicalReplay.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ReadStored(fixture.CharacterId)).Should().Be(afterPhysical);
+
+        using var directCollision = await Write(owner,
+            $"/api/characters/{fixture.CharacterId}/advancement/gains/corrections/preview",
+            physical with { Method = FighterHitPointGainMethod.ApplicationRoll, RawInput = null });
+        directCollision.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadStored(fixture.CharacterId)).Should().Be(afterPhysical);
+    }
+
+    [TestMethod]
+    public async Task HitPointCorrectionPreviewInvalidMetadataReturnsTypedProblemWithoutReservation()
+    {
+        using var owner = await SignIn("owner");
+        var fixture = await CreateFighterAtCurrentRevision(owner);
+        var before = await ReadStored(fixture.CharacterId);
+        var path = $"/api/characters/{fixture.CharacterId}/advancement/gains/corrections/preview";
+        var gainId = Guid.NewGuid();
+        var validId = Guid.NewGuid();
+        object[] invalid =
+        [
+            new { expectedRevision = before.Revision, expectedContent = fixture.Pin, operationId = Guid.Empty,
+                gainId, method = "application-roll", rawInput = (int?)null },
+            new { expectedRevision = -1L, expectedContent = fixture.Pin, operationId = validId,
+                gainId, method = "application-roll", rawInput = (int?)null },
+            new { expectedRevision = long.MaxValue, expectedContent = fixture.Pin, operationId = validId,
+                gainId, method = "application-roll", rawInput = (int?)null },
+            new { expectedRevision = before.Revision, operationId = validId,
+                gainId, method = "application-roll", rawInput = (int?)null },
+            new { expectedRevision = before.Revision, expectedContent = (object?)null, operationId = validId,
+                gainId, method = "application-roll", rawInput = (int?)null },
+            new { expectedRevision = before.Revision,
+                expectedContent = new { packId = "", packVersion = "1.1.0", characterElementId = "srd521:character:default" },
+                operationId = validId, gainId, method = "application-roll", rawInput = (int?)null },
+            new { expectedRevision = before.Revision,
+                expectedContent = new { packId = "srd-5.2.1-f05", packVersion = "latest", characterElementId = "srd521:character:default" },
+                operationId = validId, gainId, method = "application-roll", rawInput = (int?)null }
+        ];
+
+        foreach (var request in invalid)
+        {
+            using var response = await Write(owner, path, request);
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest,
+                await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+            response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+            using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+            problem.RootElement.GetProperty("code").GetString().Should().Be("character.invalid-hit-point-correction");
+            problem.RootElement.GetProperty("status").GetInt32().Should().Be(400);
+            problem.RootElement.GetProperty("detail").GetString().Should().Be("The Hit Point correction input is invalid.");
+            (await ReadStored(fixture.CharacterId)).Should().Be(before);
+        }
+
+        using (var wrongPin = await Write(owner, path,
+                   new FighterGainCorrectionRequest(before.Revision,
+                       new CharacterContentBinding("srd-5.2.1-f05", "1.0.0", "srd521:character:default"),
+                       validId, gainId, FighterHitPointGainMethod.ApplicationRoll, null)))
+        {
+            wrongPin.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            wrongPin.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+            using var problem = JsonDocument.Parse(await wrongPin.Content.ReadAsStringAsync(testContext.CancellationToken));
+            problem.RootElement.GetProperty("code").GetString().Should().Be("character.operation-conflict");
+            problem.RootElement.GetProperty("status").GetInt32().Should().Be(409);
+        }
+        (await ReadStored(fixture.CharacterId)).Should().Be(before);
+
+        await using var context = await _factory.Services
+            .GetRequiredService<IDbContextFactory<CharactersContext>>()
+            .CreateDbContextAsync(testContext.CancellationToken);
+        (await context.Set<CharacterEditOperationRecord>().AnyAsync(
+            row => row.CharacterId == new CharacterId(fixture.CharacterId)
+                && (row.OperationId == validId || row.OperationId == Guid.Empty),
+            testContext.CancellationToken)).Should().BeFalse();
     }
 
     private async Task<(Guid CharacterId, CharacterBuildResponse State, Guid EntryId, CharacterContentBinding Pin)>
