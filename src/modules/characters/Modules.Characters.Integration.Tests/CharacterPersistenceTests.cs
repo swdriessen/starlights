@@ -504,6 +504,136 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task ConfirmPreview_WhenStoredContentPinChanges_MarksStaleWithoutChangingCharacter()
+    {
+        var ruleset = new Ruleset();
+        var registry = new CharacterRulesets([ruleset]);
+        var expectedContent = new CharacterContentBinding("srd-5.2.1", "0.2.0", "srd521:character:default");
+        var currentContent = new CharacterContentBinding(
+            expectedContent.PackId, "0.2.1", expectedContent.CharacterElementId);
+        var owner = Guid.NewGuid();
+        var character = Character.Create(owner, "Pin changed", new(ruleset, expectedContent, ruleset.Initialize(expectedContent)));
+        character.EnsureNavigation("concept");
+        await Store(registry).CreateAsync(character, testContext.CancellationToken);
+
+        var edits = EditStore(registry);
+        var operation = CreateOperation(character.Id.Value, expectedContent, 0,
+            "dnd-advancement-level-edit", new { level = 2, method = "application-roll" });
+        var generations = 0;
+        var preview = await edits.PreparePreviewAsync(
+            character.Id.Value, owner, operation,
+            _ =>
+            {
+                generations++;
+                return Task.FromResult("{\"opaque\":\"saved\"}");
+            },
+            testContext.CancellationToken);
+        preview.Should().BeOfType<CharacterPreviewOperation>()
+            .Which.LifecycleState.Should().Be(CharacterEditOperationLifecycle.PreviewReady);
+
+        await using (var context = new CharactersContext(_options))
+        {
+            var build = await context.Set<CharacterBuildRecord>().SingleAsync(
+                row => row.CharacterId == character.Id, testContext.CancellationToken);
+            build.PackVersion = currentContent.PackVersion;
+            await context.SaveChangesAsync(testContext.CancellationToken);
+        }
+
+        var current = await edits.ReadAsync(character.Id.Value, owner, testContext.CancellationToken);
+        current.Should().NotBeNull();
+        current!.Character.Build!.Content.Should().Be(currentContent);
+        current.Revision.Should().Be(operation.ExpectedRevision);
+
+        string compositionBefore;
+        string? navigationBefore;
+        long revisionBefore;
+        string statusBefore;
+        Guid? operationIdBefore;
+        string? failureBefore;
+        string? sheetBefore;
+        long? sheetRevisionBefore;
+        await using (var context = new CharactersContext(_options))
+        {
+            var build = await context.Set<CharacterBuildRecord>().SingleAsync(
+                row => row.CharacterId == character.Id, testContext.CancellationToken);
+            compositionBefore = build.Composition;
+            navigationBefore = build.NavigationJson;
+            revisionBefore = build.Revision;
+            statusBefore = build.Status;
+            operationIdBefore = build.OperationId;
+            failureBefore = build.Failure;
+            sheetBefore = build.Sheet;
+            sheetRevisionBefore = build.SheetRevision;
+        }
+
+        var applyCount = 0;
+        var stale = await edits.ConfirmPreviewAsync(
+            current.Character, owner, operation,
+            (_, _, _) =>
+            {
+                applyCount++;
+                throw new InvalidOperationException("A pin-stale preview must not be applied.");
+            },
+            testContext.CancellationToken);
+        stale.Should().BeOfType<CharacterPreviewOperation>()
+            .Which.LifecycleState.Should().Be(CharacterEditOperationLifecycle.PreviewStale);
+        applyCount.Should().Be(0);
+
+        var after = await edits.ReadAsync(character.Id.Value, owner, testContext.CancellationToken);
+        after.Should().NotBeNull();
+        after!.Character.Name.Should().Be(current.Character.Name);
+        after.Character.Build!.Content.Should().Be(currentContent);
+        after.Revision.Should().Be(revisionBefore);
+        after.Status.Should().Be(statusBefore);
+        after.OperationId.Should().Be(operationIdBefore);
+        after.Failure.Should().Be(failureBefore);
+        after.Sheet.Should().Be(sheetBefore);
+        after.SheetRevision.Should().Be(sheetRevisionBefore);
+        generations.Should().Be(1);
+
+        await using (var context = new CharactersContext(_options))
+        {
+            var build = await context.Set<CharacterBuildRecord>().SingleAsync(
+                row => row.CharacterId == character.Id, testContext.CancellationToken);
+            build.Composition.Should().Be(compositionBefore);
+            build.NavigationJson.Should().Be(navigationBefore);
+            build.Revision.Should().Be(revisionBefore);
+            build.Status.Should().Be(statusBefore);
+            build.OperationId.Should().Be(operationIdBefore);
+            build.Failure.Should().Be(failureBefore);
+            build.Sheet.Should().Be(sheetBefore);
+            build.SheetRevision.Should().Be(sheetRevisionBefore);
+
+            var row = await context.Set<CharacterEditOperationRecord>().SingleAsync(
+                item => item.CharacterId == character.Id && item.OperationId == operation.OperationId,
+                testContext.CancellationToken);
+            row.ValidateLifecycle();
+            row.LifecycleState.Should().Be(CharacterEditOperationLifecycle.PreviewStale);
+            row.Revision.Should().BeNull();
+            row.Status.Should().BeNull();
+        }
+
+        var retry = await edits.ConfirmPreviewAsync(
+            current.Character, owner, operation,
+            (_, _, _) => throw new InvalidOperationException("A stale retry must not be applied."),
+            testContext.CancellationToken);
+        retry.Should().BeEquivalentTo(stale);
+        var cancel = await edits.CancelPreviewAsync(
+            character.Id.Value, owner, operation, testContext.CancellationToken);
+        cancel.Should().BeEquivalentTo(stale);
+        var prepareRetry = await edits.PreparePreviewAsync(
+            character.Id.Value, owner, operation,
+            _ =>
+            {
+                generations++;
+                return Task.FromResult("{\"opaque\":\"must-not-reroll\"}");
+            },
+            testContext.CancellationToken);
+        prepareRetry.Should().BeEquivalentTo(stale);
+        generations.Should().Be(1);
+    }
+
+    [TestMethod]
     public async Task PreviewGenerationFailure_RollsBackTheUncommittedKeyAndPayload()
     {
         var ruleset = new Ruleset();

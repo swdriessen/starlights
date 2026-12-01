@@ -314,8 +314,7 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
         ValidateOperation(operation);
         ArgumentNullException.ThrowIfNull(character);
         ArgumentNullException.ThrowIfNull(applyPreparedOperation);
-        if (ownerId == Guid.Empty || character.OwnerId != ownerId
-            || character.Build?.Content != operation.ExpectedContent)
+        if (ownerId == Guid.Empty || character.OwnerId != ownerId)
         {
             throw new CharacterOperationConflictException();
         }
