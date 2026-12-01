@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { components } from "@starlights/api-client";
 import { Alert, AlertDescription, AlertTitle } from "@starlights/ui-framework/alert";
 import { Button } from "@starlights/ui-framework/button";
@@ -7,6 +7,18 @@ import { Input } from "@starlights/ui-framework/input";
 import { NativeSelect, NativeSelectOption } from "@starlights/ui-framework/native-select";
 import { getAdvancementOptions, type CharacterBuild, type CharacterEdit } from "./character-build-api";
 import { optionsMatchContext } from "./dnd-advancement-options";
+import {
+  cancelHitPointOperation, confirmHitPointOperation, correctHitPointGain,
+  previewHitPointCorrection, previewHitPointGains, submitHitPointGains,
+  type HitPointCorrectionRequest, type HitPointGainRequest, type HitPointMethod,
+  type HitPointOperation,
+} from "./dnd-hit-point-api";
+import {
+  hitPointMethodOptions, hitPointOperationViewState, makeHitPointGain,
+  operationStatusText, requiresHitPointPreview,
+} from "./dnd-hit-point-workflow";
+import { CharacterBuildApiError } from "./character-build-api";
+import { readProblemDetail } from "./reliable-edit-state";
 
 type Props = {
   id: string;
@@ -23,6 +35,108 @@ function abortRequest(ref: { current: AbortController | null }) {
 }
 function invalidateRequests(ref: { current: number }) {
   ref.current++;
+}
+
+type LevelRequest = components["schemas"]["FighterHitPointLevelEditRequest"];
+type OperationCommand = "submit" | "confirm" | "cancel";
+type OperationPhase = "sending" | "refreshing" | "unknown" | "rejected" | "result";
+type HitPointIntentBase = {
+  kind: "level" | "correction";
+  operationId: string;
+  expectedRevision: number;
+  expectedContent: LevelRequest["expectedContent"];
+  usesPreview: boolean;
+  command: OperationCommand;
+  phase: OperationPhase;
+  operation?: HitPointOperation;
+  message?: string;
+};
+type HitPointIntent = (HitPointIntentBase & { kind: "level"; request: LevelRequest })
+  | (HitPointIntentBase & { kind: "correction"; request: HitPointCorrectionRequest });
+
+function selectHitPointMethod(value: string): HitPointMethod {
+  return hitPointMethodOptions.find((item) => item.value === value)?.value ?? "fixed";
+}
+
+function operationBusy(intent: HitPointIntent | null, savedRevision: number) {
+  if (!intent || intent.phase === "rejected") return false;
+  if (intent.phase === "sending" || intent.phase === "refreshing" || intent.phase === "unknown") return true;
+  if (!intent.operation) return true;
+  return !["stale", "cancelled", "accepted"].includes(hitPointOperationViewState(intent.operation, savedRevision));
+}
+
+function failureMessage(error: unknown) {
+  if (error instanceof CharacterBuildApiError) {
+    const detail = readProblemDetail(error.problem);
+    if (error.failure.phase === "conflict")
+      return detail ?? "The saved revision or pinned content changed. This operation was not confirmed; refresh saved state before trying again.";
+    if (error.failure.phase === "rejected")
+      return detail ?? "The server rejected this Hit Point edit. The saved history has not been reported as changed.";
+  }
+  return "The outcome could not be confirmed. Keep this operation and retry it with the same ID and exact intent; application dice will not be rerolled.";
+}
+
+function OperationFeedback({ intent, savedRevision, unsaved, run, refresh, dismiss }: {
+  intent: HitPointIntent | null;
+  savedRevision: number;
+  unsaved: boolean;
+  run: (intent: HitPointIntent, command: OperationCommand) => void;
+  refresh: () => Promise<unknown>;
+  dismiss: () => void;
+}) {
+  if (!intent) return null;
+  const viewState = intent.operation
+    ? hitPointOperationViewState(intent.operation, savedRevision) : null;
+  const retryable = intent.phase === "unknown";
+  const previewReady = viewState === "preview-ready";
+  const accepted = viewState === "accepted";
+  const alert = intent.phase === "unknown" || intent.phase === "rejected";
+  return <Alert role={alert ? "alert" : "status"} aria-live={alert ? "assertive" : "polite"}>
+    <AlertTitle>
+      {intent.phase === "sending" ? "Hit Point operation processing"
+        : intent.phase === "refreshing" ? "Accepted operation — refreshing saved state"
+        : retryable ? "Hit Point operation outcome unknown"
+        : intent.phase === "rejected" ? "Hit Point operation not confirmed"
+        : viewState === "preview-ready" ? "Preview ready"
+        : viewState === "stale" ? "Preview stale"
+        : viewState === "cancelled" ? "Preview cancelled"
+        : accepted ? "Hit Point operation accepted" : "Hit Point operation status"}
+    </AlertTitle>
+    <AlertDescription>
+      {intent.phase === "sending" ? "Waiting for the server. Do not start a replacement operation."
+        : intent.phase === "refreshing" ? `Accepted at revision ${intent.operation?.acceptedRevision}; refreshing the saved build before showing the updated history.`
+        : retryable ? intent.message
+        : intent.phase === "rejected" ? intent.message
+        : intent.operation && viewState ? operationStatusText(intent.operation, viewState)
+        : "No Hit Point change has been reported as accepted."}
+      {intent.operation?.lifecycleState === "preview-ready" && <>
+        <p className="mt-2 font-medium">Preview results — not yet accepted</p>
+        <ul className="mt-1 list-disc pl-5">
+          {intent.operation.gains.map((gain, index) => <li key={`${gain.gainId ?? "pending"}:${gain.classLevel}:${index}`}>
+            Level {gain.classLevel} · {gain.method}
+            {gain.rawInput === null ? "" : ` · ${gain.method === "application-roll" ? "server-generated result" : "player-reported result"} ${gain.rawInput}`}
+            {gain.acceptedBase === null ? " · accepted base is not available before confirmation" : ` · preview base ${gain.acceptedBase}`}
+          </li>)}
+        </ul>
+      </>}
+      {intent.message && !retryable && <p className="mt-2">{intent.message}</p>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {retryable && <Button type="button" variant="outline" className="min-h-11"
+          onClick={() => run(intent, intent.command)}>
+          Retry same operation (no new roll)
+        </Button>}
+        {previewReady && <Button type="button" className="min-h-11" disabled={unsaved || intent.phase === "sending"}
+          onClick={() => run(intent, "confirm")}>Confirm Hit Point gains</Button>}
+        {previewReady && <Button type="button" variant="outline" className="min-h-11" disabled={intent.phase === "sending"}
+          onClick={() => run(intent, "cancel")}>Cancel preview</Button>}
+        {(viewState === "stale" || intent.phase === "rejected" || (accepted && intent.message)) &&
+          <Button type="button" variant="outline" className="min-h-11"
+            onClick={() => void refresh().catch(() => undefined)}>Refresh saved state</Button>}
+        {(viewState === "stale" || viewState === "cancelled" || accepted || intent.phase === "rejected") &&
+          <Button type="button" variant="outline" className="min-h-11" onClick={dismiss}>Dismiss</Button>}
+      </div>
+    </AlertDescription>
+  </Alert>;
 }
 
 function ReasonList({ reasons }: { reasons: Reasons }) {
@@ -111,18 +225,21 @@ function NumericDecision({ decision, saved, edit, unsaved }: {
   </div>;
 }
 
-function LevelEditor({ id, saved, edit, unsaved, onRefresh }: Props) {
+function LevelEditor({ id, saved, edit, unsaved, operationBusy: operationIsBusy, onRefresh, onStart }:
+  Props & { onStart: (intent: HitPointIntent) => void; operationBusy: boolean }) {
   const envelope = saved.dnd!;
   const entry = envelope.advancement.entries.find((item) => item.active && item.isPrimary);
   const [target, setTarget] = useState(() => String(entry?.classLevel ?? 1));
   const [review, setReview] = useState<components["schemas"]["AdvancementOptionsResponse"] | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
+  const [methods, setMethods] = useState<Record<number, HitPointMethod>>({});
+  const [physicalInputs, setPhysicalInputs] = useState<Record<number, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const sequence = useRef(0);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => {
-    sequence.current++; abortRequest(controller); setReview(null); setSelected([]); setLoading(false);
+    sequence.current++; abortRequest(controller); setReview(null); setSelected([]); setMethods({}); setPhysicalInputs({}); setLoading(false);
     // The active request can change after this effect starts; cleanup must abort the latest one.
     return () => {
       invalidateRequests(sequence);
@@ -143,7 +260,7 @@ function LevelEditor({ id, saved, edit, unsaved, onRefresh }: Props) {
     controller.current?.abort();
     const request = new AbortController(); controller.current = request;
     const serial = ++sequence.current;
-    setReview(null); setSelected([]); setError(null); setLoading(true);
+    setReview(null); setSelected([]); setMethods({}); setPhysicalInputs({}); setError(null); setLoading(true);
     try {
       const result = await getAdvancementOptions(id, {
         revision: saved.revision, content: saved.content, capabilityId: envelope.advancement.capabilityId,
@@ -155,7 +272,15 @@ function LevelEditor({ id, saved, edit, unsaved, onRefresh }: Props) {
       if (sequence.current === serial) setError("Options could not be confirmed for this revision. Refresh saved state and request options again.");
     } finally { if (sequence.current === serial) setLoading(false); }
   };
-  const complete = options && options.requiredNewGains.every((gain) => selected.includes(gain.classLevel));
+  const allSelected = options && options.requiredNewGains.every((gain) => selected.includes(gain.classLevel));
+  const gainDrafts = options && allSelected ? options.requiredNewGains.map((gain) => {
+    const method = methods[gain.classLevel] ?? "fixed";
+    return makeHitPointGain(gain.classLevel, method, physicalInputs[gain.classLevel] ?? "");
+  }) : [];
+  const validGainRequests = gainDrafts.filter((gain): gain is HitPointGainRequest => gain !== null);
+  const complete = Boolean(gainDrafts.length && validGainRequests.length === gainDrafts.length);
+  const containsApplicationRoll = complete && requiresHitPointPreview(validGainRequests);
+  const hasNewGains = Boolean(options?.requiredNewGains.length);
   return <div className="space-y-4">
     <p>{entry.label} · Class Level {entry.classLevel} · Character Level {envelope.advancement.characterLevel ?? "unavailable"}</p>
     <label className="block text-sm">Target Fighter Class Level (1–20)
@@ -163,7 +288,7 @@ function LevelEditor({ id, saved, edit, unsaved, onRefresh }: Props) {
         onChange={(event) => setTarget(event.target.value)} />
     </label>
     {!validTarget && <p role="alert" className="text-sm">Enter a whole level from 1 to 20.</p>}
-    <Button type="button" variant="outline" className="min-h-11" disabled={!validTarget || unsaved || loading}
+    <Button type="button" variant="outline" className="min-h-11" disabled={!validTarget || unsaved || loading || operationIsBusy}
       onClick={() => void readOptions()}>{loading ? "Checking options…" : "Review level options"}</Button>
     {error && <Alert role="alert"><AlertTitle>Options unavailable</AlertTitle><AlertDescription>{error}
       <Button type="button" variant="outline" className="ml-2 min-h-11" onClick={() => void onRefresh().catch(() => undefined)}>Refresh saved state</Button>
@@ -172,49 +297,211 @@ function LevelEditor({ id, saved, edit, unsaved, onRefresh }: Props) {
       <p className="text-sm">Restored levels: {options.restoredClassLevels.length ? options.restoredClassLevels.join(", ") : "None"}.</p>
       <fieldset className="space-y-2"><legend className="font-medium">New Hit Point gains</legend>
         {options.requiredNewGains.length === 0 && <p className="text-sm">No new gain selections are required.</p>}
-        {options.requiredNewGains.map((gain) => <label key={gain.classLevel} className="flex min-h-11 items-center gap-3 text-sm">
-          <input type="checkbox" checked={selected.includes(gain.classLevel)} disabled={unsaved}
-            onChange={(event) => setSelected((current) => event.target.checked
-              ? [...current, gain.classLevel] : current.filter((value) => value !== gain.classLevel))} />
-          Level {gain.classLevel}: {gain.methods[0].label} · raw input {gain.methods[0].rawInput}
-        </label>)}
+        {options.requiredNewGains.map((gain) => {
+          const method = methods[gain.classLevel] ?? "fixed";
+          return <div key={gain.classLevel} className="space-y-2 border-t border-border pt-3">
+            <label className="flex min-h-11 items-center gap-3 text-sm">
+              <input type="checkbox" checked={selected.includes(gain.classLevel)} disabled={unsaved || operationIsBusy}
+                onChange={(event) => setSelected((current) => event.target.checked
+                  ? [...current, gain.classLevel] : current.filter((value) => value !== gain.classLevel))} />
+              Level {gain.classLevel} · server-pinned fixed value {gain.methods[0].rawInput}
+            </label>
+            <label className="block text-sm">Gain method
+              <NativeSelect className="mt-1 min-h-11 w-full" value={method} disabled={unsaved || operationIsBusy}
+                onChange={(event) => {
+                  setMethods((current) => ({
+                    ...current, [gain.classLevel]: selectHitPointMethod(event.target.value),
+                  }));
+                  setPhysicalInputs((current) => ({ ...current, [gain.classLevel]: "" }));
+                }}>
+                {hitPointMethodOptions.map((option) => <NativeSelectOption key={option.value} value={option.value}>
+                  {option.label}
+                </NativeSelectOption>)}
+              </NativeSelect>
+            </label>
+            {method === "physical-roll" && <label className="block text-sm">Reported d10 result (1–10)
+              <Input type="number" min={1} max={10} step={1} inputMode="numeric"
+                className="mt-1 min-h-11" value={physicalInputs[gain.classLevel] ?? ""} disabled={unsaved || operationIsBusy}
+                onChange={(event) => setPhysicalInputs((current) => ({
+                  ...current, [gain.classLevel]: event.target.value,
+                }))} />
+            </label>}
+            {method === "application-roll" && <p className="text-sm text-muted-foreground">
+              The server generates and saves this roll in a preview. Nothing is accepted until you confirm.
+            </p>}
+          </div>;
+        })}
       </fieldset>
-      {options.requiredNewGains.length > 1 && <Button type="button" variant="outline" className="min-h-11" disabled={unsaved}
+      {options.requiredNewGains.length > 1 && <Button type="button" variant="outline" className="min-h-11" disabled={unsaved || operationIsBusy}
         onClick={() => setSelected(options.requiredNewGains.map((gain) => gain.classLevel))}>
-        Select fixed for levels {options.requiredNewGains.map((gain) => gain.classLevel).join(", ")}
+        Select all new levels {options.requiredNewGains.map((gain) => gain.classLevel).join(", ")}
       </Button>}
-      <div><Button type="button" className="min-h-11" disabled={!complete || unsaved} onClick={() => {
-        edit("advancement", { kind: "level", expectedContent: saved.content, entryId: entry.entryId,
-          targetClassLevel: options.targetClassLevel,
-          newGains: options.requiredNewGains.map((gain) => ({ classLevel: gain.classLevel, method: gain.methods[0].method })) });
-        setReview(null); setSelected([]);
+      <div><Button type="button" className="min-h-11" disabled={!complete || unsaved || operationIsBusy || !hasNewGains} onClick={() => {
+        const request: LevelRequest = {
+          operationId: crypto.randomUUID(), expectedRevision: saved.revision, expectedContent: saved.content,
+          entryId: entry.entryId, targetClassLevel: options.targetClassLevel,
+          newGains: validGainRequests,
+        };
+        onStart({
+          kind: "level", operationId: request.operationId, expectedRevision: request.expectedRevision,
+          expectedContent: request.expectedContent, usesPreview: containsApplicationRoll!,
+          command: "submit", request, phase: "sending",
+        });
+        setReview(null); setSelected([]); setMethods({}); setPhysicalInputs({});
       }}>Save Fighter level</Button></div>
     </div>}
+    {options?.requiredNewGains.length === 0 && <Button type="button" className="min-h-11" disabled={unsaved || operationIsBusy}
+      onClick={() => edit("advancement", { kind: "level", expectedContent: saved.content, entryId: entry.entryId,
+        targetClassLevel: options.targetClassLevel, newGains: [] })}>
+      Save level change
+    </Button>}
   </div>;
+}
+
+function HitPointHistory({ saved, unsaved, operation, onStart }: {
+  saved: CharacterBuild;
+  unsaved: boolean;
+  operation: HitPointIntent | null;
+  onStart: (intent: HitPointIntent) => void;
+}) {
+  const envelope = saved.dnd!;
+  return <section><h3 className="font-medium">Hit Point history</h3>
+    {envelope.advancement.gains.length === 0 && <p className="text-sm">No gain history yet.</p>}
+    <ul className="space-y-3">{envelope.advancement.gains.map((gain) => <li key={gain.gainId} className="border-t border-border pt-3 text-sm">
+      <p>Level {gain.classLevel} · {gain.role === "primary-starting" ? "Automatic starting grant" : gain.method}
+        {" "}· {gain.state === "pending" ? "Pending Constitution — base not yet resolved" : gain.state} · {gain.activity}</p>
+      <p>Raw input {gain.rawInput} · gain-time Constitution modifier {gain.constitutionModifierAtGain ?? "unavailable"}
+        {" "}· accepted base {gain.acceptedBase ?? "unavailable"}</p>
+      <p>Current Constitution modifier {gain.currentConstitutionModifier ?? "unavailable"}
+        {" "}· adjustment {gain.currentAdjustment ?? "unavailable"} · contribution {gain.currentContribution ?? "unavailable"}</p>
+      <ReasonList reasons={gain.issues} />
+      {gain.role === "class-level-gain" && gain.gainId && gain.activity === "active" && <HitPointCorrection
+        gainId={gain.gainId} classLevel={gain.classLevel} unsaved={unsaved}
+        busy={operationBusy(operation, saved.revision)}
+        onStart={onStart} saved={saved} />}
+    </li>)}</ul>
+  </section>;
+}
+
+function HitPointCorrection({ gainId, classLevel, saved, unsaved, busy, onStart }: {
+  gainId: string;
+  classLevel: number;
+  saved: CharacterBuild;
+  unsaved: boolean;
+  busy: boolean;
+  onStart: (intent: HitPointIntent) => void;
+}) {
+  const [method, setMethod] = useState<HitPointMethod>("fixed");
+  const [rawInput, setRawInput] = useState("");
+  const requestIsValid = method === "fixed" || method === "application-roll"
+    ? rawInput === "" : makeHitPointGain(classLevel, method, rawInput) !== null;
+  return <fieldset className="mt-3 space-y-2 border-t border-border pt-3" disabled={unsaved || busy}>
+    <legend className="font-medium">Correct this level’s gain</legend>
+    <p className="text-xs text-muted-foreground">Only this addressed gain is replaced; prior history remains visible. Reported physical dice are player-entered, not verified.</p>
+    {method === "fixed" && <p className="text-xs text-muted-foreground">The server uses the fixed value pinned for this level.</p>}
+    <label className="block text-sm">Replacement method
+      <NativeSelect className="mt-1 min-h-11 w-full" value={method}
+      onChange={(event) => { setMethod(selectHitPointMethod(event.target.value)); setRawInput(""); }}>
+        {hitPointMethodOptions.map((option) => <NativeSelectOption key={option.value} value={option.value}>
+          {option.label}
+        </NativeSelectOption>)}
+      </NativeSelect>
+    </label>
+    {method === "physical-roll" && <label className="block text-sm">Reported d10 result (1–10)
+      <Input type="number" min={1} max={10} step={1} inputMode="numeric" className="mt-1 min-h-11"
+        value={rawInput} onChange={(event) => setRawInput(event.target.value)} />
+    </label>}
+    {method === "application-roll" && <p className="text-sm text-muted-foreground">
+      The server generates and saves the replacement in a preview. Confirm it to accept the correction.
+    </p>}
+    <Button type="button" variant="outline" className="min-h-11" disabled={!requestIsValid || unsaved || busy}
+      onClick={() => {
+        const request: HitPointCorrectionRequest = {
+          operationId: crypto.randomUUID(), expectedRevision: saved.revision, expectedContent: saved.content,
+          gainId, method, rawInput: method === "physical-roll" ? Number(rawInput) : null,
+        };
+        onStart({
+          kind: "correction", operationId: request.operationId, expectedRevision: request.expectedRevision,
+          expectedContent: request.expectedContent, usesPreview: method === "application-roll",
+          command: "submit", request, phase: "sending",
+        });
+      }}>{method === "application-roll" ? "Preview correction" : "Save correction"}</Button>
+  </fieldset>;
 }
 
 export function DndAdvancement(props: Props) {
   const { saved, unsaved, edit } = props;
   const envelope = saved.dnd;
+  const [operation, setOperation] = useState<HitPointIntent | null>(null);
+  const running = useRef(false);
+  const runOperation = useCallback(async (intent: HitPointIntent, command: OperationCommand) => {
+    if (running.current) return;
+    running.current = true;
+    const sending = { ...intent, command, phase: "sending" as const, message: undefined };
+    setOperation(sending);
+    try {
+      const lifecycleRequest = {
+        expectedRevision: intent.expectedRevision,
+        expectedContent: intent.expectedContent,
+      };
+      let result: HitPointOperation;
+      if (command === "confirm") {
+        result = await confirmHitPointOperation(props.id, intent.operationId, lifecycleRequest);
+      } else if (command === "cancel") {
+        result = await cancelHitPointOperation(props.id, intent.operationId, lifecycleRequest);
+      } else if (intent.kind === "level") {
+        result = intent.usesPreview
+          ? await previewHitPointGains(props.id, intent.request)
+          : await submitHitPointGains(props.id, intent.request);
+      } else {
+        result = intent.usesPreview
+          ? await previewHitPointCorrection(props.id, intent.request)
+          : await correctHitPointGain(props.id, intent.request);
+      }
+      if (result.operationId !== intent.operationId || result.expectedRevision !== intent.expectedRevision)
+        throw new Error("The server response did not match this saved Hit Point operation.");
+      const completed: HitPointIntent = { ...intent, command, operation: result, phase: "result", message: undefined };
+      if (result.lifecycleState === "accepted") {
+        setOperation({ ...completed, phase: "refreshing" });
+        try {
+          await props.onRefresh();
+        } catch {
+          completed.message = "Accepted operation is recorded, but the latest saved build could not be refreshed. Refresh saved state before relying on the displayed history.";
+        }
+        setOperation(completed);
+      } else if (result.lifecycleState === "preview-stale") {
+        setOperation(completed);
+        void props.onRefresh().catch(() => undefined);
+      } else {
+        setOperation(completed);
+      }
+    } catch (error) {
+      const unconfirmed = !(error instanceof CharacterBuildApiError) || error.failure.phase === "unconfirmed";
+      const rejected: HitPointIntent = {
+        ...intent, command, phase: unconfirmed ? "unknown" : "rejected", message: failureMessage(error),
+      };
+      setOperation(rejected);
+      if (!unconfirmed) void props.onRefresh().catch(() => undefined);
+    } finally {
+      running.current = false;
+    }
+  }, [props]);
+  const startOperation = useCallback((intent: HitPointIntent) => {
+    if (running.current || operationBusy(operation, saved.revision)) return;
+    void runOperation(intent, "submit");
+  }, [operation, saved.revision, runOperation]);
+  const dismissOperation = useCallback(() => setOperation(null), []);
   if (!envelope) return null;
   const partial = envelope.partialResults;
+  const isOperationBusy = operationBusy(operation, saved.revision);
   return <div className="space-y-5">
     <Card><CardHeader><CardTitle>Fighter advancement</CardTitle>
       <CardDescription>Saved revision {saved.revision}. Fixed gains are explicit; retained history is reused.</CardDescription></CardHeader>
       <CardContent className="space-y-5">
-        <LevelEditor {...props} />
-        <section><h3 className="font-medium">Hit Point history</h3>
-          {envelope.advancement.gains.length === 0 && <p className="text-sm">No gain history yet.</p>}
-          <ul className="space-y-3">{envelope.advancement.gains.map((gain) => <li key={gain.gainId} className="border-t border-border pt-3 text-sm">
-            <p>Level {gain.classLevel} · {gain.role === "primary-starting" ? "Automatic starting grant" : gain.method}
-              {" "}· {gain.state} · {gain.activity}</p>
-            <p>Raw input {gain.rawInput} · gain-time Constitution modifier {gain.constitutionModifierAtGain ?? "unavailable"}
-              {" "}· accepted base {gain.acceptedBase ?? "unavailable"}</p>
-            <p>Current Constitution modifier {gain.currentConstitutionModifier ?? "unavailable"}
-              {" "}· adjustment {gain.currentAdjustment ?? "unavailable"} · contribution {gain.currentContribution ?? "unavailable"}</p>
-            <ReasonList reasons={gain.issues} />
-          </li>)}</ul>
-        </section>
+        <OperationFeedback intent={operation} savedRevision={saved.revision} unsaved={unsaved}
+          run={(intent, command) => void runOperation(intent, command)} refresh={props.onRefresh} dismiss={dismissOperation} />
+        <LevelEditor {...props} onStart={startOperation} operationBusy={isOperationBusy} />
+        <HitPointHistory saved={saved} unsaved={unsaved} operation={operation} onStart={startOperation} />
         {envelope.numericDecisions.map((decision) => <NumericDecision key={`${decision.selectionId}:${decision.featId}:${decision.childDecisionId}`}
           decision={decision} saved={saved} edit={edit} unsaved={unsaved} />)}
         {envelope.historicalClassChoices.length > 0 && <section><h3 className="font-medium">Historical choices · read only</h3>
