@@ -98,7 +98,9 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
         if (IsF05Binding(content) || IsF05SuccessorBinding(content))
         {
             var expectedVersion = IsF05Binding(content) ? 1 : 2;
-            if (dndComposition.Facts?.Advancement is not { } advancement || advancement.Version != expectedVersion)
+            if (dndComposition.Facts?.Advancement is not { } advancement
+                || !advancement.MatchesPinnedFactVersion(expectedVersion)
+                || expectedVersion == 1 && advancement.AbilityIncreases is { Count: > 0 })
             {
                 throw new InvalidSavedBuildCompositionException(
                     "Saved D&D advancement facts do not match the exact F05 content binding.");

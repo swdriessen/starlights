@@ -612,7 +612,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     internal IReadOnlyList<FeatSense> FeatSenses(BuildFacts facts, BuildView view)
     {
         const string featId = "srd521:epic-boon:truesight";
-        if (facts.Advancement is not { Version: 2 } advancement
+        if (!IsSuccessorAdvancement(facts.Advancement) || facts.Advancement is not { } advancement
             || !_pack.Elements.TryGetValue(featId, out var feat) || !IsImplementedTruesight(feat))
         {
             return [];
@@ -681,7 +681,9 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     // apply class feat occurrences. Never bootstrap a feat from its own benefits.
     private IReadOnlyList<(string Path, ContentElement Element)> QualifiedClassFeatOccurrences(BuildFacts facts)
     {
-        if (Content.PackVersion is not ("1.2.0" or "1.3.0") || facts.Advancement is not { Version: 2 } advancement)
+        if (Content.PackVersion is not ("1.2.0" or "1.3.0")
+            || !IsSuccessorAdvancement(facts.Advancement)
+            || facts.Advancement is not { } advancement)
         {
             return [];
         }
@@ -1101,7 +1103,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         ICharacterComposition composition, string selectionId, string featId)
     {
         var facts = Facts(composition);
-        if (facts.Advancement is not { Version: 2 } advancement
+        if (!IsSuccessorAdvancement(facts.Advancement) || facts.Advancement is not { } advancement
             || !FighterChoiceIdentity.TryReadSelection(selectionId, out var origin) || origin is null)
         {
             return null;
@@ -1141,7 +1143,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         ArgumentException.ThrowIfNullOrWhiteSpace(selectionId);
         ArgumentException.ThrowIfNullOrWhiteSpace(candidateId);
         var facts = Facts(composition);
-        if (F05FactVersion != 2 || facts.Advancement is not { Version: 2 } advancement
+        if (!IsSuccessorAdvancement(facts.Advancement) || facts.Advancement is not { } advancement
             || !FighterChoiceIdentity.TryReadSelection(selectionId, out var origin) || origin is null
             || !_pack.Elements.TryGetValue(candidateId, out var candidate)
             || candidate.Property<FeatDefinitionProperty>() is not { } feat
@@ -1309,7 +1311,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     private IReadOnlyList<RecordedAnswer> ProjectClassSelections(
         ICharacterComposition composition, BuildFacts facts, List<Selection> selections)
     {
-        if (facts.Advancement is not { Version: 2 } advancement)
+        if (!IsSuccessorAdvancement(facts.Advancement) || facts.Advancement is not { } advancement)
         {
             return [];
         }
@@ -2090,7 +2092,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var cycleStatistics = new HashSet<string>(StringComparer.Ordinal);
         var numericIncreases = new List<FeatAbilityIncreaseCalculator.Increase>();
         var unresolvedAbilities = new HashSet<string>(StringComparer.Ordinal);
-        if (progression is not null && facts.Advancement is { Version: 2 } advancement)
+        if (progression is not null && IsSuccessorAdvancement(facts.Advancement)
+            && facts.Advancement is { } advancement)
         {
             foreach (var parent in AdvancementLifecycle().RevalidateClassChoices(advancement)
                          .Where(item => item.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified))
@@ -2632,11 +2635,18 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     private void ValidateAdvancementPin(BuildFacts facts)
     {
         if (F05FactVersion.HasValue != (facts.Advancement is not null)
-            || (F05FactVersion.HasValue && facts.Advancement?.Version != F05FactVersion))
+            || (F05FactVersion.HasValue
+                && (facts.Advancement is not { } advancement
+                    || !advancement.MatchesPinnedFactVersion(F05FactVersion.Value))))
         {
             throw new InvalidSavedBuildCompositionException("Saved Fighter advancement facts do not match the exact content pin.");
         }
     }
+
+    private bool IsSuccessorAdvancement(FighterAdvancementFacts? advancement)
+        => F05FactVersion == 2
+            && advancement is { Version: 2 or 3 }
+            && advancement.MatchesPinnedFactVersion(2);
 
     private FighterAdvancementLifecycle AdvancementLifecycle()
     {

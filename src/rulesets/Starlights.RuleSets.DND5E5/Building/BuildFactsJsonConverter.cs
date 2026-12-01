@@ -57,8 +57,32 @@ internal sealed class BuildFactsJsonConverter : JsonConverter<BuildFacts>
             }
         }
 
-        return JsonSerializer.Deserialize<BuildFacts>(root, WithoutThisConverter(options))
+        var facts = JsonSerializer.Deserialize<BuildFacts>(root, WithoutThisConverter(options))
             ?? throw new JsonException("Saved D&D build facts are invalid.");
+        var advancement = facts.Advancement;
+        if (advancement is null)
+        {
+            return facts;
+        }
+
+        advancement.ValidateStructure();
+        if (advancement.Version == 3)
+        {
+            return facts;
+        }
+
+        var upcast = advancement.UpcastPersisted();
+        return new BuildFacts(
+            facts.Choices,
+            facts.Inputs,
+            facts.Receipts,
+            facts.ArmorId,
+            facts.WeaponId,
+            facts.AbilityGeneration,
+            facts.OptionOverrides,
+            facts.SourceIds,
+            upcast,
+            facts.WieldIntents);
     }
 
     /// <inheritdoc />

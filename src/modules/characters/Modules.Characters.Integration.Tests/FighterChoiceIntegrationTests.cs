@@ -3554,11 +3554,11 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var id = await CreateSuccessor(owner);
         var initial = await ReadStored(id);
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(initial.Composition));
-        facts.Advancement!.Version.Should().Be(2);
+        facts.Advancement!.Version.Should().Be(3);
         await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
         var successor = await ReadStored(id);
         BuildRules.Facts(new Ruleset().DeserializePersistedComposition(successor.Composition))
-            .Advancement!.Version.Should().Be(2);
+            .Advancement!.Version.Should().Be(3);
         var oldBefore = await ReadStored(oldId);
 
         await _factory.DisposeAsync();
@@ -3636,10 +3636,16 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
                 .AcceptedRevision.Should().Be(2);
             var saved = await ReadStored(id);
             var savedFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition)).Advancement!;
-            savedFacts.Version.Should().Be(2);
+            savedFacts.Version.Should().Be(3);
             savedFacts.Entries.Single().ClassLevel.Should().Be(3);
             savedFacts.HitPointGains.Should().HaveCount(3);
-            saved.Sheet.Should().BeNull();
+            if (saved.Sheet is not null)
+            {
+                using var sheet = JsonDocument.Parse(saved.Sheet);
+                sheet.RootElement.GetProperty("Statistics").EnumerateArray()
+                    .Single(item => item.GetProperty("Id").GetString() == "hit-points")
+                    .GetProperty("Value").GetInt32().Should().Be(25);
+            }
             var lower = request with { ExpectedRevision = 2, OperationId = Guid.NewGuid(), TargetClassLevel = 1, NewGains = [] };
             (await coordinator.EditAsync(id, lower, lower.Command, testContext.CancellationToken))!
                 .AcceptedRevision.Should().Be(3);
@@ -3661,9 +3667,8 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         using var current = await owner.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
         var build = await current.Content.ReadFromJsonAsync<CharacterBuildResponse>(testContext.CancellationToken);
         build!.Revision.Should().Be(4);
-        build.SheetReady.Should().BeFalse();
-        build.Sheet.Should().BeNull();
-        build.ReadinessIssues.Should().Contain(issue => issue.Code == "advancement.calculation-unavailable");
+        build.SheetReady.Should().BeTrue();
+        build.Sheet!.Statistics.Single(item => item.Id == "hit-points").Value.Should().Be(25);
     }
 
     [TestMethod]
@@ -4434,7 +4439,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         saved.ReceiptCount.Should().Be(2);
         saved.Sheet.Should().BeNull();
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition)).Advancement!;
-        facts.Version.Should().Be(2);
+        facts.Version.Should().Be(3);
         facts.Entries.Single().ClassLevel.Should().Be(3);
         facts.HitPointGains.Should().HaveCount(3);
 

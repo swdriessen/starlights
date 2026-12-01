@@ -841,7 +841,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             emptyCharacter.Id, emptyCharacter.OwnerId, testContext.CancellationToken);
         reopenedEmpty!.Build!.Content.Should().Be(binding);
         BuildRules.Facts(reopenedEmpty.Build.Composition).Advancement.Should()
-            .BeEquivalentTo(FighterAdvancementFacts.Empty);
+            .BeEquivalentTo(CurrentVersion(FighterAdvancementFacts.Empty));
         await using (var unchangedEmpty = new CharactersContext(_options))
         {
             var record = await unchangedEmpty.Set<CharacterBuildRecord>().SingleAsync(
@@ -928,7 +928,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         reopened.Should().NotBeNull();
         var reopenedComposition = reopened!.Build!.Composition.Should().BeOfType<CharacterComposition>().Subject;
         var reopenedFacts = BuildRules.Facts(reopenedComposition);
-        reopenedFacts.Advancement.Should().BeEquivalentTo(advancement);
+        reopenedFacts.Advancement.Should().BeEquivalentTo(CurrentVersion(advancement));
         reopenedFacts.Choices.Should().BeEquivalentTo(facts.Choices);
         buildRules.Validate(reopenedComposition);
         lifecycle.ProjectHitPoints(reopenedFacts.Advancement!, null).MaximumHitPoints.Should().BeNull();
@@ -961,7 +961,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         var reopenedLowered = await Store(registry).GetAsync(
             character.Id, character.OwnerId, testContext.CancellationToken);
         var reopenedLoweredFacts = BuildRules.Facts(reopenedLowered!.Build!.Composition).Advancement!;
-        reopenedLoweredFacts.Should().BeEquivalentTo(loweredAdvancement);
+        reopenedLoweredFacts.Should().BeEquivalentTo(CurrentVersion(loweredAdvancement));
         reopenedLoweredFacts.ClassChoices.Should().BeEquivalentTo(originalChoices);
         reopenedLoweredFacts.HitPointGains.Select(gain => gain.GainId).Should().Equal(originalGainIds);
         BuildRules.Facts(reopenedLowered!.Build.Composition).Choices.Should().BeEquivalentTo(facts.Choices);
@@ -991,7 +991,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         var reopenedRestored = await Store(registry).GetAsync(
             character.Id, character.OwnerId, testContext.CancellationToken);
         var reopenedRestoredFacts = BuildRules.Facts(reopenedRestored!.Build!.Composition).Advancement!;
-        reopenedRestoredFacts.Should().BeEquivalentTo(restoredAdvancement);
+        reopenedRestoredFacts.Should().BeEquivalentTo(CurrentVersion(restoredAdvancement));
         reopenedRestoredFacts.ClassChoices.Should().BeEquivalentTo(originalChoices);
         reopenedRestoredFacts.HitPointGains.Select(gain => gain.GainId).Should().Equal(originalGainIds);
         BuildRules.Facts(reopenedRestored.Build!.Composition).Choices.Should().BeEquivalentTo(facts.Choices);
@@ -1100,7 +1100,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
                 character.Id, character.OwnerId, testContext.CancellationToken);
             reopened!.Build!.Content.Should().Be(binding);
             BuildRules.Facts(reopened.Build.Composition).Advancement.Should()
-                .BeEquivalentTo(FighterAdvancementFacts.Empty);
+                .BeEquivalentTo(CurrentVersion(FighterAdvancementFacts.Empty));
 
             await using var unchanged = new CharactersContext(_options);
             var record = await unchanged.Set<CharacterBuildRecord>().SingleAsync(
@@ -1299,7 +1299,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
                 resolver.ResolutionCount.Should().Be(1);
 
                 var reopenedFacts = BuildRules.Facts(reopened!.Build!.Composition);
-                reopenedFacts.Advancement.Should().BeEquivalentTo(expectedAdvancement);
+                reopenedFacts.Advancement.Should().BeEquivalentTo(CurrentVersion(expectedAdvancement));
                 reopenedFacts.Choices[defenseSelection.Id].Should().Equal("srd521:fighting-style:defense");
                 reopenedFacts.Advancement!.ClassChoices.Should().BeEquivalentTo(retainedChoices);
                 reopenedFacts.Advancement.HitPointGains
@@ -1468,7 +1468,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
 
             resolver.ResolutionCount.Should().Be(1);
             var reopenedFacts = BuildRules.Facts(reopened!.Build!.Composition);
-            reopenedFacts.Advancement.Should().BeEquivalentTo(advancement);
+            reopenedFacts.Advancement.Should().BeEquivalentTo(CurrentVersion(advancement));
             var projection = lifecycle.RevalidateClassChoices(reopenedFacts.Advancement!).Should()
                 .ContainSingle().Which;
             projection.State.Should().Be(FighterAdvancementLifecycle.ClassChoiceState.Unverified);
@@ -2173,6 +2173,10 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             facts.SourceIds,
             advancement));
     }
+
+    private static FighterAdvancementFacts CurrentVersion(FighterAdvancementFacts facts)
+        => new(3, facts.Entries, facts.ClassChoices, facts.HitPointGains,
+            facts.AbilityIncreases ?? Array.Empty<FighterAdvancementFacts.AbilityIncreaseDecision>());
 
     internal sealed class FailingInsertInterceptor : DbCommandInterceptor
     {

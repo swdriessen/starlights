@@ -138,7 +138,7 @@ public sealed class FighterAdvancementLifecycle
             {
                 State = FighterAdvancementFacts.HitPointGainState.Accepted,
                 ConstitutionModifierAtGain = currentConstitutionModifier.Value,
-                AcceptedBase = checked(gain.RawInput + currentConstitutionModifier.Value)
+                AcceptedBase = AcceptedBase(gain.Method, gain.RawInput, currentConstitutionModifier.Value)
             };
         }).ToArray();
 
@@ -146,6 +146,110 @@ public sealed class FighterAdvancementLifecycle
             facts.Version, entries, facts.ClassChoices, resolvedGains, facts.AbilityIncreases);
         result.ValidateStructure();
         ValidateClassChoices(result);
+        return result;
+    }
+
+    /// <summary>
+    /// Applies a DND5E5 level edit with explicit fixed, application-roll or physical-roll gain facts.
+    /// Application dice are supplied by the accepted operation workflow; this method never rolls.
+    /// </summary>
+    public FighterAdvancementFacts SetFighterLevelWithGainIntents(
+        FighterAdvancementFacts facts,
+        string entryId,
+        int targetClassLevel,
+        IReadOnlyList<HitPointGainIntent> newGains,
+        int? currentConstitutionModifier)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        ArgumentNullException.ThrowIfNull(newGains);
+        ValidateVersion(facts);
+        ValidateModifier(currentConstitutionModifier);
+        if (targetClassLevel is < 1 or > 20)
+        {
+            throw new ArgumentOutOfRangeException(nameof(targetClassLevel),
+                "Fighter Class Level must be from 1 through 20.");
+        }
+
+        var currentFacts = facts.UpgradeForWrite();
+        var entry = currentFacts.Entries.SingleOrDefault(candidate => candidate.EntryId == entryId)
+            ?? throw new ArgumentException("The Fighter entry is unavailable.", nameof(entryId));
+        if (!entry.Active || entry.ClassElementId != FighterElementId)
+        {
+            throw new ArgumentException("Only an active pinned Fighter entry can be advanced.", nameof(entryId));
+        }
+
+        var entryGains = currentFacts.HitPointGains.Where(gain => gain.EntryId == entry.EntryId).ToArray();
+        var expectedNewLevels = targetClassLevel > entry.ClassLevel
+            ? Enumerable.Range(entry.ClassLevel + 1, targetClassLevel - entry.ClassLevel)
+                .Where(level => entryGains.All(gain => gain.ClassLevel != level)).ToArray()
+            : [];
+        if (newGains.Any(gain => gain is null)
+            || newGains.Select(gain => gain.ClassLevel).Distinct().Count() != newGains.Count
+            || !newGains.Select(gain => gain.ClassLevel).Order().SequenceEqual(expectedNewLevels.Order()))
+        {
+            throw new ArgumentException(
+                "One explicit gain intent is required for every newly attained level.", nameof(newGains));
+        }
+
+        var gains = currentFacts.HitPointGains.ToList();
+        foreach (var intent in newGains)
+        {
+            var declaration = _advancement.ClassLevels.SingleOrDefault(level => level.Level == intent.ClassLevel)
+                ?.FixedHitPointGain;
+            if (declaration is null || declaration.AbilityModifier != "constitution" || declaration.Base < 1)
+            {
+                throw new ArgumentException(
+                    "The pinned Fighter level does not declare the supported Hit Point gain.", nameof(newGains));
+            }
+
+            int rawInput;
+            switch (intent.Method)
+            {
+                case FighterAdvancementFacts.HitPointGainMethod.Fixed when intent.RawInput is null:
+                    rawInput = declaration.Base;
+                    break;
+                case FighterAdvancementFacts.HitPointGainMethod.ApplicationRoll
+                    or FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll
+                    when intent.RawInput is >= 1 && intent.RawInput <= _advancement.HitPointDie:
+                    rawInput = intent.RawInput.Value;
+                    break;
+                default:
+                    throw new ArgumentException(
+                        "A fixed gain has no raw die input and a rolled gain must match the pinned die.",
+                        nameof(newGains));
+            }
+
+            gains.Add(CreateGain(entry.EntryId, intent.ClassLevel,
+                FighterAdvancementFacts.HitPointGainRole.ClassLevelGain, intent.Method,
+                rawInput, currentConstitutionModifier));
+        }
+
+        var updatedEntry = entry with { ClassLevel = targetClassLevel };
+        var entries = currentFacts.Entries
+            .Select(candidate => candidate.EntryId == entryId ? updatedEntry : candidate).ToArray();
+        var resolvedGains = gains.Select(gain =>
+        {
+            if (gain.EntryId != entryId
+                || gain.ClassLevel > targetClassLevel
+                || gain.State != FighterAdvancementFacts.HitPointGainState.Pending
+                || currentConstitutionModifier is null)
+            {
+                return gain;
+            }
+
+            return gain with
+            {
+                State = FighterAdvancementFacts.HitPointGainState.Accepted,
+                ConstitutionModifierAtGain = currentConstitutionModifier.Value,
+                AcceptedBase = AcceptedBase(gain.Method, gain.RawInput, currentConstitutionModifier.Value)
+            };
+        }).ToArray();
+
+        var result = new FighterAdvancementFacts(
+            3, entries, currentFacts.ClassChoices, resolvedGains, currentFacts.AbilityIncreases);
+        result.ValidateStructure();
+        ValidateClassChoices(result);
+        ValidateVersion(result);
         return result;
     }
 
@@ -559,7 +663,7 @@ public sealed class FighterAdvancementLifecycle
     private void ValidateVersion(FighterAdvancementFacts facts)
     {
         facts.ValidateStructure();
-        if (facts.Version != _factVersion)
+        if (!facts.MatchesPinnedFactVersion(_factVersion))
         {
             throw new InvalidSavedBuildCompositionException(
                 "The Fighter lifecycle cannot process facts from another content version.");
@@ -666,7 +770,20 @@ public sealed class FighterAdvancementLifecycle
                 ? FighterAdvancementFacts.HitPointGainState.Pending
                 : FighterAdvancementFacts.HitPointGainState.Accepted,
             constitutionModifier,
-            constitutionModifier is null ? null : checked(rawInput + constitutionModifier.Value));
+            constitutionModifier is null ? null : AcceptedBase(method, rawInput, constitutionModifier.Value));
+    }
+
+    private static int AcceptedBase(
+        FighterAdvancementFacts.HitPointGainMethod method,
+        int rawInput,
+        int constitutionModifier)
+    {
+        var adjusted = (long)rawInput + constitutionModifier;
+        var accepted = method is FighterAdvancementFacts.HitPointGainMethod.ApplicationRoll
+            or FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll
+            ? Math.Max(1L, adjusted)
+            : adjusted;
+        return checked((int)accepted);
     }
 
     private static void ValidateModifier(int? modifier)
@@ -682,6 +799,12 @@ public sealed class FighterAdvancementLifecycle
     public sealed record FixedGainIntent(
         int ClassLevel,
         FighterAdvancementFacts.HitPointGainMethod Method);
+
+    /// <summary>Describes a fixed gain or explicitly supplied raw roll for one attained class level.</summary>
+    public sealed record HitPointGainIntent(
+        int ClassLevel,
+        FighterAdvancementFacts.HitPointGainMethod Method,
+        int? RawInput = null);
 
     /// <summary>Describes whether a retained answer currently contributes as an available choice.</summary>
     public enum ClassChoiceState

@@ -283,7 +283,7 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         ValidateAdvancementBuild(before);
         var facts = BuildRules.Facts(before);
         var advancement = facts.Advancement!;
-        if (advancement.Version != 2 || string.IsNullOrWhiteSpace(command.SelectionId)
+        if (!IsSuccessorFacts(advancement) || string.IsNullOrWhiteSpace(command.SelectionId)
             || string.IsNullOrWhiteSpace(command.FeatId) || string.IsNullOrWhiteSpace(command.ChildDecisionId)
             || !FighterChoiceIdentity.TryReadSelection(command.SelectionId, out var origin) || origin is null)
         {
@@ -507,7 +507,7 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
     private int? CurrentConstitutionModifier(BuildRules rules, ICharacterComposition composition)
     {
         var advancement = BuildRules.Facts(composition).Advancement;
-        if (advancement is { Version: 2 } && HasUnresolvedConstitutionDependencies(BuildRules.Facts(composition)))
+        if (IsSuccessorFacts(advancement) && HasUnresolvedConstitutionDependencies(BuildRules.Facts(composition)))
         {
             return null;
         }
@@ -526,7 +526,7 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         var unverified = lifecycle.RevalidateClassChoices(advancement)
             .Where(projection => projection.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified)
             .ToArray();
-        if (advancement.Version == 1)
+        if (Key.PackVersion == "1.0.0")
         {
             // Historical class answers have no successor feat declaration to establish independence.
             return unverified.Length != 0;
@@ -565,10 +565,10 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
             && SameAbilityIncreases(left.AbilityIncreases, right.AbilityIncreases);
     }
 
-    private static bool IsSingleClassChoiceEdit(FighterAdvancementFacts? before, FighterAdvancementFacts? after,
+    private bool IsSingleClassChoiceEdit(FighterAdvancementFacts? before, FighterAdvancementFacts? after,
         string selectionId)
     {
-        if (before is not { Version: 2 } || after is not { Version: 2 }
+        if (before is null || after is null || !IsSuccessorFacts(before) || !IsSuccessorFacts(after)
             || !FighterChoiceIdentity.TryReadSelection(selectionId, out var origin) || origin is null
             || !before.Entries.SequenceEqual(after.Entries)
             || !before.HitPointGains.SequenceEqual(after.HitPointGains)
@@ -587,6 +587,11 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
             && pair.First.GrantPath.SequenceEqual(pair.Second.GrantPath, StringComparer.Ordinal)
             && pair.First.Answers.SequenceEqual(pair.Second.Answers, StringComparer.Ordinal));
     }
+
+    private bool IsSuccessorFacts(FighterAdvancementFacts? advancement)
+        => Key.PackVersion is "1.1.0" or "1.2.0" or "1.3.0"
+            && advancement is { Version: 2 or 3 }
+            && advancement.MatchesPinnedFactVersion(2);
 
     private static bool SameAbilityIncreases(
         IReadOnlyList<FighterAdvancementFacts.AbilityIncreaseDecision>? left,

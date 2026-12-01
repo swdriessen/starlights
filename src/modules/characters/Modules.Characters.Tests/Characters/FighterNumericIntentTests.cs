@@ -34,6 +34,7 @@ public sealed class FighterNumericIntentTests
         var decoded = (CharacterComposition)new Ruleset().DeserializePersistedComposition(json);
         var roundTrip = decoded.Facts!.Advancement!;
         roundTrip.ValidateStructure();
+        roundTrip.Version.Should().Be(3);
         roundTrip.AbilityIncreases![0].Increases.Select(increase => increase.Amount).Should().Equal(1, 1);
         new Ruleset().Validate(
             new CharacterContentBinding("srd-5.2.1-f05", "1.1.0", "srd521:character:default"), decoded);
@@ -50,7 +51,8 @@ public sealed class FighterNumericIntentTests
         var json = JsonSerializer.Serialize(Composition(v1));
         json.Should().NotContain("AbilityIncreases");
         var decoded = (CharacterComposition)new Ruleset().DeserializePersistedComposition(json);
-        decoded.Facts!.Advancement!.Version.Should().Be(1);
+        decoded.Facts!.Advancement!.Version.Should().Be(3);
+        decoded.Facts.Advancement.AbilityIncreases.Should().BeEmpty();
         var injected = json.Replace("\"Version\":1", "\"Version\":1,\"AbilityIncreases\":null", StringComparison.Ordinal);
         Action decode = () => new Ruleset().DeserializePersistedComposition(injected);
         decode.Should().Throw<JsonException>();

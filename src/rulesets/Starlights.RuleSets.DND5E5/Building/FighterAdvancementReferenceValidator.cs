@@ -51,7 +51,9 @@ internal sealed class FighterAdvancementReferenceValidator
     {
         ArgumentNullException.ThrowIfNull(facts);
         facts.ValidateStructure();
-        if (facts.Version != (_key.PackVersion == "1.0.0" ? 1 : 2))
+        var expectedFactVersion = _key.PackVersion == "1.0.0" ? 1 : 2;
+        if (!facts.MatchesPinnedFactVersion(expectedFactVersion)
+            || (_key.PackVersion == "1.0.0" && facts.AbilityIncreases is { Count: > 0 }))
         {
             throw Invalid();
         }
@@ -84,7 +86,7 @@ internal sealed class FighterAdvancementReferenceValidator
             }
         }
 
-        if (facts.Version == 2)
+        if (_key.PackVersion != "1.0.0")
         {
             ValidateSuccessorNumericReferences(_pack, _advancement, facts);
         }
@@ -199,7 +201,8 @@ internal sealed class FighterAdvancementReferenceValidator
         FighterAdvancementFacts facts)
     {
         facts.ValidateStructure();
-        if (pack.PackId != F05PackId || pack.Version is not ("1.1.0" or "1.2.0" or "1.3.0") || facts.Version != 2)
+        if (pack.PackId != F05PackId || pack.Version is not ("1.1.0" or "1.2.0" or "1.3.0")
+            || facts.Version is not (2 or 3))
         {
             throw Invalid();
         }

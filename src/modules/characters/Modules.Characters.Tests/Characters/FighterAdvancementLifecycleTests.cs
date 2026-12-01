@@ -183,7 +183,7 @@ public sealed class FighterAdvancementLifecycleTests
         var roundTrip = new Ruleset().DeserializePersistedComposition(JsonSerializer.Serialize((CharacterComposition)saved));
         rules.Validate(roundTrip);
         provider.ValidatePersistedComposition(roundTrip);
-        BuildRules.Facts(roundTrip).Advancement.Should().BeEquivalentTo(advancement);
+        BuildRules.Facts(roundTrip).Advancement.Should().BeEquivalentTo(CurrentVersion(advancement));
 
         var numeric = new FighterAdvancementFacts.AbilityIncreaseDecision(entryId.ToString("D"),
             ["srd521:class:fighter", "class-level:4"], "advancement",
@@ -702,9 +702,9 @@ public sealed class FighterAdvancementLifecycleTests
 
         var json = JsonSerializer.Serialize(candidate);
         var reopened = (CharacterComposition)new Ruleset().DeserializePersistedComposition(json);
-        BuildRules.Facts(reopened).Advancement.Should().BeEquivalentTo(advanced);
+        BuildRules.Facts(reopened).Advancement.Should().BeEquivalentTo(CurrentVersion(advanced));
         rules.View(reopened);
-        BuildRules.Facts(reopened).Advancement.Should().BeEquivalentTo(advanced);
+        BuildRules.Facts(reopened).Advancement.Should().BeEquivalentTo(CurrentVersion(advanced));
     }
 
     [TestMethod]
@@ -732,6 +732,10 @@ public sealed class FighterAdvancementLifecycleTests
 
     private static FighterAdvancementLifecycle.FixedGainIntent Fixed(int level)
         => new(level, FighterAdvancementFacts.HitPointGainMethod.Fixed);
+
+    private static FighterAdvancementFacts CurrentVersion(FighterAdvancementFacts facts)
+        => new(3, facts.Entries, facts.ClassChoices, facts.HitPointGains,
+            facts.AbilityIncreases ?? Array.Empty<FighterAdvancementFacts.AbilityIncreaseDecision>());
 
     private static CharacterComposition WithAdvancement(
         ICharacterComposition composition,
