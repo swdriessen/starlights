@@ -12,14 +12,12 @@ reviewer corrected the SQL verdict.
 
 ## Impact and evidence
 
-The story remained open while scope and evidence were reconciled. The
-[Spell Recall assessment](../../.agent-work/local-005/US01/architecture/spell-recall-boundary-review.txt)
-identified the missing production prerequisite; the independently reviewed
-[deferral](../../.agent-work/local-005/US01/spell-deferral-review.txt) preserves
-the feature requirement in US06. The
-[SQL reconciliation](../../.agent-work/local-005/US01/acceptance/integrated-qa-sql-reconciliation-4cb8eb0.txt)
-distinguishes required replay behavior from unmandated physical-failure
-mechanisms and retains the actual test limitations.
+The story remained open while scope and evidence were reconciled. The local
+Spell Recall assessment identified the missing production prerequisite; its
+independently reviewed deferral preserves the feature requirement in US06.
+The local SQL reconciliation distinguishes required replay behavior from
+unmandated physical-failure mechanisms and retains the actual test
+limitations. These records are Git-ignored local evidence.
 
 ## Improvements
 
