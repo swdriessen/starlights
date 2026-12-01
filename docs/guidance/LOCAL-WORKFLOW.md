@@ -52,6 +52,27 @@ cases, reconcile that scope through
 than silently dropping it. Record unverified behavior and preserve focused
 regression tests for actual bugs.
 
+### Proportionate prototype verification
+
+Before implementation and QA, map the requested behavior and material risks
+to existing shared tests, content validation and representative journeys.
+Reuse applicable evidence; add focused tests only for changed behavior or a
+real regression not already covered. Do not create tests merely for each
+item, feature name, constant, trivial accessor or duplicate example.
+
+Run safe, useful checks even if another check is blocked. In one review,
+separate concrete defects and unmet required acceptance or safety checks from
+optional coverage, unreachable scenarios and polish. Cite the applicable
+requirement and impact for each blocker. Record nonblocking gaps as follow-up
+tasks with an owner or planned story and a trigger; do not mark unexecuted
+checks passed. Batch any necessary scope reconciliation rather than adding
+successive review gates for equivalent content.
+
+This does not waive explicitly requested outcomes, applicable independent
+review, full-suite verification or current-increment safety. Reconcile
+conflicting approved acceptance requirements through the existing review
+process before changing them.
+
 ## Permissions
 
 - Routine dependency registry access, downloads and restores needed for

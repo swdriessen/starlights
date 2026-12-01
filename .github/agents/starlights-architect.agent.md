@@ -48,6 +48,9 @@ architecture-diff comparison; assist when architecture judgment is needed.
    complete snapshot evidence is unavailable.
 4. **Report:** Return **approved** or **rejected** to the orchestrator, or the
    requester when invoked directly. Include evidence-linked findings, required
-   changes, compatibility risks and verification needs. Record the reviewed
+   changes, compatibility risks and verification needs. During prototyping,
+   apply [proportionate verification](../../docs/guidance/LOCAL-WORKFLOW.md#proportionate-prototype-verification):
+   connect required checks to a concrete risk or requirement and identify
+   optional coverage as follow-up. Record the reviewed
    proposal hash and verdict without overwriting historical reviews. Reject
    insufficient proposals; the orchestrator routes revisions to their author.

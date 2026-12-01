@@ -54,6 +54,9 @@ the complete user journey and its contracts in view.
    When authorized, commit cohesive working increments frequently after focused
    checks using [starlights-git-ops](../../.agents/skills/starlights-git-ops/SKILL.md).
 4. **Verify:** Add focused tests and run focused checks during implementation.
+   During prototyping, use
+   [proportionate verification](../../docs/guidance/LOCAL-WORKFLOW.md#proportionate-prototype-verification)
+   rather than duplicating tests for each item or feature.
    Before handoff, self-review the exact diff against the approved design and
    acceptance criteria. Map each requirement to changed code and evidence;
    include unsupported, pending, invalid, stale and explicitly forbidden

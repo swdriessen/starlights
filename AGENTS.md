@@ -16,7 +16,7 @@
 ## Local workflow
 
 - **Local workflow and permissions:** Follow [local workflow guidance](docs/guidance/LOCAL-WORKFLOW.md) for dependency access, local Git coordination, explicit restrictions and remote operations. Use `.agent-work/` for temporary tickets and reports.
-- **Prototype increments:** Before the first release, follow [prototype guidance](docs/guidance/LOCAL-WORKFLOW.md#prototype-increments) for deferred adjacent capabilities and [content verification](docs/guidance/LOCAL-WORKFLOW.md#prototype-content-verification).
+- **Prototype increments:** Before the first release, follow [prototype guidance](docs/guidance/LOCAL-WORKFLOW.md#prototype-increments) for deferred capabilities, [content verification](docs/guidance/LOCAL-WORKFLOW.md#prototype-content-verification) and [proportionate checks](docs/guidance/LOCAL-WORKFLOW.md#proportionate-prototype-verification).
 - **Pre-release Character compatibility:** For any pre-release feature work that reads or changes saved Characters, follow [temporary compatibility guidance](docs/guidance/PRE-RELEASE-CHARACTER-COMPATIBILITY.md); it does not waive current-snapshot acceptance or explicit content-pin migration.
 - **Git and delivery:** Use [starlights-git-ops](.agents/skills/starlights-git-ops/SKILL.md) for Git, integration, GitHub or CI/CD operations, within the applicable permissions and role boundaries.
 - **Ticket preparation:** When asked to draft, refine or save a local ticket for the orchestrator, use [starlights-write-ticket](.agents/skills/starlights-write-ticket/SKILL.md).

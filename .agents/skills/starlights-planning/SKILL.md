@@ -24,7 +24,9 @@ approval or permission to implement.
    ready tasks, the prerequisites and integration evidence that unlock each
    dependent task, and any shared ownership or resources requiring sequencing.
    Include required architecture probes, final build, full test suite and
-   integrated QA as applicable.
+   integrated QA as applicable. During prototyping, apply
+   [proportionate verification](../../../docs/guidance/LOCAL-WORKFLOW.md#proportionate-prototype-verification)
+   and assign nonblocking gaps to follow-up work.
 4. **Check and report:** Use identifiers when needed for coordination.
    Check dependencies for unknowns and cycles, identify safe
    parallelism and report uncovered outcomes and blockers. Save only assigned

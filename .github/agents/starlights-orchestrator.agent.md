@@ -77,8 +77,12 @@ parallelism helps. Independent reviewers must not review their own work.
    prerequisite gate requires independent story QA, run only its required
    review and checks before dependent work; run the full suite there only if
    that gate explicitly requires it. Record the gate and verdict separately
-   from final feature acceptance. Also use a bounded independent probe when a
-   concrete risk must be resolved before dependent work. Route final-review
+   from final feature acceptance. During prototyping, apply
+   [proportionate verification](../../docs/guidance/LOCAL-WORKFLOW.md#proportionate-prototype-verification):
+   batch required findings and schedule nonblocking coverage as follow-up,
+   rather than adding per-item checks or repeated equivalent gates. Also use a
+   bounded independent probe when a concrete risk must be resolved before
+   dependent work. Route final-review
    findings together to their owners, then recheck affected changes; repeat
    the full suite if the repair invalidates its results. Do not report skipped
    or blocked checks as passed.

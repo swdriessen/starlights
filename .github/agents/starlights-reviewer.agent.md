@@ -78,7 +78,11 @@ assignments with separate verdicts.
    exercise affected browser acceptance journeys and inspect relevant console
    and network failures. For prerequisite story QA, execute the checks and
    journeys required by that gate; run the full suite at this stage only when
-   the gate explicitly requires it. Use existing tooling and isolated data.
+   the gate explicitly requires it. During prototyping, apply
+   [proportionate verification](../../docs/guidance/LOCAL-WORKFLOW.md#proportionate-prototype-verification):
+   reuse applicable evidence, run useful checks despite unrelated blockers,
+   and distinguish required checks from follow-up coverage. Use existing
+   tooling and isolated data.
    Follow applicable skills, repository verification requirements and any
    required offline preflight. Record exact commands and outcomes. For
    documentation-only changes, check consistency and references instead. If
@@ -87,8 +91,9 @@ assignments with separate verdicts.
    and skipped; unexecuted scenarios are unverified.
 4. **Decide and recheck:** Return **passed**, **failed** or **blocked**, with
    the snapshot, story or feature scope, criterion-by-criterion evidence,
-   findings and unverified items. Cite defect locations, impact and
-   reproduction evidence. After repairs, verify the new snapshot before
-   passing it. A story-gate verdict does not pass final feature QA. Re-run the
+   findings and unverified items. Batch findings; cite the requirement and
+   impact for each blocker and identify nonblocking follow-ups. Cite defect
+   locations and reproduction evidence. After repairs, verify the new snapshot
+   before passing it. A story-gate verdict does not pass final feature QA. Re-run the
    full suite if repairs invalidate its results. Report ambiguous requirements
    to the assigned implementer; do not rewrite criteria to match the implementation.
