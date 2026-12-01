@@ -547,6 +547,8 @@ public sealed partial class FighterChoiceIntegrationTests
         var preview = (await previewResponse.Content.ReadFromJsonAsync<DndHitPointOperationResponse>(
             testContext.CancellationToken))!;
         var savedRoll = preview.Gains.Single().RawInput!.Value;
+        preview.Gains.Single().AcceptedBase.Should().Be(
+            Math.Max(1, savedRoll + target.ConstitutionModifierAtGain!.Value));
 
         using var confirmResponse = await Write(owner,
             $"/api/characters/{fixture.CharacterId}/advancement/operations/{correction.OperationId}/confirm",

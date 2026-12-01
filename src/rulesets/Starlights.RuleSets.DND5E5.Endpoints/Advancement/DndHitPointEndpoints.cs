@@ -722,7 +722,13 @@ internal static class DndHitPointEndpoints
                 intent.RawInput ?? (saved?.Method == FighterAdvancementFacts.HitPointGainMethod.Fixed
                     ? saved.RawInput : null),
                 saved?.GainId,
-                saved?.AcceptedBase);
+                ProjectGainBase(
+                    accepted is not null,
+                    build.Build.Revision,
+                    payload,
+                    lifecycle,
+                    intent,
+                    saved));
         }).ToArray();
         return new(
             result.Operation.OperationId,
@@ -732,6 +738,32 @@ internal static class DndHitPointEndpoints
             accepted?.Status,
             build,
             Array.AsReadOnly(gains));
+    }
+
+    private static int? ProjectGainBase(
+        bool isAccepted,
+        long? currentRevision,
+        DndHitPointOperationPayload payload,
+        DndHitPointOperationState lifecycle,
+        DndHitPointOperationPayload.Gain intent,
+        DndAdvancementResponse.Gain? saved)
+    {
+        if (isAccepted)
+        {
+            return saved?.AcceptedBase;
+        }
+
+        if (lifecycle != DndHitPointOperationState.PreviewReady
+            || payload.IntentKind != CorrectionIntentKind
+            || intent.Method != "application-roll"
+            || intent.RawInput is not { } rawInput
+            || saved?.ConstitutionModifierAtGain is not { } constitutionModifier
+            || currentRevision != payload.ExpectedRevision)
+        {
+            return null;
+        }
+
+        return Math.Max(1, rawInput + constitutionModifier);
     }
 
     private static bool MatchesLifecycleRequest(
