@@ -62,11 +62,30 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
     {
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
         var id = new CharacterId(characterId);
-        return await (from operation in context.Set<CharacterEditOperationRecord>()
-                      join character in context.Set<Character>() on operation.CharacterId equals character.Id
-                      where operation.CharacterId == id && operation.OperationId == operationId && character.OwnerId == ownerId
-                      select new CharacterAcceptedOperation(operation.OperationId, operation.Revision, operation.Fingerprint, operation.Status))
+        var operation = await (from record in context.Set<CharacterEditOperationRecord>()
+                               join character in context.Set<Character>() on record.CharacterId equals character.Id
+                               where record.CharacterId == id && record.OperationId == operationId && character.OwnerId == ownerId
+                               select record)
             .SingleOrDefaultAsync(cancellationToken);
+        if (operation is null)
+        {
+            return null;
+        }
+
+        operation.ValidateLifecycle();
+        if (operation.LifecycleState != CharacterEditOperationLifecycle.Accepted)
+        {
+            throw new InvalidOperationException("A preview operation cannot be replayed as an accepted receipt.");
+        }
+
+        if (operation.FingerprintVersion != 1)
+        {
+            throw new InvalidCharacterStateException(
+                "A version-2 operation requires the lifecycle-aware replay path.");
+        }
+
+        return new(operation.OperationId, operation.Revision!.Value, operation.Fingerprint, operation.Status!,
+            operation.FingerprintVersion, operation.OperationKind);
     }
 
     public async Task<bool> AcceptAsync(Character character, long expectedRevision, Guid operationId, string fingerprint, CancellationToken cancellationToken)
@@ -91,7 +110,15 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
         state.SheetRevision = null;
         context.Add(new CharacterEditOperationRecord
         {
-            CharacterId = character.Id, OperationId = operationId, Revision = state.Revision, Fingerprint = fingerprint
+            CharacterId = character.Id,
+            OperationId = operationId,
+            Revision = state.Revision,
+            Fingerprint = fingerprint,
+            FingerprintVersion = 1,
+            OperationKind = null,
+            ExpectedRevision = null,
+            LifecycleState = CharacterEditOperationLifecycle.Accepted,
+            Status = CharacterEditOperationStatuses.Pending
         });
         try
         {
@@ -118,9 +145,17 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
         var id = new CharacterId(characterId);
         var operation = await context.Set<CharacterEditOperationRecord>()
             .SingleAsync(record => record.CharacterId == id && record.OperationId == operationId, cancellationToken);
-        if (operation.Status != "pending") return;
+        operation.ValidateLifecycle();
+        if (operation.LifecycleState != CharacterEditOperationLifecycle.Accepted)
+        {
+            throw new InvalidOperationException("A preview operation cannot complete accepted-edit processing.");
+        }
+
+        if (operation.Status != CharacterEditOperationStatuses.Pending) return;
         var state = await context.Set<CharacterBuildRecord>().SingleAsync(record => record.CharacterId == id, cancellationToken);
-        operation.Status = failure is null ? "ready" : "failed";
+        operation.Status = failure is null
+            ? CharacterEditOperationStatuses.Ready
+            : CharacterEditOperationStatuses.Failed;
         operation.Sheet = sheet;
         operation.Failure = failure;
         if (state.Revision == revision && state.OperationId == operationId)
@@ -137,8 +172,16 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
             context.ChangeTracker.Clear();
             operation = await context.Set<CharacterEditOperationRecord>().SingleAsync(
                 record => record.CharacterId == id && record.OperationId == operationId, cancellationToken);
-            if (operation.Status != "pending") return;
-            operation.Status = failure is null ? "ready" : "failed";
+            operation.ValidateLifecycle();
+            if (operation.LifecycleState != CharacterEditOperationLifecycle.Accepted)
+            {
+                throw new InvalidOperationException("A preview operation cannot complete accepted-edit processing.");
+            }
+
+            if (operation.Status != CharacterEditOperationStatuses.Pending) return;
+            operation.Status = failure is null
+                ? CharacterEditOperationStatuses.Ready
+                : CharacterEditOperationStatuses.Failed;
             operation.Sheet = sheet;
             operation.Failure = failure;
             await context.SaveChangesAsync(cancellationToken);
@@ -149,10 +192,18 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
     public async Task FailInterruptedAsync(CancellationToken cancellationToken)
     {
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
-        var pending = await context.Set<CharacterEditOperationRecord>().Where(record => record.Status == "pending").ToListAsync(cancellationToken);
+        var operations = await context.Set<CharacterEditOperationRecord>().ToListAsync(cancellationToken);
+        foreach (var operation in operations)
+        {
+            operation.ValidateLifecycle();
+        }
+
+        var pending = operations.Where(operation =>
+            operation.LifecycleState == CharacterEditOperationLifecycle.Accepted
+            && operation.Status == CharacterEditOperationStatuses.Pending).ToList();
         foreach (var operation in pending)
         {
-            operation.Status = "failed";
+            operation.Status = CharacterEditOperationStatuses.Failed;
             operation.Failure = "Calculation was interrupted by an application restart. Submit an edit to recalculate.";
         }
         var buildsPending = await context.Set<CharacterBuildRecord>().Where(record => record.Status == "pending").ToListAsync(cancellationToken);

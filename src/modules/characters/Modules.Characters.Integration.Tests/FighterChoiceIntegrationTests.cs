@@ -5123,8 +5123,8 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var rows = await context.Set<CharacterEditOperationRecord>().AsNoTracking()
             .Where(row => row.CharacterId == characterId).OrderBy(row => row.Revision)
             .ToArrayAsync(testContext.CancellationToken);
-        return rows.Select(row => new Receipt(row.CharacterId, row.OperationId, row.Revision, row.Fingerprint,
-            row.Status, row.Failure, row.Sheet)).ToArray();
+        return rows.Select(row => new Receipt(row.CharacterId, row.OperationId, row.Revision!.Value, row.Fingerprint,
+            row.Status!, row.Failure, row.Sheet)).ToArray();
     }
 
     private async Task AssertAcceptedReceipt(Guid id, ICharacterEditRequest request, Receipt[] before, Stored stored, bool failed = false)

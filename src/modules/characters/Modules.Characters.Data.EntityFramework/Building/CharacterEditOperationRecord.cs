@@ -1,3 +1,4 @@
+using Starlights.Modules.Characters.Data;
 using Starlights.Modules.Characters.Domain.Characters;
 
 namespace Starlights.Modules.Characters.Data.EntityFramework.Building;
@@ -6,9 +7,72 @@ internal sealed class CharacterEditOperationRecord
 {
     public CharacterId CharacterId { get; set; }
     public Guid OperationId { get; set; }
-    public long Revision { get; set; }
+    public long? Revision { get; set; }
     public string Fingerprint { get; set; } = "";
-    public string Status { get; set; } = "pending";
+    public int FingerprintVersion { get; set; } = 1;
+    public string? OperationKind { get; set; }
+    public long? ExpectedRevision { get; set; }
+    public string LifecycleState { get; set; } = CharacterEditOperationLifecycle.Accepted;
+    public string? Status { get; set; } = CharacterEditOperationStatuses.Pending;
+    public string? CapabilityPayload { get; set; }
+    public string? CapabilityPayloadDigest { get; set; }
     public string? Failure { get; set; }
     public string? Sheet { get; set; }
+
+    public void ValidateLifecycle()
+    {
+        var accepted = LifecycleState == CharacterEditOperationLifecycle.Accepted;
+        var preview = LifecycleState is CharacterEditOperationLifecycle.PreviewReady
+            or CharacterEditOperationLifecycle.PreviewStale
+            or CharacterEditOperationLifecycle.PreviewCancelled;
+
+        if (!accepted && !preview)
+        {
+            throw InvalidLifecycle();
+        }
+
+        if (accepted)
+        {
+            if (Revision is null || Status is not (
+                CharacterEditOperationStatuses.Pending
+                or CharacterEditOperationStatuses.Ready
+                or CharacterEditOperationStatuses.Failed))
+            {
+                throw InvalidLifecycle();
+            }
+
+            if (FingerprintVersion == 1)
+            {
+                if (OperationKind is not null || ExpectedRevision is not null
+                    || CapabilityPayload is not null || CapabilityPayloadDigest is not null)
+                {
+                    throw InvalidLifecycle();
+                }
+
+                return;
+            }
+
+            if (FingerprintVersion != 2 || string.IsNullOrWhiteSpace(OperationKind)
+                || ExpectedRevision is null || ExpectedRevision < 0
+                || Revision != ExpectedRevision + 1
+                || (CapabilityPayload is null) != (CapabilityPayloadDigest is null))
+            {
+                throw InvalidLifecycle();
+            }
+
+            return;
+        }
+
+        if (FingerprintVersion != 2 || string.IsNullOrWhiteSpace(OperationKind)
+            || ExpectedRevision is null || ExpectedRevision < 0
+            || Revision is not null || Status is not null
+            || string.IsNullOrWhiteSpace(CapabilityPayload)
+            || string.IsNullOrWhiteSpace(CapabilityPayloadDigest))
+        {
+            throw InvalidLifecycle();
+        }
+    }
+
+    private static InvalidCharacterStateException InvalidLifecycle()
+        => new("Saved Character operation lifecycle metadata is invalid.");
 }

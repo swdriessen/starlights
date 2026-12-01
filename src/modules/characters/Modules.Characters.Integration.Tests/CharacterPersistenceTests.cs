@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Starlights.Application.Content;
+using Starlights.Modules.Characters.Data;
 using Starlights.Modules.Characters.Data.EntityFramework;
 using Starlights.Modules.Characters.Data.EntityFramework.Building;
 using Starlights.Modules.Characters.Domain.Building;
@@ -245,6 +246,253 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         saved.Status.Should().Be("ready");
         await using var context = new CharactersContext(_options);
         (await context.Set<CharacterEditOperationRecord>().CountAsync(testContext.CancellationToken)).Should().Be(0);
+    }
+
+    [TestMethod]
+    public async Task RestartRecovery_FailsOnlyAcceptedPendingOperationsAndKeepsBuildRecoverySeparate()
+    {
+        static CharacterEditOperationRecord Preview(
+            CharacterId characterId,
+            Guid operationId,
+            string lifecycleState)
+            => new()
+            {
+                CharacterId = characterId,
+                OperationId = operationId,
+                Fingerprint = new string('F', 64),
+                FingerprintVersion = 2,
+                OperationKind = "dnd-advancement-level-edit",
+                ExpectedRevision = 2,
+                LifecycleState = lifecycleState,
+                Status = null,
+                CapabilityPayload = "{}",
+                CapabilityPayloadDigest = new string('1', 64)
+            };
+
+        var ruleset = new Ruleset();
+        var registry = new CharacterRulesets([ruleset]);
+        var content = new CharacterContentBinding("srd-5.2.1", "0.2.0", "srd521:character:default");
+        var character = Character.Create(Guid.NewGuid(), "Recovery", new(ruleset, content, ruleset.Initialize(content)));
+        await Store(registry).CreateAsync(character, testContext.CancellationToken);
+
+        var acceptedLegacyId = Guid.NewGuid();
+        var acceptedV2Id = Guid.NewGuid();
+        var previewReadyId = Guid.NewGuid();
+        var previewStaleId = Guid.NewGuid();
+        var previewCancelledId = Guid.NewGuid();
+        await using (var context = new CharactersContext(_options))
+        {
+            var build = await context.Set<CharacterBuildRecord>().SingleAsync(testContext.CancellationToken);
+            build.Revision = 2;
+            build.Status = CharacterEditOperationStatuses.Pending;
+            build.OperationId = acceptedV2Id;
+
+            context.AddRange(
+                new CharacterEditOperationRecord
+                {
+                    CharacterId = character.Id,
+                    OperationId = acceptedLegacyId,
+                    Revision = 1,
+                    Fingerprint = new string('A', 64),
+                    FingerprintVersion = 1,
+                    LifecycleState = CharacterEditOperationLifecycle.Accepted,
+                    Status = CharacterEditOperationStatuses.Pending
+                },
+                new CharacterEditOperationRecord
+                {
+                    CharacterId = character.Id,
+                    OperationId = acceptedV2Id,
+                    Revision = 2,
+                    Fingerprint = new string('B', 64),
+                    FingerprintVersion = 2,
+                    OperationKind = "dnd-advancement-level-edit",
+                    ExpectedRevision = 1,
+                    LifecycleState = CharacterEditOperationLifecycle.Accepted,
+                    Status = CharacterEditOperationStatuses.Pending
+                },
+                Preview(character.Id, previewReadyId, CharacterEditOperationLifecycle.PreviewReady),
+                Preview(character.Id, previewStaleId, CharacterEditOperationLifecycle.PreviewStale),
+                Preview(character.Id, previewCancelledId, CharacterEditOperationLifecycle.PreviewCancelled));
+            await context.SaveChangesAsync(testContext.CancellationToken);
+        }
+
+        await EditStore(registry).FailInterruptedAsync(testContext.CancellationToken);
+
+        await using var recovered = new CharactersContext(_options);
+        var operationRows = await recovered.Set<CharacterEditOperationRecord>()
+            .OrderBy(record => record.OperationId)
+            .ToArrayAsync(testContext.CancellationToken);
+        operationRows.Where(record => record.LifecycleState == CharacterEditOperationLifecycle.Accepted)
+            .Should().OnlyContain(record =>
+                record.Status == CharacterEditOperationStatuses.Failed
+                && record.Failure == "Calculation was interrupted by an application restart. Submit an edit to recalculate.");
+        operationRows.Where(record => record.LifecycleState != CharacterEditOperationLifecycle.Accepted)
+            .Should().OnlyContain(record => record.Status == null && record.Revision == null);
+        operationRows.Should().HaveCount(5);
+
+        var recoveredBuild = await recovered.Set<CharacterBuildRecord>().SingleAsync(testContext.CancellationToken);
+        recoveredBuild.Status.Should().Be(CharacterEditOperationStatuses.Failed);
+        recoveredBuild.Sheet.Should().BeNull();
+        recoveredBuild.SheetRevision.Should().BeNull();
+    }
+
+    [TestMethod]
+    public async Task RestartRecovery_CorruptReceiptFailsVisiblyWithoutRepairingAnyPendingState()
+    {
+        var ruleset = new Ruleset();
+        var registry = new CharacterRulesets([ruleset]);
+        var content = new CharacterContentBinding("srd-5.2.1", "0.2.0", "srd521:character:default");
+        var character = Character.Create(Guid.NewGuid(), "Corrupt recovery", new(ruleset, content, ruleset.Initialize(content)));
+        await Store(registry).CreateAsync(character, testContext.CancellationToken);
+        var acceptedOperationId = Guid.NewGuid();
+        var corruptOperationId = Guid.NewGuid();
+
+        await using (var context = new CharactersContext(_options))
+        {
+            var build = await context.Set<CharacterBuildRecord>().SingleAsync(testContext.CancellationToken);
+            build.Revision = 1;
+            build.Status = CharacterEditOperationStatuses.Pending;
+            build.OperationId = acceptedOperationId;
+            context.Add(new CharacterEditOperationRecord
+            {
+                CharacterId = character.Id,
+                OperationId = acceptedOperationId,
+                Revision = 1,
+                Fingerprint = new string('A', 64),
+                FingerprintVersion = 1,
+                LifecycleState = CharacterEditOperationLifecycle.Accepted,
+                Status = CharacterEditOperationStatuses.Pending
+            });
+            await context.SaveChangesAsync(testContext.CancellationToken);
+
+            await context.Database.OpenConnectionAsync(testContext.CancellationToken);
+            try
+            {
+                await context.Database.ExecuteSqlRawAsync(
+                    "PRAGMA ignore_check_constraints = ON",
+                    testContext.CancellationToken);
+                context.Add(new CharacterEditOperationRecord
+                {
+                    CharacterId = character.Id,
+                    OperationId = corruptOperationId,
+                    Revision = null,
+                    Fingerprint = new string('B', 64),
+                    FingerprintVersion = 1,
+                    LifecycleState = CharacterEditOperationLifecycle.Accepted,
+                    Status = CharacterEditOperationStatuses.Pending
+                });
+                await context.SaveChangesAsync(testContext.CancellationToken);
+            }
+            finally
+            {
+                await context.Database.CloseConnectionAsync();
+            }
+        }
+
+        Func<Task> recover = () => EditStore(registry).FailInterruptedAsync(testContext.CancellationToken);
+        await recover.Should().ThrowAsync<InvalidCharacterStateException>()
+            .WithMessage("Saved Character operation lifecycle metadata is invalid.");
+
+        await using var unchanged = new CharactersContext(_options);
+        var operationRows = await unchanged.Set<CharacterEditOperationRecord>()
+            .OrderBy(record => record.OperationId)
+            .ToArrayAsync(testContext.CancellationToken);
+        operationRows.Should().OnlyContain(record => record.Status == CharacterEditOperationStatuses.Pending);
+        operationRows.Should().ContainSingle(record => record.OperationId == corruptOperationId
+            && record.LifecycleState == CharacterEditOperationLifecycle.Accepted
+            && record.Revision == null);
+        (await unchanged.Set<CharacterBuildRecord>().SingleAsync(testContext.CancellationToken))
+            .Status.Should().Be(CharacterEditOperationStatuses.Pending);
+    }
+
+    [TestMethod]
+    public void CorruptOperationLifecycleStatusOrRevision_IsRejectedWithoutRepair()
+    {
+        CharacterEditOperationRecord[] corruptRecords =
+        [
+            new()
+            {
+                FingerprintVersion = 1,
+                LifecycleState = CharacterEditOperationLifecycle.Accepted,
+                Revision = null,
+                Status = CharacterEditOperationStatuses.Pending
+            },
+            new()
+            {
+                FingerprintVersion = 1,
+                LifecycleState = CharacterEditOperationLifecycle.Accepted,
+                Revision = 1,
+                Status = null
+            },
+            new()
+            {
+                FingerprintVersion = 1,
+                LifecycleState = CharacterEditOperationLifecycle.PreviewReady,
+                Revision = null,
+                Status = null
+            },
+            new()
+            {
+                FingerprintVersion = 2,
+                OperationKind = "dnd-advancement-level-edit",
+                ExpectedRevision = 0,
+                LifecycleState = CharacterEditOperationLifecycle.Accepted,
+                Revision = 2,
+                Status = CharacterEditOperationStatuses.Pending
+            },
+            new()
+            {
+                FingerprintVersion = 2,
+                OperationKind = "dnd-advancement-level-edit",
+                ExpectedRevision = 0,
+                LifecycleState = CharacterEditOperationLifecycle.PreviewReady,
+                Revision = 1,
+                Status = null,
+                CapabilityPayload = "{}",
+                CapabilityPayloadDigest = new string('C', 64)
+            },
+            new()
+            {
+                FingerprintVersion = 2,
+                OperationKind = "dnd-advancement-level-edit",
+                ExpectedRevision = 0,
+                LifecycleState = CharacterEditOperationLifecycle.PreviewReady,
+                Revision = null,
+                Status = CharacterEditOperationStatuses.Pending,
+                CapabilityPayload = "{}",
+                CapabilityPayloadDigest = new string('D', 64)
+            },
+            new()
+            {
+                FingerprintVersion = 1,
+                LifecycleState = CharacterEditOperationLifecycle.Accepted,
+                Revision = 1,
+                Status = "completed"
+            },
+            new()
+            {
+                FingerprintVersion = 2,
+                OperationKind = "dnd-advancement-level-edit",
+                ExpectedRevision = 0,
+                LifecycleState = "Preparing",
+                Revision = null,
+                Status = null,
+                CapabilityPayload = "{}",
+                CapabilityPayloadDigest = new string('E', 64)
+            }
+        ];
+
+        foreach (var record in corruptRecords)
+        {
+            var lifecycleState = record.LifecycleState;
+            var revision = record.Revision;
+            var status = record.Status;
+            Action validate = record.ValidateLifecycle;
+            validate.Should().Throw<InvalidCharacterStateException>();
+            record.LifecycleState.Should().Be(lifecycleState);
+            record.Revision.Should().Be(revision);
+            record.Status.Should().Be(status);
+        }
     }
 
     [TestMethod]

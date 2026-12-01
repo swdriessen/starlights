@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Starlights.Modules.Characters.Data;
 using Starlights.Modules.Characters.Domain.Characters;
 
 namespace Starlights.Modules.Characters.Data.EntityFramework.Building;
@@ -8,7 +9,53 @@ internal sealed class CharacterEditOperationRecordConfiguration : IEntityTypeCon
 {
     public void Configure(EntityTypeBuilder<CharacterEditOperationRecord> builder)
     {
-        builder.ToTable("character_edit_operations");
+        builder.ToTable("character_edit_operations", table =>
+        {
+            table.HasCheckConstraint("CK_character_edit_operations_fingerprint_version",
+                "[fingerprint_version] IN (1, 2)");
+            table.HasCheckConstraint("CK_character_edit_operations_lifecycle",
+                """
+                (
+                    [lifecycle_state] = 'Accepted'
+                    AND [revision] IS NOT NULL
+                    AND [status] IS NOT NULL
+                    AND [status] IN ('pending', 'ready', 'failed')
+                    AND (
+                        (
+                            [fingerprint_version] = 1
+                            AND [operation_kind] IS NULL
+                            AND [expected_revision] IS NULL
+                            AND [capability_payload] IS NULL
+                            AND [capability_payload_digest] IS NULL
+                        )
+                        OR
+                        (
+                            [fingerprint_version] = 2
+                            AND [operation_kind] IS NOT NULL
+                            AND [expected_revision] IS NOT NULL
+                            AND [expected_revision] >= 0
+                            AND [revision] = [expected_revision] + 1
+                            AND (
+                                ([capability_payload] IS NULL AND [capability_payload_digest] IS NULL)
+                                OR ([capability_payload] IS NOT NULL AND [capability_payload_digest] IS NOT NULL)
+                            )
+                        )
+                    )
+                )
+                OR
+                (
+                    [lifecycle_state] IN ('PreviewReady', 'PreviewStale', 'PreviewCancelled')
+                    AND [fingerprint_version] = 2
+                    AND [operation_kind] IS NOT NULL
+                    AND [expected_revision] IS NOT NULL
+                    AND [expected_revision] >= 0
+                    AND [revision] IS NULL
+                    AND [status] IS NULL
+                    AND [capability_payload] IS NOT NULL
+                    AND [capability_payload_digest] IS NOT NULL
+                )
+                """);
+        });
         builder.HasKey(record => new { record.CharacterId, record.OperationId });
         builder.Property(record => record.CharacterId).HasColumnName("character_id")
             .HasConversion(id => id.Value, value => new CharacterId(value));
@@ -16,10 +63,18 @@ internal sealed class CharacterEditOperationRecordConfiguration : IEntityTypeCon
         builder.Property(record => record.OperationId).HasColumnName("operation_id").ValueGeneratedNever();
         builder.Property(record => record.Revision).HasColumnName("revision");
         builder.Property(record => record.Fingerprint).HasColumnName("fingerprint").HasMaxLength(64);
+        builder.Property(record => record.FingerprintVersion).HasColumnName("fingerprint_version").HasDefaultValue(1);
+        builder.Property(record => record.OperationKind).HasColumnName("operation_kind").HasMaxLength(100);
+        builder.Property(record => record.ExpectedRevision).HasColumnName("expected_revision");
+        builder.Property(record => record.LifecycleState).HasColumnName("lifecycle_state").HasMaxLength(32)
+            .HasDefaultValue(CharacterEditOperationLifecycle.Accepted);
         builder.Property(record => record.Status).HasColumnName("status").HasMaxLength(20);
+        builder.Property(record => record.CapabilityPayload).HasColumnName("capability_payload");
+        builder.Property(record => record.CapabilityPayloadDigest).HasColumnName("capability_payload_digest").HasMaxLength(64);
         builder.Property(record => record.Failure).HasColumnName("failure").HasMaxLength(200);
         builder.Property(record => record.Sheet).HasColumnName("sheet");
         builder.HasIndex(record => record.Status);
-        builder.HasIndex(record => new { record.CharacterId, record.Revision }).IsUnique();
+        builder.HasIndex(record => new { record.CharacterId, record.Revision }).IsUnique()
+            .HasFilter("[revision] IS NOT NULL");
     }
 }

@@ -602,11 +602,31 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         var original = new NameCharacterRequest(0, Guid.NewGuid(), "First");
         var first = await Action(browser, id, "name", original);
         first.Revision.Should().Be(1);
+        var contexts = _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
+        await using (var context = await contexts.CreateDbContextAsync(testContext.CancellationToken))
+        {
+            var receipt = await context.Set<CharacterEditOperationRecord>().SingleAsync(
+                record => record.OperationId == original.OperationId, testContext.CancellationToken);
+            receipt.FingerprintVersion.Should().Be(1);
+            receipt.OperationKind.Should().BeNull();
+            receipt.ExpectedRevision.Should().BeNull();
+            receipt.LifecycleState.Should().Be(CharacterEditOperationLifecycle.Accepted);
+            receipt.Revision.Should().Be(1);
+            receipt.Status.Should().Be(CharacterEditOperationStatuses.Ready);
+        }
+
         var second = await Action(browser, id, "name", new NameCharacterRequest(1, Guid.NewGuid(), "Second"));
         var replay = await Action(browser, id, "name", original);
         replay.Revision.Should().Be(2);
         replay.AcceptedRevision.Should().Be(1);
         replay.Name.Should().Be("Second");
+
+        using (var crossRoute = await Write(browser, $"/api/characters/{id}/details",
+            new SaveCharacterDetailsRequest(0, original.OperationId, "different route", null, null, null)))
+        {
+            crossRoute.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        }
+
         using var stale = await Write(browser, $"/api/characters/{id}/name", new NameCharacterRequest(0, Guid.NewGuid(), "Stale"));
         stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
         using var mismatch = await Write(browser, $"/api/characters/{id}/name", original with { Name = "Different payload" });
@@ -630,9 +650,8 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         hidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
         using var hiddenWrite = await Write(other, $"/api/characters/{id}/name", new NameCharacterRequest(3, Guid.NewGuid(), "Stolen"));
         hiddenWrite.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        var claims = _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
-        await using var context = await claims.CreateDbContextAsync(testContext.CancellationToken);
-        (await context.Set<CharacterEditOperationRecord>().CountAsync(testContext.CancellationToken)).Should().Be(3);
+        await using var receipts = await contexts.CreateDbContextAsync(testContext.CancellationToken);
+        (await receipts.Set<CharacterEditOperationRecord>().CountAsync(testContext.CancellationToken)).Should().Be(3);
     }
 
     [TestMethod]
