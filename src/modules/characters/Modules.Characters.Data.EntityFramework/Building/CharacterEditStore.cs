@@ -147,6 +147,7 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
             Revision = nextRevision,
             Fingerprint = operation.Fingerprint,
             FingerprintVersion = 2,
+            OperationOrigin = CharacterEditOperationOrigins.Direct,
             OperationKind = operation.OperationKind,
             ExpectedRevision = operation.ExpectedRevision,
             LifecycleState = CharacterEditOperationLifecycle.Accepted,
@@ -198,10 +199,11 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
             throw new ArgumentException("A valid Character and owner identity are required.");
         }
 
-        var existing = await FindOperationAsync(characterId, ownerId, operation.OperationId, cancellationToken);
+        var existing = await FindOperationForPrepareAsync(
+            characterId, ownerId, operation.OperationId, cancellationToken);
         if (existing is not null)
         {
-            return ResolvePrepareRetry(existing, operation);
+            return ResolvePrepareRetry(existing.Value.Result, operation, existing.Value.Origin);
         }
 
         using var activity = CharactersInstrumentation.StartActivity("Character.Persistence.PrepareOperation");
@@ -226,6 +228,7 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
             Revision = null,
             Fingerprint = operation.Fingerprint,
             FingerprintVersion = 2,
+            OperationOrigin = CharacterEditOperationOrigins.Preview,
             OperationKind = operation.OperationKind,
             ExpectedRevision = operation.ExpectedRevision,
             LifecycleState = CharacterEditOperationLifecycle.PreviewReady,
@@ -243,10 +246,11 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
         catch (DbUpdateException)
         {
             await transaction.RollbackAsync(CancellationToken.None);
-            var winner = await FindOperationAsync(characterId, ownerId, operation.OperationId, cancellationToken);
+            var winner = await FindOperationForPrepareAsync(
+                characterId, ownerId, operation.OperationId, cancellationToken);
             if (winner is not null)
             {
-                return ResolvePrepareRetry(winner, operation);
+                return ResolvePrepareRetry(winner.Value.Result, operation, winner.Value.Origin);
             }
 
             throw;
@@ -287,11 +291,11 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
                 // Continue by resolving the original key on a fresh context.
             }
 
-            var outcome = await FindOperationAsync(
+            var outcome = await FindOperationForPrepareAsync(
                 characterId, ownerId, operation.OperationId, CancellationToken.None);
             if (outcome is not null)
             {
-                return ResolvePrepareRetry(outcome, operation);
+                return ResolvePrepareRetry(outcome.Value.Result, operation, outcome.Value.Origin);
             }
 
             throw new CharacterOperationOutcomeUnknownException(exception);
@@ -358,31 +362,6 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
         }
 
         var acceptedRevision = checked(operation.ExpectedRevision + 1);
-        var accepted = await context.Set<CharacterEditOperationRecord>()
-            .Where(item => item.CharacterId == character.Id
-                && item.OperationId == operation.OperationId
-                && item.FingerprintVersion == 2
-                && item.Fingerprint == operation.Fingerprint
-                && item.OperationKind == operation.OperationKind
-                && item.ExpectedRevision == operation.ExpectedRevision
-                && item.LifecycleState == CharacterEditOperationLifecycle.PreviewReady)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(item => item.LifecycleState, CharacterEditOperationLifecycle.Accepted)
-                .SetProperty(item => item.Revision, acceptedRevision)
-                .SetProperty(item => item.Status, CharacterEditOperationStatuses.Pending),
-                cancellationToken);
-        if (accepted == 0)
-        {
-            var terminal = await FindOperationAsync(character.Id.Value, ownerId, operation.OperationId, cancellationToken);
-            if (terminal is not null)
-            {
-                await transaction.CommitAsync(cancellationToken);
-                return ResolveLifecycleRetry(terminal, operation);
-            }
-
-            throw new CharacterOperationConflictException();
-        }
-
         var acceptedCharacter = await applyPreparedOperation(
             character, record.CapabilityPayload!, cancellationToken);
         ArgumentNullException.ThrowIfNull(acceptedCharacter);
@@ -420,6 +399,33 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
         {
             await transaction.RollbackAsync(CancellationToken.None);
             return await MarkStaleAfterRaceAsync(character.Id.Value, ownerId, operation, cancellationToken);
+        }
+
+        var accepted = await context.Set<CharacterEditOperationRecord>()
+            .Where(item => item.CharacterId == character.Id
+                && item.OperationId == operation.OperationId
+                && item.FingerprintVersion == 2
+                && item.Fingerprint == operation.Fingerprint
+                && item.OperationKind == operation.OperationKind
+                && item.ExpectedRevision == operation.ExpectedRevision
+                && item.LifecycleState == CharacterEditOperationLifecycle.PreviewReady)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(item => item.LifecycleState, CharacterEditOperationLifecycle.Accepted)
+                .SetProperty(item => item.Revision, acceptedRevision)
+                .SetProperty(item => item.Status, CharacterEditOperationStatuses.Pending),
+                cancellationToken);
+        if (accepted == 0)
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            var terminal = await FindOperationAsync(
+                character.Id.Value, ownerId, operation.OperationId, cancellationToken);
+            if (terminal is not null && terminal is not CharacterPreviewOperation
+                { LifecycleState: CharacterEditOperationLifecycle.PreviewReady })
+            {
+                return ResolveLifecycleRetry(terminal, operation);
+            }
+
+            throw new CharacterOperationConflictException();
         }
 
         var root = await context.Set<Character>().SingleAsync(
@@ -628,9 +634,11 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
 
     private static CharacterOperationResult ResolvePrepareRetry(
         CharacterOperationResult result,
-        CharacterEditOperationRequest operation)
+        CharacterEditOperationRequest operation,
+        string origin)
     {
-        if (result is CharacterLegacyOperationReceipt
+        if (origin != CharacterEditOperationOrigins.Preview
+            || result is CharacterLegacyOperationReceipt
             || result.FingerprintVersion != 2
             || result.Fingerprint != operation.Fingerprint
             || result is not (CharacterAcceptedOperationReceipt or CharacterPreviewOperation))
@@ -654,7 +662,37 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
     private static CharacterOperationResult ResolveLifecycleRetry(
         CharacterOperationResult result,
         CharacterEditOperationRequest operation)
-        => ResolvePrepareRetry(result, operation);
+        => ResolvePrepareRetry(result, operation, CharacterEditOperationOrigins.Preview);
+
+    private async Task<(CharacterOperationResult Result, string Origin)?> FindOperationForPrepareAsync(
+        Guid characterId,
+        Guid ownerId,
+        Guid operationId,
+        CancellationToken cancellationToken)
+    {
+        await using var context = await factory.CreateDbContextAsync(cancellationToken);
+        var operation = await (from record in context.Set<CharacterEditOperationRecord>()
+                               join character in context.Set<Character>() on record.CharacterId equals character.Id
+                               where record.CharacterId == new CharacterId(characterId)
+                                   && record.OperationId == operationId && character.OwnerId == ownerId
+                               select record)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (operation is null)
+        {
+            return null;
+        }
+
+        operation.ValidateLifecycle();
+        ValidatePayloadDigest(operation);
+        var result = operation.FingerprintVersion == 1
+            ? new CharacterLegacyOperationReceipt(
+                operation.OperationId,
+                operation.Fingerprint,
+                operation.Revision!.Value,
+                operation.Status!)
+            : ToResult(operation);
+        return (result, operation.OperationOrigin);
+    }
 
     private static void ValidateMatches(
         CharacterEditOperationRecord record,

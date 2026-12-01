@@ -10,6 +10,7 @@ internal sealed class CharacterEditOperationRecord
     public long? Revision { get; set; }
     public string Fingerprint { get; set; } = "";
     public int FingerprintVersion { get; set; } = 1;
+    public string OperationOrigin { get; set; } = CharacterEditOperationOrigins.Unknown;
     public string? OperationKind { get; set; }
     public long? ExpectedRevision { get; set; }
     public string LifecycleState { get; set; } = CharacterEditOperationLifecycle.Accepted;
@@ -43,7 +44,8 @@ internal sealed class CharacterEditOperationRecord
 
             if (FingerprintVersion == 1)
             {
-                if (OperationKind is not null || ExpectedRevision is not null
+                if (OperationOrigin != CharacterEditOperationOrigins.Unknown
+                    || OperationKind is not null || ExpectedRevision is not null
                     || CapabilityPayload is not null || CapabilityPayloadDigest is not null)
                 {
                     throw InvalidLifecycle();
@@ -52,7 +54,12 @@ internal sealed class CharacterEditOperationRecord
                 return;
             }
 
-            if (FingerprintVersion != 2 || string.IsNullOrWhiteSpace(OperationKind)
+            if (FingerprintVersion != 2
+                || OperationOrigin is not (
+                    CharacterEditOperationOrigins.Unknown
+                    or CharacterEditOperationOrigins.Direct
+                    or CharacterEditOperationOrigins.Preview)
+                || string.IsNullOrWhiteSpace(OperationKind)
                 || ExpectedRevision is null || ExpectedRevision < 0 || ExpectedRevision == long.MaxValue
                 || Revision != ExpectedRevision + 1
                 || (CapabilityPayload is null) != (CapabilityPayloadDigest is null)
@@ -65,7 +72,9 @@ internal sealed class CharacterEditOperationRecord
             return;
         }
 
-        if (FingerprintVersion != 2 || string.IsNullOrWhiteSpace(OperationKind)
+        if (FingerprintVersion != 2
+            || OperationOrigin != CharacterEditOperationOrigins.Preview
+            || string.IsNullOrWhiteSpace(OperationKind)
             || ExpectedRevision is null || ExpectedRevision < 0 || ExpectedRevision == long.MaxValue
             || Revision is not null || Status is not null
             || Failure is not null || Sheet is not null
@@ -79,4 +88,11 @@ internal sealed class CharacterEditOperationRecord
 
     private static InvalidCharacterStateException InvalidLifecycle()
         => new("Saved Character operation lifecycle metadata is invalid.");
+}
+
+internal static class CharacterEditOperationOrigins
+{
+    public const string Unknown = "unknown";
+    public const string Direct = "direct";
+    public const string Preview = "preview";
 }

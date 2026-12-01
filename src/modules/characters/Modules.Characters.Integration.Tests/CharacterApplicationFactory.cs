@@ -21,7 +21,8 @@ namespace Starlights.Modules.Characters.Integration.Tests;
 
 internal sealed class CharacterApplicationFactory(string directory, bool testRuleset = false,
     Action<IServiceCollection>? configure = null, bool f04Fixture = false,
-    bool reconstitutionFailure = false, bool deepEvaluationFixture = false) : WebApplicationFactory<Program>
+    bool reconstitutionFailure = false, bool deepEvaluationFixture = false,
+    string? sqlCharactersConnectionString = null) : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -30,9 +31,19 @@ internal sealed class CharacterApplicationFactory(string directory, bool testRul
         {
             services.RemoveAll<DbContextOptions<CharactersContext>>();
             services.RemoveAll<IDbContextOptionsConfiguration<CharactersContext>>();
-            services.AddDbContextFactory<CharactersContext>((provider, options) => options
-                .UseSqlite($"Data Source={Path.Combine(directory, "characters.db")};Pooling=False")
-                .AddInterceptors(provider.GetRequiredService<CharacterOwnershipInterceptor>()));
+            services.AddDbContextFactory<CharactersContext>((provider, options) =>
+            {
+                if (string.IsNullOrWhiteSpace(sqlCharactersConnectionString))
+                {
+                    options.UseSqlite($"Data Source={Path.Combine(directory, "characters.db")};Pooling=False");
+                }
+                else
+                {
+                    options.UseSqlServer(sqlCharactersConnectionString);
+                }
+
+                options.AddInterceptors(provider.GetRequiredService<CharacterOwnershipInterceptor>());
+            });
             services.RemoveAll<DbContextOptions<IdentityContext>>();
             services.RemoveAll<IDbContextOptionsConfiguration<IdentityContext>>();
             services.AddDbContext<IdentityContext>(options =>
@@ -190,9 +201,25 @@ internal sealed class CharacterApplicationFactory(string directory, bool testRul
         await using var identity = new IdentityContext(new DbContextOptionsBuilder<IdentityContext>()
             .UseSqlite($"Data Source={Path.Combine(directory, "identity.db")};Pooling=False").Options);
         await identity.Database.EnsureCreatedAsync(cancellationToken);
-        await using var context = new CharactersContext(new DbContextOptionsBuilder<CharactersContext>()
-            .UseSqlite($"Data Source={Path.Combine(directory, "characters.db")};Pooling=False").Options);
-        await context.Database.EnsureCreatedAsync(cancellationToken);
+        var charactersOptions = new DbContextOptionsBuilder<CharactersContext>();
+        if (string.IsNullOrWhiteSpace(sqlCharactersConnectionString))
+        {
+            charactersOptions.UseSqlite($"Data Source={Path.Combine(directory, "characters.db")};Pooling=False");
+        }
+        else
+        {
+            charactersOptions.UseSqlServer(sqlCharactersConnectionString);
+        }
+
+        await using var context = new CharactersContext(charactersOptions.Options);
+        if (string.IsNullOrWhiteSpace(sqlCharactersConnectionString))
+        {
+            await context.Database.EnsureCreatedAsync(cancellationToken);
+        }
+        else
+        {
+            await context.Database.MigrateAsync(cancellationToken);
+        }
         await using var files = new FileManagementContext(new DbContextOptionsBuilder<FileManagementContext>()
             .UseSqlite($"Data Source={Path.Combine(directory, "files.db")};Pooling=False").Options);
         await files.Database.EnsureCreatedAsync(cancellationToken);

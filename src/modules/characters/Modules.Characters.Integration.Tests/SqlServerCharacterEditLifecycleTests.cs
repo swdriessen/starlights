@@ -29,6 +29,7 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
         new("srd-5.2.1", "0.2.0", "srd521:character:default");
 
     private static LegacyFixture _legacyFixture = null!;
+    private static LegacyFixture[] _legacyFixtures = [];
     private static string _connectionString = null!;
 
     /// <summary>Starts from the pre-lifecycle schema, seeds one legacy receipt, and applies the current migration.</summary>
@@ -50,20 +51,30 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
         }
 
         var migrationCharacter = await CreateCharacterAsync(options, "SQL migration legacy receipt");
-        var legacyOperationId = Guid.NewGuid();
-        const string legacyFailure = "legacy failure retained";
-        const string legacySheet = """{"legacy":"sheet"}""";
+        _legacyFixtures =
+        [
+            new(migrationCharacter.Character.Id.Value, migrationCharacter.OwnerId, Guid.NewGuid(),
+                MigrationOperationFingerprint, 37, CharacterEditOperationStatuses.Pending, null, null),
+            new(migrationCharacter.Character.Id.Value, migrationCharacter.OwnerId, Guid.NewGuid(),
+                MigrationOperationFingerprint, 38, CharacterEditOperationStatuses.Ready, null, """{"legacy":"ready"}"""),
+            new(migrationCharacter.Character.Id.Value, migrationCharacter.OwnerId, Guid.NewGuid(),
+                MigrationOperationFingerprint, 39, CharacterEditOperationStatuses.Failed,
+                "legacy failure retained", """{"legacy":"failed"}""")
+        ];
         await using (var seed = new CharactersContext(options))
         {
-            await seed.Database.ExecuteSqlRawAsync(
-                """
-                INSERT INTO [characters].[character_edit_operations]
-                    ([character_id], [operation_id], [revision], [fingerprint], [status], [failure], [sheet])
-                VALUES ({0}, {1}, 37, {2}, N'failed', {3}, {4})
-                """,
-                [migrationCharacter.Character.Id.Value, legacyOperationId, MigrationOperationFingerprint,
-                    legacyFailure, legacySheet],
-                context.CancellationToken);
+            foreach (var legacy in _legacyFixtures)
+            {
+                await seed.Database.ExecuteSqlRawAsync(
+                    """
+                    INSERT INTO [characters].[character_edit_operations]
+                        ([character_id], [operation_id], [revision], [fingerprint], [status], [failure], [sheet])
+                    VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6})
+                    """,
+                    [legacy.CharacterId, legacy.OperationId, legacy.Revision, legacy.Fingerprint,
+                        legacy.Status, legacy.Failure, legacy.Sheet],
+                    context.CancellationToken);
+            }
         }
 
         await using (var migratedContext = new CharactersContext(options))
@@ -79,13 +90,8 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
                 $"Provider={migratedContext.Database.ProviderName}; SQLServerVersion={serverVersion.Trim()}; Database={databaseName}; Migration=legacy-row forward Migrate from {MigrationBaseline} to latest.");
         }
 
-        _legacyFixture = new(
-            migrationCharacter.Character.Id.Value,
-            migrationCharacter.OwnerId,
-            legacyOperationId,
-            MigrationOperationFingerprint,
-            legacyFailure,
-            legacySheet);
+        _legacyFixture = _legacyFixtures.Single(legacy =>
+            legacy.Status == CharacterEditOperationStatuses.Failed);
     }
 
     /// <summary>Verifies SQL migration preservation, legacy receipt lookup, and key collision behavior.</summary>
@@ -95,37 +101,44 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
         var options = CreateOptions(_connectionString);
         await using (var context = new CharactersContext(options))
         {
-            var row = await context.Set<CharacterEditOperationRecord>().AsNoTracking()
-                .SingleAsync(item => item.CharacterId == new CharacterId(_legacyFixture.CharacterId)
-                    && item.OperationId == _legacyFixture.OperationId,
-                    testContext.CancellationToken);
-            row.FingerprintVersion.Should().Be(1);
-            row.OperationKind.Should().BeNull();
-            row.ExpectedRevision.Should().BeNull();
-            row.LifecycleState.Should().Be(CharacterEditOperationLifecycle.Accepted);
-            row.Revision.Should().Be(37);
-            row.Fingerprint.Should().Be(_legacyFixture.Fingerprint);
-            row.Status.Should().Be(CharacterEditOperationStatuses.Failed);
-            row.Failure.Should().Be(_legacyFixture.Failure);
-            row.Sheet.Should().Be(_legacyFixture.Sheet);
-            row.CapabilityPayload.Should().BeNull();
-            row.CapabilityPayloadDigest.Should().BeNull();
+            foreach (var legacy in _legacyFixtures)
+            {
+                var row = await context.Set<CharacterEditOperationRecord>().AsNoTracking()
+                    .SingleAsync(item => item.CharacterId == new CharacterId(legacy.CharacterId)
+                        && item.OperationId == legacy.OperationId,
+                        testContext.CancellationToken);
+                row.FingerprintVersion.Should().Be(1);
+                row.OperationOrigin.Should().Be(CharacterEditOperationOrigins.Unknown);
+                row.OperationKind.Should().BeNull();
+                row.ExpectedRevision.Should().BeNull();
+                row.LifecycleState.Should().Be(CharacterEditOperationLifecycle.Accepted);
+                row.Revision.Should().Be(legacy.Revision);
+                row.Fingerprint.Should().Be(legacy.Fingerprint);
+                row.Status.Should().Be(legacy.Status);
+                row.Failure.Should().Be(legacy.Failure);
+                row.Sheet.Should().Be(legacy.Sheet);
+                row.CapabilityPayload.Should().BeNull();
+                row.CapabilityPayloadDigest.Should().BeNull();
+            }
         }
 
         var factory = new PooledDbContextFactory<CharactersContext>(options);
         var editStore = CreateEditStore(factory);
-        var replay = await editStore.FindOperationAsync(
-            _legacyFixture.CharacterId,
-            _legacyFixture.OwnerId,
-            _legacyFixture.OperationId,
-            testContext.CancellationToken);
-        replay.Should().BeOfType<CharacterLegacyOperationReceipt>();
-        ((CharacterLegacyOperationReceipt)replay!).Should().BeEquivalentTo(
-            new CharacterLegacyOperationReceipt(
-                _legacyFixture.OperationId,
-                _legacyFixture.Fingerprint,
-                37,
-                CharacterEditOperationStatuses.Failed));
+        foreach (var legacy in _legacyFixtures)
+        {
+            var replay = await editStore.FindOperationAsync(
+                legacy.CharacterId,
+                legacy.OwnerId,
+                legacy.OperationId,
+                testContext.CancellationToken);
+            replay.Should().BeOfType<CharacterLegacyOperationReceipt>();
+            ((CharacterLegacyOperationReceipt)replay!).Should().BeEquivalentTo(
+                new CharacterLegacyOperationReceipt(
+                    legacy.OperationId,
+                    legacy.Fingerprint,
+                    legacy.Revision,
+                    legacy.Status));
+        }
 
         var state = await editStore.ReadAsync(
             _legacyFixture.CharacterId, _legacyFixture.OwnerId, testContext.CancellationToken);
@@ -179,19 +192,17 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
 
         var acceptedFixture = await CreateCharacterAsync(CreateOptions(_connectionString), "SQL accepted collision");
         var directOperation = CreateOperation(
-            acceptedFixture.Character, Content, 0, operationKind: "character-direct-edit");
+            acceptedFixture.Character, Content, 0, operationKind: OperationKind);
         (await acceptedFixture.EditStore.AcceptAsync(
             acceptedFixture.Character, directOperation, testContext.CancellationToken)).Should().BeTrue();
 
-        var otherRouteOperation = CreateOperation(
-            acceptedFixture.Character, Content, 0, directOperation.OperationId, OperationKind);
         var generationCalls = 0;
         Func<Task> prepareCollision = async () =>
         {
             await acceptedFixture.EditStore.PreparePreviewAsync(
                 acceptedFixture.Character.Id.Value,
                 acceptedFixture.OwnerId,
-                otherRouteOperation,
+                directOperation,
                 _ =>
                 {
                     Interlocked.Increment(ref generationCalls);
@@ -202,6 +213,8 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
         await prepareCollision.Should().ThrowAsync<CharacterOperationConflictException>();
         generationCalls.Should().Be(0);
         await AssertBuildRevisionAsync(acceptedFixture, 1);
+        (await ReadOperationAsync(acceptedFixture, directOperation.OperationId))
+            .OperationOrigin.Should().Be(CharacterEditOperationOrigins.Direct);
     }
 
     /// <summary>Verifies confirmation and cancellation commit one terminal state with idempotent retries.</summary>
@@ -243,6 +256,8 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
             .WaitAsync(TimeSpan.FromSeconds(30), testContext.CancellationToken);
         var terminal = results[0];
         results[1].Should().BeEquivalentTo(terminal);
+        (await ReadOperationAsync(fixture, operation.OperationId))
+            .OperationOrigin.Should().Be(CharacterEditOperationOrigins.Preview);
         (terminal is CharacterAcceptedOperationReceipt
             or CharacterPreviewOperation { LifecycleState: CharacterEditOperationLifecycle.PreviewCancelled })
             .Should().BeTrue();
@@ -263,7 +278,9 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
         }
         else
         {
-            applyCalls.Should().Be(0);
+            // A cancellation can win after the prepared edit has been applied to the
+            // in-memory Character but before its conditional database commit.
+            (applyCalls <= 1).Should().BeTrue();
             (await fixture.EditStore.CancelPreviewAsync(
                 fixture.Character.Id.Value, fixture.OwnerId, operation, testContext.CancellationToken))
                 .Should().BeEquivalentTo(terminal);
@@ -280,6 +297,79 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
             terminal is CharacterAcceptedOperationReceipt
                 ? CharacterEditOperationLifecycle.Accepted
                 : CharacterEditOperationLifecycle.PreviewCancelled);
+    }
+
+    /// <summary>Verifies two different previews at one revision cannot both commit that accepted revision.</summary>
+    [TestMethod]
+    public async Task DifferentPreviewsConfirmedAtSameRevision_OneWinsAndOtherBecomesStale()
+    {
+        var fixture = await CreateCharacterAsync(CreateOptions(_connectionString), "SQL revision race");
+        var firstOperation = CreateOperation(
+            fixture.Character, Content, 0, intent: new { level = 2, method = "physical-roll", die = 5 });
+        var secondOperation = CreateOperation(
+            fixture.Character, Content, 0, intent: new { level = 2, method = "physical-roll", die = 6 });
+        await PrepareAsync(fixture, firstOperation);
+        await PrepareAsync(fixture, secondOperation);
+
+        var firstApplyStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondApplyStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirstApply = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var applyCalls = 0;
+
+        var firstConfirmation = fixture.EditStore.ConfirmPreviewAsync(
+            fixture.Character,
+            fixture.OwnerId,
+            firstOperation,
+            async (character, _, cancellationToken) =>
+            {
+                Interlocked.Increment(ref applyCalls);
+                firstApplyStarted.TrySetResult(true);
+                await releaseFirstApply.Task.WaitAsync(cancellationToken);
+                return character;
+            },
+            testContext.CancellationToken);
+        await firstApplyStarted.Task.WaitAsync(TimeSpan.FromSeconds(15), testContext.CancellationToken);
+
+        var secondConfirmation = fixture.EditStore.ConfirmPreviewAsync(
+            fixture.Character,
+            fixture.OwnerId,
+            secondOperation,
+            (character, _, _) =>
+            {
+                Interlocked.Increment(ref applyCalls);
+                secondApplyStarted.TrySetResult(true);
+                return Task.FromResult(character);
+            },
+            testContext.CancellationToken);
+
+        try
+        {
+            await secondApplyStarted.Task.WaitAsync(TimeSpan.FromSeconds(15), testContext.CancellationToken);
+        }
+        finally
+        {
+            releaseFirstApply.TrySetResult(true);
+        }
+
+        var outcomes = await Task.WhenAll(firstConfirmation, secondConfirmation)
+            .WaitAsync(TimeSpan.FromSeconds(30), testContext.CancellationToken);
+        var accepted = outcomes.OfType<CharacterAcceptedOperationReceipt>().Should().ContainSingle().Which;
+        var stale = outcomes.OfType<CharacterPreviewOperation>().Should().ContainSingle().Which;
+        accepted.AcceptedRevision.Should().Be(1);
+        stale.LifecycleState.Should().Be(CharacterEditOperationLifecycle.PreviewStale);
+        applyCalls.Should().Be(2);
+        await AssertBuildRevisionAsync(fixture, 1);
+
+        var acceptedRow = await ReadOperationAsync(fixture, accepted.OperationId);
+        acceptedRow.OperationOrigin.Should().Be(CharacterEditOperationOrigins.Preview);
+        acceptedRow.LifecycleState.Should().Be(CharacterEditOperationLifecycle.Accepted);
+        acceptedRow.Revision.Should().Be(1);
+        acceptedRow.Status.Should().Be(CharacterEditOperationStatuses.Pending);
+        var staleRow = await ReadOperationAsync(fixture, stale.OperationId);
+        staleRow.OperationOrigin.Should().Be(CharacterEditOperationOrigins.Preview);
+        staleRow.LifecycleState.Should().Be(CharacterEditOperationLifecycle.PreviewStale);
+        staleRow.Revision.Should().BeNull();
+        staleRow.Status.Should().BeNull();
     }
 
     /// <summary>Verifies generation and apply failures roll back without partial facts or accepted receipts.</summary>
@@ -401,10 +491,19 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
             testContext.CancellationToken);
         retry.Should().BeOfType<CharacterAcceptedOperationReceipt>()
             .Which.AcceptedRevision.Should().Be(1);
+        var prepareRetry = await reconstructedStore.PreparePreviewAsync(
+            fixture.Character.Id.Value,
+            fixture.OwnerId,
+            operation,
+            _ => throw new InvalidOperationException("Accepted preview retry must not generate again."),
+            testContext.CancellationToken);
+        prepareRetry.Should().BeOfType<CharacterAcceptedOperationReceipt>()
+            .Which.AcceptedRevision.Should().Be(1);
         applyCalls.Should().Be(1);
         await AssertBuildRevisionAsync(fixture, 1);
         var row = await ReadOperationAsync(fixture, operation.OperationId);
         row.LifecycleState.Should().Be(CharacterEditOperationLifecycle.Accepted);
+        row.OperationOrigin.Should().Be(CharacterEditOperationOrigins.Preview);
         row.Revision.Should().Be(1);
     }
 
@@ -447,10 +546,12 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
         await reconstructedStore.FailInterruptedAsync(testContext.CancellationToken);
 
         var acceptedRow = await ReadOperationAsync(fixture, acceptedOperation.OperationId);
+        acceptedRow.OperationOrigin.Should().Be(CharacterEditOperationOrigins.Direct);
         acceptedRow.LifecycleState.Should().Be(CharacterEditOperationLifecycle.Accepted);
         acceptedRow.Status.Should().Be(CharacterEditOperationStatuses.Failed);
         acceptedRow.Failure.Should().NotBeNullOrWhiteSpace();
         var survivingPreview = await ReadOperationAsync(fixture, previewOperation.OperationId);
+        survivingPreview.OperationOrigin.Should().Be(CharacterEditOperationOrigins.Preview);
         survivingPreview.LifecycleState.Should().Be(CharacterEditOperationLifecycle.PreviewReady);
         survivingPreview.Status.Should().BeNull();
         survivingPreview.Revision.Should().BeNull();
@@ -462,6 +563,56 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
         recoveredBuildOnly.Failure.Should().NotBeNullOrWhiteSpace();
         recoveredBuildOnly.Sheet.Should().BeNull();
         recoveredBuildOnly.SheetRevision.Should().BeNull();
+    }
+
+    /// <summary>Verifies a late accepted revision completion cannot overwrite a newer SQL Server build.</summary>
+    [TestMethod]
+    public async Task LateAcceptedCompletion_DoesNotPublishOverNewerBuildOrPreview()
+    {
+        var fixture = await CreateCharacterAsync(CreateOptions(_connectionString), "SQL late completion");
+        var firstOperation = CreateOperation(fixture.Character, Content, 0, intent: new { level = 2 });
+        (await fixture.EditStore.AcceptAsync(
+            fixture.Character, firstOperation, testContext.CancellationToken)).Should().BeTrue();
+
+        var afterFirst = await fixture.EditStore.ReadAsync(
+            fixture.Character.Id.Value, fixture.OwnerId, testContext.CancellationToken);
+        afterFirst.Should().NotBeNull();
+        var secondOperation = CreateOperation(
+            afterFirst!.Character, Content, afterFirst.Revision, intent: new { level = 3 });
+        (await fixture.EditStore.AcceptAsync(
+            afterFirst.Character, secondOperation, testContext.CancellationToken)).Should().BeTrue();
+
+        var afterSecond = await fixture.EditStore.ReadAsync(
+            fixture.Character.Id.Value, fixture.OwnerId, testContext.CancellationToken);
+        afterSecond.Should().NotBeNull();
+        var previewOperation = CreateOperation(
+            afterSecond!.Character, Content, afterSecond.Revision, intent: new { level = 4, die = 5 });
+        await PrepareAsync(fixture, previewOperation);
+
+        await fixture.EditStore.CompleteAsync(
+            fixture.Character.Id.Value,
+            firstOperation.ExpectedRevision + 1,
+            firstOperation.OperationId,
+            """{"oldRevision":"sheet"}""",
+            null,
+            testContext.CancellationToken);
+
+        var currentBuild = await ReadBuildAsync(fixture);
+        currentBuild.Revision.Should().Be(2);
+        currentBuild.OperationId.Should().Be(secondOperation.OperationId);
+        currentBuild.Status.Should().Be(CharacterEditOperationStatuses.Pending);
+        currentBuild.Sheet.Should().BeNull();
+        currentBuild.SheetRevision.Should().BeNull();
+
+        var completedOldOperation = await ReadOperationAsync(fixture, firstOperation.OperationId);
+        completedOldOperation.Status.Should().Be(CharacterEditOperationStatuses.Ready);
+        completedOldOperation.Sheet.Should().Be("""{"oldRevision":"sheet"}""");
+        completedOldOperation.OperationOrigin.Should().Be(CharacterEditOperationOrigins.Direct);
+        var survivingPreview = await ReadOperationAsync(fixture, previewOperation.OperationId);
+        survivingPreview.LifecycleState.Should().Be(CharacterEditOperationLifecycle.PreviewReady);
+        survivingPreview.Status.Should().BeNull();
+        survivingPreview.Revision.Should().BeNull();
+        survivingPreview.OperationOrigin.Should().Be(CharacterEditOperationOrigins.Preview);
     }
 
     /// <summary>Verifies unauthorized and stale-pin commands leave Character facts unchanged.</summary>
@@ -511,6 +662,7 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
         after.CharacterElementId.Should().Be(before.CharacterElementId);
 
         var staleRow = await ReadOperationAsync(fixture, operation.OperationId);
+        staleRow.OperationOrigin.Should().Be(CharacterEditOperationOrigins.Preview);
         staleRow.LifecycleState.Should().Be(CharacterEditOperationLifecycle.PreviewStale);
         staleRow.Revision.Should().BeNull();
         staleRow.Status.Should().BeNull();
@@ -698,8 +850,10 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
         Guid OwnerId,
         Guid OperationId,
         string Fingerprint,
-        string Failure,
-        string Sheet);
+        long Revision,
+        string Status,
+        string? Failure,
+        string? Sheet);
 
     private sealed class BuildReadObserver : DbCommandInterceptor
     {

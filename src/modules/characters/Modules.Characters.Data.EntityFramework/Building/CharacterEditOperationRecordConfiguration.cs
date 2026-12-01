@@ -23,6 +23,7 @@ internal sealed class CharacterEditOperationRecordConfiguration : IEntityTypeCon
                     AND (
                         (
                             [fingerprint_version] = 1
+                            AND [operation_origin] = 'unknown'
                             AND [operation_kind] IS NULL
                             AND [expected_revision] IS NULL
                             AND [capability_payload] IS NULL
@@ -31,6 +32,7 @@ internal sealed class CharacterEditOperationRecordConfiguration : IEntityTypeCon
                         OR
                         (
                             [fingerprint_version] = 2
+                            AND [operation_origin] IN ('unknown', 'direct', 'preview')
                             AND [operation_kind] IS NOT NULL
                             AND [expected_revision] IS NOT NULL
                             AND [expected_revision] >= 0
@@ -46,6 +48,7 @@ internal sealed class CharacterEditOperationRecordConfiguration : IEntityTypeCon
                 (
                     [lifecycle_state] IN ('PreviewReady', 'PreviewStale', 'PreviewCancelled')
                     AND [fingerprint_version] = 2
+                    AND [operation_origin] = 'preview'
                     AND [operation_kind] IS NOT NULL
                     AND [expected_revision] IS NOT NULL
                     AND [expected_revision] >= 0
@@ -64,6 +67,8 @@ internal sealed class CharacterEditOperationRecordConfiguration : IEntityTypeCon
         builder.Property(record => record.Revision).HasColumnName("revision");
         builder.Property(record => record.Fingerprint).HasColumnName("fingerprint").HasMaxLength(64);
         builder.Property(record => record.FingerprintVersion).HasColumnName("fingerprint_version").HasDefaultValue(1);
+        builder.Property(record => record.OperationOrigin).HasColumnName("operation_origin").HasMaxLength(20)
+            .HasDefaultValue(CharacterEditOperationOrigins.Unknown);
         builder.Property(record => record.OperationKind).HasColumnName("operation_kind").HasMaxLength(100);
         builder.Property(record => record.ExpectedRevision).HasColumnName("expected_revision");
         builder.Property(record => record.LifecycleState).HasColumnName("lifecycle_state").HasMaxLength(32)

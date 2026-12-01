@@ -31,6 +31,7 @@ using Starlights.RuleSets.DND5E5.Content;
 namespace Starlights.Modules.Characters.Integration.Tests;
 
 [TestClass]
+[DoNotParallelize]
 public sealed class CharacterEndpointsTests(TestContext testContext)
 {
     private const string Password = "Character-fixture-only-42!";
@@ -674,6 +675,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
                 testContext.CancellationToken);
             receipt.Fingerprint = LegacyRequestFingerprint(original);
             receipt.FingerprintVersion = 1;
+            receipt.OperationOrigin = CharacterEditOperationOrigins.Unknown;
             receipt.OperationKind = null;
             receipt.ExpectedRevision = null;
             receipt.CapabilityPayload = null;
@@ -694,6 +696,64 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         crossRoute.StatusCode.Should().Be(HttpStatusCode.Conflict);
         using var altered = await Write(browser, $"/api/characters/{id}/name",
             original with { Name = "Not the historical request" });
+        altered.StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+
+    [TestMethod]
+    public async Task LegacyReceipt_ReplaysExactHistoricalRouteAndTypeBeforeStaleRevision_OnSqlServer()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("F05_US02_T03_SQL_CONNECTION");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            Assert.Inconclusive("Set F05_US02_T03_SQL_CONNECTION to run legacy replay on SQL Server.");
+        }
+
+        await _factory.DisposeAsync();
+        _factory = new(_directory, sqlCharactersConnectionString: connectionString);
+        await _factory.InitializeAsync(testContext.CancellationToken);
+
+        using var browser = await SignIn("owner");
+        var id = await Create(browser, ReferenceContent());
+        var original = new NameCharacterRequest(0, Guid.NewGuid(), "Legacy accepted over SQL");
+        var first = await Action(browser, id, "name", original);
+        first.Revision.Should().Be(1);
+
+        var contexts = _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
+        await using (var context = await contexts.CreateDbContextAsync(testContext.CancellationToken))
+        {
+            var receipt = await context.Set<CharacterEditOperationRecord>().SingleAsync(
+                record => record.CharacterId == new CharacterId(id)
+                    && record.OperationId == original.OperationId,
+                testContext.CancellationToken);
+            receipt.Fingerprint = LegacyRequestFingerprint(original);
+            receipt.FingerprintVersion = 1;
+            receipt.OperationOrigin = CharacterEditOperationOrigins.Unknown;
+            receipt.OperationKind = null;
+            receipt.ExpectedRevision = null;
+            receipt.CapabilityPayload = null;
+            receipt.CapabilityPayloadDigest = null;
+            await context.SaveChangesAsync(testContext.CancellationToken);
+        }
+
+        var current = await Action(browser, id, "name",
+            new NameCharacterRequest(1, Guid.NewGuid(), "Current SQL revision"));
+        current.Revision.Should().Be(2);
+        browser.Dispose();
+        await _factory.DisposeAsync();
+        _factory = new(_directory, sqlCharactersConnectionString: connectionString);
+        await _factory.InitializeAsync(testContext.CancellationToken);
+
+        using var restartedBrowser = await SignIn("owner");
+        var replay = await Action(restartedBrowser, id, "name", original);
+        replay.Revision.Should().Be(2);
+        replay.AcceptedRevision.Should().Be(1);
+        replay.Name.Should().Be("Current SQL revision");
+
+        using var crossRoute = await Write(restartedBrowser, $"/api/characters/{id}/details",
+            new SaveCharacterDetailsRequest(0, original.OperationId, "different route", null, null, null));
+        crossRoute.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        using var altered = await Write(restartedBrowser, $"/api/characters/{id}/name",
+            original with { Name = "Not the historical SQL request" });
         altered.StatusCode.Should().Be(HttpStatusCode.Conflict);
     }
 
