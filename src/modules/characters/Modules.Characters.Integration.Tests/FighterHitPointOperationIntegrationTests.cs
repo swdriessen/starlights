@@ -11,6 +11,7 @@ using Starlights.Modules.Characters.Data.EntityFramework.Building;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
 using Starlights.Modules.Characters.Endpoints.Building;
+using Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Endpoints.Advancement;
 using Starlights.RuleSets.DND5E5.Rules;
@@ -250,6 +251,156 @@ public sealed partial class FighterChoiceIntegrationTests
     }
 
     [TestMethod]
+    public async Task HitPointConfirm_WhenStoredPinChanges_ReturnsDurableStaleWithoutChangingCharacter()
+    {
+        await _factory.DisposeAsync();
+        _factory = new(_directory, configure: AddWeaponFixture);
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var owner = await SignIn("owner");
+        using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
+        {
+            RulesetId = "DND5E5", PackId = "srd-5.2.1-f05", PackVersion = "1.2.0",
+            CharacterElementId = "srd521:character:default", Name = "Fighter"
+        });
+        create.StatusCode.Should().Be(HttpStatusCode.Created,
+            await create.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var characterId = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(
+            testContext.CancellationToken))!.Id;
+        var state = await Action(owner, characterId, "ability-generation",
+            new ChangeCharacterAbilityGenerationRequest(0, Guid.NewGuid(), "physical-dice", ConfirmReplacement: true));
+        state = await Action(owner, characterId, "ability-scores",
+            new AssignCharacterAbilitiesRequest(state.Revision, Guid.NewGuid(),
+                new Dictionary<string, int>(StringComparer.Ordinal) { ["constitution"] = 14 }));
+        state = await Action(owner, characterId, "choices",
+            new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), Selection, [Fighter]));
+        var entryId = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(
+            (await ReadStored(characterId)).Composition)).Advancement!.Entries.Single().EntryId;
+        var fixture = (CharacterId: characterId, State: state, EntryId: Guid.Parse(entryId),
+            Pin: new CharacterContentBinding("srd-5.2.1-f05", "1.2.0", "srd521:character:default"));
+        var request = new FighterHitPointLevelEditRequest(
+            fixture.State.Revision, fixture.Pin, Guid.NewGuid(), fixture.EntryId, 2,
+            [new(2, FighterHitPointGainMethod.ApplicationRoll, null)]);
+        var previewPath = $"/api/characters/{fixture.CharacterId}/advancement/gains/preview";
+        var confirmPath = $"/api/characters/{fixture.CharacterId}/advancement/operations/{request.OperationId}/confirm";
+
+        using (var wrongPin = await Write(owner, previewPath, request with
+               {
+                   ExpectedContent = new(fixture.Pin.PackId, "1.0.0", fixture.Pin.CharacterElementId)
+               }))
+        {
+            wrongPin.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        }
+
+        await using (var context = await _factory.Services
+            .GetRequiredService<IDbContextFactory<CharactersContext>>()
+            .CreateDbContextAsync(testContext.CancellationToken))
+        {
+            (await context.Set<CharacterEditOperationRecord>().AnyAsync(
+                row => row.CharacterId == new CharacterId(fixture.CharacterId)
+                    && row.OperationId == request.OperationId, testContext.CancellationToken)).Should().BeFalse();
+        }
+
+        using var previewResponse = await Write(owner, previewPath, request);
+        previewResponse.StatusCode.Should().Be(HttpStatusCode.OK,
+            await previewResponse.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var preview = (await previewResponse.Content.ReadFromJsonAsync<DndHitPointOperationResponse>(
+            testContext.CancellationToken))!;
+        preview.LifecycleState.Should().Be(DndHitPointOperationState.PreviewReady);
+        preview.Gains.Single().RawInput.Should().BeInRange(1, 10);
+        var savedPreview = await ReadOperation(fixture.CharacterId, request.OperationId);
+        savedPreview.LifecycleState.Should().Be("PreviewReady");
+        savedPreview.Revision.Should().BeNull();
+        savedPreview.Status.Should().BeNull();
+        savedPreview.CapabilityPayload.Should().NotBeNullOrWhiteSpace();
+        var beforePinChange = await ReadPinChangeFacts(fixture.CharacterId);
+
+        // Reopen with both supported weapon-era packs. This test-only change is not a migration.
+        await _factory.DisposeAsync();
+        _factory = new(_directory);
+        await _factory.InitializeAsync(testContext.CancellationToken);
+        using var currentOwner = await SignIn("owner");
+        using var other = await SignIn("other");
+        await using (var context = await _factory.Services
+            .GetRequiredService<IDbContextFactory<CharactersContext>>()
+            .CreateDbContextAsync(testContext.CancellationToken))
+        {
+            var build = await context.Set<CharacterBuildRecord>().SingleAsync(
+                row => row.CharacterId == new CharacterId(fixture.CharacterId), testContext.CancellationToken);
+            build.PackVersion.Should().Be(fixture.Pin.PackVersion);
+            build.PackVersion = "1.3.0";
+            await context.SaveChangesAsync(testContext.CancellationToken);
+        }
+
+        var currentPin = new CharacterContentBinding(
+            fixture.Pin.PackId, "1.3.0", fixture.Pin.CharacterElementId);
+        (await ReadContentBinding(fixture.CharacterId)).Should().Be(currentPin);
+        var beforeConfirm = await ReadPinChangeFacts(fixture.CharacterId);
+        beforeConfirm.Should().Be(beforePinChange);
+        using (var currentBuild = await currentOwner.GetAsync(
+                   $"/api/characters/{fixture.CharacterId}/advancement/build", testContext.CancellationToken))
+        {
+            currentBuild.StatusCode.Should().Be(HttpStatusCode.OK,
+                await currentBuild.Content.ReadAsStringAsync(testContext.CancellationToken));
+            var build = (await currentBuild.Content.ReadFromJsonAsync<DndF05BuildResponse>(
+                testContext.CancellationToken))!;
+            build.Build.Content.Should().BeEquivalentTo(currentPin);
+            build.Build.Revision.Should().Be(request.ExpectedRevision);
+        }
+
+        var originalBinding = new FighterPreviewLifecycleRequest(request.ExpectedRevision, request.ExpectedContent);
+        using (var denied = await Write(other, confirmPath, originalBinding))
+        {
+            denied.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+
+        using (var changedBinding = await Write(currentOwner, confirmPath,
+                   new FighterPreviewLifecycleRequest(request.ExpectedRevision, currentPin)))
+        {
+            changedBinding.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        }
+
+        (await ReadOperation(fixture.CharacterId, request.OperationId)).LifecycleState.Should().Be("PreviewReady");
+        (await ReadPinChangeFacts(fixture.CharacterId)).Should().Be(beforeConfirm);
+
+        using var confirm = await Write(currentOwner, confirmPath, originalBinding);
+        confirm.StatusCode.Should().Be(HttpStatusCode.OK,
+            await confirm.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var stale = (await confirm.Content.ReadFromJsonAsync<DndHitPointOperationResponse>(
+            testContext.CancellationToken))!;
+        stale.OperationId.Should().Be(request.OperationId);
+        stale.LifecycleState.Should().Be(DndHitPointOperationState.PreviewStale);
+        stale.ExpectedRevision.Should().Be(request.ExpectedRevision);
+        stale.AcceptedRevision.Should().BeNull();
+        stale.ProcessingStatus.Should().BeNull();
+        stale.Build.Build.Content.Should().BeEquivalentTo(currentPin);
+        stale.Build.Build.Revision.Should().Be(request.ExpectedRevision);
+        stale.Gains.Should().BeEquivalentTo(preview.Gains);
+
+        var storedStale = await ReadOperation(fixture.CharacterId, request.OperationId);
+        storedStale.LifecycleState.Should().Be("PreviewStale");
+        storedStale.Revision.Should().BeNull();
+        storedStale.Status.Should().BeNull();
+        storedStale.CapabilityPayload.Should().Be(savedPreview.CapabilityPayload);
+        storedStale.CapabilityPayloadDigest.Should().Be(savedPreview.CapabilityPayloadDigest);
+        (await ReadPinChangeFacts(fixture.CharacterId)).Should().Be(beforeConfirm);
+
+        using var retry = await Write(currentOwner, confirmPath, originalBinding);
+        retry.StatusCode.Should().Be(HttpStatusCode.OK,
+            await retry.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var replay = (await retry.Content.ReadFromJsonAsync<DndHitPointOperationResponse>(
+            testContext.CancellationToken))!;
+        replay.Should().BeEquivalentTo(stale);
+        var storedRetry = await ReadOperation(fixture.CharacterId, request.OperationId);
+        storedRetry.LifecycleState.Should().Be("PreviewStale");
+        storedRetry.Revision.Should().BeNull();
+        storedRetry.Status.Should().BeNull();
+        storedRetry.CapabilityPayload.Should().Be(savedPreview.CapabilityPayload);
+        storedRetry.CapabilityPayloadDigest.Should().Be(savedPreview.CapabilityPayloadDigest);
+        (await ReadPinChangeFacts(fixture.CharacterId)).Should().Be(beforeConfirm);
+        (await ReadContentBinding(fixture.CharacterId)).Should().Be(currentPin);
+    }
+
+    [TestMethod]
     public async Task HitPointCorrectionPreviewReplaysSavedRollAndDirectPhysicalCorrectionIsOneGain()
     {
         using var owner = await SignIn("owner");
@@ -377,5 +528,32 @@ public sealed partial class FighterChoiceIntegrationTests
         return await context.Set<CharacterEditOperationRecord>().AsNoTracking()
             .SingleAsync(record => record.CharacterId == new CharacterId(characterId)
                 && record.OperationId == operationId, testContext.CancellationToken);
+    }
+
+    private async Task<string> ReadPinChangeFacts(Guid characterId)
+    {
+        await using var context = await _factory.Services
+            .GetRequiredService<IDbContextFactory<CharactersContext>>()
+            .CreateDbContextAsync(testContext.CancellationToken);
+        var record = await context.Set<CharacterBuildRecord>().AsNoTracking()
+            .Include(row => row.Character)
+            .SingleAsync(row => row.CharacterId == new CharacterId(characterId), testContext.CancellationToken);
+        return JsonSerializer.Serialize(new
+        {
+            record.CharacterId,
+            record.Character.Name,
+            record.Character.OwnerId,
+            record.Character.RulesetId,
+            record.PackId,
+            record.CharacterElementId,
+            record.Composition,
+            record.NavigationJson,
+            record.Revision,
+            record.Status,
+            record.OperationId,
+            record.Failure,
+            record.Sheet,
+            record.SheetRevision
+        });
     }
 }
