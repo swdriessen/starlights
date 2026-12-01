@@ -66,7 +66,7 @@ internal sealed class BuildFactsJsonConverter : JsonConverter<BuildFacts>
         }
 
         advancement.ValidateStructure();
-        if (advancement.Version == 3)
+        if (advancement.Version == 4)
         {
             return facts;
         }

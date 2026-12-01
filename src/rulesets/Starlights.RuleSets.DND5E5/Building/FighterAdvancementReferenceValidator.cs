@@ -202,7 +202,7 @@ internal sealed class FighterAdvancementReferenceValidator
     {
         facts.ValidateStructure();
         if (pack.PackId != F05PackId || pack.Version is not ("1.1.0" or "1.2.0" or "1.3.0")
-            || facts.Version is not (2 or 3))
+            || facts.Version is not (2 or 3 or 4))
         {
             throw Invalid();
         }

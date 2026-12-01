@@ -246,7 +246,91 @@ public sealed class FighterAdvancementLifecycle
         }).ToArray();
 
         var result = new FighterAdvancementFacts(
-            3, entries, currentFacts.ClassChoices, resolvedGains, currentFacts.AbilityIncreases);
+            4, entries, currentFacts.ClassChoices, resolvedGains, currentFacts.AbilityIncreases);
+        result.ValidateStructure();
+        ValidateClassChoices(result);
+        ValidateVersion(result);
+        return result;
+    }
+
+    /// <summary>
+    /// Replaces the effective method and input of one stable class-level gain and links it to
+    /// the accepted correction operation. This method never generates an application die.
+    /// </summary>
+    public FighterAdvancementFacts CorrectHitPointGain(
+        FighterAdvancementFacts facts,
+        Guid gainId,
+        Guid operationId,
+        FighterAdvancementFacts.HitPointGainMethod method,
+        int? rawInput)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        ValidateVersion(facts);
+        if (gainId == Guid.Empty || operationId == Guid.Empty
+            || method is not (FighterAdvancementFacts.HitPointGainMethod.Fixed
+                or FighterAdvancementFacts.HitPointGainMethod.ApplicationRoll
+                or FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll))
+        {
+            throw new FighterHitPointGainCorrectionException(
+                FighterHitPointGainCorrectionException.FailureKind.InvalidInput);
+        }
+
+        var currentFacts = facts.UpgradeForWrite();
+        if (currentFacts.HitPointGains.Any(gain => gain.LastCorrectionOperationId == operationId))
+        {
+            throw new FighterHitPointGainCorrectionException(
+                FighterHitPointGainCorrectionException.FailureKind.OperationIdentityConflict);
+        }
+
+        var gainIdentity = gainId.ToString("D");
+        var target = currentFacts.HitPointGains.SingleOrDefault(gain => gain.GainId == gainIdentity);
+        if (target is null
+            || target.Role != FighterAdvancementFacts.HitPointGainRole.ClassLevelGain
+            || target.ClassLevel is < 2 or > 20)
+        {
+            throw new FighterHitPointGainCorrectionException(
+                FighterHitPointGainCorrectionException.FailureKind.GainUnavailable);
+        }
+
+        var declaration = _advancement.ClassLevels.SingleOrDefault(level => level.Level == target.ClassLevel)
+            ?.FixedHitPointGain;
+        if (declaration is null || declaration.AbilityModifier != "constitution" || declaration.Base < 1)
+        {
+            throw new FighterHitPointGainCorrectionException(
+                FighterHitPointGainCorrectionException.FailureKind.GainUnavailable);
+        }
+
+        var correctedRawInput = method switch
+        {
+            FighterAdvancementFacts.HitPointGainMethod.Fixed when rawInput is null => declaration.Base,
+            FighterAdvancementFacts.HitPointGainMethod.ApplicationRoll
+                or FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll
+                when rawInput is >= 1 && rawInput <= _advancement.HitPointDie => rawInput.Value,
+            _ => throw new FighterHitPointGainCorrectionException(
+                FighterHitPointGainCorrectionException.FailureKind.InvalidInput)
+        };
+
+        var constitutionModifier = target.State == FighterAdvancementFacts.HitPointGainState.Accepted
+            ? target.ConstitutionModifierAtGain
+            : null;
+        var corrected = target with
+        {
+            Method = method,
+            RawInput = correctedRawInput,
+            State = constitutionModifier is null
+                ? FighterAdvancementFacts.HitPointGainState.Pending
+                : FighterAdvancementFacts.HitPointGainState.Accepted,
+            ConstitutionModifierAtGain = constitutionModifier,
+            AcceptedBase = constitutionModifier is null
+                ? null
+                : AcceptedBase(method, correctedRawInput, constitutionModifier.Value),
+            LastCorrectionOperationId = operationId
+        };
+
+        var gains = currentFacts.HitPointGains
+            .Select(gain => gain.GainId == gainIdentity ? corrected : gain).ToArray();
+        var result = new FighterAdvancementFacts(
+            4, currentFacts.Entries, currentFacts.ClassChoices, gains, currentFacts.AbilityIncreases);
         result.ValidateStructure();
         ValidateClassChoices(result);
         ValidateVersion(result);

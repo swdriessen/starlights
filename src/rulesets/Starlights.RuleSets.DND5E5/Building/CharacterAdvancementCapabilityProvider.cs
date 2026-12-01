@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.RuleSets.DND5E5.Content;
 using Starlights.RuleSets.Core.Content;
@@ -10,6 +11,7 @@ namespace Starlights.RuleSets.DND5E5.Building;
 public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilityProvider,
     ICharacterCompositionReconciler, IPersistedCompositionContentValidator,
     ICharacterCompositionEdit<FighterLevelCommand>, ICharacterCompositionEdit<FighterAbilityIncreaseCommand>,
+    ICharacterCompositionEdit<FighterHitPointGainCorrectionCommand>,
     ICharacterCompositionEdit<FighterWieldCommand>, ICharacterCompositionEdit<FighterClearWieldIntentCommand>
 {
     private readonly ContentPack? _pack;
@@ -182,6 +184,46 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
     }
 
     /// <summary>
+    /// Generates the saved result for an application-roll correction. Call from the shared operation store's
+    /// preview-generation callback so the unique operation key is reserved before a die is drawn.
+    /// </summary>
+    public FighterApplicationGainCorrectionPreview GenerateApplicationGainCorrectionPreview(
+        ICharacterComposition composition,
+        Guid operationId,
+        Guid gainId)
+    {
+        ArgumentNullException.ThrowIfNull(composition);
+        ValidateAdvancementBuild(composition);
+        if (operationId == Guid.Empty || gainId == Guid.Empty)
+        {
+            throw new FighterHitPointGainCorrectionException(
+                FighterHitPointGainCorrectionException.FailureKind.InvalidInput);
+        }
+
+        var advancement = BuildRules.Facts(composition).Advancement!;
+        if (advancement.HitPointGains.Any(gain => gain.LastCorrectionOperationId == operationId))
+        {
+            throw new FighterHitPointGainCorrectionException(
+                FighterHitPointGainCorrectionException.FailureKind.OperationIdentityConflict);
+        }
+
+        var target = advancement.HitPointGains.SingleOrDefault(gain => gain.GainId == gainId.ToString("D"));
+        if (target is null
+            || target.Role != FighterAdvancementFacts.HitPointGainRole.ClassLevelGain
+            || target.ClassLevel is < 2 or > 20)
+        {
+            throw new FighterHitPointGainCorrectionException(
+                FighterHitPointGainCorrectionException.FailureKind.GainUnavailable);
+        }
+
+        return new FighterApplicationGainCorrectionPreview(
+            operationId,
+            gainId,
+            FighterAdvancementFacts.HitPointGainMethod.ApplicationRoll,
+            RandomNumberGenerator.GetInt32(1, Advancement.HitPointDie + 1));
+    }
+
+    /// <summary>
     /// Indicates whether live, unverified advancement intent prevents a current Constitution
     /// modifier from being established. Dormant retained answers do not contribute.
     /// </summary>
@@ -271,6 +313,42 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         advancement = lifecycle.SetFighterLevel(advancement, command.EntryId.ToString("D"),
             command.TargetClassLevel, [], CurrentConstitutionModifier(rules, candidate));
         candidate = new CharacterComposition(((CharacterComposition)before).Build, Copy(advancement));
+        ValidateAdvancementBuild(candidate);
+        return candidate;
+    }
+
+    /// <inheritdoc />
+    public ICharacterComposition Apply(
+        ICharacterComposition before,
+        FighterHitPointGainCorrectionCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(command);
+        ValidateAdvancementBuild(before);
+        var lifecycle = _lifecycle ?? throw new InvalidOperationException(
+            "The F05 provider has no Fighter lifecycle.");
+        var facts = BuildRules.Facts(before);
+        var corrected = lifecycle.CorrectHitPointGain(
+            facts.Advancement!,
+            command.GainId,
+            command.OperationId,
+            command.Method,
+            command.RawInput);
+
+        var candidateFacts = new BuildFacts(
+            facts.Choices,
+            facts.Inputs,
+            facts.Receipts,
+            facts.ArmorId,
+            facts.WeaponId,
+            facts.AbilityGeneration,
+            facts.OptionOverrides,
+            facts.SourceIds,
+            corrected,
+            facts.WieldIntents);
+        var candidate = new CharacterComposition(
+            ((CharacterComposition)before).Build,
+            candidateFacts);
         ValidateAdvancementBuild(candidate);
         return candidate;
     }
@@ -590,7 +668,7 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
 
     private bool IsSuccessorFacts(FighterAdvancementFacts? advancement)
         => Key.PackVersion is "1.1.0" or "1.2.0" or "1.3.0"
-            && advancement is { Version: 2 or 3 }
+            && advancement is { Version: 2 or 3 or 4 }
             && advancement.MatchesPinnedFactVersion(2);
 
     private static bool SameAbilityIncreases(

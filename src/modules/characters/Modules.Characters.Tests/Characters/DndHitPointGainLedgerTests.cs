@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using Starlights.Modules.Characters.Domain.Building;
+using Starlights.Modules.Characters.Domain.Characters;
 using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Content;
@@ -32,7 +33,7 @@ public sealed class DndHitPointGainLedgerTests
             new(4, FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll, 7)
         ], 2);
 
-        accepted.Version.Should().Be(3);
+        accepted.Version.Should().Be(4);
         var gains = accepted.HitPointGains.OrderBy(gain => gain.ClassLevel).ToArray();
         gains.Select(gain => gain.Method).Should().Equal(
             FighterAdvancementFacts.HitPointGainMethod.Starting,
@@ -134,9 +135,196 @@ public sealed class DndHitPointGainLedgerTests
     }
 
     [TestMethod]
+    public void CorrectionReplacesOnlyOneGainAndPreservesChoicesAndOtherCharacterFacts()
+    {
+        var (character, rules, provider, entryId) = CorrectionFixture(2);
+        var before = character.Build!.Composition;
+        var beforeFacts = BuildRules.Facts(before);
+        var beforeAdvancement = beforeFacts.Advancement!;
+        var otherGains = beforeAdvancement.HitPointGains
+            .Where(gain => gain.ClassLevel != 3).ToArray();
+        var target = beforeAdvancement.HitPointGains.Single(gain => gain.ClassLevel == 3);
+        var operationId = Guid.NewGuid();
+
+        character.ApplyCompositionEdit(rules, provider,
+            new FighterHitPointGainCorrectionCommand(
+                operationId,
+                Guid.Parse(target.GainId),
+                FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll,
+                8),
+            provider);
+
+        var afterFacts = BuildRules.Facts(character.Build!.Composition);
+        var afterAdvancement = afterFacts.Advancement!;
+        var corrected = afterAdvancement.HitPointGains.Single(gain => gain.GainId == target.GainId);
+        corrected.GainId.Should().Be(target.GainId);
+        corrected.Method.Should().Be(FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll);
+        corrected.RawInput.Should().Be(8);
+        corrected.ConstitutionModifierAtGain.Should().Be(2);
+        corrected.AcceptedBase.Should().Be(10);
+        corrected.LastCorrectionOperationId.Should().Be(operationId);
+        afterAdvancement.HitPointGains.Where(gain => gain.ClassLevel != 3)
+            .Should().BeEquivalentTo(otherGains);
+        afterAdvancement.ClassChoices.Should().BeEquivalentTo(beforeAdvancement.ClassChoices);
+        afterFacts.Choices.Should().BeEquivalentTo(beforeFacts.Choices);
+        afterFacts.Inputs.Should().BeEquivalentTo(beforeFacts.Inputs);
+        afterFacts.Receipts.Should().BeEquivalentTo(beforeFacts.Receipts);
+        afterFacts.OptionOverrides.Should().BeEquivalentTo(beforeFacts.OptionOverrides);
+        afterFacts.SourceIds.Should().BeEquivalentTo(beforeFacts.SourceIds);
+        afterFacts.WieldIntents.Should().BeEquivalentTo(beforeFacts.WieldIntents);
+
+        var persisted = JsonSerializer.Serialize((CharacterComposition)character.Build!.Composition);
+        var reopened = (CharacterComposition)new Ruleset().DeserializePersistedComposition(persisted);
+        var reopenedGain = BuildRules.Facts(reopened).Advancement!.HitPointGains
+            .Single(gain => gain.GainId == target.GainId);
+        reopenedGain.LastCorrectionOperationId.Should().Be(operationId);
+        reopenedGain.AcceptedBase.Should().Be(10);
+    }
+
+    [TestMethod]
+    public void FixedCorrectionUsesThePinnedFixedFormulaWithoutTheRolledMinimum()
+    {
+        var (character, rules, provider, _) = CorrectionFixture(-2);
+        var target = BuildRules.Facts(character.Build!.Composition).Advancement!.HitPointGains
+            .Single(gain => gain.ClassLevel == 3);
+
+        character.ApplyCompositionEdit(rules, provider,
+            new FighterHitPointGainCorrectionCommand(
+                Guid.NewGuid(),
+                Guid.Parse(target.GainId),
+                FighterAdvancementFacts.HitPointGainMethod.Fixed,
+                null),
+            provider);
+
+        var corrected = BuildRules.Facts(character.Build!.Composition).Advancement!.HitPointGains
+            .Single(gain => gain.GainId == target.GainId);
+        corrected.RawInput.Should().Be(6);
+        corrected.ConstitutionModifierAtGain.Should().Be(-2);
+        corrected.AcceptedBase.Should().Be(4);
+    }
+
+    [TestMethod]
+    public void ApplicationCorrectionUsesTheSavedFreshPreviewResult()
+    {
+        var (character, rules, provider, _) = CorrectionFixture(2);
+        var target = BuildRules.Facts(character.Build!.Composition).Advancement!.HitPointGains
+            .Single(gain => gain.ClassLevel == 2);
+        var preview = new FighterApplicationGainCorrectionPreview(
+            Guid.NewGuid(),
+            Guid.Parse(target.GainId),
+            FighterAdvancementFacts.HitPointGainMethod.ApplicationRoll,
+            RawInput: 9);
+        var savedPreview = JsonSerializer.Serialize(preview);
+        var reopenedPreview = JsonSerializer.Deserialize<FighterApplicationGainCorrectionPreview>(savedPreview)!;
+
+        character.ApplyCompositionEdit(rules, provider, reopenedPreview.ToConfirmedCommand(), provider);
+
+        var corrected = BuildRules.Facts(character.Build!.Composition).Advancement!.HitPointGains
+            .Single(gain => gain.GainId == target.GainId);
+        corrected.Method.Should().Be(FighterAdvancementFacts.HitPointGainMethod.ApplicationRoll);
+        corrected.RawInput.Should().Be(9);
+        corrected.AcceptedBase.Should().Be(11);
+        corrected.LastCorrectionOperationId.Should().Be(preview.OperationId);
+    }
+
+    [TestMethod]
+    public void PendingGainCorrectionClearsOldBaseAndResolvesOnceWhenRealModifierAppears()
+    {
+        var (character, rules, provider, entryId) = CorrectionFixture(null);
+        var target = BuildRules.Facts(character.Build!.Composition).Advancement!.HitPointGains
+            .Single(gain => gain.ClassLevel == 3);
+        var operationId = Guid.NewGuid();
+        character.ApplyCompositionEdit(rules, provider,
+            new FighterHitPointGainCorrectionCommand(
+                operationId,
+                Guid.Parse(target.GainId),
+                FighterAdvancementFacts.HitPointGainMethod.ApplicationRoll,
+                1),
+            provider);
+
+        var pendingFacts = BuildRules.Facts(character.Build!.Composition).Advancement!;
+        var pending = pendingFacts.HitPointGains.Single(gain => gain.GainId == target.GainId);
+        pending.Method.Should().Be(FighterAdvancementFacts.HitPointGainMethod.ApplicationRoll);
+        pending.RawInput.Should().Be(1);
+        pending.State.Should().Be(FighterAdvancementFacts.HitPointGainState.Pending);
+        pending.ConstitutionModifierAtGain.Should().BeNull();
+        pending.AcceptedBase.Should().BeNull();
+        provider.ProjectHitPoints(character.Build!.Composition, null).MaximumHitPoints.Should().BeNull();
+
+        var withConstitution = rules.AssignAbilities(
+            character.Build!.Composition,
+            new Dictionary<string, int> { ["constitution"] = 14 });
+        var resolved = provider.Apply(withConstitution,
+            new FighterLevelCommand(entryId, 4, []));
+        var resolvedAdvancement = BuildRules.Facts(resolved).Advancement!;
+        var onceResolved = resolvedAdvancement.HitPointGains.Single(gain => gain.GainId == target.GainId);
+        onceResolved.State.Should().Be(FighterAdvancementFacts.HitPointGainState.Accepted);
+        onceResolved.ConstitutionModifierAtGain.Should().Be(2);
+        onceResolved.AcceptedBase.Should().Be(3);
+        onceResolved.LastCorrectionOperationId.Should().Be(operationId);
+        provider.ProjectHitPoints(resolved, 2).MaximumHitPoints.Should().Be(32);
+
+        var resolvedAgain = provider.Apply(resolved, new FighterLevelCommand(entryId, 4, []));
+        BuildRules.Facts(resolvedAgain).Advancement!.HitPointGains
+            .Single(gain => gain.GainId == target.GainId).Should().BeEquivalentTo(onceResolved);
+    }
+
+    [TestMethod]
+    public void InvalidCorrectionDoesNotMutateCharacterFactsOrRevisionCandidate()
+    {
+        var (character, rules, provider, _) = CorrectionFixture(2);
+        var originalBuild = character.Build;
+        var target = BuildRules.Facts(originalBuild!.Composition).Advancement!.HitPointGains
+            .Single(gain => gain.ClassLevel == 3);
+        var invalidCommands = new[]
+        {
+            new FighterHitPointGainCorrectionCommand(
+                Guid.NewGuid(), Guid.NewGuid(), FighterAdvancementFacts.HitPointGainMethod.Fixed, null),
+            new FighterHitPointGainCorrectionCommand(
+                Guid.NewGuid(), Guid.Parse(BuildRules.Facts(originalBuild.Composition).Advancement!
+                    .HitPointGains.Single(gain => gain.ClassLevel == 1).GainId),
+                FighterAdvancementFacts.HitPointGainMethod.Fixed, null),
+            new FighterHitPointGainCorrectionCommand(
+                Guid.NewGuid(), Guid.Parse(target.GainId),
+                FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll, 0),
+            new FighterHitPointGainCorrectionCommand(
+                Guid.NewGuid(), Guid.Parse(target.GainId),
+                FighterAdvancementFacts.HitPointGainMethod.Fixed, 4),
+            new FighterHitPointGainCorrectionCommand(
+                Guid.Empty, Guid.Parse(target.GainId),
+                FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll, 5),
+            new FighterHitPointGainCorrectionCommand(
+                Guid.NewGuid(), Guid.Parse(target.GainId),
+                (FighterAdvancementFacts.HitPointGainMethod)99, 5)
+        };
+
+        foreach (var command in invalidCommands)
+        {
+            Action apply = () => character.ApplyCompositionEdit(rules, provider, command, provider);
+            apply.Should().Throw<FighterHitPointGainCorrectionException>();
+            character.Build.Should().BeSameAs(originalBuild);
+        }
+
+        var repeatedId = Guid.NewGuid();
+        var acceptedTarget = BuildRules.Facts(character.Build!.Composition).Advancement!
+            .HitPointGains.Single(gain => gain.ClassLevel == 3);
+        character.ApplyCompositionEdit(rules, provider,
+            new FighterHitPointGainCorrectionCommand(repeatedId, Guid.Parse(acceptedTarget.GainId),
+                FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll, 5), provider);
+        var afterFirst = character.Build;
+        Action reuse = () => character.ApplyCompositionEdit(rules, provider,
+            new FighterHitPointGainCorrectionCommand(repeatedId, Guid.Parse(acceptedTarget.GainId),
+                FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll, 6), provider);
+        reuse.Should().Throw<FighterHitPointGainCorrectionException>()
+            .Which.Kind.Should().Be(FighterHitPointGainCorrectionException.FailureKind.OperationIdentityConflict);
+        character.Build.Should().BeSameAs(afterFirst);
+    }
+
+    [TestMethod]
     [DataRow("1.0.0", 1)]
     [DataRow("1.1.0", 2)]
-    public void ExactPersistedV1AndV2FactsUpcastWithoutLosingPinSpecificIntent(string packVersion, int legacyVersion)
+    [DataRow("1.1.0", 3)]
+    public void ExactPersistedV1V2AndV3FactsUpcastWithoutLosingPinSpecificIntent(string packVersion, int legacyVersion)
     {
         var (binding, _, lifecycle, buildRules) = Fixture(packVersion);
         var started = lifecycle.StartFighter(BuildRules.Facts(buildRules.Initialize(binding)).Advancement!,
@@ -146,7 +334,19 @@ public sealed class DndHitPointGainLedgerTests
                 : [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed),
                    new(3, FighterAdvancementFacts.HitPointGainMethod.Fixed),
                    new(4, FighterAdvancementFacts.HitPointGainMethod.Fixed)], 2);
-        if (legacyVersion == 2)
+        if (legacyVersion == 3)
+        {
+            var mixed = lifecycle.SetFighterLevelWithGainIntents(started, EntryId, 4,
+            [
+                new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed),
+                new(3, FighterAdvancementFacts.HitPointGainMethod.ApplicationRoll, 4),
+                new(4, FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll, 7)
+            ], 2);
+            legacy = new FighterAdvancementFacts(3, mixed.Entries, mixed.ClassChoices,
+                mixed.HitPointGains, []);
+        }
+
+        if (legacyVersion >= 2)
         {
             var path = new[] { FighterElementId, "class-level:4" };
             var choice = new FighterAdvancementFacts.ClassChoice(EntryId, path, "advancement",
@@ -154,7 +354,7 @@ public sealed class DndHitPointGainLedgerTests
             var numeric = new FighterAdvancementFacts.AbilityIncreaseDecision(EntryId, path, "advancement",
                 "srd521:general-feat:ability-score-improvement", "ability-increase",
                 [new("srd521:ability:strength", 2)]);
-            legacy = new FighterAdvancementFacts(2, legacy.Entries, [choice], legacy.HitPointGains, [numeric]);
+            legacy = new FighterAdvancementFacts(legacyVersion, legacy.Entries, [choice], legacy.HitPointGains, [numeric]);
         }
 
         var sourceComposition = WithAdvancement(buildRules.Initialize(binding), legacy);
@@ -163,13 +363,17 @@ public sealed class DndHitPointGainLedgerTests
         {
             var advancement = document.RootElement.GetProperty("Facts").GetProperty("Advancement");
             advancement.GetProperty("Version").GetInt32().Should().Be(legacyVersion);
-            advancement.TryGetProperty("AbilityIncreases", out _).Should().Be(legacyVersion == 2);
+            advancement.TryGetProperty("AbilityIncreases", out _).Should().Be(legacyVersion >= 2);
+            advancement.GetProperty("HitPointGains").EnumerateArray()
+                .Select(gain => gain.EnumerateObject().Any(property =>
+                    property.Name == nameof(FighterAdvancementFacts.HitPointGain.LastCorrectionOperationId)))
+                .Should().OnlyContain(hasLink => !hasLink);
         }
 
         var decoder = new Ruleset();
         var decoded = (CharacterComposition)decoder.DeserializePersistedComposition(persistedFixture);
         var current = BuildRules.Facts(decoded).Advancement!;
-        current.Version.Should().Be(3);
+        current.Version.Should().Be(4);
         current.Entries.Should().BeEquivalentTo(legacy.Entries);
         current.ClassChoices.Should().BeEquivalentTo(legacy.ClassChoices);
         current.HitPointGains.Should().BeEquivalentTo(legacy.HitPointGains);
@@ -239,6 +443,39 @@ public sealed class DndHitPointGainLedgerTests
         var lifecycle = new FighterAdvancementLifecycle(
             pack, pack.Elements[FighterElementId].Property<FighterAdvancementProperty>()!);
         return (binding, pack, lifecycle, new BuildRules(pack, binding));
+    }
+
+    private static (Character Character, BuildRules Rules, CharacterAdvancementCapabilityProvider Provider, Guid EntryId)
+        CorrectionFixture(int? constitutionModifier)
+    {
+        var (binding, pack, lifecycle, rules) = Fixture("1.1.0");
+        var provider = new CharacterAdvancementCapabilityProvider(
+            new("DND5E5", binding.PackId, binding.PackVersion, binding.CharacterElementId,
+                "character-advancement", 1),
+            pack.RawPackSha256,
+            pack.Elements[FighterElementId].Property<FighterAdvancementProperty>()!,
+            pack);
+        var composition = rules.Initialize(binding);
+        composition = rules.ChangeAbilityGeneration(composition, "physical-dice", false);
+        composition = rules.RecordChoice(
+            composition, $"{CharacterElementId}/class", [FighterElementId]);
+        var entryId = Guid.Parse(EntryId);
+        var started = lifecycle.StartFighter(
+            BuildRules.Facts(composition).Advancement!,
+            entryId,
+            $"{CharacterElementId}/class",
+            constitutionModifier);
+        var advanced = lifecycle.SetFighterLevelWithGainIntents(started, EntryId, 4,
+        [
+            new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed),
+            new(3, FighterAdvancementFacts.HitPointGainMethod.ApplicationRoll, 4),
+            new(4, FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll, 7)
+        ], constitutionModifier);
+        composition = WithAdvancement(composition, advanced);
+        provider.ValidateAdvancementBuild(composition);
+        var character = Character.Create(Guid.NewGuid(), "Correction fixture",
+            new CharacterBuild(rules, binding, composition));
+        return (character, rules, provider, entryId);
     }
 
     private static CharacterComposition WithAdvancement(

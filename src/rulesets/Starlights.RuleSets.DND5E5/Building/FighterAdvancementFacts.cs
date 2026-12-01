@@ -82,13 +82,13 @@ public sealed record FighterAdvancementFacts
     internal FighterAdvancementFacts UpcastPersisted()
     {
         ValidateStructure();
-        if (Version == 3)
+        if (Version == 4)
         {
             return this;
         }
 
         var sourceVersion = Version;
-        return new FighterAdvancementFacts(3, Entries, ClassChoices, HitPointGains,
+        return new FighterAdvancementFacts(4, Entries, ClassChoices, HitPointGains,
             AbilityIncreases ?? Array.Empty<AbilityIncreaseDecision>())
         {
             SourceVersion = sourceVersion
@@ -99,22 +99,23 @@ public sealed record FighterAdvancementFacts
     internal FighterAdvancementFacts UpgradeForWrite()
     {
         var current = UpcastPersisted();
-        return current with { SourceVersion = 3 };
+        return current with { SourceVersion = 4 };
     }
 
     /// <summary>Returns whether this facts payload is valid for the exact pinned predecessor mapping.</summary>
     internal bool MatchesPinnedFactVersion(int expectedVersion)
         => Version == expectedVersion
-            || Version == 3 && (SourceVersion == 3 || SourceVersion == expectedVersion);
+            || Version == 4
+                && (SourceVersion is 3 or 4 || SourceVersion == expectedVersion);
 
     /// <summary>
     /// Validates schema and cross-record invariants that do not require the pinned content pack.
     /// </summary>
     public void ValidateStructure()
     {
-        if (Version is not (1 or 2 or 3) || Entries is null || ClassChoices is null || HitPointGains is null
+        if (Version is not (1 or 2 or 3 or 4) || Entries is null || ClassChoices is null || HitPointGains is null
             || (Version == 1 && AbilityIncreases is not null)
-            || (Version is 2 or 3 && AbilityIncreases is null))
+            || (Version is 2 or 3 or 4 && AbilityIncreases is null))
         {
             throw Invalid();
         }
@@ -209,13 +210,19 @@ public sealed record FighterAdvancementFacts
 
         var gainIds = new HashSet<Guid>();
         var gainKeys = new HashSet<(Guid EntryId, int ClassLevel)>();
+        var correctionOperationIds = new HashSet<Guid>();
         foreach (var gain in HitPointGains)
         {
             if (gain is null
                 || !TryReadStableIdentity(gain.GainId, out var gainId)
                 || !TryReadStableIdentity(gain.EntryId, out var gainEntryId)
                 || !entryIds.Contains(gainEntryId)
-                || gain.ClassLevel is < 1 or > 20)
+                || gain.ClassLevel is < 1 or > 20
+                || (Version < 4 && gain.LastCorrectionOperationId is not null)
+                || (gain.LastCorrectionOperationId is not null
+                    && (gain.Role != HitPointGainRole.ClassLevelGain || gain.ClassLevel < 2))
+                || (gain.LastCorrectionOperationId is { } correctionOperationId
+                    && (correctionOperationId == Guid.Empty || !correctionOperationIds.Add(correctionOperationId))))
             {
                 throw Invalid();
             }
@@ -232,7 +239,7 @@ public sealed record FighterAdvancementFacts
             var validClassLevelGain = gain.ClassLevel is >= 2 and <= 20
                 && gain.Role == HitPointGainRole.ClassLevelGain
                 && (gain.Method == HitPointGainMethod.Fixed && gain.RawInput == 6
-                    || Version == 3
+                    || Version >= 3
                     && gain.Method is HitPointGainMethod.ApplicationRoll or HitPointGainMethod.PhysicalRoll
                     && gain.RawInput is >= 1 and <= 10);
             var legalGain = validStartingGain || validClassLevelGain;
@@ -330,7 +337,12 @@ public sealed record FighterAdvancementFacts
         int RawInput,
         HitPointGainState State,
         int? ConstitutionModifierAtGain,
-        int? AcceptedBase);
+        int? AcceptedBase)
+    {
+        /// <summary>Gets the most recently accepted correction operation while its receipt is retained.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? LastCorrectionOperationId { get; init; }
+    }
 
     /// <summary>Identifies the distinct level-one grant and later class-level gain roles.</summary>
     [JsonConverter(typeof(HitPointGainRoleJsonConverter))]

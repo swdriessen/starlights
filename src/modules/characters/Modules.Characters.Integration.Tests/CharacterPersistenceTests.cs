@@ -239,6 +239,47 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         => new(new PooledDbContextFactory<CharactersContext>(_options), registry,
             contentValidatorResolver ?? _productionResolver, NullLogger<CharacterEditStore>.Instance);
 
+    private static (
+        Character Character,
+        CharacterRulesets Registry,
+        CharacterContentBinding Binding,
+        BuildRules Rules,
+        CharacterAdvancementCapabilityProvider Provider)
+        CreateF05CorrectionCharacter(Guid ownerId)
+    {
+        const string characterElementId = "srd521:character:default";
+        const string fighterElementId = "srd521:class:fighter";
+        var binding = new CharacterContentBinding("srd-5.2.1-f05", "1.1.0", characterElementId);
+        using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
+            "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05-1.1.0.json")!;
+        var interpreter = new ContentPackInterpreter();
+        var pack = interpreter.Interpret(new ContentPackReader(
+            new RulesetContentRegistry([interpreter])).Read(stream));
+        var provider = new CharacterAdvancementCapabilityProvider(
+            new("DND5E5", binding.PackId, binding.PackVersion, binding.CharacterElementId,
+                "character-advancement", 1),
+            pack.RawPackSha256,
+            pack.Elements[fighterElementId].Property<FighterAdvancementProperty>()!,
+            pack);
+        var rules = new BuildRules(pack, binding);
+        var character = Character.Create(
+            ownerId, "Fighter correction", new CharacterBuild(rules, binding, rules.Initialize(binding)));
+        character.ChangeAbilityGeneration(rules, "physical-dice", false, provider);
+        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 14 }, provider);
+        character.RecordChoice(
+            rules, $"{characterElementId}/class", [fighterElementId], provider);
+        var entryId = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!
+            .Entries.Single().EntryId);
+        character.ApplyCompositionEdit(rules, provider,
+            new FighterLevelCommand(entryId, 3,
+            [
+                new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed),
+                new(3, FighterAdvancementFacts.HitPointGainMethod.Fixed)
+            ]), provider);
+        character.EnsureNavigation("concept");
+        return (character, new CharacterRulesets([new Ruleset()]), binding, rules, provider);
+    }
+
     [TestMethod]
     public async Task AcceptedFactsAndPendingReceipt_WhenPersistenceFails_RollBackTogether()
     {
@@ -512,6 +553,184 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         receipt.Status.Should().Be(CharacterEditOperationStatuses.Pending);
         receipt.CapabilityPayload.Should().Be(payload);
         receipt.CapabilityPayloadDigest.Should().Be(CharacterOperationPayload.Digest(payload));
+    }
+
+    [TestMethod]
+    public async Task ApplicationGainCorrectionPreview_ConfirmsOnceReplaysAndRejectsStaleConfirmation()
+    {
+        var owner = Guid.NewGuid();
+        var fixture = CreateF05CorrectionCharacter(owner);
+        var characters = Store(fixture.Registry);
+        await characters.CreateAsync(fixture.Character, testContext.CancellationToken);
+        var edits = EditStore(fixture.Registry);
+        var initialGain = BuildRules.Facts(fixture.Character.Build!.Composition).Advancement!
+            .HitPointGains.Single(gain => gain.ClassLevel == 2);
+        var operationId = Guid.NewGuid();
+        var request = CreateOperation(
+            fixture.Character.Id.Value,
+            fixture.Binding,
+            expectedRevision: 0,
+            "dnd-hp-gain-correction",
+            new { gainId = initialGain.GainId, method = "application-roll" },
+            operationId);
+        var generated = 0;
+        var prepared = await edits.PreparePreviewAsync(
+            fixture.Character.Id.Value,
+            owner,
+            request,
+            _ =>
+            {
+                generated++;
+                return Task.FromResult(JsonSerializer.Serialize(
+                    fixture.Provider.GenerateApplicationGainCorrectionPreview(
+                        fixture.Character.Build!.Composition,
+                        operationId,
+                        Guid.Parse(initialGain.GainId))));
+            },
+            testContext.CancellationToken);
+        prepared.Should().BeOfType<CharacterPreviewOperation>()
+            .Which.LifecycleState.Should().Be(CharacterEditOperationLifecycle.PreviewReady);
+        var savedPreview = JsonSerializer.Deserialize<FighterApplicationGainCorrectionPreview>(
+            ((CharacterPreviewOperation)prepared).CapabilityPayload)!;
+        savedPreview.OperationId.Should().Be(operationId);
+        savedPreview.GainId.Should().Be(Guid.Parse(initialGain.GainId));
+        savedPreview.Method.Should().Be(FighterAdvancementFacts.HitPointGainMethod.ApplicationRoll);
+        savedPreview.RawInput.Should().BeInRange(1, fixture.Provider.Advancement.HitPointDie);
+
+        var repeatedPrepare = await edits.PreparePreviewAsync(
+            fixture.Character.Id.Value,
+            owner,
+            request,
+            _ => throw new InvalidOperationException("A matching correction preview must not reroll."),
+            testContext.CancellationToken);
+        repeatedPrepare.Should().BeEquivalentTo(prepared);
+        generated.Should().Be(1);
+        var unchanged = await edits.ReadAsync(
+            fixture.Character.Id.Value, owner, testContext.CancellationToken);
+        unchanged!.Revision.Should().Be(0);
+        BuildRules.Facts(unchanged.Character.Build!.Composition).Advancement!
+            .HitPointGains.Single(gain => gain.GainId == initialGain.GainId)
+            .Should().BeEquivalentTo(initialGain);
+        Func<Task> unauthorizedConfirm = async () =>
+        {
+            await edits.ConfirmPreviewAsync(
+                unchanged.Character,
+                Guid.NewGuid(),
+                request,
+                (_, _, _) => throw new InvalidOperationException("An unauthorized correction must not be applied."),
+                testContext.CancellationToken);
+        };
+        await unauthorizedConfirm.Should().ThrowAsync<CharacterOperationConflictException>();
+        var afterUnauthorized = await edits.ReadAsync(
+            fixture.Character.Id.Value, owner, testContext.CancellationToken);
+        afterUnauthorized!.Revision.Should().Be(0);
+        BuildRules.Facts(afterUnauthorized.Character.Build!.Composition).Advancement!
+            .HitPointGains.Single(gain => gain.GainId == initialGain.GainId)
+            .Should().BeEquivalentTo(initialGain);
+
+        var applyCount = 0;
+        async Task<Character> Confirm(Character current, string payload, CancellationToken _)
+        {
+            applyCount++;
+            var preview = JsonSerializer.Deserialize<FighterApplicationGainCorrectionPreview>(payload)!;
+            current.ApplyCompositionEdit(
+                fixture.Rules, fixture.Provider, preview.ToConfirmedCommand(), fixture.Provider);
+            await Task.Yield();
+            return current;
+        }
+
+        var accepted = await edits.ConfirmPreviewAsync(
+            unchanged.Character, owner, request, Confirm, testContext.CancellationToken);
+        accepted.Should().BeOfType<CharacterAcceptedOperationReceipt>();
+        var receipt = (CharacterAcceptedOperationReceipt)accepted;
+        receipt.AcceptedRevision.Should().Be(1);
+        receipt.CapabilityPayload.Should().Be(((CharacterPreviewOperation)prepared).CapabilityPayload);
+        applyCount.Should().Be(1);
+        generated.Should().Be(1);
+
+        var acceptedState = await edits.ReadAsync(
+            fixture.Character.Id.Value, owner, testContext.CancellationToken);
+        acceptedState!.Revision.Should().Be(1);
+        var corrected = BuildRules.Facts(acceptedState.Character.Build!.Composition).Advancement!
+            .HitPointGains.Single(gain => gain.GainId == initialGain.GainId);
+        corrected.Method.Should().Be(FighterAdvancementFacts.HitPointGainMethod.ApplicationRoll);
+        corrected.RawInput.Should().Be(savedPreview.RawInput);
+        corrected.ConstitutionModifierAtGain.Should().Be(2);
+        corrected.AcceptedBase.Should().Be(Math.Max(1, savedPreview.RawInput + 2));
+        corrected.LastCorrectionOperationId.Should().Be(operationId);
+
+        var replay = await edits.ConfirmPreviewAsync(
+            acceptedState.Character,
+            owner,
+            request,
+            (_, _, _) => throw new InvalidOperationException("An accepted correction must not apply twice."),
+            testContext.CancellationToken);
+        replay.Should().BeEquivalentTo(accepted);
+        applyCount.Should().Be(1);
+        generated.Should().Be(1);
+
+        var staleFixture = CreateF05CorrectionCharacter(owner);
+        await characters.CreateAsync(staleFixture.Character, testContext.CancellationToken);
+        var staleInitialGain = BuildRules.Facts(staleFixture.Character.Build!.Composition).Advancement!
+            .HitPointGains.Single(gain => gain.ClassLevel == 2);
+        var staleOperationId = Guid.NewGuid();
+        var staleRequest = CreateOperation(
+            staleFixture.Character.Id.Value,
+            staleFixture.Binding,
+            expectedRevision: 0,
+            "dnd-hp-gain-correction",
+            new { gainId = staleInitialGain.GainId, method = "application-roll" },
+            staleOperationId);
+        var staleGenerated = 0;
+        await edits.PreparePreviewAsync(
+            staleFixture.Character.Id.Value,
+            owner,
+            staleRequest,
+            _ =>
+            {
+                staleGenerated++;
+                return Task.FromResult(JsonSerializer.Serialize(
+                    staleFixture.Provider.GenerateApplicationGainCorrectionPreview(
+                        staleFixture.Character.Build!.Composition,
+                        staleOperationId,
+                        Guid.Parse(staleInitialGain.GainId))));
+            },
+            testContext.CancellationToken);
+        var staleCharacter = (await edits.ReadAsync(
+            staleFixture.Character.Id.Value, owner, testContext.CancellationToken))!.Character;
+        staleCharacter.Rename("Unrelated accepted edit");
+        var unrelated = CreateOperation(
+            staleFixture.Character.Id.Value,
+            staleFixture.Binding,
+            expectedRevision: 0,
+            "character-build-edit:NameCharacterRequest",
+            new { name = "Unrelated accepted edit" });
+        (await edits.AcceptAsync(staleCharacter, unrelated, testContext.CancellationToken))
+            .Should().BeTrue();
+
+        var staleApplyCount = 0;
+        var stale = await edits.ConfirmPreviewAsync(
+            staleCharacter,
+            owner,
+            staleRequest,
+            (_, _, _) =>
+            {
+                staleApplyCount++;
+                throw new InvalidOperationException("A stale correction must not be applied.");
+            },
+            testContext.CancellationToken);
+        stale.Should().BeOfType<CharacterPreviewOperation>()
+            .Which.LifecycleState.Should().Be(CharacterEditOperationLifecycle.PreviewStale);
+        staleGenerated.Should().Be(1);
+        staleApplyCount.Should().Be(0);
+        var staleState = await edits.ReadAsync(
+            staleFixture.Character.Id.Value, owner, testContext.CancellationToken);
+        staleState!.Revision.Should().Be(1);
+        staleState.Character.Name.Should().Be("Unrelated accepted edit");
+        var unchangedGain = BuildRules.Facts(staleState.Character.Build!.Composition).Advancement!
+            .HitPointGains.Single(gain => gain.GainId == staleInitialGain.GainId);
+        unchangedGain.Should().BeEquivalentTo(staleInitialGain);
+        unchangedGain.LastCorrectionOperationId.Should().BeNull();
     }
 
     [TestMethod]
@@ -2175,7 +2394,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
     }
 
     private static FighterAdvancementFacts CurrentVersion(FighterAdvancementFacts facts)
-        => new(3, facts.Entries, facts.ClassChoices, facts.HitPointGains,
+        => new(4, facts.Entries, facts.ClassChoices, facts.HitPointGains,
             facts.AbilityIncreases ?? Array.Empty<FighterAdvancementFacts.AbilityIncreaseDecision>());
 
     internal sealed class FailingInsertInterceptor : DbCommandInterceptor

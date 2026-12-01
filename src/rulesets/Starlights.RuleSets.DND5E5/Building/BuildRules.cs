@@ -2645,7 +2645,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
     private bool IsSuccessorAdvancement(FighterAdvancementFacts? advancement)
         => F05FactVersion == 2
-            && advancement is { Version: 2 or 3 }
+            && advancement is { Version: 2 or 3 or 4 }
             && advancement.MatchesPinnedFactVersion(2);
 
     private FighterAdvancementLifecycle AdvancementLifecycle()

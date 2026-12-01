@@ -734,7 +734,7 @@ public sealed class FighterAdvancementLifecycleTests
         => new(level, FighterAdvancementFacts.HitPointGainMethod.Fixed);
 
     private static FighterAdvancementFacts CurrentVersion(FighterAdvancementFacts facts)
-        => new(3, facts.Entries, facts.ClassChoices, facts.HitPointGains,
+        => new(4, facts.Entries, facts.ClassChoices, facts.HitPointGains,
             facts.AbilityIncreases ?? Array.Empty<FighterAdvancementFacts.AbilityIncreaseDecision>());
 
     private static CharacterComposition WithAdvancement(

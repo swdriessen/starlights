@@ -3554,11 +3554,11 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var id = await CreateSuccessor(owner);
         var initial = await ReadStored(id);
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(initial.Composition));
-        facts.Advancement!.Version.Should().Be(3);
+        facts.Advancement!.Version.Should().Be(4);
         await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
         var successor = await ReadStored(id);
         BuildRules.Facts(new Ruleset().DeserializePersistedComposition(successor.Composition))
-            .Advancement!.Version.Should().Be(3);
+            .Advancement!.Version.Should().Be(4);
         var oldBefore = await ReadStored(oldId);
 
         await _factory.DisposeAsync();
@@ -3636,7 +3636,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
                 .AcceptedRevision.Should().Be(2);
             var saved = await ReadStored(id);
             var savedFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition)).Advancement!;
-            savedFacts.Version.Should().Be(3);
+            savedFacts.Version.Should().Be(4);
             savedFacts.Entries.Single().ClassLevel.Should().Be(3);
             savedFacts.HitPointGains.Should().HaveCount(3);
             if (saved.Sheet is not null)
@@ -4439,7 +4439,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         saved.ReceiptCount.Should().Be(2);
         saved.Sheet.Should().BeNull();
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition)).Advancement!;
-        facts.Version.Should().Be(3);
+        facts.Version.Should().Be(4);
         facts.Entries.Single().ClassLevel.Should().Be(3);
         facts.HitPointGains.Should().HaveCount(3);
 
