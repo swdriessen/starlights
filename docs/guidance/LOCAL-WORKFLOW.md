@@ -31,6 +31,27 @@ not waive ownership, data safety, correctness or current-increment tests, and
 the parent feature remains incomplete until its full requirements pass.
 Remove this temporary guidance when the release contract is adopted.
 
+### Prototype content verification
+
+Test supported mechanics and their boundaries in reusable, parameterized
+tests, with representative integration journeys through the actual content
+pipeline. Include non-built-in content fixtures so supported mechanics do not
+depend on particular names or bundled entries.
+
+Validate affected content files through the applicable loader and shared
+validators, including identities, supported declarations, references and
+explicit errors for malformed or unsupported data. Exercise invalid input and
+system-preservation behavior in the shared test suite. Do not require a bespoke
+test or full player journey for every individual content entry. Validate bundled
+Ruleset claims against their sources when material; structural validation does
+not prove an entry's meaning or a homebrew author's intent.
+
+When an approved acceptance criterion explicitly requires individual content
+cases, reconcile that scope through
+[requirements review](./SPECIFICATION-GUIDANCE.md#review-and-handoff) rather
+than silently dropping it. Record unverified behavior and preserve focused
+regression tests for actual bugs.
+
 ## Permissions
 
 - Routine dependency registry access, downloads and restores needed for
