@@ -1496,6 +1496,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{characterId}/advancement/gains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept fixed and reported physical Fighter Hit Point gains directly. */
+        post: operations["EditDndFighterHitPointGains"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{characterId}/advancement/gains/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save a complete proposed Fighter level gain including application-generated rolls. */
+        post: operations["PrepareDndFighterHitPointGains"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{characterId}/advancement/gains/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept a fixed or reported physical correction for one saved Fighter gain. */
+        post: operations["CorrectDndFighterHitPointGain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{characterId}/advancement/gains/corrections/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save an application-generated roll for an explicit Fighter gain correction. */
+        post: operations["PrepareDndFighterHitPointGainCorrection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{characterId}/advancement/operations/{operationId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm only the saved DND Hit Point preview. */
+        post: operations["ConfirmDndFighterHitPointOperation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{characterId}/advancement/operations/{operationId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a saved DND Hit Point preview without changing Character facts. */
+        post: operations["CancelDndFighterHitPointOperation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2183,6 +2285,31 @@ export interface components {
             reasons: components["schemas"]["CharacterReasonResponse"][];
             answers: components["schemas"]["Answer"][];
         };
+        DndHitPointGainResponse: {
+            /** Format: int32 */
+            classLevel: number;
+            method: string;
+            /** Format: int32 */
+            rawInput: null | number;
+            /** Format: uuid */
+            gainId: null | string;
+            /** Format: int32 */
+            acceptedBase: null | number;
+        };
+        DndHitPointOperationResponse: {
+            /** Format: uuid */
+            operationId: string;
+            lifecycleState: components["schemas"]["DndHitPointOperationState"];
+            /** Format: int64 */
+            expectedRevision: number;
+            /** Format: int64 */
+            acceptedRevision: null | number;
+            processingStatus: null | string;
+            build: components["schemas"]["DndF05BuildResponse"];
+            gains: components["schemas"]["DndHitPointGainResponse"][];
+        };
+        /** @enum {unknown} */
+        DndHitPointOperationState: "preview-ready" | "preview-stale" | "preview-cancelled" | "accepted";
         DndNumericDecisionResponse: {
             selectionId: string;
             classOrigin: components["schemas"]["ClassOriginValue"];
@@ -2379,6 +2506,67 @@ export interface components {
             /** Format: int32 */
             classLevel: number;
             method: components["schemas"]["FixedGainMethod"];
+        };
+        /** @description A method and optional reported result for correcting one saved Fighter gain. Direct corrections accept fixed and physical-roll methods; correction previews may also request an application-roll generated by the server. */
+        FighterGainCorrectionRequest: {
+            /** Format: int64 */
+            expectedRevision: number;
+            expectedContent: {
+                packId: string;
+                packVersion: string;
+                characterElementId: string;
+            } & WithRequired<components["schemas"]["CharacterContentBinding"], "packId" | "packVersion" | "characterElementId">;
+            /** Format: uuid */
+            operationId: string;
+            /** Format: uuid */
+            gainId: string;
+            method: components["schemas"]["FighterHitPointGainMethod"];
+            /**
+             * Format: int32
+             * @description Must be null for fixed and application-roll methods. For physical-roll, provide the player-reported integer result from 1 through 10. Application-roll results are generated by the server during preview.
+             */
+            rawInput: null | number;
+        };
+        /**
+         * @description Writable Fighter gain methods. Fixed uses the pinned fixed value; application-roll is generated by the server during preview; physical-roll reports a die result from 1 through 10. The response-only starting method is not writable. Method availability depends on the operation.
+         * @enum {string}
+         */
+        FighterHitPointGainMethod: "fixed" | "application-roll" | "physical-roll";
+        /** @description A method and optional reported result for one newly gained Fighter level. Direct edits accept fixed and physical-roll methods; previews may also request an application-roll generated by the server. */
+        FighterHitPointGainRequest: {
+            /** Format: int32 */
+            classLevel: number;
+            method: components["schemas"]["FighterHitPointGainMethod"];
+            /**
+             * Format: int32
+             * @description Must be null for fixed and application-roll methods. For physical-roll, provide the player-reported integer result from 1 through 10. Application-roll results are generated by the server during preview.
+             */
+            rawInput: null | number;
+        };
+        FighterHitPointLevelEditRequest: {
+            /** Format: int64 */
+            expectedRevision: number;
+            expectedContent: {
+                packId: string;
+                packVersion: string;
+                characterElementId: string;
+            } & WithRequired<components["schemas"]["CharacterContentBinding"], "packId" | "packVersion" | "characterElementId">;
+            /** Format: uuid */
+            operationId: string;
+            /** Format: uuid */
+            entryId: string;
+            /** Format: int32 */
+            targetClassLevel: number;
+            newGains: components["schemas"]["FighterHitPointGainRequest"][];
+        };
+        FighterPreviewLifecycleRequest: {
+            /** Format: int64 */
+            expectedRevision: number;
+            expectedContent: {
+                packId: string;
+                packVersion: string;
+                characterElementId: string;
+            } & WithRequired<components["schemas"]["CharacterContentBinding"], "packId" | "packVersion" | "characterElementId">;
         };
         FighterWieldEditRequest: {
             /** Format: int64 */
@@ -2621,7 +2809,7 @@ export interface components {
             items: components["schemas"]["SubClassDataModel"][];
         };
         /** @enum {unknown} */
-        HitPointGainMethod: "starting" | "fixed";
+        HitPointGainMethod: "starting" | "fixed" | "application-roll" | "physical-roll";
         /** @enum {unknown} */
         HitPointGainRole: "primary-starting" | "class-level-gain";
         /** @enum {unknown} */
@@ -6533,6 +6721,356 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DndF05BuildResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+        };
+    };
+    EditDndFighterHitPointGains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                characterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FighterHitPointLevelEditRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DndHitPointOperationResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+        };
+    };
+    PrepareDndFighterHitPointGains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                characterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FighterHitPointLevelEditRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DndHitPointOperationResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+        };
+    };
+    CorrectDndFighterHitPointGain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                characterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FighterGainCorrectionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DndHitPointOperationResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+        };
+    };
+    PrepareDndFighterHitPointGainCorrection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                characterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FighterGainCorrectionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DndHitPointOperationResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+        };
+    };
+    ConfirmDndFighterHitPointOperation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                characterId: string;
+                operationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FighterPreviewLifecycleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DndHitPointOperationResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+        };
+    };
+    CancelDndFighterHitPointOperation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                characterId: string;
+                operationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FighterPreviewLifecycleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DndHitPointOperationResponse"];
                 };
             };
             /** @description Bad Request */

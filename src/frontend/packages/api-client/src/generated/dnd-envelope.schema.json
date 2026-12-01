@@ -1313,7 +1313,9 @@
       "HitPointGainMethod": {
         "enum": [
           "starting",
-          "fixed"
+          "fixed",
+          "application-roll",
+          "physical-roll"
         ]
       },
       "HitPointGainState": {
