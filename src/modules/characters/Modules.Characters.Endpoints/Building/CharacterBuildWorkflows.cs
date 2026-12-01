@@ -125,8 +125,39 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
     public async Task<CharacterCapabilityEditResult?> EditAsync<TCommand>(
         Guid characterId, ICharacterCapabilityEditRequest request, TCommand command,
         CancellationToken cancellationToken)
+        => await EditCapabilityAsync(
+            characterId,
+            request,
+            $"character-capability-edit:{request.GetType().Name}",
+            request,
+            command,
+            cancellationToken);
+
+    public async Task<CharacterCapabilityEditResult?> EditLogicalOperationAsync<TCommand>(
+        Guid characterId,
+        ICharacterCapabilityEditRequest request,
+        string operationKind,
+        object fingerprintIntent,
+        TCommand command,
+        CancellationToken cancellationToken)
+        => await EditCapabilityAsync(
+            characterId, request, operationKind, fingerprintIntent, command, cancellationToken);
+
+    private async Task<CharacterCapabilityEditResult?> EditCapabilityAsync<TCommand>(
+        Guid characterId,
+        ICharacterCapabilityEditRequest request,
+        string operationKind,
+        object fingerprintIntent,
+        TCommand command,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(fingerprintIntent);
+        if (string.IsNullOrWhiteSpace(operationKind))
+        {
+            throw new ArgumentException("A stable logical operation kind is required.", nameof(operationKind));
+        }
+
         using var activity = CharactersInstrumentation.StartActivity("Character.CapabilityEdit");
         var state = await snapshots.ReadAsync(characterId, cancellationToken);
         if (state is null)
@@ -142,9 +173,8 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
             throw new CharacterRequestException("A valid operation identity is required.");
         }
 
-        var operationKind = $"character-capability-edit:{request.GetType().Name}";
         var fingerprint = CharacterOperationFingerprint.Create(
-            characterId, operationKind, request.ExpectedContent, request.ExpectedRevision, request);
+            characterId, operationKind, request.ExpectedContent, request.ExpectedRevision, fingerprintIntent);
         var operation = new CharacterEditOperationRequest(
             request.OperationId, operationKind, request.ExpectedContent, request.ExpectedRevision, fingerprint);
         var legacyFingerprint = LegacyFingerprint(request);
@@ -213,6 +243,104 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
         await CompleteAcceptedAsync(characterId, request.OperationId, revision, character, rules);
         var completed = await snapshots.ReadAsync(characterId, CancellationToken.None);
         return CapabilityResult(completed, revision);
+    }
+
+    public Task<CharacterOperationResult?> FindOperationAsync(
+        Guid characterId, Guid operationId, CancellationToken cancellationToken)
+        => store.FindOperationAsync(characterId, OwnerId, operationId, cancellationToken);
+
+    public async Task<CharacterCapabilityOperationResult?> PreparePreviewAsync(
+        Guid characterId,
+        CharacterEditOperationRequest operation,
+        Func<CharacterEditState, CancellationToken, Task<string>> generatePayload,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        ArgumentNullException.ThrowIfNull(generatePayload);
+        var state = await snapshots.ReadAsync(characterId, cancellationToken);
+        if (state is null)
+        {
+            return null;
+        }
+
+        var result = await store.PreparePreviewAsync(
+            characterId,
+            OwnerId,
+            operation,
+            token => generatePayload(state, token),
+            cancellationToken);
+        var current = await snapshots.ReadAsync(characterId, cancellationToken);
+        return current is null ? null : new(current, result);
+    }
+
+    public async Task<CharacterCapabilityOperationResult?> ConfirmPreviewAsync(
+        Guid characterId,
+        CharacterEditOperationRequest operation,
+        Func<Character, string, CancellationToken, Task<Character>> applyPreparedOperation,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        ArgumentNullException.ThrowIfNull(applyPreparedOperation);
+        var state = await snapshots.ReadAsync(characterId, cancellationToken);
+        if (state is null)
+        {
+            return null;
+        }
+
+        var prior = await store.FindOperationAsync(
+            characterId, OwnerId, operation.OperationId, cancellationToken);
+        if (prior is null)
+        {
+            throw new CharacterOperationConflictException();
+        }
+
+        Character? applied = null;
+        var result = await store.ConfirmPreviewAsync(
+            state.Character,
+            OwnerId,
+            operation,
+            async (character, payload, token) =>
+            {
+                applied = await applyPreparedOperation(character, payload, token);
+                return applied;
+            },
+            cancellationToken);
+        if (result is CharacterAcceptedOperationReceipt
+            && prior is CharacterPreviewOperation
+                { LifecycleState: CharacterEditOperationLifecycle.PreviewReady }
+            && applied is not null)
+        {
+            var build = applied.Build
+                ?? throw new CharacterBuildUnsupportedException();
+            var rules = mechanics.ValidatePinnedState(
+                build.RulesetId, build.Content, build.Composition);
+            await CompleteAcceptedAsync(
+                characterId,
+                operation.OperationId,
+                checked(operation.ExpectedRevision + 1),
+                applied,
+                rules);
+        }
+
+        var current = await snapshots.ReadAsync(characterId, CancellationToken.None);
+        return current is null ? null : new(current, result);
+    }
+
+    public async Task<CharacterCapabilityOperationResult?> CancelPreviewAsync(
+        Guid characterId,
+        CharacterEditOperationRequest operation,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        if (await snapshots.ReadAsync(characterId, cancellationToken) is null)
+        {
+            return null;
+        }
+
+        var result = await store.CancelPreviewAsync(
+            characterId, OwnerId, operation, cancellationToken);
+        var current = await snapshots.ReadAsync(characterId, cancellationToken);
+        return current is null ? null : new(current, result);
     }
 
     private CharacterCapabilityEditResult? CapabilityResult(CharacterEditState? state, long acceptedRevision)

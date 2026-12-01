@@ -40,7 +40,10 @@ internal sealed class DndF05OpenApiSchemaTransformer : IOpenApiSchemaTransformer
             if (type == typeof(FighterAdvancementEditRequest)
                 || type == typeof(FighterAbilityIncreaseEditRequest)
                 || type == typeof(FighterWieldEditRequest)
-                || type == typeof(FighterClearWieldEditRequest))
+                || type == typeof(FighterClearWieldEditRequest)
+                || type == typeof(FighterHitPointLevelEditRequest)
+                || type == typeof(FighterGainCorrectionRequest)
+                || type == typeof(FighterPreviewLifecycleRequest))
             {
                 // This is a DND request-only specialization, not a change to the
                 // common CharacterContentBinding component used by generic APIs.

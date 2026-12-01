@@ -1,0 +1,381 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using AwesomeAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Starlights.Modules.Characters.Data.EntityFramework;
+using Starlights.Modules.Characters.Data.EntityFramework.Building;
+using Starlights.Modules.Characters.Domain.Building;
+using Starlights.Modules.Characters.Domain.Characters;
+using Starlights.Modules.Characters.Endpoints.Building;
+using Starlights.RuleSets.DND5E5.Building;
+using Starlights.RuleSets.DND5E5.Endpoints.Advancement;
+using Starlights.RuleSets.DND5E5.Rules;
+
+namespace Starlights.Modules.Characters.Integration.Tests;
+
+public sealed partial class FighterChoiceIntegrationTests
+{
+    [TestMethod]
+    public async Task HitPointPreviewOpenApiAndRuntimeContract_SaveOrderedRollsAndAcceptOnce()
+    {
+        using var owner = await SignIn("owner");
+        var fixture = await CreateFighterAtCurrentRevision(owner);
+        var request = new FighterHitPointLevelEditRequest(
+            fixture.State.Revision,
+            fixture.Pin,
+            Guid.NewGuid(),
+            fixture.EntryId,
+            4,
+            [
+                new(2, FighterHitPointGainMethod.Fixed, null),
+                new(3, FighterHitPointGainMethod.ApplicationRoll, null),
+                new(4, FighterHitPointGainMethod.PhysicalRoll, 7)
+            ]);
+
+        var original = await ReadStored(fixture.CharacterId);
+        using (var wrongPin = await Write(owner,
+                   $"/api/characters/{fixture.CharacterId}/advancement/gains/preview",
+                   request with
+                   {
+                       ExpectedContent = new(
+                           "srd-5.2.1-f05", "1.0.0", "srd521:character:default")
+                   }))
+        {
+            wrongPin.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        }
+
+        using (var substitutedRoll = await Write(owner,
+                   $"/api/characters/{fixture.CharacterId}/advancement/gains/preview",
+                   request with
+                   {
+                       NewGains =
+                       [
+                           new(2, FighterHitPointGainMethod.Fixed, null),
+                           new(3, FighterHitPointGainMethod.ApplicationRoll, 5),
+                           new(4, FighterHitPointGainMethod.PhysicalRoll, 7)
+                       ]
+                   }))
+        {
+            substitutedRoll.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
+
+        using var previewResponse = await Write(owner,
+            $"/api/characters/{fixture.CharacterId}/advancement/gains/preview", request);
+        previewResponse.StatusCode.Should().Be(HttpStatusCode.OK,
+            await previewResponse.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var preview = (await previewResponse.Content.ReadFromJsonAsync<DndHitPointOperationResponse>(
+            testContext.CancellationToken))!;
+        preview.LifecycleState.Should().Be(DndHitPointOperationState.PreviewReady);
+        preview.OperationId.Should().Be(request.OperationId);
+        preview.ExpectedRevision.Should().Be(fixture.State.Revision);
+        preview.AcceptedRevision.Should().BeNull();
+        preview.Gains.Should().HaveCount(3);
+        preview.Gains.Select(gain => gain.ClassLevel).Should().Equal(2, 3, 4);
+        preview.Gains.Select(gain => gain.Method).Should()
+            .Equal("fixed", "application-roll", "physical-roll");
+        preview.Gains[0].RawInput.Should().BeNull();
+        preview.Gains[1].RawInput.Should().BeInRange(1, 10);
+        preview.Gains[2].RawInput.Should().Be(7);
+        preview.Build.Build.Revision.Should().Be(fixture.State.Revision);
+
+        var afterPreview = await ReadStored(fixture.CharacterId);
+        afterPreview.Composition.Should().Be(original.Composition);
+        afterPreview.Revision.Should().Be(original.Revision);
+        afterPreview.Sheet.Should().Be(original.Sheet);
+        afterPreview.ReceiptCount.Should().Be(original.ReceiptCount + 1);
+        var savedPreview = await ReadOperation(fixture.CharacterId, request.OperationId);
+        savedPreview.LifecycleState.Should().Be("PreviewReady");
+        savedPreview.Revision.Should().BeNull();
+        savedPreview.Status.Should().BeNull();
+        savedPreview.CapabilityPayload.Should().NotBeNullOrWhiteSpace();
+
+        using var retryResponse = await Write(owner,
+            $"/api/characters/{fixture.CharacterId}/advancement/gains/preview", request);
+        retryResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        var retry = (await retryResponse.Content.ReadFromJsonAsync<DndHitPointOperationResponse>(
+            testContext.CancellationToken))!;
+        retry.Gains.Should().BeEquivalentTo(preview.Gains);
+
+        using (var changed = await Write(owner,
+                   $"/api/characters/{fixture.CharacterId}/advancement/gains/preview",
+                   request with
+                   {
+                       NewGains =
+                       [
+                           new(2, FighterHitPointGainMethod.Fixed, null),
+                           new(3, FighterHitPointGainMethod.ApplicationRoll, null),
+                           new(4, FighterHitPointGainMethod.PhysicalRoll, 6)
+                       ]
+                   }))
+        {
+            changed.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await changed.Content.ReadAsStringAsync(testContext.CancellationToken))
+                .Should().NotContain("application-roll").And.NotContain("\"rawInput\"");
+        }
+
+        using var openApiResponse = await owner.GetAsync(
+            "/openapi/v1.json", testContext.CancellationToken);
+        openApiResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        var openApiText = await openApiResponse.Content.ReadAsStringAsync(testContext.CancellationToken);
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(openApiText)));
+        testContext.WriteLine($"Generated OpenAPI SHA-256: {hash}");
+        using (var openApi = JsonDocument.Parse(openApiText))
+        {
+            var paths = openApi.RootElement.GetProperty("paths");
+            foreach (var (path, method) in new[]
+            {
+                ("/api/characters/{characterId}/advancement/gains", "post"),
+                ("/api/characters/{characterId}/advancement/gains/preview", "post"),
+                ("/api/characters/{characterId}/advancement/gains/corrections", "post"),
+                ("/api/characters/{characterId}/advancement/gains/corrections/preview", "post"),
+                ("/api/characters/{characterId}/advancement/operations/{operationId}/confirm", "post"),
+                ("/api/characters/{characterId}/advancement/operations/{operationId}/cancel", "post")
+            })
+            {
+                paths.GetProperty(path).GetProperty(method).GetProperty("responses")
+                    .GetProperty("200").GetProperty("content").GetProperty("application/json")
+                    .GetProperty("schema").GetProperty("$ref").GetString()
+                    .Should().Be("#/components/schemas/DndHitPointOperationResponse");
+            }
+
+            var schemas = openApi.RootElement.GetProperty("components").GetProperty("schemas");
+            schemas.GetProperty("FighterHitPointGainRequest").GetProperty("required")
+                .EnumerateArray().Select(value => value.GetString())
+                .Should().Contain(["classLevel", "method", "rawInput"]);
+            var binding = schemas.GetProperty("FighterHitPointLevelEditRequest")
+                .GetProperty("properties").GetProperty("expectedContent");
+            binding.GetProperty("additionalProperties").GetBoolean().Should().BeFalse();
+            binding.GetProperty("required").EnumerateArray().Select(value => value.GetString())
+                .Should().Contain(["packId", "packVersion", "characterElementId"]);
+        }
+
+        using var confirmResponse = await Write(owner,
+            $"/api/characters/{fixture.CharacterId}/advancement/operations/{request.OperationId}/confirm",
+            new FighterPreviewLifecycleRequest(request.ExpectedRevision, request.ExpectedContent));
+        confirmResponse.StatusCode.Should().Be(HttpStatusCode.OK,
+            await confirmResponse.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var accepted = (await confirmResponse.Content.ReadFromJsonAsync<DndHitPointOperationResponse>(
+            testContext.CancellationToken))!;
+        accepted.LifecycleState.Should().Be(DndHitPointOperationState.Accepted);
+        accepted.AcceptedRevision.Should().Be(fixture.State.Revision + 1);
+        accepted.Gains.Select(gain => gain.RawInput).Should().Equal(6, preview.Gains[1].RawInput, 7);
+        accepted.Gains.Select(gain => gain.AcceptedBase).Should().Equal(8,
+            Math.Max(1, preview.Gains[1].RawInput!.Value + 2), 9);
+        accepted.Build.Build.Revision.Should().Be(accepted.AcceptedRevision);
+
+        var committed = await ReadStored(fixture.CharacterId);
+        committed.Revision.Should().Be(accepted.AcceptedRevision);
+        using var confirmReplay = await Write(owner,
+            $"/api/characters/{fixture.CharacterId}/advancement/operations/{request.OperationId}/confirm",
+            new FighterPreviewLifecycleRequest(request.ExpectedRevision, request.ExpectedContent));
+        confirmReplay.StatusCode.Should().Be(HttpStatusCode.OK);
+        var replay = (await confirmReplay.Content.ReadFromJsonAsync<DndHitPointOperationResponse>(
+            testContext.CancellationToken))!;
+        replay.AcceptedRevision.Should().Be(accepted.AcceptedRevision);
+        replay.Gains.Should().BeEquivalentTo(accepted.Gains);
+        (await ReadStored(fixture.CharacterId)).Should().Be(committed);
+    }
+
+    [TestMethod]
+    public async Task HitPointPreviewReturnsStaleAndCancelledStatesAndHidesUnauthorizedOperation()
+    {
+        using var owner = await SignIn("owner");
+        using var other = await SignIn("other");
+        var fixture = await CreateFighterAtCurrentRevision(owner);
+        var first = new FighterHitPointLevelEditRequest(
+            fixture.State.Revision, fixture.Pin, Guid.NewGuid(), fixture.EntryId, 2,
+            [new(2, FighterHitPointGainMethod.ApplicationRoll, null)]);
+
+        using (var preview = await Write(owner,
+                   $"/api/characters/{fixture.CharacterId}/advancement/gains/preview", first))
+        {
+            preview.StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        var changed = await Action(owner, fixture.CharacterId, "name",
+            new NameCharacterRequest(fixture.State.Revision, Guid.NewGuid(), "Revision advanced"));
+        var afterName = await ReadStored(fixture.CharacterId);
+        using (var confirm = await Write(owner,
+                   $"/api/characters/{fixture.CharacterId}/advancement/operations/{first.OperationId}/confirm",
+                   new FighterPreviewLifecycleRequest(first.ExpectedRevision, first.ExpectedContent)))
+        {
+            confirm.StatusCode.Should().Be(HttpStatusCode.OK,
+                await confirm.Content.ReadAsStringAsync(testContext.CancellationToken));
+            var result = (await confirm.Content.ReadFromJsonAsync<DndHitPointOperationResponse>(
+                testContext.CancellationToken))!;
+            result.LifecycleState.Should().Be(DndHitPointOperationState.PreviewStale);
+            result.AcceptedRevision.Should().BeNull();
+            result.Build.Build.Revision.Should().Be(changed.Revision);
+        }
+
+        (await ReadStored(fixture.CharacterId)).Should().Be(afterName);
+        (await ReadOperation(fixture.CharacterId, first.OperationId)).LifecycleState.Should().Be("PreviewStale");
+
+        var second = first with
+        {
+            ExpectedRevision = changed.Revision,
+            OperationId = Guid.NewGuid()
+        };
+        using (var preview = await Write(owner,
+                   $"/api/characters/{fixture.CharacterId}/advancement/gains/preview", second))
+        {
+            preview.StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        var beforeCancel = await ReadStored(fixture.CharacterId);
+        using (var denied = await Write(other,
+                   $"/api/characters/{fixture.CharacterId}/advancement/operations/{second.OperationId}/cancel",
+                   new FighterPreviewLifecycleRequest(second.ExpectedRevision, second.ExpectedContent)))
+        {
+            denied.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+
+        (await ReadOperation(fixture.CharacterId, second.OperationId)).LifecycleState.Should().Be("PreviewReady");
+        using (var cancel = await Write(owner,
+                   $"/api/characters/{fixture.CharacterId}/advancement/operations/{second.OperationId}/cancel",
+                   new FighterPreviewLifecycleRequest(second.ExpectedRevision, second.ExpectedContent)))
+        {
+            cancel.StatusCode.Should().Be(HttpStatusCode.OK);
+            var result = (await cancel.Content.ReadFromJsonAsync<DndHitPointOperationResponse>(
+                testContext.CancellationToken))!;
+            result.LifecycleState.Should().Be(DndHitPointOperationState.PreviewCancelled);
+        }
+
+        (await ReadStored(fixture.CharacterId)).Should().Be(beforeCancel);
+        (await ReadOperation(fixture.CharacterId, second.OperationId)).LifecycleState.Should().Be("PreviewCancelled");
+    }
+
+    [TestMethod]
+    public async Task HitPointCorrectionPreviewReplaysSavedRollAndDirectPhysicalCorrectionIsOneGain()
+    {
+        using var owner = await SignIn("owner");
+        var fixture = await CreateFighterAtCurrentRevision(owner);
+        var gains = new FighterHitPointLevelEditRequest(
+            fixture.State.Revision,
+            fixture.Pin,
+            Guid.NewGuid(),
+            fixture.EntryId,
+            3,
+            [
+                new(2, FighterHitPointGainMethod.Fixed, null),
+                new(3, FighterHitPointGainMethod.PhysicalRoll, 5)
+            ]);
+        using (var accepted = await Write(owner,
+                   $"/api/characters/{fixture.CharacterId}/advancement/gains", gains))
+        {
+            accepted.StatusCode.Should().Be(HttpStatusCode.OK,
+                await accepted.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
+        var current = await ReadStored(fixture.CharacterId);
+        using var buildResponse = await owner.GetAsync(
+            $"/api/characters/{fixture.CharacterId}/advancement/build", testContext.CancellationToken);
+        var build = (await buildResponse.Content.ReadFromJsonAsync<DndF05BuildResponse>(
+            testContext.CancellationToken))!;
+        var target = build.Advancement.Gains.Single(gain => gain.ClassLevel == 3);
+        var correction = new FighterGainCorrectionRequest(
+            current.Revision, fixture.Pin, Guid.NewGuid(), target.GainId,
+            FighterHitPointGainMethod.ApplicationRoll, null);
+        using (var substitutedCorrectionRoll = await Write(owner,
+                   $"/api/characters/{fixture.CharacterId}/advancement/gains/corrections/preview",
+                   correction with { RawInput = 4 }))
+        {
+            substitutedCorrectionRoll.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
+
+        using var previewResponse = await Write(owner,
+            $"/api/characters/{fixture.CharacterId}/advancement/gains/corrections/preview", correction);
+        previewResponse.StatusCode.Should().Be(HttpStatusCode.OK,
+            await previewResponse.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var preview = (await previewResponse.Content.ReadFromJsonAsync<DndHitPointOperationResponse>(
+            testContext.CancellationToken))!;
+        var savedRoll = preview.Gains.Single().RawInput!.Value;
+
+        using var confirmResponse = await Write(owner,
+            $"/api/characters/{fixture.CharacterId}/advancement/operations/{correction.OperationId}/confirm",
+            new FighterPreviewLifecycleRequest(correction.ExpectedRevision, correction.ExpectedContent));
+        confirmResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        var corrected = (await confirmResponse.Content.ReadFromJsonAsync<DndHitPointOperationResponse>(
+            testContext.CancellationToken))!;
+        corrected.Gains.Single().GainId.Should().Be(target.GainId);
+        corrected.Gains.Single().RawInput.Should().Be(savedRoll);
+        corrected.Gains.Single().AcceptedBase.Should().Be(Math.Max(1, savedRoll + 2));
+        var acceptedState = await ReadStored(fixture.CharacterId);
+
+        using (var crossRouteReuse = await Write(owner,
+                   $"/api/characters/{fixture.CharacterId}/advancement/gains/corrections",
+                   correction with
+                   {
+                       Method = FighterHitPointGainMethod.PhysicalRoll,
+                       RawInput = 3
+                   }))
+        {
+            crossRouteReuse.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        }
+        (await ReadStored(fixture.CharacterId)).Should().Be(acceptedState);
+
+        using var confirmReplay = await Write(owner,
+            $"/api/characters/{fixture.CharacterId}/advancement/operations/{correction.OperationId}/confirm",
+            new FighterPreviewLifecycleRequest(correction.ExpectedRevision, correction.ExpectedContent));
+        confirmReplay.StatusCode.Should().Be(HttpStatusCode.OK);
+        var replay = (await confirmReplay.Content.ReadFromJsonAsync<DndHitPointOperationResponse>(
+            testContext.CancellationToken))!;
+        replay.Gains.Single().RawInput.Should().Be(savedRoll);
+        (await ReadStored(fixture.CharacterId)).Should().Be(acceptedState);
+
+        var physical = new FighterGainCorrectionRequest(
+            acceptedState.Revision,
+            fixture.Pin,
+            Guid.NewGuid(),
+            target.GainId,
+            FighterHitPointGainMethod.PhysicalRoll,
+            1);
+        using var physicalResponse = await Write(owner,
+            $"/api/characters/{fixture.CharacterId}/advancement/gains/corrections", physical);
+        physicalResponse.StatusCode.Should().Be(HttpStatusCode.OK,
+            await physicalResponse.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var physicalResult = (await physicalResponse.Content.ReadFromJsonAsync<DndHitPointOperationResponse>(
+            testContext.CancellationToken))!;
+        physicalResult.Gains.Single().Method.Should().Be("physical-roll");
+        physicalResult.Gains.Single().RawInput.Should().Be(1);
+        physicalResult.Gains.Single().AcceptedBase.Should().Be(3);
+        var afterPhysical = await ReadStored(fixture.CharacterId);
+
+        using var physicalReplay = await Write(owner,
+            $"/api/characters/{fixture.CharacterId}/advancement/gains/corrections", physical);
+        physicalReplay.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ReadStored(fixture.CharacterId)).Should().Be(afterPhysical);
+    }
+
+    private async Task<(Guid CharacterId, CharacterBuildResponse State, Guid EntryId, CharacterContentBinding Pin)>
+        CreateFighterAtCurrentRevision(HttpClient owner)
+    {
+        var characterId = await CreateSuccessor(owner);
+        var state = await Action(owner, characterId, "ability-generation",
+            new ChangeCharacterAbilityGenerationRequest(0, Guid.NewGuid(), "physical-dice", ConfirmReplacement: true));
+        state = await Action(owner, characterId, "ability-scores",
+            new AssignCharacterAbilitiesRequest(state.Revision, Guid.NewGuid(),
+                new Dictionary<string, int>(StringComparer.Ordinal) { ["constitution"] = 14 }));
+        state = await Action(owner, characterId, "choices",
+            new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), Selection, [Fighter]));
+        var stored = await ReadStored(characterId);
+        var entryId = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(stored.Composition))
+            .Advancement!.Entries.Single().EntryId;
+        return (characterId, state, Guid.Parse(entryId),
+            new CharacterContentBinding("srd-5.2.1-f05", "1.1.0", "srd521:character:default"));
+    }
+
+    private async Task<CharacterEditOperationRecord> ReadOperation(Guid characterId, Guid operationId)
+    {
+        await using var context = await _factory.Services
+            .GetRequiredService<IDbContextFactory<CharactersContext>>()
+            .CreateDbContextAsync(testContext.CancellationToken);
+        return await context.Set<CharacterEditOperationRecord>().AsNoTracking()
+            .SingleAsync(record => record.CharacterId == new CharacterId(characterId)
+                && record.OperationId == operationId, testContext.CancellationToken);
+    }
+}
