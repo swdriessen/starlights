@@ -11,6 +11,7 @@ namespace Starlights.RuleSets.DND5E5.Building;
 public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilityProvider,
     ICharacterCompositionReconciler, IPersistedCompositionContentValidator,
     ICharacterCompositionEdit<FighterLevelCommand>, ICharacterCompositionEdit<FighterAbilityIncreaseCommand>,
+    ICharacterCompositionEdit<FighterGainEditCommand>,
     ICharacterCompositionEdit<FighterHitPointGainCorrectionCommand>,
     ICharacterCompositionEdit<FighterWieldCommand>, ICharacterCompositionEdit<FighterClearWieldIntentCommand>
 {
@@ -312,6 +313,63 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         var candidate = new CharacterComposition(((CharacterComposition)before).Build, Copy(advancement));
         advancement = lifecycle.SetFighterLevel(advancement, command.EntryId.ToString("D"),
             command.TargetClassLevel, [], CurrentConstitutionModifier(rules, candidate));
+        candidate = new CharacterComposition(((CharacterComposition)before).Build, Copy(advancement));
+        ValidateAdvancementBuild(candidate);
+        return candidate;
+    }
+
+    /// <inheritdoc />
+    public ICharacterComposition Apply(ICharacterComposition before, FighterGainEditCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(command);
+        if (command.EntryId == Guid.Empty || command.TargetClassLevel is < 1 or > 20
+            || command.NewGains is null)
+        {
+            throw new FighterLevelEditException(FighterLevelEditException.FailureKind.InvalidInput);
+        }
+
+        ValidateAdvancementBuild(before);
+        var pack = _pack ?? throw new InvalidOperationException("The F05 provider has no interpreted pinned content.");
+        var lifecycle = _lifecycle ?? throw new InvalidOperationException("The F05 provider has no Fighter lifecycle.");
+        var rules = new BuildRules(pack, Key.Content);
+        var facts = BuildRules.Facts(before);
+        if (!facts.Advancement!.Entries.Any(entry => entry.EntryId == command.EntryId.ToString("D")
+                && entry.Active && entry.ClassElementId == "srd521:class:fighter"))
+        {
+            throw new FighterLevelEditException(FighterLevelEditException.FailureKind.EntryUnavailable);
+        }
+
+        FighterAdvancementFacts advancement;
+        try
+        {
+            advancement = lifecycle.SetFighterLevelWithGainIntents(
+                facts.Advancement, command.EntryId.ToString("D"), command.TargetClassLevel,
+                command.NewGains, null);
+        }
+        catch (ArgumentException)
+        {
+            throw new FighterLevelEditException(FighterLevelEditException.FailureKind.InvalidInput);
+        }
+
+        BuildFacts Copy(FighterAdvancementFacts value) => new(
+            facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
+            facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, value, facts.WieldIntents);
+        var candidate = new CharacterComposition(((CharacterComposition)before).Build, Copy(advancement));
+        try
+        {
+            advancement = lifecycle.SetFighterLevelWithGainIntents(
+                advancement,
+                command.EntryId.ToString("D"),
+                command.TargetClassLevel,
+                [],
+                CurrentConstitutionModifier(rules, candidate));
+        }
+        catch (ArgumentException)
+        {
+            throw new FighterLevelEditException(FighterLevelEditException.FailureKind.InvalidInput);
+        }
+
         candidate = new CharacterComposition(((CharacterComposition)before).Build, Copy(advancement));
         ValidateAdvancementBuild(candidate);
         return candidate;

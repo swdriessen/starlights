@@ -53,6 +53,7 @@ public static class DndF05BuildEndpoints
             .Produces<CharacterConflictProblem>(400, contentType: "application/problem+json")
             .Produces(401).Produces(404)
             .Produces<CharacterConflictProblem>(409, contentType: "application/problem+json");
+        DndHitPointEndpoints.Map(app);
     }
 
     private static async Task<IResult> ReadAsync(Guid characterId, HttpContext context,
@@ -219,7 +220,7 @@ public static class DndF05BuildEndpoints
     private static IResult InvalidWield()
         => Problem(400, "character.invalid-advancement", "The wield input is invalid.");
 
-    private static DndF05BuildResponse Project(CharacterEditState state, CharacterContentCatalog catalog,
+    internal static DndF05BuildResponse Project(CharacterEditState state, CharacterContentCatalog catalog,
         ICharacterBuildPolicyResolver policies, IPersistedCompositionContentValidatorResolver validators,
         long? acceptedRevision = null)
     {
