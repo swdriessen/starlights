@@ -6,6 +6,11 @@ This is a review inventory, not authorization to refactor. Findings are
 candidates for separately requested work; counts are a snapshot, not permanent
 standards.
 
+**Reference availability, 2026-12-02:** Source paths describe the dated
+inventory, not necessarily the current layout. The former root-level
+`DndBuildRules.cs` path below no longer resolves in this checkout; its
+observations remain historical candidates, not current findings.
+
 ## Scope and method
 
 - Surveyed the paths of all 970 Git-tracked C# files: 330 in Characters, 353
@@ -44,7 +49,8 @@ standards.
 2. **Ruleset organization and naming.**
    [DND5E5](../../src/rulesets/Starlights.RuleSets.DND5E5/) has 28 C# files at
    its project root, all with `Dnd` or `IDnd` file-name prefixes.
-   [DndBuildRules](../../src/rulesets/Starlights.RuleSets.DND5E5/DndBuildRules.cs)
+   `DndBuildRules` (historical path:
+   `src/rulesets/Starlights.RuleSets.DND5E5/DndBuildRules.cs`)
    combines choice, ability and equipment operations with build evaluation;
    examine cohesive domain boundaries before moving or renaming types. Check
    callers and serialization or other observable names before any rename.

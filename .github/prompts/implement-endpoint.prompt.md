@@ -1,106 +1,58 @@
 ---
 agent: agent
-description: This prompt instructs the agent to implement or update HTTP API endpoints using FastEndpoints in a .NET modular monolith.
+description: Implement or update ASP.NET Core Minimal API endpoints in the Starlights modular monolith.
 model: GPT-5.2
 ---
 
 # Implement / Update API Endpoint (Starlights)
 
-## Role
-
-You are a senior .NET backend engineer working in this repository’s modular monolith.
-
-You will implement HTTP API endpoints using **FastEndpoints v7.1.1** (as configured in `Directory.Packages.props` at the time this prompt was written).
-
 ## Task
 
-Create or update one or more API endpoints as requested by the user.
+Implement the requested HTTP behavior in its owning module using ASP.NET Core
+Minimal APIs for new and replaced endpoints.
 
-Your work must include:
+## Establish scope
 
-- Endpoint implementation (FastEndpoints REPR style)
-- Request/response DTOs (records)
-- Request validation (FluentValidation via `Validator<T>`)
-- Integration tests (MSTest) proving the endpoint behavior end-to-end
+1. Follow [repository instructions](../../AGENTS.md), including the applicable
+   specification and architecture review gates. Read the
+   [C# guidance](../../docs/guidance/CSHARP-GUIDANCE.md).
+2. Inspect the target module's route registration, authorization, validation,
+   persistence, error handling and integration-test patterns. Read the actual
+   dependency configuration rather than assuming package versions.
+3. Use [dotnet-webapi](../../.agents/skills/dotnet-webapi/SKILL.md) and
+   [Minimal API OpenAPI guidance](../../.agents/skills/aspnet-minimal-api-openapi/SKILL.md)
+   for API mechanics, within the repository's feature and module boundaries.
+   A maintenance fix to a retained FastEndpoints route need not migrate
+   unrelated routes; preserve its secured contract and avoid duplicate routes.
 
-## Context
+## Implement
 
-- **Routing**: The application sets FastEndpoints `RoutePrefix = "api"`, so routes are rooted under `/api/...`.
-- **Endpoint organization**: Endpoints are organized by module under `src/modules/*/*.Endpoints/` and use `Group<TGroup>()` for route segments and tags.
-  - Example group: `ElementsGroup` configures `"elements"` (so `/api/elements/...`).
-  - Example group: `CharactersGroup` configures `"characters"` (so `/api/characters/...`).
-- **Architecture**: Modular monolith with strict module boundaries; cross-module access should use integration contracts (e.g., `*.Integration` projects) rather than referencing internals.
-- **Persistence**: When applicable, use the existing `IPersistence` abstraction and module repositories.
-- **Logging**: Endpoints must use the **`Logger` property** available on the FastEndpoints base endpoint class.
-  - Do **not** inject `ILogger<T>` into endpoint constructors.
-- **Testing**: This repo already has an integration test harness using `WebApplicationFactory<Program>`.
-  - Add new tests under `src/tests/integration/Starlights.Integration.Tests/Tests/...` and reuse the `IntegrationHost` + `IntegrationTestBase` patterns.
+- Organize each API operation as a vertical feature slice in the owning module.
+  Reuse its application workflows and persistence adapters; add abstractions
+  only for a concrete responsibility or boundary.
+- Register routes explicitly under `/api/...`, using `MapGroup()` where
+  appropriate. Preserve existing route and operation identities unless the
+  request authorizes changing them.
+- Define request/response records where needed and return typed results with
+  appropriate HTTP status codes. Use the existing Problem Details and
+  validation mechanisms with clear, safe messages.
+- Enforce authentication, ownership and authorization at the appropriate
+  boundary. Allow anonymous access only when required. Preserve antiforgery
+  protection for cookie-authenticated writes.
+- Use dependency injection for required services, including `ILogger<T>` where
+  appropriate. Follow the repository's structured logging and tracing policy.
+- Supply OpenAPI operation names, summaries, response and error metadata.
+  Update API examples and regenerate affected client contracts through the
+  documented workflow; verify repeatable output.
 
-## Guidelines
+## Verify and deliver
 
-Follow these rules while implementing:
+Extend the applicable module or application integration harness rather than
+unit-testing endpoint delegates. Cover successful behavior, invalid input and
+applicable domain failures, authentication and owner isolation. Check response
+shape and persistence effects where relevant; keep fixtures isolated.
 
-### API shape
-
-- Use FastEndpoints REPR: `Request` + `Endpoint` + `Response`.
-- Prefer records for request/response types.
-  - When a request has no body, ommit the request record it.
-- Use `Configure()` to set verb/route and group:
-  - Use `Get("")`, `Post("")`, etc. with **relative** route segments.
-  - Use `Group<...Group>()` for the module route prefix.
-- Choose appropriate status codes:
-  - `200`/`204` for successful reads/updates
-  - `201` for creates (with response body if applicable)
-  - Use FastEndpoints error responses (`AddError(...)` + `Send.ErrorsAsync(...)`) for validation/business errors.
-
-### Validation
-
-- Create a `Validator<TRequest>` for each request type.
-- Use clear, user-facing messages.
-
-### Dependencies & boundaries
-
-- Use constructor injection for domain services/repositories needed by the endpoint.
-- Do not introduce new cross-module references; use integration interfaces already exposed by other modules.
-
-### Logging
-
-- Use the endpoint base `Logger` property:
-  - `Logger.LogInformation(...)`, `Logger.LogWarning(...)`, etc.
-- Don’t add a constructor parameter like `ILogger<MyEndpoint>`.
-
-### Tests
-
-- Add/extend integration tests for the new/updated endpoint(s):
-  - Cover at least: happy path, validation failure (400), and not-found or other domain error (as applicable).
-- Prefer the existing test harness:
-  - `IntegrationHost.CreateDefaultBuilder(this).Build()`
-  - `var client = _integration.CreateClient();`
-- Keep tests deterministic and independent.
-
-### Minimal, repo-consistent changes
-
-- Match existing folder/namespace conventions for the target module.
-- Avoid unrelated refactors.
-- Keep endpoint implementations small and focused.
-
-## Deliverables
-
-When you implement the requested endpoint(s), produce changes in the repo that include:
-
-- Endpoint class(es) in the correct module endpoints project
-- Request and response record types
-- Request validator(s)
-- Any necessary wiring consistent with this codebase (e.g., group usage; DI registrations if required by new services)
-- Integration tests added/updated for the endpoint(s)
-
-## Quality Checks
-
-Before finishing, ensure:
-
-- Code compiles with nullable reference types respected
-- Endpoint uses `Logger` property (no `ILogger<T>` injection)
-- Endpoint is grouped correctly and reachable under `/api/...`
-- Validator exists and is exercised by tests
-- Integration tests pass and assert meaningful behavior (status codes + response shape)
-- No new cross-module boundary violations were introduced
+Follow [verification and handoff gates](../../docs/guidance/LOCAL-WORKFLOW.md#gates-and-local-delivery)
+for check selection and independent acceptance. Report the implemented routes,
+contract changes, executed checks and remaining blockers. A skipped or
+unavailable required check is not a pass.

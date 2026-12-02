@@ -56,42 +56,21 @@ parallelism helps. Independent reviewers must not review their own work.
 4. **Integrate and verify:** Use
    [starlights-git-ops](../../.agents/skills/starlights-git-ops/SKILL.md) for
    authorized rolling integration, serialized in the integration checkout.
-   Before final QA, stop writers affecting the snapshot and identify committed,
-   staged, unstaged and untracked changes in it, distinguishing assigned scope
-   from unrelated work without losing either. Run QA in the same worktree used
-   for implementation with writers paused and matching build outputs reused.
-   Reviewer independence does not require a separate worktree. If integration
-   changes the snapshot, require its owner to pass the focused handoff checks on
-   the combined snapshot before final QA. Before dispatch, verify that the reviewer can
-   access the exact requirements, approved designs, prior evidence and complete
-   implementation state from the assigned checkout, and that test processes
-   and resources have known owners. Resolve a failed preflight before starting
-   QA; do not spend a QA execution on missing inputs or unclear resource
-   ownership.
+   Prepare the stable combined snapshot and verify the
+   [QA handoff](../../docs/guidance/LOCAL-WORKFLOW.md#qa-handoff-and-repairs)
+   before dispatching `starlights-reviewer`. Supply the original acceptance
+   checklist, approved designs and passing implementer evidence; resolve
+   preflight blockers with their owners first.
 
-   Assign `starlights-reviewer` one final independent review of the actual
-   combined changes and original acceptance checklist on the stable feature
-   or complete-request snapshot, including any applicable architecture
-   comparison. The reviewer owns the final build, full .NET suite, applicable
-   frontend build and lint, and independent acceptance browser journeys for
-   coordinated code work. The implementer completes focused handoff checks and
-   self-review first. Route browser execution to the implementer for focused
-   checks and to the reviewer for independent acceptance; the orchestrator
-   coordinates rather than running browser journeys itself. Do not dispatch a
-   separate QA execution for every slice merely to repeat those checks. When an approved
-   prerequisite gate requires independent story QA, run only its required
-   review and focused checks before dependent work. Reserve the full suite for
-   independent final acceptance; reconcile any conflicting approved gate with
-   the requester under local workflow before proceeding. Record the gate and verdict separately
-   from final feature acceptance. During prototyping, apply
-   [proportionate verification](../../docs/guidance/LOCAL-WORKFLOW.md#proportionate-prototype-verification):
-   batch required findings and schedule nonblocking coverage as follow-up,
-   rather than adding per-item checks or repeated equivalent gates. Also use a
-   bounded independent probe when a concrete risk must be resolved before
-   dependent work. Route final-review
-   findings together to their owners, then recheck affected changes; repeat
-   the full suite if the repair invalidates its results. Do not report skipped
-   or blocked checks as passed.
+   Select final QA, prerequisite review or a bounded probe under the canonical
+   [verification gates](../../docs/guidance/LOCAL-WORKFLOW.md#gates-and-local-delivery).
+   Assign the reviewer independent acceptance and any applicable architecture
+   comparison. Route browser execution to the implementer for focused checks
+   and to the reviewer for independent acceptance; the orchestrator coordinates
+   rather than running browser journeys itself.
+   Apply [proportionate prototype verification](../../docs/guidance/LOCAL-WORKFLOW.md#proportionate-prototype-verification)
+   where applicable. Route findings together to their owners and require the
+   repaired snapshot to satisfy the same handoff before returning it to QA.
 5. **Report:** Keep the compact status, recovery and permission information
    described in [local workflow](../../docs/guidance/LOCAL-WORKFLOW.md),
    including each story's planned size and evidence-based progress. Revisit

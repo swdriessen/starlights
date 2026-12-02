@@ -23,7 +23,9 @@ flowchart TD
     B --> C{Upfront review needed?}
     C -->|Requirements or architecture gate| D[Independent review]
     C -->|No| E[Implement and run focused checks]
-    D --> E
+    D -->|Approved| E
+    D -->|Rejected| I[Revise requirements or design]
+    I --> D
     E --> F[Integrate stable snapshot]
     F --> G[Independent QA and final checks]
     G -->|Repair needed| E
@@ -32,8 +34,9 @@ flowchart TD
 
 An ordinary ticket is enough; detailed planning and upfront specification
 review are selective. Existing approved requirements and designs can be reused.
-Independent stories can run in parallel in isolated worktrees, then integrate
-in dependency order. A story pass does not complete the feature: final QA
+Independent stories can run in parallel in isolated worktrees when authorized
+under the [checkout rules](../guidance/LOCAL-WORKFLOW.md#green-base-and-checkout-ownership),
+then integrate in dependency order. A story pass does not complete the feature: final QA
 checks the full requested scope. Where authorized, make frequent cohesive,
 working commits after focused checks to support recovery and human review.
 For frontend work, implementation includes focused browser checks; independent
@@ -84,6 +87,11 @@ for assigned planning and requirements.
 
 ## Further guidance
 
+Policy belongs in the guidance below; agent definitions assign role
+responsibilities, skills describe procedures, and prompts are task entry
+points. Link to the owning policy rather than copying its full rules and
+exceptions into each entry point.
+
 - [Local workflow](../guidance/LOCAL-WORKFLOW.md): permissions, records,
   escalation and verification preflight.
 - [Specification guidance](../guidance/SPECIFICATION-GUIDANCE.md): requirements,
@@ -92,3 +100,13 @@ for assigned planning and requirements.
   independent review and integrated comparison.
 - [Repository instructions](../../AGENTS.md): product, implementation and
   verification conventions.
+
+## Learning records
+
+- [Retrospectives](../../assets/retrospectives/) preserve historical lessons and
+  improvement proposals, not additional workflow instructions.
+- [Learnings](../../assets/learnings/) include dated review inventories; assess
+  their current applicability before requesting changes.
+
+Follow the [repository retrospective policy](../../AGENTS.md#agent-retrospectives)
+for storage and evidence portability.

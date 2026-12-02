@@ -13,8 +13,10 @@ an unrequested refactor.
 - Keep orchestration and components focused on cohesive responsibilities.
   Separate independently changing behavior when doing so makes ownership and
   changes clearer; keep it together when splitting would add complexity without
-  a meaningful boundary. Use strategies or other polymorphism for genuine
-  variation, not an interface or class for every conditional.
+  a meaningful boundary. For non-Web API services, use strategies or other
+  polymorphism for genuine variation, not an interface or class for every
+  conditional. For Web API services, follow the service-layer boundary in
+  [architecture guidance](./ARCHITECTURE-GUIDANCE.md#design-and-ownership).
 - Let each feature own its dispatch rather than requiring a shared switch to
   change for every new request type. A small switch over stable, related
   alternatives can still be the clearest solution.

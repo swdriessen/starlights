@@ -11,10 +11,14 @@ product and domain requirements; this document guides their implementation.
   change before introducing a shared contract, module dependency or Ruleset
   extension point. Keep unrelated behavior from accumulating in an
   orchestrator; a small coordinator may delegate cohesive responsibilities.
-- Apply SOLID to actual variation and dependencies. Prefer focused contracts
-  and cohesive implementations over a broad interface, a central switch for
-  every new implementation, or an interface, project or abstraction for every
-  class. File length alone is not a design criterion.
+- Apply SOLID to actual variation and dependencies. For non-Web API services,
+  prefer focused contracts and cohesive implementations over a broad interface,
+  a central switch for every new implementation, or an interface, project or
+  abstraction for every class. For Web API services, follow the
+  [Web API service-layer guidance](../../.agents/skills/dotnet-webapi/SKILL.md#step-6-use-a-service-layer):
+  endpoints delegate data access and mapping to services registered through
+  interfaces. This service-layer rule does not require interfaces for DTOs,
+  value objects or domain entities. File length alone is not a design criterion.
 - Keep shared contracts Ruleset-neutral. Ruleset-owned implementations supply
   their own mechanics, validation and initialization through explicit
   contracts. Share behavior only when its meaning and invariants match across
@@ -119,17 +123,10 @@ requiring a branch merge.
 Record the integration commit and any included uncommitted changes. Hold the
 snapshot stable during QA; subsequent changes require renewed verification.
 
-Assign verification resources in every execution brief: checkout/worktree,
-build-output paths, ports, database/storage fixtures, browser profile or
-session, and cleanup owner as applicable. Separate worktrees do not isolate
-ports, services or explicitly shared outputs. Serialize checks sharing these
-resources and wait for completion and cleanup before transferring ownership.
-Independent checks may run in parallel only when their resources are isolated.
-For direct specialist invocation, establish exclusive or isolated resources
-before executing checks; report a blocker when ownership is uncertain.
-For work with applicable explicit network or download restrictions, apply the
-[offline verification preflight](./LOCAL-WORKFLOW.md#offline-verification-preflight)
-before implementation and the applicable expensive checks.
+The coordinator assigns and each specialist confirms
+[verification resources](./LOCAL-WORKFLOW.md#verification-resources) before
+execution, including direct invocation. Apply that policy's serialization,
+cleanup and restricted-network preflight requirements.
 
 Check actual runtime capabilities before relying on an agent. The reviewer
 needs read/search, execution and browser verification for QA; the architect

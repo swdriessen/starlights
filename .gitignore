@@ -443,3 +443,5 @@ src/frontend/apps/**/public/images/unused/*
 
 # Local agent work folder
 .agent-work/
+.agent-artifacts/
+.artifacts/

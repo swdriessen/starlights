@@ -15,7 +15,7 @@
 
 ## Local workflow
 
-- **Local workflow and permissions:** Follow [local workflow guidance](docs/guidance/LOCAL-WORKFLOW.md) for dependency access, local Git coordination, explicit restrictions and remote operations. Use `.agent-work/` for temporary tickets and reports.
+- **Local workflow and permissions:** Start with the [workflow overview](docs/agentic-workflow/README.md) for entry points and roles. Follow [local workflow guidance](docs/guidance/LOCAL-WORKFLOW.md) for dependency access, local Git coordination, explicit restrictions and remote operations. Use `.agent-work/` for temporary tickets and reports.
 - **Prototype increments:** Before the first release, follow [prototype guidance](docs/guidance/LOCAL-WORKFLOW.md#prototype-increments) for deferred capabilities, [content verification](docs/guidance/LOCAL-WORKFLOW.md#prototype-content-verification) and [proportionate checks](docs/guidance/LOCAL-WORKFLOW.md#proportionate-prototype-verification).
 - **Pre-release Character compatibility:** For any pre-release feature work that reads or changes saved Characters, follow [temporary compatibility guidance](docs/guidance/PRE-RELEASE-CHARACTER-COMPATIBILITY.md); it does not waive current-snapshot acceptance or explicit content-pin migration.
 - **Git and delivery:** Use [starlights-git-ops](.agents/skills/starlights-git-ops/SKILL.md) for Git, integration, GitHub or CI/CD operations, within the applicable permissions and role boundaries.
@@ -28,7 +28,7 @@
 - Prefer immutable values, explicit access modifiers, nullable reference types, async I/O and constructor injection. Trust non-nullable DI parameters; add null checks only where runtime input requires them.
 - Use explicit EF Core configurations for mapped entities and migrations for schema changes. Follow the relevant module's existing mapping and migration layout.
 - Use ASP.NET Core Minimal APIs with request validation, authentication, ownership and authorization at the appropriate boundary. Allow anonymous access only when specifically required. Migrate existing FastEndpoints endpoints according to the roadmap.
-- For frontend work, use the existing npm workspaces, feature folders, TanStack Query and shared UI packages. Follow the specification's same-origin `/api` direction and generate API types from OpenAPI when that workflow is introduced. For UI reuse and app-versus-package placement, follow [frontend guidance](src/frontend/AGENTS.md); for how it should look, follow [the UI design guide](docs/guidance/UI-DESIGN.md).
+- For frontend work, use the existing npm workspaces, feature folders, TanStack Query and shared UI packages. Follow the specification's same-origin `/api` direction and regenerate affected API contracts through the [documented OpenAPI workflow](README.md#frontend-dependencies). For UI reuse and app-versus-package placement, follow [frontend guidance](src/frontend/AGENTS.md); for how it should look, follow [the UI design guide](docs/guidance/UI-DESIGN.md).
 - Instrument endpoint actions, domain operations and persistence with structured Serilog logs and correlated OpenTelemetry traces, including relevant outcomes and failures. Instrument domain operations at an appropriate boundary without coupling the domain model to telemetry infrastructure. Exclude credentials, private character content and other sensitive data from logs and traces.
 - When changing source generators, retain analyzer references in generator tests.
 
@@ -42,6 +42,7 @@
 ## Agent retrospectives
 
 - For meaningful agent-process lessons, requested retrospectives, or requested workflow improvements, use [starlights-workflow-improvement](.agents/skills/starlights-workflow-improvement/SKILL.md).
+- Store repository retrospectives in [assets/retrospectives/](assets/retrospectives/), separate from [assets/learnings/](assets/learnings/). Keep each lesson understandable without private or temporary evidence; label Git-ignored request-record links as local, nonportable references.
 
 ## Agent and skill naming
 

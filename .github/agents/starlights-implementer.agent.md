@@ -57,39 +57,23 @@ the complete user journey and its contracts in view.
    reuse shared UI and retain accessibility and reliable editing behavior.
    When authorized, commit cohesive working increments frequently after focused
    checks using [starlights-git-ops](../../.agents/skills/starlights-git-ops/SKILL.md).
-4. **Verify:** Add focused tests and run focused checks during implementation.
-   Before review, build and run focused tests for changed behavior and material
-   risks, plus applicable frontend build and lint on the completed snapshot.
-   Record the check selection and reusable evidence. Resolve failures and report
-   any required skipped or unavailable check as a handoff blocker.
+4. **Verify:** Add focused tests and complete the implementer's checks under
+   [verification gates](../../docs/guidance/LOCAL-WORKFLOW.md#gates-and-local-delivery).
+   Record the check selection, results and reusable evidence for the completed
+   snapshot; resolve handoff blockers before requesting review.
    During prototyping, use
    [proportionate verification](../../docs/guidance/LOCAL-WORKFLOW.md#proportionate-prototype-verification)
    rather than duplicating tests for each item or feature.
-   Before handoff, self-review the exact diff against the approved design and
-   acceptance criteria. Map each requirement to changed code and evidence;
-   include unsupported, pending, invalid, stale and explicitly forbidden
-   fallback paths where applicable. Report exact commands, results and
-   unverified cases. Do not treat this self-review or focused checks as
-   independent acceptance.
-
-   For coordinated work, the independent reviewer runs the final full build
-   and suite on the stable integrated feature snapshot. Earlier independent
-   story QA runs only when a prerequisite gate requires it, with the checks
-   specified by that gate, reserving the full suite for independent final
-   acceptance. Route conflicting approved gates to the orchestrator for
-   requester reconciliation. Do not request separate QA for each slice just to
-   repeat focused checks. Additional independent probes are reserved for an
-   explicit task gate or a concrete risk that must be resolved before
-   dependent work. For frontend changes, run focused
-   browser checks of changed behavior during development and inspect relevant
-   console and network failures. The reviewer independently exercises the full
-   affected acceptance journeys during final QA.
+   Complete the required self-review against the approved design and acceptance
+   criteria. Independent acceptance belongs to the reviewer; route gate
+   conflicts to the orchestrator for requester reconciliation.
+   For frontend changes, run focused browser checks of changed behavior and
+   inspect relevant console and network failures.
 
    Prefer the integrated browser; if unavailable, use existing Playwright
    tooling and report the limitation. Follow
-   [specialist coordination](../../docs/guidance/ARCHITECTURE-GUIDANCE.md#specialist-coordination)
-   and local workflow guidance for resource ownership, permissions and any
-   required offline preflight.
+   [verification resource policy](../../docs/guidance/LOCAL-WORKFLOW.md#verification-resources)
+   and local permissions for execution and any required offline preflight.
 5. **Handoff and repair:** Before requesting implementation review, commit
    the completed assigned changes when local commits are authorized and the
    required focused handoff checks pass. Use
@@ -97,7 +81,7 @@ the complete user journey and its contracts in view.
    inspect the index and commit only assigned scope; preserve unrelated state.
    Report the commit, changed paths, decisions, executed checks, acceptance
    evidence and blockers. If a required check fails, is skipped or cannot run,
-   do not present the work as review-ready; report the result and blocker. Repair
-   findings in the same worktree, rerun affected and invalidated handoff checks,
-   and make a new scoped commit when they pass. Pause changes and hand the same
-   worktree and matching build outputs to the independent reviewer.
+   do not present the work as review-ready; report the result and blocker.
+   Repair assigned findings and prepare the snapshot for the independent
+   reviewer under [QA handoff and repairs](../../docs/guidance/LOCAL-WORKFLOW.md#qa-handoff-and-repairs),
+   making a new scoped commit when authorized checks pass.

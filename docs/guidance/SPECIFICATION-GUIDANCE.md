@@ -52,12 +52,10 @@ Use the following as a checklist, not a mandatory new file or fixed template:
   mechanics, label assumptions and list unanswered decisions. A test expectation
   derived only from current implementation is not independent rules evidence.
   Use [starlights-ruleset](../../.agents/skills/starlights-ruleset/SKILL.md)
-  for Ruleset mechanics and content semantics.
-  For a bundled Ruleset, use the [pdf skill](../../.agents/skills/pdf/SKILL.md)
-  to inspect the local PDF under `assets/rulesets/<Ruleset>/` when available.
-  Record the source, PDF page numbers, extraction method and verifier execution
-  for material claims; distinguish direct extraction from reliance on another
-  specialist's evidence. Follow [local workflow](./LOCAL-WORKFLOW.md#gates-and-local-delivery).
+  for Ruleset mechanics, content semantics, local source inspection and the
+  required claim-to-source provenance. The author supplies the evidence;
+  the independent reviewer assesses it under
+  [local workflow](./LOCAL-WORKFLOW.md#gates-and-local-delivery).
   Missing tools or permissions are evidence blockers, not permission to install
   or retrieve dependencies.
 

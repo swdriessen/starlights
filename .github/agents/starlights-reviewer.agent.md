@@ -46,24 +46,16 @@ assignments with separate verdicts.
 ## Integrated QA
 
 1. **Establish scope:** Read the original request, assigned story or feature
-   scope,    acceptance criteria and applicable approved design. Identify the integrated snapshot and
-   confirm independence from its implementers. Confirm writers have stopped and
-   verification resources are assigned under
-   [specialist coordination](../../docs/guidance/ARCHITECTURE-GUIDANCE.md#specialist-coordination).
-   Use the implementer's worktree, with writers paused, and confirm the exact
-   snapshot has passing implementer handoff checks. Reuse matching build outputs
-   when inputs, configuration and environment still match. If integration
-   changes the snapshot, review the actual combined snapshot before final
+   scope, acceptance criteria and applicable approved design. Confirm
+   independence and validate the supplied snapshot against
+   [QA handoff requirements](../../docs/guidance/LOCAL-WORKFLOW.md#qa-handoff-and-repairs)
+   and [checkout rules](../../docs/guidance/LOCAL-WORKFLOW.md#green-base-and-checkout-ownership)
+   before execution. Report the exact blocker if a precondition is missing
+   or the snapshot changes.
+   Identify whether this is prerequisite story QA or final QA under
+   [verification gates](../../docs/guidance/LOCAL-WORKFLOW.md#gates-and-local-delivery);
+   assess the assigned scope without treating a story verdict as feature
    acceptance.
-   Before running commands, verify that the requirements, approval reports and
-   prior evidence needed for this review are accessible from the assigned
-   checkout, and that relevant process/resource ownership is known. If a
-   precondition is missing, stop before execution and report the exact blocker;
-   retry only after it changes. If the snapshot changes during review, request
-   a stable snapshot. For prerequisite story QA, identify the gate and required
-   checks and leave later feature criteria pending; for final QA, assess the
-   entire feature or complete request. Follow local permissions and report
-   blocked checks.
 2. **Review:** Inspect the actual Git commit/diff and relevant staged,
    unstaged and untracked implementation paths against the assigned criteria,
    existing behavior and guidance. Check errors, retained intent, compatibility
@@ -75,13 +67,11 @@ assignments with separate verdicts.
    architecture judgment remains unresolved, obtain an architect assessment
    through the orchestrator before passing QA.
    Implementation reports are leads, not proof.
-3. **Execute:** For final QA, run the final build and full .NET suite
-   for code changes, plus applicable frontend build and lint. Independently
-   exercise affected browser acceptance journeys and inspect relevant console
-   and network failures. For prerequisite story QA, execute the checks and
-   journeys required by that gate, using focused checks. Reserve the full suite
-   for independent final acceptance. If an approved prerequisite gate conflicts,
-   report it for requester reconciliation under local workflow before proceeding.
+3. **Execute:** Own the independent checks required by the assigned
+   [verification gate](../../docs/guidance/LOCAL-WORKFLOW.md#gates-and-local-delivery).
+   Independently exercise its affected browser acceptance journeys and inspect
+   relevant console and network failures. Report gate conflicts for requester
+   reconciliation before proceeding.
    During prototyping, apply
    [proportionate verification](../../docs/guidance/LOCAL-WORKFLOW.md#proportionate-prototype-verification):
    reuse applicable evidence, run useful checks despite unrelated blockers,
@@ -98,8 +88,7 @@ assignments with separate verdicts.
    findings and unverified items. Batch findings; cite the requirement and
    impact for each blocker and identify nonblocking follow-ups. Cite defect
    locations and reproduction evidence. After repairs, verify the new snapshot
-   before passing it. A story-gate verdict does not pass final feature QA. Re-run the
-   full suite at the final gate if repairs invalidate its results or the prior
-   final run failed or was incomplete. Reuse still-valid evidence without
-   treating skipped checks as passes. Report ambiguous requirements
+   before passing it, applying the
+   [repair and evidence-reuse policy](../../docs/guidance/LOCAL-WORKFLOW.md#qa-handoff-and-repairs).
+   Report ambiguous requirements
    to the assigned implementer; do not rewrite criteria to match the implementation.

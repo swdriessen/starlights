@@ -172,6 +172,20 @@ reviewed implementation snapshot, its owner runs the required focused handoff
 checks on the actual combined snapshot before final QA. An inaccessible or
 changed snapshot is not a pass.
 
+### Verification resources
+
+Assign verification resources in every execution brief: checkout/worktree,
+build-output paths, ports, database/storage fixtures, browser profile or
+session, and cleanup owner as applicable. Separate worktrees do not isolate
+ports, services or explicitly shared outputs. Serialize checks sharing these
+resources and wait for completion and cleanup before transferring ownership.
+Independent checks may run in parallel only when their resources are isolated.
+For direct specialist invocation, establish exclusive or isolated resources
+before executing checks; report a blocker when ownership is uncertain.
+For explicit network or download restrictions, apply the
+[offline verification preflight](#offline-verification-preflight) before
+implementation and the applicable expensive checks.
+
 ## Records and ownership
 
 For coordinated work keep the original request, permissions, acceptance
@@ -305,10 +319,10 @@ independent architecture gate when applicable under
 an independent reviewer checks the actual integrated changes and acceptance
 criteria; a worker cannot approve their own work.
 
-For Ruleset mechanics, use the [Ruleset skill](../../.agents/skills/starlights-ruleset/SKILL.md)
-and record each material claim's local source, physical PDF pages, extraction
-method and actual verifier. Keep findings and uncertainty visible; independent
-review checks evidence rather than treating the record checker as a rules oracle.
+For Ruleset mechanics, follow the
+[Ruleset skill](../../.agents/skills/starlights-ruleset/SKILL.md) for material
+claim verification and provenance. Independent review checks that evidence;
+the record checker is not a rules oracle.
 
 For code work, run focused checks at green-base, during implementation and at
 handoff. Select checks from changed behavior, dependencies and material risks;
@@ -339,9 +353,12 @@ verdict is not final feature acceptance. Preserve existing explicit gates and
 failed evidence; do not silently waive them. Use a bounded independent probe
 when a concrete risk must be resolved before dependent work.
 
+### QA handoff and repairs
+
 Before dispatching integrated QA, make the exact requirements, approvals,
 passing implementer checks and prior evidence accessible from the same
-checkout, pause writers, and establish process/resource ownership. Resolve
+checkout, pause writers, and establish
+[verification resource ownership](#verification-resources). Resolve
 preflight blockers before starting QA; retry a blocked attempt only after the
 missing condition changes.
 After a repair, the owner reruns affected and invalidated handoff checks before
