@@ -73,7 +73,7 @@ internal sealed class CharacterEditOperationRecord
         }
 
         if (FingerprintVersion != 2
-            || OperationOrigin != CharacterEditOperationOrigins.Preview
+            || OperationOrigin is not (CharacterEditOperationOrigins.Unknown or CharacterEditOperationOrigins.Preview)
             || string.IsNullOrWhiteSpace(OperationKind)
             || ExpectedRevision is null || ExpectedRevision < 0 || ExpectedRevision == long.MaxValue
             || Revision is not null || Status is not null
@@ -84,6 +84,21 @@ internal sealed class CharacterEditOperationRecord
         {
             throw InvalidLifecycle();
         }
+    }
+
+    public void ValidateNewOrigin(string requiredOrigin)
+    {
+        if (requiredOrigin is not (CharacterEditOperationOrigins.Direct or CharacterEditOperationOrigins.Preview)
+            || OperationOrigin != requiredOrigin
+            || (requiredOrigin == CharacterEditOperationOrigins.Direct
+                && LifecycleState != CharacterEditOperationLifecycle.Accepted)
+            || (requiredOrigin == CharacterEditOperationOrigins.Preview
+                && LifecycleState != CharacterEditOperationLifecycle.PreviewReady))
+        {
+            throw InvalidLifecycle();
+        }
+
+        ValidateLifecycle();
     }
 
     private static InvalidCharacterStateException InvalidLifecycle()

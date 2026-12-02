@@ -48,7 +48,7 @@ internal sealed class CharacterEditOperationRecordConfiguration : IEntityTypeCon
                 (
                     [lifecycle_state] IN ('PreviewReady', 'PreviewStale', 'PreviewCancelled')
                     AND [fingerprint_version] = 2
-                    AND [operation_origin] = 'preview'
+                    AND [operation_origin] IN ('unknown', 'preview')
                     AND [operation_kind] IS NOT NULL
                     AND [expected_revision] IS NOT NULL
                     AND [expected_revision] >= 0

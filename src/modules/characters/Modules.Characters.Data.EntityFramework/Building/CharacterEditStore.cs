@@ -140,7 +140,7 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
         var root = await context.Set<Character>().SingleAsync(
             item => item.Id == character.Id && item.OwnerId == character.OwnerId, cancellationToken);
         context.Entry(root).Property(item => item.Name).CurrentValue = character.Name;
-        context.Add(new CharacterEditOperationRecord
+        var newReceipt = new CharacterEditOperationRecord
         {
             CharacterId = character.Id,
             OperationId = operation.OperationId,
@@ -156,7 +156,9 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
             CapabilityPayloadDigest = capabilityPayload is null
                 ? null
                 : CharacterOperationPayload.Digest(capabilityPayload)
-        });
+        };
+        newReceipt.ValidateNewOrigin(CharacterEditOperationOrigins.Direct);
+        context.Add(newReceipt);
         try
         {
             await context.SaveChangesAsync(cancellationToken);
@@ -237,6 +239,7 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
             CapabilityPayload = "{}",
             CapabilityPayloadDigest = CharacterOperationPayload.Digest("{}")
         };
+        record.ValidateNewOrigin(CharacterEditOperationOrigins.Preview);
         context.Add(record);
         try
         {
