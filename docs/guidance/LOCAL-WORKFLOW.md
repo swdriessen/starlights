@@ -91,36 +91,62 @@ process before changing them.
 
 ## Local Git coordination
 
-Use the existing checkout for simple work or separate worktrees when parallel
-stories benefit. Before creating or integrating worktrees, identify the base,
-needed staged, unstaged, untracked and ignored state, and its owner; worktrees
-do not copy that state automatically. Never switch a checkout under active
-workers. Preserve unrelated changes, inspect the index before staging and
-commit only assigned scope. Do not amend, reset, clean, force or otherwise
-rewrite or destroy state without explicit authorization.
+The coordinating workflow owns worktree selection, verification gates and
+delivery readiness. It requests Git operations only after applicable gates and
+permissions are satisfied; Git Ops carries out the assigned operations.
+
+### Green base and checkout ownership
+
+Before creating an implementation worktree or assigning feature implementation,
+verify the exact base snapshot builds and all required tests pass. For code
+work this includes the full .NET suite and applicable frontend build, lint and
+tests. Record the snapshot, commands, results and environment. Reuse valid
+evidence for the same snapshot and applicable environment; otherwise run the
+checks. A failure, skipped required check or unavailable environment blocks
+feature implementation, not just its acceptance. Diagnose and repair a red
+base as a separate assignment in an existing checkout, then verify it green
+before creating a feature worktree or starting feature implementation.
+
+Use one owned checkout for the work, including sequential implementation,
+repairs and review. Reuse the current checkout or an existing worktree when
+safe; create one feature worktree only when needed. A separate worktree for
+parallel work or a tool that requires isolation needs explicit requester
+approval. Before creating or integrating worktrees, identify the base, needed
+staged, unstaged, untracked and ignored state, and its owner; worktrees do not
+copy that state automatically. Never switch a checkout under active workers.
+Preserve unrelated changes, inspect the index before staging and commit only
+assigned scope. Do not amend, reset, clean, force or otherwise rewrite or
+destroy state without explicit authorization.
+
+Keep build and test outputs in the assigned checkout or agreed session
+location. Reuse matching outputs when writers are paused and inputs,
+configuration and environment match. Before using another drive, explain the
+location, expected storage, retention and alternatives and obtain requester
+approval.
 
 When local commits are authorized, commit frequently at cohesive, working
 increments after focused checks. Make each commit independently understandable
 for human review and a useful recovery point; do not commit unrelated changes
 or knowingly broken increments. Before requesting implementation review, the
-implementer commits the completed assigned changes once applicable focused
-builds and tests pass, and reports the commit and any remaining checkout state.
-If a required focused check fails or cannot run, report the blocker instead of
-presenting the work as review-ready. After a repair, rerun affected checks and
-commit the scoped repair when they pass. The independent reviewer still owns
-final verification; a checkpoint is not acceptance and does not authorize a
-push or destructive rollback.
+implementer builds and runs the full .NET suite and applicable frontend build,
+lint and tests on the completed snapshot, resolves failures, and commits the
+completed assigned changes when authorized. Report the snapshot, commands,
+results and remaining checkout state. If any required check fails, is skipped
+or cannot run, report the blocker instead of presenting the work as
+review-ready. After a repair, rerun affected checks and the required full
+checks if their results are invalidated; commit the scoped repair when they
+pass. The independent reviewer still owns final verification; a checkpoint
+is not acceptance and does not authorize a push or destructive rollback.
 
 For review, identify the complete integrated snapshot, including staged,
 unstaged and untracked changes; a commit alone is not approval. Pause writers
-while QA inspects it. Use the existing integration checkout for QA by default:
+while QA inspects it. Review in the same worktree used for implementation;
 reviewer independence comes from a separate reviewer and paused writers, not a
-separate worktree. Keep QA from editing source and run builds/tests serially or
-with isolated outputs. Create a QA worktree only when the integration checkout
-cannot be safely frozen or a tool requires isolation. In that case, verify the
-exact implementation state and make required approval, evidence and ignored
-local records available there before dispatch. An inaccessible or changed
-snapshot is not a pass.
+separate worktree. Keep QA from editing source, serialize builds/tests and
+reuse matching outputs. If the integrated feature snapshot differs from the
+reviewed implementation snapshot, its owner runs the required full handoff
+checks on the actual combined snapshot before final QA. An inaccessible or
+changed snapshot is not a pass.
 
 ## Records and ownership
 
@@ -260,11 +286,12 @@ and record each material claim's local source, physical PDF pages, extraction
 method and actual verifier. Keep findings and uncertainty visible; independent
 review checks evidence rather than treating the record checker as a rules oracle.
 
-For coordinated code work, each implementer runs focused checks and
-self-reviews the exact slice against its approved design and acceptance
-criteria, mapping requirements to code and evidence. Include unsupported,
-pending, invalid, stale and prohibited fallback paths where relevant; focused
-checks and self-review are not independent acceptance.
+For coordinated code work, each implementer runs focused checks during work,
+then the full handoff checks above, and self-reviews the exact slice against
+its approved design and acceptance criteria, mapping requirements to code and
+evidence. Include unsupported, pending, invalid, stale and prohibited fallback
+paths where relevant; these checks and self-review are not independent
+acceptance.
 
 Run one final independent integrated review and QA on the stable combined
 feature or complete-request snapshot: the reviewer owns the final build and
@@ -278,17 +305,22 @@ verdict is not final feature acceptance. Preserve existing explicit gates and
 failed evidence; do not silently waive them. Use a bounded independent probe
 when a concrete risk must be resolved before dependent work.
 
-Before dispatching integrated QA, make the exact requirements, approvals and
-prior evidence accessible from the assigned checkout, pause writers, and
-establish process/resource ownership. Resolve preflight blockers before
-starting QA; retry a blocked attempt only after the missing condition changes.
-After a repair, the owner reruns affected focused checks; rerun integrated QA
-and the full suite when the repair invalidates their results. Report failed,
+Before dispatching integrated QA, make the exact requirements, approvals,
+passing implementer checks and prior evidence accessible from the same
+checkout, pause writers, and establish process/resource ownership. Resolve
+preflight blockers before starting QA; retry a blocked attempt only after the
+missing condition changes.
+After a repair, the owner reruns affected checks and the required full checks
+when their results are invalidated before handing back to QA; rerun integrated
+QA and the full suite when the repair invalidates their results. Report failed,
 skipped and unavailable required checks explicitly. Direct code work follows
 the same repository verification requirements.
 
 Local delivery reports the actual scope, snapshot, checks, verdict and
 remaining blockers. A PR, push or remote CI is not required for local delivery.
+When publication is authorized, require independent QA on the exact included
+snapshot before requesting a ready PR or release merge. An authorized draft PR
+may precede QA if pending checks and blockers are clear.
 Keep existing request records until the requester authorizes cleanup.
 
 ## Runtime checks

@@ -50,9 +50,11 @@ assignments with separate verdicts.
    confirm independence from its implementers. Confirm writers have stopped and
    verification resources are assigned under
    [specialist coordination](../../docs/guidance/ARCHITECTURE-GUIDANCE.md#specialist-coordination).
-   Use the existing integration checkout by default. If assigned a separate
-   checkout, verify that its implementation state and required review records
-   match the intended snapshot before proceeding.
+   Use the implementer's worktree, with writers paused, and confirm the exact
+   snapshot has passing implementer handoff checks. Reuse matching build outputs
+   when inputs, configuration and environment still match. If integration
+   changes the snapshot, review the actual combined snapshot before final
+   acceptance.
    Before running commands, verify that the requirements, approval reports and
    prior evidence needed for this review are accessible from the assigned
    checkout, and that relevant process/resource ownership is known. If a

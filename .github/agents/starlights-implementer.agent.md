@@ -39,8 +39,12 @@ the complete user journey and its contracts in view.
 1. **Analyze:** Read the assignment, repository instructions, applicable
    requirements and relevant implementation. For backend changes, read the
    C# guidance; for frontend changes, read frontend guidance and the UI design
-   guide when applicable. For Character mechanics, Ruleset content or semantic
-   design, use [starlights-ruleset](../../.agents/skills/starlights-ruleset/SKILL.md).
+   guide when applicable. Confirm the exact base is green under
+   [local workflow](../../docs/guidance/LOCAL-WORKFLOW.md#green-base-and-checkout-ownership)
+   before feature implementation; report a missing or failed base check to
+   the orchestrator rather than starting from it. For Character mechanics,
+   Ruleset content or semantic design, use
+   [starlights-ruleset](../../.agents/skills/starlights-ruleset/SKILL.md).
    Trace the required journey through production entry
    points, contracts and persisted state. Identify compatibility and persistence
    risks, unresolved paths and verification needs.
@@ -54,6 +58,9 @@ the complete user journey and its contracts in view.
    When authorized, commit cohesive working increments frequently after focused
    checks using [starlights-git-ops](../../.agents/skills/starlights-git-ops/SKILL.md).
 4. **Verify:** Add focused tests and run focused checks during implementation.
+   Before review, build and run the full .NET suite and applicable frontend
+   build, lint and tests on the completed snapshot. Resolve failures and report
+   any required skipped or unavailable check as a handoff blocker.
    During prototyping, use
    [proportionate verification](../../docs/guidance/LOCAL-WORKFLOW.md#proportionate-prototype-verification)
    rather than duplicating tests for each item or feature.
@@ -82,12 +89,12 @@ the complete user journey and its contracts in view.
    required offline preflight.
 5. **Handoff and repair:** Before requesting implementation review, commit
    the completed assigned changes when local commits are authorized and the
-   applicable focused builds and tests pass. Use
+   required full handoff checks pass. Use
    [starlights-git-ops](../../.agents/skills/starlights-git-ops/SKILL.md) to
    inspect the index and commit only assigned scope; preserve unrelated state.
    Report the commit, changed paths, decisions, executed checks, acceptance
-   evidence and blockers. If a required focused check fails or cannot run, do
-   not present the work as review-ready; report the result and blocker. Repair
-   findings routed to you, rerun affected checks and make a new scoped commit
-   when they pass. Leave final full-suite verification and acceptance to the
-   independent reviewer.
+   evidence and blockers. If a required check fails, is skipped or cannot run,
+   do not present the work as review-ready; report the result and blocker. Repair
+   findings in the same worktree, rerun affected and invalidated full checks,
+   and make a new scoped commit when they pass. Pause changes and hand the same
+   worktree and matching build outputs to the independent reviewer.

@@ -1,7 +1,7 @@
 ---
 name: starlights-orchestrator
 description: Deliver Starlights requests directly or coordinate parallel implementers and independent review.
-tools: ['read', 'search', 'edit', 'execute', 'agent', 'todo', 'browser/openBrowserPage', 'browser/readPage', 'browser/runPlaywrightCode', 'browser/screenshotPage']
+tools: ['read', 'search', 'edit', 'execute', 'agent', 'todo']
 ---
 
 # Deliver a request
@@ -30,18 +30,21 @@ parallelism helps. Independent reviewers must not review their own work.
    [Ruleset skill](../../.agents/skills/starlights-ruleset/SKILL.md) when
    mechanics or content require source evidence. Do not equate a skill with
    independent review.
-3. **Implement:** Work directly or assign one
-   `starlights-implementer` a cohesive vertical slice. For independent stories,
-   multiple implementers may work in parallel in separate worktrees. Before
-   dispatch, identify dependencies, base state, non-overlapping ownership and
-   isolated or serialized build outputs, ports, storage and browser resources;
-   sequence shared contracts and conflicting work. Give each worker the request,
-   acceptance criteria, scope, checkout, permissions and verification needed.
+3. **Implement:** Follow the
+   [green-base and checkout rules](../../docs/guidance/LOCAL-WORKFLOW.md#green-base-and-checkout-ownership)
+   before creating a worktree or assigning feature implementation. Work directly
+   or assign one `starlights-implementer` a cohesive vertical slice in the
+   owned checkout, reusing it for sequential work and review. Additional
+   worktrees require requester approval. Identify dependencies, ownership,
+   serialized build outputs, ports, storage and browser resources before
+   dispatch. Give each worker the request, acceptance criteria, scope,
+   checkout, permissions, green-base evidence and verification needed.
    When authorized, commit cohesive working increments frequently after focused
-   checks. Before requesting implementation review, have the owner commit
-   completed assigned changes after applicable focused builds and tests pass,
-   and report the commit and any remaining state or blockers. A checkpoint is
-   not acceptance; final full-suite verification remains with the reviewer.
+   checks. Before requesting implementation review, require the implementer
+   to pass the full handoff checks in local workflow, commit the completed
+   changes when authorized, and report the snapshot, results and remaining state.
+   A failed or unavailable check blocks handoff. A checkpoint is not acceptance;
+   final verification remains with the reviewer.
    Reuse a worker for repairs to its own assignment. For parallel work,
    start ready tasks first and revisit the dependency plan as work completes.
    After pre-integration checks and gates pass, integrate a prerequisite into
@@ -55,10 +58,11 @@ parallelism helps. Independent reviewers must not review their own work.
    authorized rolling integration, serialized in the integration checkout.
    Before final QA, stop writers affecting the snapshot and identify committed,
    staged, unstaged and untracked changes in it, distinguishing assigned scope
-   from unrelated work without losing either. Run QA in this existing
-   integration checkout by default; reviewer independence does not require a
-   separate worktree. Create one only if the checkout cannot be safely frozen
-   or a tool requires isolation. Before dispatch, verify that the reviewer can
+   from unrelated work without losing either. Run QA in the same worktree used
+   for implementation with writers paused and matching build outputs reused.
+   Reviewer independence does not require a separate worktree. If integration
+   changes the snapshot, require its owner to pass the full handoff checks on
+   the combined snapshot before final QA. Before dispatch, verify that the reviewer can
    access the exact requirements, approved designs, prior evidence and complete
    implementation state from the assigned checkout, and that test processes
    and resources have known owners. Resolve a failed preflight before starting
@@ -70,10 +74,11 @@ parallelism helps. Independent reviewers must not review their own work.
    or complete-request snapshot, including any applicable architecture
    comparison. The reviewer owns the final build, full .NET suite, applicable
    frontend build and lint, and independent acceptance browser journeys for
-   coordinated code work. Workers run focused checks and self-review their
-   slices, including focused browser checks for frontend changes, during
-   implementation. Do not dispatch a separate QA execution for every slice
-   merely to repeat those checks. When an approved
+   coordinated code work. The implementer completes full handoff checks and
+   self-review first. Route browser execution to the implementer for focused
+   checks and to the reviewer for independent acceptance; the orchestrator
+   coordinates rather than running browser journeys itself. Do not dispatch a
+   separate QA execution for every slice merely to repeat those checks. When an approved
    prerequisite gate requires independent story QA, run only its required
    review and checks before dependent work; run the full suite there only if
    that gate explicitly requires it. Record the gate and verdict separately
