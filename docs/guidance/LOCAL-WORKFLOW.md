@@ -60,6 +60,11 @@ Reuse applicable evidence; add focused tests only for changed behavior or a
 real regression not already covered. Do not create tests merely for each
 item, feature name, constant, trivial accessor or duplicate example.
 
+Before scheduling repeated checks, identify changed behavior and matching
+evidence. Use focused tests during iteration; restoring only ignored
+scenarios does not itself require a test rerun. Respect explicit requester
+limits and report any required verification they leave unexecuted.
+
 Run safe, useful checks even if another check is blocked. In one review,
 separate concrete defects and unmet required acceptance or safety checks from
 optional coverage, unreachable scenarios and polish. Cite the applicable
@@ -95,12 +100,30 @@ The coordinating workflow owns worktree selection, verification gates and
 delivery readiness. It requests Git operations only after applicable gates and
 permissions are satisfied; Git Ops carries out the assigned operations.
 
+### Branch scope
+
+For consolidation or cleanup, identify the branches belonging to the current
+request from their purpose, ownership and history before authorizing any
+merge, ref deletion or worktree removal. A broad request to consolidate or
+clean up branches applies to the current work, not unrelated branches.
+Require explicit requester authorization identifying those unrelated branches
+before including them; age alone does not establish
+ownership or permission. Keep unassigned branches and their history intact.
+This applies equally to history-only merges, which still add ancestry.
+
+Delegate only the identified branch operations to Git Ops or an implementer;
+the coordinator remains responsible for confirming their scope. Treat
+deleting a branch reference and deleting build artifacts as separate
+operations: removing a reference does not itself reclaim worktree disk space.
+
 ### Green base and checkout ownership
 
 Before creating an implementation worktree or assigning feature implementation,
-verify the exact base snapshot builds and all required tests pass. For code
-work this includes the full .NET suite and applicable frontend build, lint and
-tests. Record the snapshot, commands, results and environment. Reuse valid
+verify the exact base snapshot builds and focused checks pass for the planned
+change and its material risks. Include applicable frontend build and lint.
+Record the check selection and its basis, snapshot, commands, results and
+environment. Reserve the full .NET suite for independent final acceptance
+under [verification gates](#gates-and-local-delivery). Reuse valid
 evidence for the same snapshot and applicable environment; otherwise run the
 checks. A failure, skipped required check or unavailable environment blocks
 feature implementation, not just its acceptance. Diagnose and repair a red
@@ -128,13 +151,14 @@ When local commits are authorized, commit frequently at cohesive, working
 increments after focused checks. Make each commit independently understandable
 for human review and a useful recovery point; do not commit unrelated changes
 or knowingly broken increments. Before requesting implementation review, the
-implementer builds and runs the full .NET suite and applicable frontend build,
-lint and tests on the completed snapshot, resolves failures, and commits the
+implementer builds and runs focused tests for changed behavior and material
+risks, plus applicable frontend build and lint on the completed snapshot,
+resolves failures, and commits the
 completed assigned changes when authorized. Report the snapshot, commands,
 results and remaining checkout state. If any required check fails, is skipped
 or cannot run, report the blocker instead of presenting the work as
-review-ready. After a repair, rerun affected checks and the required full
-checks if their results are invalidated; commit the scoped repair when they
+review-ready. After a repair, rerun affected checks and any other handoff checks
+whose results are invalidated; commit the scoped repair when they
 pass. The independent reviewer still owns final verification; a checkpoint
 is not acceptance and does not authorize a push or destructive rollback.
 
@@ -144,7 +168,7 @@ while QA inspects it. Review in the same worktree used for implementation;
 reviewer independence comes from a separate reviewer and paused writers, not a
 separate worktree. Keep QA from editing source, serialize builds/tests and
 reuse matching outputs. If the integrated feature snapshot differs from the
-reviewed implementation snapshot, its owner runs the required full handoff
+reviewed implementation snapshot, its owner runs the required focused handoff
 checks on the actual combined snapshot before final QA. An inaccessible or
 changed snapshot is not a pass.
 
@@ -286,8 +310,18 @@ and record each material claim's local source, physical PDF pages, extraction
 method and actual verifier. Keep findings and uncertainty visible; independent
 review checks evidence rather than treating the record checker as a rules oracle.
 
-For coordinated code work, each implementer runs focused checks during work,
-then the full handoff checks above, and self-reviews the exact slice against
+For code work, run focused checks at green-base, during implementation and at
+handoff. Select checks from changed behavior, dependencies and material risks;
+record their basis and reuse valid evidence for matching snapshots and
+environments. Restoring ignored scenarios alone does not require a rerun;
+report skips separately from passes. The full .NET suite runs only at
+independent final acceptance, not at intermediate story or handoff gates.
+If an existing approved gate explicitly requires an earlier full suite,
+reconcile that conflict with the requester before proceeding; do not silently
+waive the gate or schedule an extra full run.
+
+For coordinated code work, each implementer completes the handoff checks above
+and self-reviews the exact slice against
 its approved design and acceptance criteria, mapping requirements to code and
 evidence. Include unsupported, pending, invalid, stale and prohibited fallback
 paths where relevant; these checks and self-review are not independent
@@ -299,8 +333,8 @@ full .NET suite, applicable frontend build/lint, and affected acceptance
 browser journeys.
 Avoid separate QA runs for every slice when they would only repeat implementer
 checks. If an approved prerequisite gate requires independent story QA before
-dependent work, run that gate's required checks and record its verdict; run
-the full suite at this stage only if the gate explicitly requires it. This
+dependent work, run that gate's required focused checks and record its verdict.
+Reconcile conflicting full-suite requirements as described above. This
 verdict is not final feature acceptance. Preserve existing explicit gates and
 failed evidence; do not silently waive them. Use a bounded independent probe
 when a concrete risk must be resolved before dependent work.
@@ -310,9 +344,12 @@ passing implementer checks and prior evidence accessible from the same
 checkout, pause writers, and establish process/resource ownership. Resolve
 preflight blockers before starting QA; retry a blocked attempt only after the
 missing condition changes.
-After a repair, the owner reruns affected checks and the required full checks
-when their results are invalidated before handing back to QA; rerun integrated
-QA and the full suite when the repair invalidates their results. Report failed,
+After a repair, the owner reruns affected and invalidated handoff checks before
+handing back to QA. The independent reviewer verifies the repaired snapshot,
+reuses still-valid evidence, and repeats final QA and the full suite when the
+repair invalidates their results. A failed, incomplete or invalidated final
+suite cannot establish acceptance; rerun it at the final gate after repairs.
+Report failed,
 skipped and unavailable required checks explicitly. Direct code work follows
 the same repository verification requirements.
 

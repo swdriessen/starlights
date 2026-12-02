@@ -41,7 +41,7 @@ parallelism helps. Independent reviewers must not review their own work.
    checkout, permissions, green-base evidence and verification needed.
    When authorized, commit cohesive working increments frequently after focused
    checks. Before requesting implementation review, require the implementer
-   to pass the full handoff checks in local workflow, commit the completed
+   to pass the focused handoff checks in local workflow, commit the completed
    changes when authorized, and report the snapshot, results and remaining state.
    A failed or unavailable check blocks handoff. A checkpoint is not acceptance;
    final verification remains with the reviewer.
@@ -61,7 +61,7 @@ parallelism helps. Independent reviewers must not review their own work.
    from unrelated work without losing either. Run QA in the same worktree used
    for implementation with writers paused and matching build outputs reused.
    Reviewer independence does not require a separate worktree. If integration
-   changes the snapshot, require its owner to pass the full handoff checks on
+   changes the snapshot, require its owner to pass the focused handoff checks on
    the combined snapshot before final QA. Before dispatch, verify that the reviewer can
    access the exact requirements, approved designs, prior evidence and complete
    implementation state from the assigned checkout, and that test processes
@@ -74,14 +74,15 @@ parallelism helps. Independent reviewers must not review their own work.
    or complete-request snapshot, including any applicable architecture
    comparison. The reviewer owns the final build, full .NET suite, applicable
    frontend build and lint, and independent acceptance browser journeys for
-   coordinated code work. The implementer completes full handoff checks and
+   coordinated code work. The implementer completes focused handoff checks and
    self-review first. Route browser execution to the implementer for focused
    checks and to the reviewer for independent acceptance; the orchestrator
    coordinates rather than running browser journeys itself. Do not dispatch a
    separate QA execution for every slice merely to repeat those checks. When an approved
    prerequisite gate requires independent story QA, run only its required
-   review and checks before dependent work; run the full suite there only if
-   that gate explicitly requires it. Record the gate and verdict separately
+   review and focused checks before dependent work. Reserve the full suite for
+   independent final acceptance; reconcile any conflicting approved gate with
+   the requester under local workflow before proceeding. Record the gate and verdict separately
    from final feature acceptance. During prototyping, apply
    [proportionate verification](../../docs/guidance/LOCAL-WORKFLOW.md#proportionate-prototype-verification):
    batch required findings and schedule nonblocking coverage as follow-up,

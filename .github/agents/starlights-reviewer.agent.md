@@ -79,8 +79,10 @@ assignments with separate verdicts.
    for code changes, plus applicable frontend build and lint. Independently
    exercise affected browser acceptance journeys and inspect relevant console
    and network failures. For prerequisite story QA, execute the checks and
-   journeys required by that gate; run the full suite at this stage only when
-   the gate explicitly requires it. During prototyping, apply
+   journeys required by that gate, using focused checks. Reserve the full suite
+   for independent final acceptance. If an approved prerequisite gate conflicts,
+   report it for requester reconciliation under local workflow before proceeding.
+   During prototyping, apply
    [proportionate verification](../../docs/guidance/LOCAL-WORKFLOW.md#proportionate-prototype-verification):
    reuse applicable evidence, run useful checks despite unrelated blockers,
    and distinguish required checks from follow-up coverage. Use existing
@@ -97,5 +99,7 @@ assignments with separate verdicts.
    impact for each blocker and identify nonblocking follow-ups. Cite defect
    locations and reproduction evidence. After repairs, verify the new snapshot
    before passing it. A story-gate verdict does not pass final feature QA. Re-run the
-   full suite if repairs invalidate its results. Report ambiguous requirements
+   full suite at the final gate if repairs invalidate its results or the prior
+   final run failed or was incomplete. Reuse still-valid evidence without
+   treating skipped checks as passes. Report ambiguous requirements
    to the assigned implementer; do not rewrite criteria to match the implementation.

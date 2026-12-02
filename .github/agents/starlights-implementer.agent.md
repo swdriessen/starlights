@@ -58,8 +58,9 @@ the complete user journey and its contracts in view.
    When authorized, commit cohesive working increments frequently after focused
    checks using [starlights-git-ops](../../.agents/skills/starlights-git-ops/SKILL.md).
 4. **Verify:** Add focused tests and run focused checks during implementation.
-   Before review, build and run the full .NET suite and applicable frontend
-   build, lint and tests on the completed snapshot. Resolve failures and report
+   Before review, build and run focused tests for changed behavior and material
+   risks, plus applicable frontend build and lint on the completed snapshot.
+   Record the check selection and reusable evidence. Resolve failures and report
    any required skipped or unavailable check as a handoff blocker.
    During prototyping, use
    [proportionate verification](../../docs/guidance/LOCAL-WORKFLOW.md#proportionate-prototype-verification)
@@ -74,7 +75,9 @@ the complete user journey and its contracts in view.
    For coordinated work, the independent reviewer runs the final full build
    and suite on the stable integrated feature snapshot. Earlier independent
    story QA runs only when a prerequisite gate requires it, with the checks
-   specified by that gate. Do not request separate QA for each slice just to
+   specified by that gate, reserving the full suite for independent final
+   acceptance. Route conflicting approved gates to the orchestrator for
+   requester reconciliation. Do not request separate QA for each slice just to
    repeat focused checks. Additional independent probes are reserved for an
    explicit task gate or a concrete risk that must be resolved before
    dependent work. For frontend changes, run focused
@@ -89,12 +92,12 @@ the complete user journey and its contracts in view.
    required offline preflight.
 5. **Handoff and repair:** Before requesting implementation review, commit
    the completed assigned changes when local commits are authorized and the
-   required full handoff checks pass. Use
+   required focused handoff checks pass. Use
    [starlights-git-ops](../../.agents/skills/starlights-git-ops/SKILL.md) to
    inspect the index and commit only assigned scope; preserve unrelated state.
    Report the commit, changed paths, decisions, executed checks, acceptance
    evidence and blockers. If a required check fails, is skipped or cannot run,
    do not present the work as review-ready; report the result and blocker. Repair
-   findings in the same worktree, rerun affected and invalidated full checks,
+   findings in the same worktree, rerun affected and invalidated handoff checks,
    and make a new scoped commit when they pass. Pause changes and hand the same
    worktree and matching build outputs to the independent reviewer.
