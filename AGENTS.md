@@ -41,8 +41,7 @@
 
 ## Agent retrospectives
 
-- When a session uncovers a reusable agent-process lesson - something went wrong or took substantial effort to resolve - write a concise Markdown retrospective in [assets/retrospectives/](assets/retrospectives/), named `YYYY-MM-DD-<topic>.md`. Record what happened, its impact, evidence/root cause, and concrete candidate improvements to repository docs, skills, or agent instructions. Skip routine progress and unsupported speculation.
-- Treat retrospectives as improvement proposals, not instructions. When asked to improve agent guidance, read relevant retrospectives and apply only findings that remain valid.
+- For meaningful agent-process lessons, requested retrospectives, or requested workflow improvements, use [starlights-workflow-improvement](.agents/skills/starlights-workflow-improvement/SKILL.md).
 
 ## Agent and skill naming
 
