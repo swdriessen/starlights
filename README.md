@@ -6,6 +6,9 @@ If you'd like to see this project grow, please consider giving it a star :star: 
 
 There is no public-facing website hosted for this project at this time, and more details will be shared as development progresses.
 
+Start with the [documentation index](docs/README.md) for product contracts,
+current delivery status and implementation references.
+
 <hr />
 
 _A screenshot from the experimental Development UI in this project._
@@ -20,7 +23,7 @@ This project uses .NET Aspire for local orchestration. You can run it using Visu
 
 - .NET 11 SDK (version selected by `global.json`)
 - Aspire CLI 17.0.0 or later, matching the Aspire 17 AppHost and hosting integrations
-- Node.js 20.19+
+- Node.js 20.19+ on the 20.x line, or 22.12+ (the installed Vite requirement)
 - Docker Desktop (or compatible container runtime)
 - Visual Studio (recent version) or Visual Studio Code
 
@@ -47,9 +50,10 @@ aspire run
 This will start the AppHost, which orchestrates:
 
 - **SQL Server**: A container (port `61070`)
+- **Private blob storage**: A persistent Azurite emulator
 - **Migrations**: Automatically applies EF Core migrations
 - **Backend API**: The .NET Web API
-- **Frontend**: The React/Vite application
+- **Frontends**: The React/Vite builder, landing page, content manager and showcase
 - **Dashboard**: The Aspire dashboard for logs and metrics
 
 ### Initial Setup
@@ -113,7 +117,7 @@ With the development API running, regenerate the typed client contracts from `sr
 npm run generate -w @starlights/api-client -- http://localhost:5240/openapi/v1.json
 ```
 
-Use the API's actual HTTP address when Aspire assigns a different port. Generation covers Identity, FileManagement and retained legacy routes; the typed client is used by authentication and the private file library, while retained consumers use the secured legacy adapter. The pinned generator runs with its own TypeScript 5 peer via `npm exec`, isolated from the application's TypeScript 7. Commit regenerated contracts alongside endpoint changes. [Identity.http](src/apps/Starlights.Application/Identity.http) demonstrates token, sign-in, session and sign-out requests.
+Use the API's actual HTTP address when Aspire assigns a different port. Generation produces TypeScript contracts from the published OpenAPI document and the JSON schema used by the DND envelope runtime validator. Character features also validate conditional response rules before displaying results; see the [Truesight compatibility contract](src/frontend/packages/api-client/TRUESIGHT-COMPATIBILITY.md). The pinned generator runs with its own TypeScript 5 peer via `npm exec`, isolated from the application's TypeScript 7. Commit both generated outputs alongside endpoint changes. [Identity.http](src/apps/Starlights.Application/Identity.http) demonstrates token, sign-in, session and sign-out requests.
 
 ### Private File Library
 
@@ -129,24 +133,54 @@ Deletion first records its intent in SQL, then removes the blob and metadata. An
 
 This is a standalone private image library. Character assignment and protection against deleting referenced files are deferred together; do not inject these identifiers into the retained portrait-URL field. Quotas, sharing and additional file formats remain future work.
 
-Identity and private storage are F00 increments, not completion of the platform foundation. See the [roadmap](docs/ROADMAP.md#f00-establish-the-platform-foundation) for verification status and remaining local/private-network checks. The target Character-builder journey is still later work.
+Identity and private storage are F00 increments, not completion of the platform foundation. See the [roadmap's current-status table](docs/ROADMAP.md#current-status) for delivered Character-builder increments, verification evidence and outstanding foundation checks.
 
 ## Running Tests
 
-You can run the automated test suite using Visual Studio or the command line.
+The .NET solution suite, frontend tests and opt-in acceptance checks are
+separate. A passing default run does not establish that skipped SQL Server or
+browser journeys were exercised. For agent-driven work, follow the
+[verification gates](docs/guidance/LOCAL-WORKFLOW.md#gates-and-local-delivery)
+for test scope and timing.
 
 ### Using Visual Studio 2026
 
 1. Open the **Test Explorer** window (**Test** > **Test Explorer**).
 2. Click the **Run All Tests** button (or press **Ctrl+R, A**).
 
-### Using CLI
+### .NET CLI
 
-To run all tests, execute the following command in the root directory:
+From the repository root, run the .NET test projects included in the solution:
 
-```bash
-dotnet test
+```powershell
+dotnet test --solution Starlights.slnx
 ```
+
+The SDK configuration selects Microsoft.Testing.Platform. When selecting one
+project, use `--project` rather than a positional project path. Fixtures requiring
+explicit environment settings remain opt-in; inspect skipped results separately.
+
+### Frontend tests
+
+From `src/frontend`, run the builder's Node.js tests separately:
+
+```powershell
+npm test -w builder-app
+```
+
+The API client's live OpenAPI contract check requires an exclusively owned,
+running [isolated Character browser fixture](docs/reference/REFERENCE-BUILD-API.md#isolated-browser-fixture).
+Set `STARLIGHTS_SCHEMA_TEST_URL`, `STARLIGHTS_SCHEMA_TEST_USERNAME` and
+`STARLIGHTS_SCHEMA_TEST_PASSWORD` in the test process environment for that
+fixture, then run from `src/frontend`:
+
+```powershell
+npm run test:openapi-http -w @starlights/api-client
+```
+
+This check creates and edits test Characters; do not point it at a shared or
+production environment. It fails when the fixture settings are missing.
+Frontend build and lint remain separate checks described above.
 
 ## Architecture
 

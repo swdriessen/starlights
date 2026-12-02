@@ -1,10 +1,12 @@
 # F01.1: Create, list and reopen a named Character
 
-Status: implemented; acceptance remains blocked on SQL Server migration/restart
-and F00 topology verification. Executed checks and workflow learnings are in
-[the implementation progress record](../../progress/f01-first-slice.md). This is
+This document defines
 the first increment of [F01](../ROADMAP.md#f01-build-save-and-reopen-the-reference-character),
 not the complete Human Fighter/Soldier checkpoint.
+Current acceptance status belongs in the
+[roadmap's current-status table](../ROADMAP.md#current-status); executed checks
+and workflow learnings are in
+[the implementation progress record](../../progress/f01-first-slice.md).
 
 ## Outcome and prerequisite
 

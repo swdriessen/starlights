@@ -1,6 +1,6 @@
 # Content and computation contracts
 
-These are requirements for the new application, carried forward from applicable Aurora Next agreements. They describe intended behavior, not an existing implementation. [SPECIFICATION.md](./SPECIFICATION.md) defines release scope and later product decisions; [CHARACTER-RULES.md](./CHARACTER-RULES.md) defines character, spell and equipment mechanics. The [representative JSON baseline](./CONTENT-EXAMPLE.md) specifies initial field shapes; the full schema, C# types, persistence keys and qualification algorithm remain open unless explicitly specified below.
+These are requirements for the new application, carried forward from applicable Aurora Next agreements. They describe intended contracts, not an inventory of implemented support; see the [roadmap](../ROADMAP.md#current-status) for delivery status. [SPECIFICATION.md](./SPECIFICATION.md) defines release scope and later product decisions; [CHARACTER-RULES.md](./CHARACTER-RULES.md) defines character, spell and equipment mechanics. The [representative JSON baseline](./CONTENT-EXAMPLE.md) specifies initial field shapes; the full schema, C# types, persistence keys and qualification algorithm remain open unless explicitly specified below.
 
 ## Content model and authoring
 
@@ -34,24 +34,12 @@ These are requirements for the new application, carried forward from applicable 
 
 ### Descriptions and sheet presentation
 
-Across its increments, F01 is intended to implement a versioned
-`starlights-content/1` subset of these contracts. That subset is not yet
-fully implemented in the current checkout. The [first increment](./F01-01-CREATE-LIST-REOPEN.md)
-only loaded and validated the content identity and Character Element binding
-needed for creation; its pinned `0.1.0` pack still does not evaluate Grants,
-Selections or sheet values. The subsequent
-[reference build increment](../reference/REFERENCE-BUILD-API.md) adds a separately pinned
-`0.2.0` pack and the bounded mechanics required for the Human/Fighter/Soldier
-journey, plus revision-checked durable edits. Unsupported contracts described
-below remain target requirements rather than implemented behavior.
-Subsequent F01 increments are expected to validate local pack
-identities, Grants, Selections, supported numeric Rules and the typed
-properties needed by the reference build. Its initial sheet values are
-expected to support numeric literals, supported statistic names, literal text
-and Element-name references; entries begin with base fields and unconditional
-visibility. Conditional variants, broader expressions and contextual bindings
-remain later-slice requirements and must be rejected rather than silently
-ignored when unsupported.
+Versioned content implements supported subsets of these target contracts.
+Support depends on the exact content binding and registered mechanics; the
+format identifier alone does not imply that every contract below is
+implemented. Unsupported declarations must be rejected rather than silently
+ignored. See the [API guide](../reference/REFERENCE-BUILD-API.md) for runtime
+entry points and the [roadmap](../ROADMAP.md#current-status) for delivery status.
 
 - An Element can provide a full description for building and detail views and multiple separately authored concise sheet entries. Each entry can have its own name/label and description, so one feature can expose several small reminders without creating separate mechanical Elements. Concise descriptions are shared by the on-screen sheet and PDF; they are not automatically summarized or truncated from the full description.
 - A sheet entry uses its authored sheet label, otherwise the Element name. If no concise sheet description is provided, show only that label rather than substituting the full description. The full description remains available in the detail view.

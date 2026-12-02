@@ -13,10 +13,15 @@ feat-derived slice, not an exhaustive senses list. An unresolved candidate
 is not a granted sense. A current resolved result does not imply a complete
 generic sheet. OpenAPI types alone do not validate these conditional rules.
 
-The runtime client, UI and coordinated rollout are not delivered by this
-backend increment. This is a release requirement, not an enforced server,
-build, or deployment gate: this server emits the field without checking
-client compatibility. Do not expose it to older strict clients.
+The generated [TypeScript contracts](src/generated/schema.d.ts) and
+[DND JSON schema](src/generated/dnd-envelope.schema.json),
+[conditional runtime validator](../../apps/builder-app/src/features/characters/dnd-envelope.ts)
+and [Fighter Senses presentation](../../apps/builder-app/src/features/characters/dnd-advancement.tsx)
+are implemented together in this checkout. Their presence does not establish
+deployment coordination or compatibility with an already running older client.
+This is a release requirement, not an enforced server, build or deployment
+gate: this server emits the field without checking client compatibility.
+Do not expose it to older strict clients.
 
 An enforceable alternative needs an independently approved compatibility
 mechanism or coordinated release control. A server-side denial mechanism,

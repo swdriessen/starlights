@@ -1,140 +1,128 @@
-# Reference build and reliable edits
+# Character build API and reliable edits
 
-## Bounded content contract
+This is a navigation and client-behavior guide, not a fixed-version content
+specification or a replacement for the API schema. Use the running backend's
+`/openapi/v1.json` document and Scalar UI for request bodies and response types.
+See the [OpenAPI generation workflow](../../README.md#frontend-dependencies)
+for regenerating the TypeScript contracts and DND runtime schema.
 
-New DND5E5 Characters select the sole current bundled Character Element and pin
-`srd-5.2.1` **0.2.0**. The original **0.1.0** initialization pack and saved
-compositions are retained unchanged; reopening never upgrades them. Summary
-`buildSupported` identifies exact bindings with implemented mechanics. Legacy
-APIs remain separate and reject initialized Characters.
+The [roadmap](../ROADMAP.md#current-status) owns delivery and acceptance status.
+The [behavior examples](../specifications/BEHAVIOR.md) and
+[content contracts](../specifications/CONTENT-AND-COMPUTATION.md) define intended
+mechanics; an endpoint's presence does not establish full release support.
 
-The new pack covers the level-1 Human/Fighter/Soldier reference, not the full SRD.
-Definitions and numeric values come from JSON; the independent oracle remains
-[the reference journey](../specifications/BEHAVIOR.md#first-checkpoint-human-fighter-soldier).
-The official English PDF is retained locally at
-`assets/rulesets/DND5E5/SRD_CC_v5.2.1.pdf`; the reference was checked against
-pages 13, 20–22, 47–48, 83, 86–88 and 91–92.
-The pack includes the SRD attribution and CC-BY-4.0 license notice.
+## Content bindings
 
-The supported `starlights-content/1` mechanics subset comprises:
+Query `GET /api/characters/rulesets` for creation options rather than hard-coding
+one pack version or assuming only one Character Element exists. Creation saves
+the selected Ruleset and exact content binding. Reopening does not silently
+substitute newer content.
 
-- Stable Element and local Rule identities, acyclic Grants and Selections,
-  fixed positive Selection counts, explicit identity/type matching and
-  nonrepeatable ordinary answers. Ineligible and dormant answers remain facts.
-- Character numeric `increase` Rules. Bounded integer literals, statistic
-  references, arithmetic, parentheses and `floor` are interpreted, not compiled
-  or executed. Missing required ability answers remain incomplete; F03's
-  explicitly labelled ability fallback can still resolve their current
-  statistics. Unknown authored references and unsupported mechanics fail
-  validation.
-- The representative inline `ability` property and reusable typed `properties`
-  contracts: `standard-array`, `armor`, `weapon`, `weapon-mastery` and `starting-package`.
-  Package items identify a definition or an explicitly named decision. An
-  equipment Choice never acquires possessions; independent receipts retain the
-  original acquired items and currency after subsequent Choice changes.
-- One worn armor and one supported wielded weapon. Weapon profiles currently
-  cover greatsword, flail and melee javelin. Inventory-only items are not offered
-  for unsupported roles. Broader hand positions, ranged/thrown ammunition,
-  attunement and receipt corrections remain outside this increment.
-- Base sheet entries, occurrence-qualified entry identities, numeric literals
-  and expressions, explicit `text` and `element-name` values, and single-pass
-  `{{name}}` replacements. Raw HTML, images, unsafe link schemes and unsupported
-  `:::` containers are rejected. Conditional groups/variants, hiding and broader
-  contextual bindings are explicitly unsupported, not silently ignored.
+The [content catalog](../../src/modules/characters/Modules.Characters/Building/CharacterContentCatalog.cs)
+retains exact available bindings and selects the newest semantic version per
+Ruleset, pack and Character Element for its creation options. Support depends
+on the saved binding and the requested operation. Missing pinned content,
+unsupported builds and unavailable capabilities produce explicit errors,
+not an automatic upgrade.
 
-Build Completion and Sheet Readiness are distinct: unanswered decisions can
-coexist with resolved current statistics, while unassigned ability inputs can
-leave numbers unavailable. Unclaimed equipment does not block completion.
+## HTTP entry points
 
-## HTTP and acceptance
+Character endpoints require authentication and enforce ownership. Mutating
+requests also require the standard antiforgery header; the
+[Identity HTTP examples](../../src/apps/Starlights.Application/Identity.http)
+show token and session setup.
 
-Authenticated owner-only `GET /api/characters/{characterId}/build` returns the
-authoritative facts, current revision, calculation status and qualified sheet.
-The six POST actions are `choices`, `ability-scores`, `ability-generation`, `equipment-claims`,
-`equipment`, and `name`. OpenAPI and
+The [Character endpoints](../../src/modules/characters/Modules.Characters.Endpoints/CharacterEndpoints.cs)
+provide creation, collection, reopen and creation-option APIs at
+`/api/characters`, `/api/characters/{characterId}` and
+`/api/characters/rulesets`.
+
+### Shared build actions
+
+Under `/api/characters/{characterId}`, the
+[shared build endpoints](../../src/modules/characters/Modules.Characters.Endpoints/Building/CharacterBuildEndpoints.cs)
+register:
+
+| Method | Suffix | Purpose |
+| ------ | ------ | ------- |
+| GET | `/build` | Authoritative shared build snapshot, revision and calculation status |
+| POST | `/choices` | Selection answers |
+| POST | `/navigation`, `/details` | Saved build stage and personal details |
+| POST | `/sources`, `/character-options` | Source filtering and offered Character Option overrides |
+| POST | `/ability-scores`, `/ability-generation` | Ability inputs and generation method |
+| POST | `/equipment-claims`, `/equipment` | Starting-package acquisition and supported equipment allocation |
+| POST | `/name` | Character name |
+
 [`CharacterBuild.http`](../../src/modules/characters/Modules.Characters.Endpoints/CharacterBuild.http)
-document their bodies. All mutations require the standard antiforgery header.
+contains request examples. The published schema supplies the complete bodies.
 
-Each action requires a nonempty `operationId` and numeric `expectedRevision`.
-Valid partial ability maps replace the recorded input map under the saved
-generation method. Unsupported abilities, unavailable array/roll allocations,
-invalid physical totals and point-buy limits are rejected.
-Invalid input returns **400** without changing facts. A stale revision or
-operation-ID payload mismatch returns **409**. Absent/other-owner resources
-return **404**.
+### DND advancement actions
 
-The accepted facts, incremented concurrency-checked revision and pending
-operation receipt commit in one transaction. Processing then continues directly
-in the application workflow with no request cancellation token. Its result or
-safe failure is durable. A completed action normally returns **200** with the
-latest authoritative snapshot. Other requests can observe **pending** during
-calculation. Pending/failed responses contain no calculated sheet.
+Under `/api/characters/{characterId}/advancement`, the DND module registers
+separate capability-specific contracts:
+
+| Method | Suffix | Contract area |
+| ------ | ------ | ------------- |
+| GET | `/build` | DND envelope containing the shared build and DND results |
+| GET | `/options` | Revision- and content-qualified advancement options |
+| POST | (none), `/ability-increases` | Fighter level and selected feat numeric edits |
+| POST | `/wield`, `/wield/clear-intent` | Weapon hand allocation and retained-intent clearing |
+| POST | `/gains`, `/gains/preview` | Direct or previewed Hit Point gains |
+| POST | `/gains/corrections`, `/gains/corrections/preview` | Direct or previewed gain corrections |
+| POST | `/operations/{operationId}/confirm`, `/operations/{operationId}/cancel` | Saved preview lifecycle |
+
+See the [build and advancement endpoints](../../src/rulesets/Starlights.RuleSets.DND5E5.Endpoints/Advancement/DndF05BuildEndpoints.cs),
+[options endpoint](../../src/rulesets/Starlights.RuleSets.DND5E5.Endpoints/Advancement/AdvancementOptionsEndpoints.cs)
+and [Hit Point endpoints](../../src/rulesets/Starlights.RuleSets.DND5E5.Endpoints/Advancement/DndHitPointEndpoints.cs).
+These actions have their own request and response types, including exact
+expected-content bindings where declared; do not treat them as interchangeable
+shared edits. In particular, a saved preview is not an accepted Character edit.
+
+DND envelope fields vary by exact content pin and calculation status. Clients
+must validate both the generated schema and conditional response rules; see
+the [Truesight compatibility contract](../../src/frontend/packages/api-client/TRUESIGHT-COMPATIBILITY.md)
+and [runtime validator](../../src/frontend/apps/builder-app/src/features/characters/dnd-envelope.ts).
+
+## Reliable shared edits
+
+Each shared POST action requires a nonempty `operationId` and a numeric
+`expectedRevision`. Invalid input returns **400** without accepting changed
+facts. A stale revision or operation-ID payload mismatch returns **409**.
+Absent or other-owner Characters return **404**. Other **409** responses can
+identify missing content, unsupported builds or unavailable dependencies;
+inspect the problem code rather than treating every conflict as a stale edit.
+
+Accepted facts, the incremented concurrency-checked revision and pending
+operation receipt commit together. Calculation then continues independently
+of request cancellation. A completed action normally returns **200** with the
+latest authoritative snapshot. Pending or failed snapshots have no calculated
+sheet; accepted facts remain durable even when calculation fails.
 
 Retries reuse the original operation ID, expected revision and semantic payload.
-Object-property order is normalized for its stored fingerprint. A successful
-replay returns the latest snapshot plus **acceptedRevision**, the original
-accepted revision—not a later remote edit mislabeled as this operation's
-acceptance. Clients must use this receipt to reconcile their own queued edits.
+A successful replay returns the latest snapshot plus `acceptedRevision`, the
+original accepted revision, not a later remote edit. Use that receipt to
+reconcile queued local edits. See the
+[shared edit workflow](../../src/modules/characters/Modules.Characters.Endpoints/Building/CharacterBuildWorkflows.cs)
+and [client integration](../../src/frontend/apps/builder-app/src/features/characters/character-build-api.ts).
 
-Cached sheets are rebuildable and carry their exact revision. Finishing an older
-operation never publishes its obsolete sheet over a later revision. Startup
-explicitly marks interrupted pending operations failed while retaining accepted
-facts. Submit another revision-checked edit to recalculate. Ready reads rebuild
-the sheet from facts and pinned content, preventing older caches from concealing
-newly supported ability fallback and limit evidence.
+Sheets are rebuildable results, not the saved facts. An older calculation must
+not replace a newer revision's result. Startup marks interrupted pending
+calculations failed while retaining accepted facts; another revision-checked
+edit can recalculate them.
 
-### F03 ability generation
+### Ability generation
 
-`ability-generation` takes `method` (`standard-array`, `point-buy`,
-`application-rolls`, `physical-dice`), optional `reroll` and
-`confirmReplacement`, plus the normal revision and operation identifier.
-Changing methods replaces assignments with the selected method's initial
-allocation. Replacing existing assignments, or
-rerolling, requires explicit confirmation. A same-method request without reroll
-does not clear assignments. Reroll is valid only for active application rolls.
-No caller supplies application dice.
+The shared `ability-generation` action takes `method`, `reroll` and
+`confirmReplacement` alongside the revision and operation ID; see its
+[request type](../../src/modules/characters/Modules.Characters.Endpoints/Building/ChangeCharacterAbilityGenerationRequest.cs).
+Use `ability-scores` to submit the input map for the saved method. Application
+dice are generated by the server, not supplied by the caller.
 
-Application rolls generate six independent 4d6-drop-one-lowest results at the
-edit boundary. Original dice persist within the existing composition JSON, with
-no database schema change. Switching away retains them; switching back uses
-them. Explicit reroll replaces all six and assigns their totals in displayed
-ability order. Idempotent retries
-return the accepted dice, including after application restart. A request rejected
-before acceptance does not persist generated dice.
+The [ability-generation behavior examples](../specifications/BEHAVIOR.md#choose-an-ability-score-generation-method)
+define confirmation, initial allocation, retained rolls, input validation and
+fallback requirements without duplicating their game rules here.
 
-Standard-array and application-roll assignments consume a multiset of available
-values; equal rolled totals can be assigned once per occurrence. Point buy
-permits 8-15 with costs 0, 1, 2, 3, 4, 5, 7, 9 and at most 27 points. All six
-assignments are required, but spending all points is optional. Physical totals
-are player-provided integers from 3-18; no claim is made about their rolling
-procedure. Partial maps are allowed for every method.
-
-F03-a initializes new Characters with the authored standard array in displayed
-ability order (Strength, Dexterity, Constitution, Intelligence, Wisdom,
-Charisma in the bundled pack: 15, 14, 13, 12, 10, 8). Confirmed switches to
-standard array or application rolls assign the array or retained/generated
-totals in that same order. Point buy starts every offered ability at 8, with
-0 spent and 27 remaining; physical dice starts unassigned. These are persisted,
-editable inputs, not derived fallback. Reading, recalculating and same-method
-requests without reroll preserve existing customized, partial or absent inputs.
-No saved Character is backfilled or migrated.
-
-The build response includes the selected method, saved dice and totals, saved
-point accounting, and method-specific `abilityInputOptions`. Each ability
-includes input, ordinary pre-limit score, maximum, effective score, modifier,
-fallback flag, issue and source origins. Missing required inputs remain
-incomplete even when fallback-derived calculations are ready.
-
-The inline `ability` content property supports `defaultInput` and optional
-literal `maximum` (1-30; default 20 under DND5E5). Its prefix is explicitly
-validated and unique across definitions. Absent input resolves to the declared
-default, otherwise 0; a recorded invalid input remains recorded and unresolved,
-not silently replaced. Zero is not a permitted new input for these four
-generation methods. Ordinary increases apply before the maximum; modifiers and
-other consumers read the effective score. Setting effects and dynamic
-maximum-changing content remain unsupported contracts, not inferred mechanics.
-Previously saved compositions without generation state retain their standard
-array and inputs, and exact content bindings remain unchanged.
+### Notifications
 
 `/api/characters/notifications` is an authenticated SignalR hub. Server-assigned
 groups derive exclusively from trusted current-user identity; no client group

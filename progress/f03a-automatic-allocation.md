@@ -19,7 +19,7 @@
   No schema migration, pinned-content change or API-shape change is required.
 
 Stable requirements are in [the behavior examples](../docs/specifications/BEHAVIOR.md#choose-an-ability-score-generation-method),
-[API contract](../docs/reference/REFERENCE-BUILD-API.md#f03-ability-generation) and
+[API guide](../docs/reference/REFERENCE-BUILD-API.md#ability-generation) and
 [UI guidance](../docs/guidance/UI-DESIGN.md).
 
 ## Automated verification
