@@ -440,10 +440,21 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
             _ => Task.FromResult("""{"afterTimeout":"must-not-commit"}"""),
             testContext.CancellationToken);
         await observer.BuildReadStarted.WaitAsync(TimeSpan.FromSeconds(15), testContext.CancellationToken);
-        Func<Task> timedOut = async () => await preparing.WaitAsync(
-            TimeSpan.FromSeconds(15), testContext.CancellationToken);
-        var sqlException = await timedOut.Should().ThrowAsync<SqlException>();
-        sqlException.Which.Number.Should().Be(-2);
+        try
+        {
+            await preparing.WaitAsync(TimeSpan.FromSeconds(15), testContext.CancellationToken);
+            Assert.Fail("Expected a SQL command timeout.");
+        }
+        catch (SqlException exception)
+        {
+            // The locked build read can time out before the insert.
+            exception.Number.Should().Be(-2);
+        }
+        catch (DbUpdateException exception)
+        {
+            // If the read succeeds, EF wraps a timeout during the receipt insert.
+            exception.InnerException.Should().BeOfType<SqlException>().Which.Number.Should().Be(-2);
+        }
         await transaction.RollbackAsync(testContext.CancellationToken);
 
         await AssertBuildRevisionAsync(fixture, 0);
