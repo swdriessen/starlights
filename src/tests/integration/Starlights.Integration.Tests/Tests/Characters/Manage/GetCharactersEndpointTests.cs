@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Starlights.Integration.Drivers.CharacterCreation;
+using Starlights.Integration.Drivers.CharacterCreation.Endpoints;
 using Starlights.Integration.Extensions;
 using Starlights.Modules.Characters.Data.EntityFramework;
 
@@ -61,7 +62,7 @@ public sealed class GetCharactersEndpointTests : IntegrationTestBase
     public async Task GetCharacters_Returns_List_Including_Created_Character()
     {
         // Arrange
-        var characterId = await _driver.CreateCharacterAsync();
+        var characterId = await CreateCharacter();
 
         // Act
         var characters = await _driver.GetCharacters();
@@ -83,7 +84,7 @@ public sealed class GetCharactersEndpointTests : IntegrationTestBase
     public async Task GetCharacter_Returns_Created_Character()
     {
         // Arrange
-        var characterId = await _driver.CreateCharacterAsync();
+        var characterId = await CreateCharacter();
 
         // Act
         var character = await _driver.GetCharacter(characterId);
@@ -94,5 +95,14 @@ public sealed class GetCharactersEndpointTests : IntegrationTestBase
         character.PortraitUrl.Should().NotBeNullOrWhiteSpace();
         character.Level.Should().Be(0);
         character.Build.Should().BeEmpty();
+    }
+
+    private async Task<Guid> CreateCharacter()
+    {
+        // These reads need the created row, not completion of unrelated registration events.
+        var option = await _integration.GetDriver<CharacterCreationOptionsDriver>()
+            .GetDefaultCharacterCreationOptionAsync();
+        return await _integration.GetDriver<CharacterCreationEndpointDriver>()
+            .CreateCharacterAsync(option.Id, "Integration Character", "/portrait.image");
     }
 }

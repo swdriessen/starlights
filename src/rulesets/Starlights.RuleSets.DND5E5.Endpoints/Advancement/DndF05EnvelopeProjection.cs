@@ -15,7 +15,8 @@ internal static class DndF05EnvelopeProjection
     {
         var (response, view) = DndCharacterBuildSnapshotProjector.ProjectSnapshot(state, rules);
         var saved = BuildRules.Facts(state.Character.Build!.Composition).Advancement;
-        if (saved is { Version: 1 } && saved.Entries.Any(entry => entry.Active && entry.ClassLevel > 1))
+        if (rules.Content.PackVersion == "1.0.0"
+            && saved is not null && saved.Entries.Any(entry => entry.Active && entry.ClassLevel > 1))
         {
             // The frozen historical build's higher-level full sheet is not recalculated by
             // the successor engine. Keep generic old-pin behavior untouched, but do not
@@ -129,7 +130,7 @@ internal static class DndF05EnvelopeProjection
         CharacterBuildResponse build, BuildRules rules, BuildView view, DndChoiceAnnotations annotations)
     {
         var facts = BuildRules.Facts(state.Character.Build!.Composition).Advancement!;
-        if (facts.Version == 1)
+        if (rules.Content.PackVersion == "1.0.0")
         {
             return [];
         }

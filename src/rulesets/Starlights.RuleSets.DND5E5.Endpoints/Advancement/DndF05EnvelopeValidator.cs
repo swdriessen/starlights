@@ -135,7 +135,7 @@ internal static class DndF05EnvelopeValidator
                 && SameProjection(envelope.PartialResults.WeaponAttacks, expectedWeapons.Attacks));
         }
         var facts = BuildRules.Facts(composition).Advancement!;
-        if (facts.Version == 1)
+        if (rules.Content.PackVersion == "1.0.0")
         {
             Require(envelope.NumericDecisions.Count == 0
                 && envelope.HistoricalClassChoices.Count == facts.ClassChoices.Count);

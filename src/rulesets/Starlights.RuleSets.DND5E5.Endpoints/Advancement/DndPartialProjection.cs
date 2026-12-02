@@ -36,7 +36,7 @@ internal static class DndPartialProjection
         // These paths are not yet qualified in production. Keep independent level and
         // gain values, but do not label baseline-dependent values as current.
         var baselineUnverified = provider.HasUnverifiedClassChoices(composition, view)
-            || facts.Version == 1 && facts.Entries.Any(entry => entry.Active && entry.ClassLevel > 1);
+            || rules.Content.PackVersion == "1.0.0" && facts.Entries.Any(entry => entry.Active && entry.ClassLevel > 1);
         var hasFighter = advancement.CharacterLevel is not null;
         if (hasFighter && (view.Statistics.Count(statistic => statistic.Id == "level") != 1
             || view.Statistics.Count(statistic => statistic.Id == "hit-points") != 1))

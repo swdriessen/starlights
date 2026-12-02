@@ -13,7 +13,7 @@ internal static class DndHistoricalChoiceProjection
     {
         var composition = state.Character.Build!.Composition;
         var facts = BuildRules.Facts(composition).Advancement!;
-        if (facts.Version != 1)
+        if (rules.Content.PackVersion != "1.0.0")
         {
             return [];
         }

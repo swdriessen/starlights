@@ -1223,7 +1223,9 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
             await command.ExecuteNonQueryAsync(testContext.CancellationToken);
         }
 
-        var migrations = context.Database.GetMigrations().Where(id => id != "20261128150000_AddCharacterNavigation").ToArray();
+        const string targetMigration = "20261128150000_AddCharacterNavigation";
+        var migrations = context.Database.GetMigrations()
+            .Where(id => string.CompareOrdinal(id, targetMigration) < 0).ToArray();
         foreach (var migration in migrations)
         {
             await using var history = connection.CreateCommand();
@@ -1235,8 +1237,10 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
             await history.ExecuteNonQueryAsync(testContext.CancellationToken);
         }
 
-        await context.GetService<IMigrator>().MigrateAsync("20261128150000_AddCharacterNavigation",
+        await context.GetService<IMigrator>().MigrateAsync(targetMigration,
             testContext.CancellationToken);
+        (await context.Database.GetAppliedMigrationsAsync(testContext.CancellationToken))
+            .Should().BeEquivalentTo(migrations.Append(targetMigration));
         await using (var command = connection.CreateCommand())
         {
             command.CommandText = "SELECT \"navigation_json\" FROM \"character_build\" WHERE \"character_id\" = 'legacy-row'";

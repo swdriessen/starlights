@@ -78,8 +78,8 @@ public static class DndF05BuildEndpoints
         {
             return Results.NotFound();
         }
-        if (owned.Character.Build?.Composition is CharacterComposition composition
-            && BuildRules.Facts(composition).Advancement is { Version: 1, ClassChoices.Count: > 0 })
+        if (owned.Character.Build is { Content.PackVersion: "1.0.0", Composition: CharacterComposition composition }
+            && BuildRules.Facts(composition).Advancement is { ClassChoices.Count: > 0 })
         {
             // Validate the same-read historical identity projection before accepting a level edit.
             _ = Project(owned, catalog, policies, validators);
@@ -96,6 +96,12 @@ public static class DndF05BuildEndpoints
             || request is null || !request.TryCreateCommand(out var command) || command is null)
         {
             return InvalidAdvancement();
+        }
+        if ((request.ExpectedRevision < 0 || request.ExpectedRevision == long.MaxValue)
+            && request.OperationId != Guid.Empty
+            && await edits.FindOperationAsync(characterId, request.OperationId, cancellationToken) is not null)
+        {
+            return Problem(409, "character.operation-id-reuse", "The operation identity was already used.");
         }
 
         try
@@ -138,6 +144,12 @@ public static class DndF05BuildEndpoints
                 || request is null || !request.TryCreateCommand(out var command) || command is null)
             {
                 return InvalidAbilityIncrease();
+            }
+            if ((request.ExpectedRevision < 0 || request.ExpectedRevision == long.MaxValue)
+                && request.OperationId != Guid.Empty
+                && await edits.FindOperationAsync(characterId, request.OperationId, cancellationToken) is not null)
+            {
+                return Problem(409, "character.operation-id-reuse", "The operation identity was already used.");
             }
 
             try

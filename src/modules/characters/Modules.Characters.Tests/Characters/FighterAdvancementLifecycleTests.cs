@@ -251,7 +251,7 @@ public sealed class FighterAdvancementLifecycleTests
     }
 
     [TestMethod]
-    public async Task SuccessorHigherLevelDoesNotCacheAnIncompleteBaselineAsAReadySheet()
+    public async Task SuccessorSheetCacheUsesCurrentGainsBeforeAndAfterPersistedUpcast()
     {
         var pack = ReadSyntheticSuccessorPack();
         var binding = new CharacterContentBinding("srd-5.2.1-f05", "1.1.0", "srd521:character:default");
@@ -262,10 +262,33 @@ public sealed class FighterAdvancementLifecycleTests
         var character = Character.Create(Guid.NewGuid(), "Synthetic", new CharacterBuild(rules, binding, rules.Initialize(binding)));
         character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
         var calculator = new DndCharacterSheetCalculation();
-        (await calculator.CalculateAsync(rules, character.Build!.Composition)).Should().NotBeNull();
+        var firstSheet = await calculator.CalculateAsync(rules, character.Build!.Composition);
+        firstSheet.Should().NotBeNull();
+        firstSheet!.Statistics.Single(statistic => statistic.Id == "hit-points").Value.Should().Be(11);
         var entryId = Guid.Parse(BuildRules.Facts(character.Build.Composition).Advancement!.Entries.Single().EntryId);
         character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 2, [Fixed(2)]), provider);
-        (await calculator.CalculateAsync(rules, character.Build!.Composition)).Should().BeNull();
+        var composition = (CharacterComposition)character.Build!.Composition;
+        var facts = BuildRules.Facts(composition);
+        var gains = facts.Advancement!.HitPointGains.Select(gain => gain.GainId).ToArray();
+        gains.Should().HaveCount(2);
+        var reopened = new Ruleset().DeserializePersistedComposition(JsonSerializer.Serialize(composition));
+        BuildRules.Facts(reopened).Advancement!.Version.Should().Be(4);
+        foreach (var snapshot in new ICharacterComposition[] { composition, reopened })
+        {
+            var sheet = await calculator.CalculateAsync(rules, snapshot);
+            sheet.Should().NotBeNull();
+            var hitPoints = sheet!.Statistics.Single(statistic => statistic.Id == "hit-points");
+            hitPoints.Value.Should().Be(18);
+            hitPoints.Sources.Should().Contain(gains);
+            sheet.Entries.Should().Contain(entry => entry.Id.EndsWith("/sheet/action-surge", StringComparison.Ordinal));
+        }
+
+        var withoutConstitution = new CharacterComposition(composition.Build, new BuildFacts(
+            facts.Choices, facts.Inputs.Where(input => input.Key != "constitution")
+                .ToDictionary(input => input.Key, input => input.Value, StringComparer.Ordinal),
+            facts.Receipts, facts.ArmorId, facts.WeaponId, facts.AbilityGeneration, facts.OptionOverrides,
+            facts.SourceIds, facts.Advancement, facts.WieldIntents));
+        (await calculator.CalculateAsync(rules, withoutConstitution)).Should().BeNull();
     }
 
     [TestMethod]

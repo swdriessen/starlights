@@ -191,7 +191,7 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
     {
         if (rules.Content.PackId != "srd-5.2.1-f05" || rules.Content.PackVersion != "1.3.0"
             || rules.Content.CharacterElementId != "srd521:character:default"
-            || facts.Advancement is not { Version: 2 } advancement
+            || facts.Advancement is not { } advancement
             || !advancement.Entries.Any(entry => entry.Active) || facts.WeaponId is null
             || !view.BuildComplete || view.CompletionIssues.Count != 0
             || view.Selections.SelectMany(selection => selection.AnswerStatuses)
@@ -221,7 +221,7 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
         if (rules.Content.PackId != "srd-5.2.1-f05"
             || rules.Content.PackVersion is not ("1.2.0" or "1.3.0")
             || rules.Content.CharacterElementId != "srd521:character:default"
-            || facts.Advancement is not { Version: 2 })
+            || facts.Advancement is null)
         {
             return view.Attacks.Select(attack =>
                 new CharacterAttackResponse(attack.Name, attack.ToHit, attack.Damage, attack.Mastery)).ToArray();
@@ -250,14 +250,16 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
         => rules.Content.PackId == "srd-5.2.1-f05"
             && rules.Content.PackVersion == "1.3.0"
             && rules.Content.CharacterElementId == "srd521:character:default"
-            && facts.Advancement is { Version: 2 } advancement
+            && facts.Advancement is { } advancement
             && advancement.Entries.Any(entry => entry.Active)
             && (!view.BuildComplete || view.CompletionIssues.Count != 0
                 || view.Selections.SelectMany(selection => selection.AnswerStatuses)
                     .Any(answer => answer.State != AnswerState.Active));
 
     private static bool HasUnimplementedSuccessorCalculation(BuildView view, BuildFacts facts, BuildRules rules)
-        => facts.Advancement is { Version: 2 } advancement
+        => rules.Content.PackId == "srd-5.2.1-f05"
+            && rules.Content.PackVersion is "1.2.0" or "1.3.0"
+            && facts.Advancement is { } advancement
             && advancement.Entries.Any(entry => entry.Active && entry.ClassLevel > 1)
             // Until the generic sheet can faithfully represent typed wield/attack results,
             // only a complete, unarmed 1.3 snapshot can use its evaluated full sheet.
