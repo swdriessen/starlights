@@ -66,7 +66,8 @@ This table is the current status summary for the roadmap. Keep detailed executio
 | F03: Choose how to generate ability scores | Verified locally | All four methods, retained application dice, validated allocations, point accounting, effective scores, limits and fallback evidence passed domain/API/browser checks and application restart with isolated SQLite. SQL Server provider verification remains deferred. See [execution evidence](../progress/f03-ability-generation.md). |
 | F03-a: Start with assigned ability scores | Verified locally | Standard array and application rolls start allocated in displayed ability order; point buy starts at six 8s. Saved edits, confirmation, retained dice and restart persistence passed automated/browser checks with isolated SQLite. See [revision evidence](../progress/f03a-automatic-allocation.md). SQL Server provider verification remains deferred. |
 | F04: Choose an origin and navigate the build | Done (requester-confirmed) | Marked done at requester direction; independent integrated QA/verification is not demonstrated. The prior F04 record remains unchanged and records final integrated verification as failed. |
-| F05-F20 | Planned | No completion or acceptance status is recorded for these slices. |
+| F05: Advance a Fighter and revisit earlier decisions | In progress | The bounded US01 increment and US02 are independently accepted locally. Later stories, gates and integrated F05 acceptance remain. |
+| F06-F20 | Planned | No completion or acceptance status is recorded for these slices. |
 
 ## Milestones
 

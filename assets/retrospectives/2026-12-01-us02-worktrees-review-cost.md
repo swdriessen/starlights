@@ -82,6 +82,28 @@ workflow did not yield an accepted US02 increment.
   event log supplies the call and worktree-creation evidence. Logs and
   artifacts can contain private paths and data and should not be published.
 
+## 2026-12-02 follow-up
+
+US02 was independently accepted at `cad9ee7` after the baseline and migration
+repairs. The follow-up reused the integration checkout; no new worktree or F:
+output directory was created. Historical worktrees and unrelated changes remain.
+
+The coordinator transcribed a reported build-output location as a relative
+test-runner argument without verifying the exact invocation. The reviewer's
+suite launch then failed because the path was resolved relative to test
+projects. Recording and verifying the absolute path before handoff would have
+avoided that failed attempt. The earlier detailed review transcript was also
+unavailable to the reviewer; its preserved verdict and failure inventory were
+used without claiming the missing raw report existed.
+
+One full suite took approximately 54 minutes, dominated by the Characters
+integration assembly. No per-test timing established a more precise cause.
+After a SQL-only test assertion repair, the independent reviewer reused
+unchanged build, full-suite, frontend and browser evidence and reran the
+affected SQL checks, rather than repeating the full suite. The suite's
+32 skips and the independently exercised SQL and browser coverage remain
+distinct in the result.
+
 ## Candidate improvements
 
 1. Reuse an existing clean, owned worktree for sequential work. Before making
