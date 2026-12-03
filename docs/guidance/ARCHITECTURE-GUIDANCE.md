@@ -1,5 +1,12 @@
 # Architecture guidance
 
+## Contents
+
+- [Design and ownership](#design-and-ownership)
+- [Domain and integration events](#domain-and-integration-events)
+- [Independent architecture review](#independent-architecture-review)
+- [Specialist coordination](#specialist-coordination)
+
 Apply this guidance to new and changed architecture, including agent-authored
 work. The [specification](../specifications/SPECIFICATION.md) and
 [content contracts](../specifications/CONTENT-AND-COMPUTATION.md) define
@@ -39,6 +46,43 @@ product and domain requirements; this document guides their implementation.
   parsing, validation and evaluation steps. A shared module can contain
   multiple cohesive internal implementations without exposing each as a
   separate public contract.
+
+## Domain and integration events
+
+- Design event semantics alongside meaningful operations, including Character
+  creation and edits. Identify the domain facts, interested consumers and
+  completion milestones in the implementation proposal. Reuse an existing
+  contract only when its meaning matches; state explicitly when no event or
+  cross-module notification is needed.
+- A domain event describes a fact owned by a domain module. The aggregate
+  records accepted domain changes without depending on a transport, publisher
+  or test harness. Application/infrastructure code owns dispatch.
+- An integration event is an explicit producer-owned notification contract
+  across a module or application boundary, not exposure of an aggregate or
+  its internal domain-event types. Map to the smallest required payload and
+  preserve module ownership and privacy. In-process delivery can serve a
+  modular-monolith boundary; this policy does not require a broker.
+- Specify publication relative to persistence, delivery/retry and ordering
+  guarantees, duplicate handling, failure visibility and correlation for each
+  event contract. Include event identity and Character/operation/revision
+  correlation where applicable. A notification claiming committed success
+  must not escape a failed transaction; use a transactional outbox or equivalent
+  when the required durable delivery guarantee demands it.
+- Distinguish accepted, persisted, calculated and downstream-completed
+  milestones. Observing an event establishes only its documented milestone,
+  not completion of every handler. Consumers must handle duplicates when
+  delivery permits them. Preserve the specification's
+  [direct asynchronous Character-edit workflow](../specifications/SPECIFICATION.md#application-architecture);
+  events complement it rather than making core calculation depend on a
+  background event chain or introducing event sourcing.
+- The [existing in-process publisher](../../src/platform/components/Starlights.Platform.Eventing.EventPublisher/README.md)
+  is not a durable delivery mechanism. Verify its actual semantics before
+  reusing it for an integration contract. Make missing infrastructure an
+  explicit prerequisite, not an assumed guarantee.
+- Verify event-driven outcomes using the
+  [shared harness and event-based testing guidance](./INTEGRATION-TESTING.md#event-based-verification).
+  Register observers alongside real handlers rather than replacing production
+  behavior with mocks; then validate observable state.
 
 ## Independent architecture review
 

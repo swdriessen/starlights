@@ -1,5 +1,20 @@
 # Character builder UI design
 
+## Contents
+
+- [The builder shell (v5 mockup)](#the-builder-shell-v5-mockup)
+  - [Anatomy](#anatomy)
+  - [Stages](#stages)
+  - [The description panel](#the-description-panel)
+  - [The sheet panel](#the-sheet-panel)
+  - [Behaviours the mockup demonstrates](#behaviours-the-mockup-demonstrates)
+  - [Controls and states](#controls-and-states)
+  - [Responsive](#responsive)
+  - [Light theme](#light-theme)
+  - [Known limits of the mockup](#known-limits-of-the-mockup)
+- [Reference-build editor](#reference-build-editor)
+  - [Fighter advancement (F05 pinned builds)](#fighter-advancement-f05-pinned-builds)
+
 Read the [shared UI design guide](UI-DESIGN.md) first. This document contains
 builder-specific guidance and distinguishes the v5 prototype from the
 reference-build editor; neither should be mistaken for the other. The

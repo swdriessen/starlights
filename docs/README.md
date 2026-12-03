@@ -39,8 +39,9 @@ promise that every check or limitation still describes the current checkout.
 
 - [Architecture guidance](guidance/ARCHITECTURE-GUIDANCE.md)
 - [C# guidance](guidance/CSHARP-GUIDANCE.md)
+- [Integration testing: shared harness, reusable journeys and event verification](guidance/INTEGRATION-TESTING.md)
 - [Local workflow](guidance/LOCAL-WORKFLOW.md)
-- [Temporary pre-release Character compatibility](guidance/PRE-RELEASE-CHARACTER-COMPATIBILITY.md)
+- [Prototyping phase: scope, saved-Character compatibility and verification](guidance/PROTOTYPING.md)
 - [Ruleset content loading](guidance/RULESET-CONTENT-LOADING.md)
 - [Specification guidance](guidance/SPECIFICATION-GUIDANCE.md)
 - [UI design: shared direction](guidance/UI-DESIGN.md)

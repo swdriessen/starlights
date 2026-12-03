@@ -16,8 +16,7 @@
 ## Local workflow
 
 - **Local workflow and permissions:** Start with the [workflow overview](docs/agentic-workflow/README.md) for entry points and roles. Follow [local workflow guidance](docs/guidance/LOCAL-WORKFLOW.md) for dependency access, local Git coordination, explicit restrictions and remote operations. Use `.agent-work/` for temporary tickets and reports.
-- **Prototype increments:** Before the first release, follow [prototype guidance](docs/guidance/LOCAL-WORKFLOW.md#prototype-increments) for deferred capabilities, [content verification](docs/guidance/LOCAL-WORKFLOW.md#prototype-content-verification) and [proportionate checks](docs/guidance/LOCAL-WORKFLOW.md#proportionate-prototype-verification).
-- **Pre-release Character compatibility:** For any pre-release feature work that reads or changes saved Characters, follow [temporary compatibility guidance](docs/guidance/PRE-RELEASE-CHARACTER-COMPATIBILITY.md); it does not waive current-snapshot acceptance or explicit content-pin migration.
+- **Prototyping phase:** Before the first release, follow [prototyping guidance](docs/guidance/PROTOTYPING.md) for increment scope, saved-Character compatibility, content verification and proportionate checks.
 - **Git and delivery:** Use [starlights-git-ops](.agents/skills/starlights-git-ops/SKILL.md) for Git, integration, GitHub or CI/CD operations, within the applicable permissions and role boundaries.
 - **Ticket preparation:** When asked to draft, refine or save a local ticket for the orchestrator, use [starlights-write-ticket](.agents/skills/starlights-write-ticket/SKILL.md).
 
@@ -34,6 +33,10 @@
 
 ## Verification
 
+- **Integration tests and reuse:** Before designing, adding, changing or reviewing
+  integration tests, read [integration testing guidance](docs/guidance/INTEGRATION-TESTING.md).
+  It defines mandatory harness reuse, prerequisite improvements, reusable user
+  journeys and event-based verification.
 - Add focused tests for changed behavior and its important error and edge cases. Use MSTest, AwesomeAssertions and Moq for .NET tests; use endpoint integration tests rather than endpoint unit tests. Use Reqnroll and C# Playwright for selected end-to-end journeys.
 - For code changes, follow [verification gates](docs/guidance/LOCAL-WORKFLOW.md#gates-and-local-delivery): focused checks at green-base, implementation and handoff; the full .NET suite only at independent final acceptance. Use `--project` when selecting a project with `dotnet test`. Run applicable frontend build and lint scripts for frontend changes; report any validation that cannot be run.
 - **Browser verification:** Prefer VS Code's integrated browser for running, exploring, debugging, and verifying the application. Exercise affected user journeys and inspect relevant console/network failures rather than relying solely on builds or API calls. Use another browser or headless tooling when necessary, and explain any limitation. Browser checks complement automated tests.

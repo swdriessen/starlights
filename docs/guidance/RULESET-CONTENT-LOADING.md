@@ -1,10 +1,22 @@
 # Ruleset content loading
 
+## Contents
+
+- [Source rules](#source-rules)
+- [Shared pack contract](#shared-pack-contract)
+- [Discovery and interpretation](#discovery-and-interpretation)
+- [Registration](#registration)
+- [Content bindings and lookup](#content-bindings-and-lookup)
+
+## Source rules
+
 Ruleset source PDFs are stored locally under `assets/rulesets/<Ruleset>/`.
 Use them as independent rules evidence when defining or reviewing authored
 content, mechanics and acceptance scenarios. Pack JSON and application
 behavior are implementation inputs and outputs, not substitutes for the source
 rules.
+
+## Shared pack contract
 
 `Starlights.RuleSets.Core` owns the shared `starlights-content/1` pack envelope:
 required pack metadata, exact semantic-version validation, common Element
@@ -13,6 +25,8 @@ invariant. Its reader retains cloned JSON declarations and indexes Elements by
 their exact stable IDs. Ruleset identifiers are resolved case-insensitively to
 the registered canonical identifier; Element IDs remain ordinal and
 case-sensitive.
+
+## Discovery and interpretation
 
 The Character catalog uses this common reader and retains the declarations
 without interpreting their mechanics. Its profile preserves unrecognized
@@ -29,6 +43,8 @@ DND5E5 owns its ability, Rule, property, and sheet-value parsers; Core does not
 know D&D mechanics. TEST owns an inert marker declaration for isolated test
 coverage and is not a playable Ruleset.
 
+## Registration
+
 Each Ruleset interpreter is exposed as both its Core registration identity and
 its closed `IRulesetContentInterpreter<TResult>` service, backed by the same
 singleton. The Characters composition verifies that exactly one typed
@@ -37,6 +53,8 @@ before constructing the catalog. The pairing is closed to identity-only
 implementations and checked against the host's actual closed typed services.
 Missing, duplicate, or mismatched registrations fail during startup; no
 default or registration-order fallback is used.
+
+## Content bindings and lookup
 
 Characters adapts the shared pack ID, exact version, and selected Character
 Element ID to `CharacterContentBinding`. New catalog options are ordered by

@@ -22,10 +22,10 @@ limitations. These records are Git-ignored local evidence.
 
 ## Improvements
 
-- The [prototype increment guidance](../../docs/guidance/LOCAL-WORKFLOW.md#prototype-increments)
+- The [prototype increment guidance](../../docs/guidance/PROTOTYPING.md#prototype-increments)
   now makes deferred adjacent dependencies explicit while preserving full
   feature acceptance and safety.
-- The temporary [content verification guidance](../../docs/guidance/LOCAL-WORKFLOW.md#prototype-content-verification)
+- The temporary [content verification guidance](../../docs/guidance/PROTOTYPING.md#prototype-content-verification)
   favors reusable mechanic tests, content validation and representative
   integration journeys over a bespoke journey for every entry.
 - Candidate: before final QA, map each story obligation to its production

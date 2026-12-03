@@ -73,7 +73,7 @@ assignments with separate verdicts.
    relevant console and network failures. Report gate conflicts for requester
    reconciliation before proceeding.
    During prototyping, apply
-   [proportionate verification](../../docs/guidance/LOCAL-WORKFLOW.md#proportionate-prototype-verification):
+   [proportionate verification](../../docs/guidance/PROTOTYPING.md#proportionate-prototype-verification):
    reuse applicable evidence, run useful checks despite unrelated blockers,
    and distinguish required checks from follow-up coverage. Use existing
    tooling and isolated data.

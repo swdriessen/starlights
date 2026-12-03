@@ -1,0 +1,106 @@
+# Integration testing guidance
+
+## Contents
+
+- [Shared harness and prerequisites](#shared-harness-and-prerequisites)
+- [Reusable user journeys](#reusable-user-journeys)
+- [Event-based verification](#event-based-verification)
+- [Handoff and review](#handoff-and-review)
+
+Apply this guidance when designing, adding, changing or reviewing integration
+tests. It defines the required direction for the rewrite, not a claim that the
+existing harness or suites already satisfy it.
+
+Before the first release, also apply
+[prototyping guidance](./PROTOTYPING.md) for scope, compatibility and proportionate
+verification.
+
+## Shared harness and prerequisites
+
+- Application integration tests must use
+  [Starlights.Integration.Harness](../../src/tests/integration/Starlights.Integration.Harness/)
+  as their common hosting and lifecycle foundation. Extend its
+  [IntegrationHost](../../src/tests/integration/Starlights.Integration.Harness/IntegrationHost.cs)
+  and builder rather than introducing independent application factories,
+  host builders or per-suite authentication and storage infrastructure.
+- Improve the harness before moving dependent tests onto it. Establish the
+  required isolated storage, real-cookie and anonymous clients, independent
+  owner sessions, bounded event observation, and asynchronous cleanup first.
+  Propose and verify only the capabilities needed by the affected journeys;
+  shared-contract changes follow the
+  [architecture review gate](./ARCHITECTURE-GUIDANCE.md#independent-architecture-review).
+  If a prerequisite cannot be delivered within the assignment, report it as
+  blocked and obtain a scoped prerequisite assignment rather than bypassing
+  the harness requirement.
+- Existing standalone factories are migration inputs, not templates for new
+  suites. Migrate deliberately while preserving their behavioral assertions;
+  unrelated work does not authorize a wholesale test rewrite or re-enabling
+  retired scenarios. Identify remaining nonconforming coverage explicitly.
+- Focused persistence/provider tests may use shared storage fixtures without
+  starting an HTTP host. Pure domain unit tests need no host. Browser journeys
+  retain real HTTP/browser behavior through a shared hosting seam; they are
+  not replaced by in-process API checks.
+- Explicitly isolate every participating database, file store, account/session
+  and event buffer, and assign cleanup ownership. Use relational storage for
+  persistence behavior and SQL Server for provider-specific constraints,
+  concurrency and migration guarantees. Report provider checks that were not
+  executed separately from passing tests.
+
+## Reusable user journeys
+
+- Before adding setup or HTTP helpers, inspect the harness and
+  [existing driver projects](../../src/tests/integration/). Reuse or modernize
+  applicable behavior; keep obsolete endpoints and event assumptions retired.
+- Put shared host, session, antiforgery, storage and observation mechanics in
+  the harness. Keep Character-specific operations and content fixtures in
+  focused drivers/fixtures outside the harness core.
+- Provide reusable operations for frequent actions: create a Character, read
+  its current build, submit an edit and reopen it. Return explicit identifiers,
+  revisions and results so a test can compose several Characters and owners
+  without relying on an implicit "last created" object.
+- Keep transport operations available for invalid input, anonymous access,
+  missing tokens, conflicts and failures. A happy-path convenience driver may
+  assert its prerequisites, but must not prevent tests from inspecting raw
+  status codes, problem details or intentionally incomplete states.
+- Keep scenario-specific expectations visible in tests. Share meaningful
+  actions rather than copying long journeys or hiding every assertion inside
+  drivers. Use independently established expected results, not the production
+  calculation as its own oracle.
+
+## Event-based verification
+
+Use the event semantics defined in
+[architecture guidance](./ARCHITECTURE-GUIDANCE.md#domain-and-integration-events).
+For an operation with an event contract:
+
+1. Arrange isolated data and establish observation before triggering the
+   operation. Use correlation available in the contract, such as Character
+   identity, operation identity and revision, so historical or another
+   operation's events cannot satisfy the wait.
+2. Invoke the real application operation through its driver/client and assert
+   the immediate response, including whether it means accepted or completed.
+3. Await the relevant event through the harness with cancellation and a bounded
+   timeout. Capture useful correlation and observed-event diagnostics on
+   timeout. Use the event whose meaning matches the required milestone;
+   a creation or acceptance event does not imply downstream work is complete.
+4. Read back through the appropriate public query and assert the resulting
+   change. Use a fresh scope/context for focused persistence assertions;
+   reopen or restart when durability is part of the requirement. An observed
+   event alone is not proof of correct state, a committed write or completed
+   subscriber effects.
+
+Exercise relevant rejection, failure, retry and duplicate-delivery behavior
+according to the event contract. Check unchanged state and absence of success
+publication over the operation's defined completion boundary; avoid arbitrary
+sleeps or unbounded waits. For synchronous operations without a relevant event,
+verify their direct result and read-back state instead of inventing test-only
+production events.
+
+## Handoff and review
+
+Identify the reused harness/driver seams, prerequisite improvements, covered
+event milestones and state assertions in the existing assignment or handoff.
+Reviewers check those choices against this guidance and distinguish remaining
+migration work from implemented capabilities. Missing required infrastructure
+or unexecuted acceptance remains explicit; documentation is not enforcement
+or evidence that the harness has been upgraded.

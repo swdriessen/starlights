@@ -1,82 +1,32 @@
 # Local agent workflow
 
+## Contents
+
+- [Prototyping phase](#prototyping-phase)
+- [Permissions](#permissions)
+- [Local Git coordination](#local-git-coordination)
+  - [Branch scope](#branch-scope)
+  - [Green base and checkout ownership](#green-base-and-checkout-ownership)
+  - [Verification resources](#verification-resources)
+- [Records and ownership](#records-and-ownership)
+  - [Feature record organization](#feature-record-organization)
+  - [Work hierarchy and plans](#work-hierarchy-and-plans)
+  - [Current status and recovery](#current-status-and-recovery)
+  - [Progress and bounded escalation](#progress-and-bounded-escalation)
+  - [Offline verification preflight](#offline-verification-preflight)
+- [Gates and local delivery](#gates-and-local-delivery)
+  - [QA handoff and repairs](#qa-handoff-and-repairs)
+- [Runtime checks](#runtime-checks)
+
 Local mode is the default. Use `.agent-work/` for request records; these
 Git-ignored files are not backups or access controls. This guidance applies
 to direct work and coordinated agents.
 
-## Pre-release compatibility
+## Prototyping phase
 
-For any feature work before the first product release that reads or changes
-saved Characters, apply the
-[temporary pre-release compatibility guidance](./PRE-RELEASE-CHARACTER-COMPATIBILITY.md).
-It distinguishes application-build saves from content-pin migrations and
-preserves current-snapshot acceptance. Replace and remove it when the reviewed
-release compatibility contract is adopted.
-
-## Prototype increments
-
-Until the first product release, deliver useful increments without expanding
-them to implement unavailable adjacent capabilities. When a missing dependency
-is not essential to the current story's core outcome, defer its dependent
-behavior to a later planned story and record the owning story, prerequisites
-and remaining acceptance. Keep unavailable behavior explicitly unsupported;
-do not fabricate results or present it as complete.
-
-Update the affected plan and acceptance boundaries, and obtain independent
-requirements review when the change meets the
-[review criteria](./SPECIFICATION-GUIDANCE.md#review-and-handoff). Ask the
-requester if no suitable follow-up exists, the dependency is essential to the
-requested outcome, or the request explicitly requires it now. Deferral does
-not waive ownership, data safety, correctness or current-increment tests, and
-the parent feature remains incomplete until its full requirements pass.
-Remove this temporary guidance when the release contract is adopted.
-
-### Prototype content verification
-
-Test supported mechanics and their boundaries in reusable, parameterized
-tests, with representative integration journeys through the actual content
-pipeline. Include non-built-in content fixtures so supported mechanics do not
-depend on particular names or bundled entries.
-
-Validate affected content files through the applicable loader and shared
-validators, including identities, supported declarations, references and
-explicit errors for malformed or unsupported data. Exercise invalid input and
-system-preservation behavior in the shared test suite. Do not require a bespoke
-test or full player journey for every individual content entry. Validate bundled
-Ruleset claims against their sources when material; structural validation does
-not prove an entry's meaning or a homebrew author's intent.
-
-When an approved acceptance criterion explicitly requires individual content
-cases, reconcile that scope through
-[requirements review](./SPECIFICATION-GUIDANCE.md#review-and-handoff) rather
-than silently dropping it. Record unverified behavior and preserve focused
-regression tests for actual bugs.
-
-### Proportionate prototype verification
-
-Before implementation and QA, map the requested behavior and material risks
-to existing shared tests, content validation and representative journeys.
-Reuse applicable evidence; add focused tests only for changed behavior or a
-real regression not already covered. Do not create tests merely for each
-item, feature name, constant, trivial accessor or duplicate example.
-
-Before scheduling repeated checks, identify changed behavior and matching
-evidence. Use focused tests during iteration; restoring only ignored
-scenarios does not itself require a test rerun. Respect explicit requester
-limits and report any required verification they leave unexecuted.
-
-Run safe, useful checks even if another check is blocked. In one review,
-separate concrete defects and unmet required acceptance or safety checks from
-optional coverage, unreachable scenarios and polish. Cite the applicable
-requirement and impact for each blocker. Record nonblocking gaps as follow-up
-tasks with an owner or planned story and a trigger; do not mark unexecuted
-checks passed. Batch any necessary scope reconciliation rather than adding
-successive review gates for equivalent content.
-
-This does not waive explicitly requested outcomes, applicable independent
-review, full-suite verification or current-increment safety. Reconcile
-conflicting approved acceptance requirements through the existing review
-process before changing them.
+Before the first product release, apply
+[prototyping guidance](./PROTOTYPING.md) for increment scope, content verification,
+proportionate checks and saved-Character compatibility.
 
 ## Permissions
 
@@ -323,6 +273,11 @@ For Ruleset mechanics, follow the
 [Ruleset skill](../../.agents/skills/starlights-ruleset/SKILL.md) for material
 claim verification and provenance. Independent review checks that evidence;
 the record checker is not a rules oracle.
+
+For integration-test design, implementation and QA, apply
+[integration testing guidance](./INTEGRATION-TESTING.md). Include required
+harness improvements in the prerequisites before assigning dependent journeys;
+review shared-driver reuse and event/state verification at handoff.
 
 For code work, run focused checks at green-base, during implementation and at
 handoff. Select checks from changed behavior, dependencies and material risks;

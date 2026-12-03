@@ -1,5 +1,13 @@
 # Specification guidance
 
+## Contents
+
+- [Ownership and document placement](#ownership-and-document-placement)
+- [A complete specification](#a-complete-specification)
+- [Decision triage](#decision-triage)
+  - [Triage examples](#triage-examples)
+- [Review and handoff](#review-and-handoff)
+
 Use this guidance when turning an issue or user request into requirements,
 refining a roadmap slice or changing an agreed specification. Specification
 writing defines the intended outcome; implementation proposals describe how

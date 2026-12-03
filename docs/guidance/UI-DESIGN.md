@@ -1,5 +1,13 @@
 # Starlights UI design
 
+## Contents
+
+- [Design intent](#design-intent)
+- [Colour and themes](#colour-and-themes)
+- [Typography and components](#typography-and-components)
+- [Motion, accessibility and responsive design](#motion-accessibility-and-responsive-design)
+- [Imagery and provenance](#imagery-and-provenance)
+
 This guide describes the shared visual direction for Starlights web interfaces.
 It is the starting point for frontend design, not a claim that every app has
 already adopted the landing-page prototype's implementation.

@@ -1,5 +1,11 @@
 # C# guidance
 
+## Contents
+
+- [Features and responsibilities](#features-and-responsibilities)
+- [Names and files](#names-and-files)
+- [Style and verification](#style-and-verification)
+
 Apply this guidance to new and changed C# code, including agent-authored code.
 Inventory unrelated existing issues separately instead of expanding a task into
 an unrequested refactor.
