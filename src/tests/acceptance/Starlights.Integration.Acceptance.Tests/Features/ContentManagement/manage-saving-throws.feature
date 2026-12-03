@@ -1,3 +1,5 @@
+@ignore
+# Rewrite retirement: uses database Element CRUD, not pinned Ruleset content and build composition. - Do not enable without explicit permission.
 Feature: saving throws content management
 
 As a content creator

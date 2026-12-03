@@ -1,3 +1,5 @@
+@ignore
+# Rewrite retirement: sends CharacterCreationOptionId through the old registration-event creation driver. - Do not enable without explicit permission.
 Feature: character creation
 
 As a user

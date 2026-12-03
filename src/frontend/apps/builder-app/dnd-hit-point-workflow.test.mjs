@@ -1,15 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  hitPointMethodOptions, hitPointOperationViewState, makeHitPointGain,
+  hitPointOperationViewState, makeHitPointGain,
   operationStatusText, requiresHitPointPreview,
 } from "./src/features/characters/dnd-hit-point-workflow.ts";
-
-test("the UI presents the three writable methods without using response-only starting", () => {
-  assert.deepEqual(hitPointMethodOptions.map((item) => item.value), [
-    "fixed", "physical-roll", "application-roll",
-  ]);
-});
 
 test("fixed and application gains submit required null input; physical input is an exact d10 result", () => {
   assert.deepEqual(makeHitPointGain(2, "fixed", ""), { classLevel: 2, method: "fixed", rawInput: null });

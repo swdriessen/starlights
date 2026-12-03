@@ -5,6 +5,7 @@ using Starlights.Integration.Extensions;
 namespace Starlights.Integration.Tests.Characters.Manage;
 
 [TestClass]
+[Ignore("Rewrite retirement: exercises database Element creation options, not the Ruleset build catalog. - Do not enable without explicit permission.")]
 public sealed class CharacterCreationOptionsTests : IntegrationTestBase
 {
     private IntegrationHost _integration = default!;

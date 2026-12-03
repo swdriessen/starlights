@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import {
   classifyApiFailure,
@@ -99,11 +98,6 @@ test("reapply is offered only for revision conflicts or corrected invalid input"
     "content-changed", "content-unavailable", "build-unsupported", "saved-state-invalid", "dependency-unavailable", "unknown-conflict",
     "unauthorized", "not-found", "server-error", "request-rejected", "unconfirmed",
   ]) assert.equal(canReapplyFailure(failure, true), false);
-});
-
-test("notification startup and reconnect synchronize with a read-only refresh", async () => {
-  const page = await readFile(new URL("./src/features/characters/reference-character-page.tsx", import.meta.url), "utf8");
-  assert.match(page, /useCharacterNotifications\(id,\s*notificationReload,\s*notificationReload\)/);
 });
 
 test("an explicit retry of an unconfirmed save reuses its original revision and operation id", () => {

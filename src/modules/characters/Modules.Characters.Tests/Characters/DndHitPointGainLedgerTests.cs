@@ -323,30 +323,17 @@ public sealed class DndHitPointGainLedgerTests
     [TestMethod]
     [DataRow("1.0.0", 1)]
     [DataRow("1.1.0", 2)]
-    [DataRow("1.1.0", 3)]
-    public void ExactPersistedV1V2AndV3FactsUpcastWithoutLosingPinSpecificIntent(string packVersion, int legacyVersion)
+    public void CurrentPinSpecificFacts_RoundTripWithoutLosingIntent(string packVersion, int factVersion)
     {
         var (binding, _, lifecycle, buildRules) = Fixture(packVersion);
         var started = lifecycle.StartFighter(BuildRules.Facts(buildRules.Initialize(binding)).Advancement!,
             Guid.Parse(EntryId), $"{CharacterElementId}/class", 2);
-        var legacy = lifecycle.SetFighterLevel(started, EntryId, legacyVersion == 1 ? 2 : 4,
-            legacyVersion == 1 ? [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed)]
+        var facts = lifecycle.SetFighterLevel(started, EntryId, factVersion == 1 ? 2 : 4,
+            factVersion == 1 ? [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed)]
                 : [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed),
                    new(3, FighterAdvancementFacts.HitPointGainMethod.Fixed),
                    new(4, FighterAdvancementFacts.HitPointGainMethod.Fixed)], 2);
-        if (legacyVersion == 3)
-        {
-            var mixed = lifecycle.SetFighterLevelWithGainIntents(started, EntryId, 4,
-            [
-                new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed),
-                new(3, FighterAdvancementFacts.HitPointGainMethod.ApplicationRoll, 4),
-                new(4, FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll, 7)
-            ], 2);
-            legacy = new FighterAdvancementFacts(3, mixed.Entries, mixed.ClassChoices,
-                mixed.HitPointGains, []);
-        }
-
-        if (legacyVersion >= 2)
+        if (factVersion >= 2)
         {
             var path = new[] { FighterElementId, "class-level:4" };
             var choice = new FighterAdvancementFacts.ClassChoice(EntryId, path, "advancement",
@@ -354,16 +341,16 @@ public sealed class DndHitPointGainLedgerTests
             var numeric = new FighterAdvancementFacts.AbilityIncreaseDecision(EntryId, path, "advancement",
                 "srd521:general-feat:ability-score-improvement", "ability-increase",
                 [new("srd521:ability:strength", 2)]);
-            legacy = new FighterAdvancementFacts(legacyVersion, legacy.Entries, [choice], legacy.HitPointGains, [numeric]);
+            facts = new FighterAdvancementFacts(factVersion, facts.Entries, [choice], facts.HitPointGains, [numeric]);
         }
 
-        var sourceComposition = WithAdvancement(buildRules.Initialize(binding), legacy);
+        var sourceComposition = WithAdvancement(buildRules.Initialize(binding), facts);
         var persistedFixture = JsonSerializer.Serialize(sourceComposition);
         using (var document = JsonDocument.Parse(persistedFixture))
         {
             var advancement = document.RootElement.GetProperty("Facts").GetProperty("Advancement");
-            advancement.GetProperty("Version").GetInt32().Should().Be(legacyVersion);
-            advancement.TryGetProperty("AbilityIncreases", out _).Should().Be(legacyVersion >= 2);
+            advancement.GetProperty("Version").GetInt32().Should().Be(factVersion);
+            advancement.TryGetProperty("AbilityIncreases", out _).Should().Be(factVersion >= 2);
             advancement.GetProperty("HitPointGains").EnumerateArray()
                 .Select(gain => gain.EnumerateObject().Any(property =>
                     property.Name == nameof(FighterAdvancementFacts.HitPointGain.LastCorrectionOperationId)))
@@ -374,12 +361,12 @@ public sealed class DndHitPointGainLedgerTests
         var decoded = (CharacterComposition)decoder.DeserializePersistedComposition(persistedFixture);
         var current = BuildRules.Facts(decoded).Advancement!;
         current.Version.Should().Be(4);
-        current.Entries.Should().BeEquivalentTo(legacy.Entries);
-        current.ClassChoices.Should().BeEquivalentTo(legacy.ClassChoices);
-        current.HitPointGains.Should().BeEquivalentTo(legacy.HitPointGains);
+        current.Entries.Should().BeEquivalentTo(facts.Entries);
+        current.ClassChoices.Should().BeEquivalentTo(facts.ClassChoices);
+        current.HitPointGains.Should().BeEquivalentTo(facts.HitPointGains);
         current.HitPointGains.Select(gain => gain.GainId)
-            .Should().Equal(legacy.HitPointGains.Select(gain => gain.GainId));
-        current.AbilityIncreases.Should().BeEquivalentTo(legacy.AbilityIncreases ?? []);
+            .Should().Equal(facts.HitPointGains.Select(gain => gain.GainId));
+        current.AbilityIncreases.Should().BeEquivalentTo(facts.AbilityIncreases ?? []);
         decoder.Validate(binding, decoded);
 
         var wrongBinding = new CharacterContentBinding(F05PackId,

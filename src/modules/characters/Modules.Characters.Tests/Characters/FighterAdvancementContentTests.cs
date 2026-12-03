@@ -30,6 +30,9 @@ public sealed class FighterAdvancementContentTests
             opportunity!.FeatCategoryScope.Should().Be("any");
             opportunity.IncludesAbilityScoreImprovement.Should().BeTrue();
             opportunity.IncludesEpicBoon.Should().BeNull();
+            opportunity.LevelPrerequisiteContext.Should().Be(
+                FighterAdvancementProperty.FeatLevelPrerequisiteContext
+                    .CharacterLevelUnlessFeatSpecifiesClassLevel);
         }
 
         advancement.ClassLevels[18].AdvancementChoice.Should().Be(
@@ -70,29 +73,6 @@ public sealed class FighterAdvancementContentTests
             parse.Should().Throw<InvalidOperationException>()
                 .WithMessage("*unsupported or invalid declaration*");
         }
-    }
-
-    [TestMethod]
-    public void DndInterpreter_SeparatesFeatCharacterLevelPrerequisiteFromFighterOpportunityLevel()
-    {
-        var advancement = Interpret(ReadF05Pack())
-            .Elements["srd521:class:fighter"]
-            .Property<FighterAdvancementProperty>()!;
-        var levelFourOpportunity = advancement.ClassLevels.Single(level => level.Level == 4);
-        const int currentFighterClassLevel = 4;
-        const int otherClassLevel = 15;
-        const int currentCharacterLevel = currentFighterClassLevel + otherClassLevel;
-        const int epicBoonMinimumCharacterLevel = 19;
-
-        currentCharacterLevel.Should().BeGreaterThan(currentFighterClassLevel);
-        currentCharacterLevel.Should().BeGreaterThanOrEqualTo(epicBoonMinimumCharacterLevel);
-        currentFighterClassLevel.Should().Be(levelFourOpportunity.Level);
-        currentFighterClassLevel.Should().BeLessThan(epicBoonMinimumCharacterLevel);
-        levelFourOpportunity.AdvancementChoice!.FeatCategoryScope.Should().Be("any");
-        levelFourOpportunity.AdvancementChoice.IncludesEpicBoon.Should().BeNull();
-        levelFourOpportunity.AdvancementChoice!.LevelPrerequisiteContext.Should().Be(
-            FighterAdvancementProperty.FeatLevelPrerequisiteContext
-                .CharacterLevelUnlessFeatSpecifiesClassLevel);
     }
 
     [TestMethod]

@@ -5,6 +5,7 @@ using Starlights.Integration.Extensions;
 namespace Starlights.Integration.Tests.Characters.Manage;
 
 [TestClass]
+[Ignore("Rewrite retirement: sends CharacterCreationOptionId to CreateLegacyAsync, not the owner-scoped CharacterBuild flow. - Do not enable without explicit permission.")]
 public sealed class CharacterCreationTests : IntegrationTestBase
 {
     private IntegrationHost _integration = default!;

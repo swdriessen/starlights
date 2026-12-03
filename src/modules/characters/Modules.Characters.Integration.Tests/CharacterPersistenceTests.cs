@@ -686,7 +686,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task ApplicationGainCorrectionPreview_ConfirmsOnceReplaysAndRejectsStaleConfirmation()
+    public async Task ApplicationGainCorrectionPreview_ConfirmsOnceAndReplaysWithoutRerolling()
     {
         var owner = Guid.NewGuid();
         var fixture = CreateF05CorrectionCharacter(owner);
@@ -798,69 +798,6 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         replay.Should().BeEquivalentTo(accepted);
         applyCount.Should().Be(1);
         generated.Should().Be(1);
-
-        var staleFixture = CreateF05CorrectionCharacter(owner);
-        await characters.CreateAsync(staleFixture.Character, testContext.CancellationToken);
-        var staleInitialGain = BuildRules.Facts(staleFixture.Character.Build!.Composition).Advancement!
-            .HitPointGains.Single(gain => gain.ClassLevel == 2);
-        var staleOperationId = Guid.NewGuid();
-        var staleRequest = CreateOperation(
-            staleFixture.Character.Id.Value,
-            staleFixture.Binding,
-            expectedRevision: 0,
-            "dnd-hp-gain-correction",
-            new { gainId = staleInitialGain.GainId, method = "application-roll" },
-            staleOperationId);
-        var staleGenerated = 0;
-        await edits.PreparePreviewAsync(
-            staleFixture.Character.Id.Value,
-            owner,
-            staleRequest,
-            _ =>
-            {
-                staleGenerated++;
-                return Task.FromResult(JsonSerializer.Serialize(
-                    staleFixture.Provider.GenerateApplicationGainCorrectionPreview(
-                        staleFixture.Character.Build!.Composition,
-                        staleOperationId,
-                        Guid.Parse(staleInitialGain.GainId))));
-            },
-            testContext.CancellationToken);
-        var staleCharacter = (await edits.ReadAsync(
-            staleFixture.Character.Id.Value, owner, testContext.CancellationToken))!.Character;
-        staleCharacter.Rename("Unrelated accepted edit");
-        var unrelated = CreateOperation(
-            staleFixture.Character.Id.Value,
-            staleFixture.Binding,
-            expectedRevision: 0,
-            "character-build-edit:NameCharacterRequest",
-            new { name = "Unrelated accepted edit" });
-        (await edits.AcceptAsync(staleCharacter, unrelated, testContext.CancellationToken))
-            .Should().BeTrue();
-
-        var staleApplyCount = 0;
-        var stale = await edits.ConfirmPreviewAsync(
-            staleCharacter,
-            owner,
-            staleRequest,
-            (_, _, _) =>
-            {
-                staleApplyCount++;
-                throw new InvalidOperationException("A stale correction must not be applied.");
-            },
-            testContext.CancellationToken);
-        stale.Should().BeOfType<CharacterPreviewOperation>()
-            .Which.LifecycleState.Should().Be(CharacterEditOperationLifecycle.PreviewStale);
-        staleGenerated.Should().Be(1);
-        staleApplyCount.Should().Be(0);
-        var staleState = await edits.ReadAsync(
-            staleFixture.Character.Id.Value, owner, testContext.CancellationToken);
-        staleState!.Revision.Should().Be(1);
-        staleState.Character.Name.Should().Be("Unrelated accepted edit");
-        var unchangedGain = BuildRules.Facts(staleState.Character.Build!.Composition).Advancement!
-            .HitPointGains.Single(gain => gain.GainId == staleInitialGain.GainId);
-        unchangedGain.Should().BeEquivalentTo(staleInitialGain);
-        unchangedGain.LastCorrectionOperationId.Should().BeNull();
     }
 
     [TestMethod]

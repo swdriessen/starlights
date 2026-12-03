@@ -6,6 +6,7 @@ using Starlights.Modules.Characters.Domain.Registrations.Eventing;
 namespace Starlights.Integration.Tests.Characters.Statistics;
 
 [TestClass]
+[Ignore("Rewrite retirement: exercises Element registration statistics via CreateLegacyAsync, not Ruleset computation. - Do not enable without explicit permission.")]
 public sealed class GetStatisticsEndpointTests : IntegrationTestBase
 {
     private IntegrationHost _integration = default!;

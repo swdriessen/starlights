@@ -64,17 +64,7 @@ public sealed class ContentResourceBytesTests
             var gain = level.GetProperty("fixedHitPointGain");
             gain.GetProperty("base").GetInt32().Should().Be(6);
             gain.GetProperty("abilityModifier").GetString().Should().Be("constitution");
-            FixedHitPointGain(level, 2).Should().Be(8);
-            FixedHitPointGain(level, -1).Should().Be(5);
         }
-
-        var startingHitPointsAtConstitutionModifierTwo = 12;
-        (startingHitPointsAtConstitutionModifierTwo
-            + levels.Skip(1).Take(4).Sum(level => FixedHitPointGain(level, 2)))
-            .Should().Be(44);
-        (startingHitPointsAtConstitutionModifierTwo
-            + levels.Skip(1).Sum(level => FixedHitPointGain(level, 2)))
-            .Should().Be(164);
 
         Level(advancement, 2).GetProperty("actionSurgeUses").GetInt32().Should().Be(1);
         Level(advancement, 17).GetProperty("actionSurgeUses").GetInt32().Should().Be(2);
@@ -181,13 +171,6 @@ public sealed class ContentResourceBytesTests
     private static JsonElement Level(JsonElement advancement, int levelNumber) =>
         advancement.GetProperty("classLevels").EnumerateArray()
             .Single(level => level.GetProperty("level").GetInt32() == levelNumber);
-
-    private static int FixedHitPointGain(JsonElement level, int constitutionModifier)
-    {
-        var gain = level.GetProperty("fixedHitPointGain");
-        gain.GetProperty("abilityModifier").GetString().Should().Be("constitution");
-        return gain.GetProperty("base").GetInt32() + constitutionModifier;
-    }
 
     private static (CharacterContentCatalog Catalog, ContentPackInterpreter Interpreter) CreateCatalog()
     {

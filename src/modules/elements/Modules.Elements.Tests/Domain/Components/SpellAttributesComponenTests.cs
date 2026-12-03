@@ -6,6 +6,7 @@ using Range = Starlights.Modules.Elements.Domain.Components.Spell.Range;
 namespace Starlights.Modules.Elements.Tests.Domain.Components;
 
 [TestClass]
+[Ignore("Rewrite retirement: exercises database Element components, not pinned Ruleset content loading. - Do not enable without explicit permission.")]
 public class SpellAspectsTests
 {
     [TestMethod]

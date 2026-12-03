@@ -10,6 +10,7 @@ using Starlights.Modules.Characters.Domain.Services;
 namespace Starlights.Modules.Characters.Tests.Characters;
 
 [TestClass]
+[Ignore("Rewrite retirement: exercises component-based ClassManagementService, not Ruleset build progression. - Do not enable without explicit permission.")]
 public sealed class CharacterDomainServiceTests
 {
     private readonly Mock<ILogger<ClassManagementService>> _loggerMock = new();

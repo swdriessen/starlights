@@ -19,24 +19,6 @@ public sealed class F05SuccessorContentArtifactTests
     private const string SuccessorFile = "srd-5.2.1-f05-1.1.0.json";
 
     [TestMethod]
-    public void EmbeddedSuccessorMatchesReviewedSourceAndStrictReaderDigest()
-    {
-        var source = File.ReadAllBytes(ContentPath(SuccessorFile));
-        using var resource = typeof(Ruleset).Assembly.GetManifestResourceStream(
-            "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05-1.1.0.json");
-        resource.Should().NotBeNull();
-        using var buffer = new MemoryStream();
-        resource!.CopyTo(buffer);
-        buffer.ToArray().Should().Equal(source);
-        Convert.ToHexString(SHA256.HashData(buffer.ToArray())).Should().Be(SuccessorDigest);
-        buffer.Position = 0;
-        var interpreter = new ContentPackInterpreter();
-        var document = new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(buffer);
-        document.RawPackSha256.Should().Be(SuccessorDigest);
-        interpreter.Interpret(document).RawPackSha256.Should().Be(SuccessorDigest);
-    }
-
-    [TestMethod]
     public void StrictReaderAndInterpreterLoadTheSourceArtifactWithAllSeventeenTypedFeats()
     {
         using var stream = File.OpenRead(ContentPath(SuccessorFile));

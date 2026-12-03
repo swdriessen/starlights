@@ -5,6 +5,7 @@ using Starlights.Integration.Extensions;
 namespace Starlights.Integration.Tests.Characters.Registration;
 
 [TestClass]
+[Ignore("Rewrite retirement: exercises Element registrations via CreateLegacyAsync, not Ruleset build composition. - Do not enable without explicit permission.")]
 public sealed class GetRegistrationsEndpointTests : IntegrationTestBase
 {
     private IntegrationHost _integration = default!;

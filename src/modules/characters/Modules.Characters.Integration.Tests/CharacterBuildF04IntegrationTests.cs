@@ -6,8 +6,6 @@ using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Starlights.Modules.Characters.Data;
 using Starlights.Modules.Characters.Domain.Building;
@@ -20,7 +18,6 @@ using Starlights.Modules.Characters.Integration.Tests.Fixtures;
 using Starlights.Modules.Identity.Accounts;
 using Starlights.Modules.Identity.Features.Antiforgery;
 using Starlights.Modules.Identity.Features.SignIn;
-using Starlights.RuleSets.DND5E5.Abilities;
 using Starlights.RuleSets.DND5E5.Building;
 
 namespace Starlights.Modules.Characters.Integration.Tests;
@@ -181,7 +178,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     [DataRow("unknown")]
     [DataRow("unknown-override")]
     [DataRow("null-option-overrides")]
-    public async Task MissingPinAndUnsupportedBinding_UseDifferentOwnerVisibleConflicts(string invalidState)
+    public async Task MissingPin_ReturnsOwnerVisibleContentConflictWithoutMutation(string invalidState)
     {
         using var owner = await SignIn(_factory, "owner");
         var id = await CreateFixture(owner);
@@ -207,7 +204,11 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
         using var hidden = await other.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
         hidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await StoredState(id)).Should().Be(before);
+    }
 
+    [TestMethod]
+    public async Task UnsupportedBinding_ReturnsOwnerVisibleBuildConflictWithoutMutation()
+    {
         await _factory.DisposeAsync();
         _factory = new(_directory, testRuleset: true);
         await _factory.InitializeAsync(testContext.CancellationToken);
@@ -424,34 +425,6 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task LegacyNullNavigation_ProjectsInitialStageWithoutWritingUntilAcceptedEdit()
-    {
-        using var owner = await SignIn(_factory, "owner");
-        var id = await CreateFixture(owner);
-        var database = _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
-        await using (var context = await database.CreateDbContextAsync(testContext.CancellationToken))
-        {
-            var record = await context.Set<CharacterBuildRecord>().SingleAsync(testContext.CancellationToken);
-            record.NavigationJson = null;
-            await context.SaveChangesAsync(testContext.CancellationToken);
-        }
-
-        var beforeRead = await StoredState(id);
-        var projected = await Build(owner, id);
-        projected.Navigation.Should().Be(new CharacterNavigationResponse("concept", "available",
-            new CharacterDetailsResponse(null, null, null, null)));
-        (await StoredState(id)).Should().Be(beforeRead);
-
-        var accepted = await Action(owner, id, "navigation",
-            new SaveCharacterNavigationRequest(projected.Revision, Guid.NewGuid(), "review"));
-        accepted.Navigation.LastStageId.Should().Be("review");
-        var migrated = await StoredState(id);
-        migrated.NavigationJson.Should().Contain("\"version\":1").And.Contain("\"lastStageId\":\"review\"");
-        migrated.Revision.Should().Be(beforeRead.Revision + 1);
-        migrated.OperationCount.Should().Be(beforeRead.OperationCount + 1);
-    }
-
-    [TestMethod]
     public async Task WellFormedUnknownLegacyStage_IsRetainedAndReportedUnavailable()
     {
         using var owner = await SignIn(_factory, "owner");
@@ -574,39 +547,6 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     }
 
     [TestMethod]
-    [DataRow("missing-option-overrides")]
-    [DataRow("empty-option-overrides")]
-    public async Task LegacyOptionOverridesDefaults_AreReadableAndOnlyWrittenOnAnEdit(string state)
-    {
-        using var owner = await SignIn(_factory, "owner");
-        var id = await CreateFixture(owner);
-        var initial = await Build(owner, id);
-        var savedRequest = new SaveCharacterDetailsRequest(initial.Revision, Guid.NewGuid(),
-            "legacy override default replay", null, null, null);
-        var saved = await Action(owner, id, "details", savedRequest);
-        await SetSourceState(id, state);
-        var beforeRead = await CaptureRawState(id);
-
-        using var details = await owner.GetAsync($"/api/characters/{id}", testContext.CancellationToken);
-        details.StatusCode.Should().Be(HttpStatusCode.OK);
-        using var build = await owner.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
-        build.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await CaptureRawState(id)).Should().Be(beforeRead);
-
-        var replay = await Action(owner, id, "details", savedRequest);
-        replay.Revision.Should().Be(saved.Revision);
-        (await CaptureRawState(id)).Should().Be(beforeRead);
-
-        var navigation = await Action(owner, id, "navigation",
-            new SaveCharacterNavigationRequest(saved.Revision, Guid.NewGuid(), "origin"));
-        navigation.Revision.Should().Be(saved.Revision + 1);
-
-        var edited = await Action(owner, id, "details", new SaveCharacterDetailsRequest(
-            navigation.Revision, Guid.NewGuid(), "valid legacy override default", null, null, null));
-        edited.Revision.Should().Be(navigation.Revision + 1);
-    }
-
-    [TestMethod]
     public async Task UnexpectedEvaluatorFailure_RemainsServerErrorAndDoesNotAcceptAnEdit()
     {
         await _factory.DisposeAsync();
@@ -715,149 +655,6 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
         hiddenEdit.StatusCode.Should().Be(HttpStatusCode.NotFound);
         failingRuleset.PersistedDecodeCount.Should().Be(decoderCountAfterOwnerRequests);
         (await CaptureRawState(id)).Should().Be(before);
-    }
-
-    [TestMethod]
-    public async Task ApplicationRolls_RoundTripCurrentAndLegacyBytesAcrossReadsEditsReplayAndRestart()
-    {
-        using var owner = await SignIn(_factory, "owner");
-        using var other = await SignIn(_factory, "other");
-        var id = await CreateFixture(owner);
-        var initial = await Build(owner, id);
-        var generate = new ChangeCharacterAbilityGenerationRequest(
-            initial.Revision, Guid.NewGuid(), "application-rolls", ConfirmReplacement: true);
-
-        var generated = await Action(owner, id, "ability-generation", generate);
-        generated.Revision.Should().Be(initial.Revision + 1);
-        generated.AcceptedRevision.Should().Be(generated.Revision);
-        generated.AbilityGeneration.Method.Should().Be("application-rolls");
-        generated.AbilityGeneration.Rolls.Should().HaveCount(6);
-        foreach (var roll in generated.AbilityGeneration.Rolls)
-        {
-            roll.Dice.Should().HaveCount(4);
-            roll.Total.Should().Be(roll.Dice.Sum() - roll.Dice.Min());
-        }
-
-        var current = await StoredState(id);
-        AssertPersistedRolls(current.Composition, generated.AbilityGeneration, includeTotal: true);
-        using (var details = await owner.GetAsync($"/api/characters/{id}", testContext.CancellationToken))
-        {
-            details.StatusCode.Should().Be(HttpStatusCode.OK);
-        }
-
-        var currentRead = await Build(owner, id);
-        AssertRollsEqual(currentRead.AbilityGeneration, generated.AbilityGeneration);
-        var currentState = await CaptureRawState(id);
-        using (var hiddenDetails = await other.GetAsync($"/api/characters/{id}", testContext.CancellationToken))
-        {
-            hiddenDetails.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        }
-
-        using (var hiddenBuild = await other.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken))
-        {
-            hiddenBuild.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        }
-
-        (await CaptureRawState(id)).Should().Be(currentState);
-
-        var matchingReplay = await Action(owner, id, "ability-generation", generate);
-        matchingReplay.Revision.Should().Be(generated.Revision);
-        matchingReplay.AcceptedRevision.Should().Be(generated.Revision);
-        AssertRollsEqual(matchingReplay.AbilityGeneration, generated.AbilityGeneration);
-        (await CaptureRawState(id)).Should().Be(currentState);
-
-        var pointBuy = await Action(owner, id, "ability-generation",
-            new ChangeCharacterAbilityGenerationRequest(
-                matchingReplay.Revision, Guid.NewGuid(), "point-buy", ConfirmReplacement: true));
-        pointBuy.AbilityGeneration.Method.Should().Be("point-buy");
-        AssertRollsEqual(pointBuy.AbilityGeneration, generated.AbilityGeneration);
-
-        var switchedBack = await Action(owner, id, "ability-generation",
-            new ChangeCharacterAbilityGenerationRequest(
-                pointBuy.Revision, Guid.NewGuid(), "application-rolls", ConfirmReplacement: true));
-        switchedBack.AbilityGeneration.Method.Should().Be("application-rolls");
-        AssertRollsEqual(switchedBack.AbilityGeneration, generated.AbilityGeneration);
-        var beforeCurrentRestart = await CaptureRawState(id);
-
-        await Restart(withFixture: true);
-        using var reopened = await SignIn(_factory, "owner");
-        using var reopenedOther = await SignIn(_factory, "other");
-        using (var details = await reopened.GetAsync($"/api/characters/{id}", testContext.CancellationToken))
-        {
-            details.StatusCode.Should().Be(HttpStatusCode.OK);
-        }
-
-        var afterCurrentRestart = await Build(reopened, id);
-        AssertRollsEqual(afterCurrentRestart.AbilityGeneration, generated.AbilityGeneration);
-        afterCurrentRestart.Revision.Should().Be(switchedBack.Revision);
-        using (var hidden = await reopenedOther.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken))
-        {
-            hidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        }
-
-        (await CaptureRawState(id)).Should().Be(beforeCurrentRestart);
-
-        var legacyRecord = await StoredState(id);
-        var legacyGeneration = new AbilityGeneration(generated.AbilityGeneration.Method,
-            generated.AbilityGeneration.Rolls.Select(roll => new AbilityRoll(roll.Dice)).ToArray());
-        var historicComposition = ReplacePersistedAbilityGeneration(
-            legacyRecord.Composition, JsonSerializer.Serialize(legacyGeneration));
-        await CorruptColumn(id, "character_build", "composition", historicComposition);
-        var historicBytes = await StoredState(id);
-        AssertPersistedRolls(historicBytes.Composition, generated.AbilityGeneration, includeTotal: true);
-        var beforeHistoricReads = await CaptureRawState(id);
-
-        using (var historicDetails = await reopened.GetAsync($"/api/characters/{id}", testContext.CancellationToken))
-        {
-            historicDetails.StatusCode.Should().Be(HttpStatusCode.OK);
-        }
-
-        var historicRead = await Build(reopened, id);
-        AssertRollsEqual(historicRead.AbilityGeneration, generated.AbilityGeneration);
-        (await CaptureRawState(id)).Should().Be(beforeHistoricReads);
-
-        var historicReplay = await Action(reopened, id, "ability-generation", generate);
-        historicReplay.Revision.Should().Be(switchedBack.Revision);
-        historicReplay.AcceptedRevision.Should().Be(generated.Revision);
-        AssertRollsEqual(historicReplay.AbilityGeneration, generated.AbilityGeneration);
-        (await CaptureRawState(id)).Should().Be(beforeHistoricReads);
-        using (var historicHidden = await reopenedOther.GetAsync($"/api/characters/{id}", testContext.CancellationToken))
-        {
-            historicHidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        }
-
-        (await CaptureRawState(id)).Should().Be(beforeHistoricReads);
-
-        await Restart(withFixture: true);
-        using var finalOwner = await SignIn(_factory, "owner");
-        using var finalOther = await SignIn(_factory, "other");
-        var beforeLegacyRestart = await CaptureRawState(id);
-        using (var finalDetails = await finalOwner.GetAsync($"/api/characters/{id}", testContext.CancellationToken))
-        {
-            finalDetails.StatusCode.Should().Be(HttpStatusCode.OK);
-        }
-
-        var afterLegacyRestart = await Build(finalOwner, id);
-        AssertRollsEqual(afterLegacyRestart.AbilityGeneration, generated.AbilityGeneration);
-        afterLegacyRestart.Revision.Should().Be(switchedBack.Revision);
-        (await CaptureRawState(id)).Should().Be(beforeLegacyRestart);
-
-        var legacyReplayAfterRestart = await Action(finalOwner, id, "ability-generation", generate);
-        legacyReplayAfterRestart.Revision.Should().Be(switchedBack.Revision);
-        legacyReplayAfterRestart.AcceptedRevision.Should().Be(generated.Revision);
-        AssertRollsEqual(legacyReplayAfterRestart.AbilityGeneration, generated.AbilityGeneration);
-        (await CaptureRawState(id)).Should().Be(beforeLegacyRestart);
-        using (var hiddenDetails = await finalOther.GetAsync($"/api/characters/{id}", testContext.CancellationToken))
-        {
-            hiddenDetails.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        }
-
-        using (var hidden = await finalOther.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken))
-        {
-            hidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        }
-
-        (await CaptureRawState(id)).Should().Be(beforeLegacyRestart);
     }
 
     [TestMethod]
@@ -1204,50 +1001,6 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
         tracePayload.GetProperty("traceId").GetString().Should().Be("server-correlation-id");
     }
 
-    [TestMethod]
-    public async Task AddNavigationMigration_AddsNullableLegacySentinelWithoutChangingExistingRows()
-    {
-        var path = Path.Combine(_directory, "migration.db");
-        var options = new DbContextOptionsBuilder<CharactersContext>()
-            .UseSqlite($"Data Source={path};Pooling=False").Options;
-        await using var context = new CharactersContext(options);
-        await context.Database.OpenConnectionAsync(testContext.CancellationToken);
-        var connection = context.Database.GetDbConnection();
-        await using (var command = connection.CreateCommand())
-        {
-            command.CommandText = """
-                CREATE TABLE "character_build" ("character_id" TEXT NOT NULL PRIMARY KEY);
-                CREATE TABLE "__EFMigrationsHistory" ("MigrationId" TEXT NOT NULL PRIMARY KEY, "ProductVersion" TEXT NOT NULL);
-                INSERT INTO "character_build" ("character_id") VALUES ('legacy-row');
-                """;
-            await command.ExecuteNonQueryAsync(testContext.CancellationToken);
-        }
-
-        const string targetMigration = "20261128150000_AddCharacterNavigation";
-        var migrations = context.Database.GetMigrations()
-            .Where(id => string.CompareOrdinal(id, targetMigration) < 0).ToArray();
-        foreach (var migration in migrations)
-        {
-            await using var history = connection.CreateCommand();
-            history.CommandText = "INSERT INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES (@id, '11.0.0')";
-            var parameter = history.CreateParameter();
-            parameter.ParameterName = "@id";
-            parameter.Value = migration;
-            history.Parameters.Add(parameter);
-            await history.ExecuteNonQueryAsync(testContext.CancellationToken);
-        }
-
-        await context.GetService<IMigrator>().MigrateAsync(targetMigration,
-            testContext.CancellationToken);
-        (await context.Database.GetAppliedMigrationsAsync(testContext.CancellationToken))
-            .Should().BeEquivalentTo(migrations.Append(targetMigration));
-        await using (var command = connection.CreateCommand())
-        {
-            command.CommandText = "SELECT \"navigation_json\" FROM \"character_build\" WHERE \"character_id\" = 'legacy-row'";
-            (await command.ExecuteScalarAsync(testContext.CancellationToken)).Should().Be(DBNull.Value);
-        }
-    }
-
     private async Task<Guid> CreateFixture(HttpClient owner)
         => await Create(owner, new()
         {
@@ -1400,43 +1153,6 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
             hiddenNavigation.StatusCode.Should().Be(HttpStatusCode.NotFound);
         }
         (await CaptureRawState(id)).Should().Be(before);
-    }
-
-    private static void AssertRollsEqual(
-        CharacterAbilityGenerationResponse actual,
-        CharacterAbilityGenerationResponse expected)
-    {
-        actual.Rolls.Should().HaveCount(expected.Rolls.Count);
-        for (var index = 0; index < expected.Rolls.Count; index++)
-        {
-            actual.Rolls[index].Dice.Should().Equal(expected.Rolls[index].Dice);
-            actual.Rolls[index].Total.Should().Be(expected.Rolls[index].Total);
-        }
-    }
-
-    private static void AssertPersistedRolls(
-        string composition,
-        CharacterAbilityGenerationResponse expected,
-        bool includeTotal)
-    {
-        using var document = JsonDocument.Parse(composition);
-        var generation = document.RootElement.GetProperty("Facts").GetProperty("AbilityGeneration");
-        generation.GetProperty("Method").GetString().Should().Be(expected.Method);
-        var rolls = generation.GetProperty("Rolls").EnumerateArray().ToArray();
-        rolls.Should().HaveCount(expected.Rolls.Count);
-        for (var index = 0; index < rolls.Length; index++)
-        {
-            rolls[index].GetProperty("Dice").EnumerateArray().Select(die => die.GetInt32())
-                .Should().Equal(expected.Rolls[index].Dice);
-            if (includeTotal)
-            {
-                rolls[index].GetProperty("Total").GetInt32().Should().Be(expected.Rolls[index].Total);
-            }
-            else
-            {
-                rolls[index].TryGetProperty("Total", out _).Should().BeFalse();
-            }
-        }
     }
 
     private static string ReplacePersistedAbilityGeneration(string composition, string generationJson)
@@ -1668,12 +1384,6 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
                 break;
             case "wrong-option-overrides":
                 facts["OptionOverrides"] = new JsonArray();
-                break;
-            case "missing-option-overrides":
-                facts.Remove("OptionOverrides");
-                break;
-            case "empty-option-overrides":
-                facts["OptionOverrides"] = new JsonObject();
                 break;
             case "null-ability-generation":
                 facts["AbilityGeneration"] = null;

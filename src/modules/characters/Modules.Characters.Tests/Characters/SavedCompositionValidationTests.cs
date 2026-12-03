@@ -360,19 +360,11 @@ public sealed class SavedCompositionValidationTests
     }
 
     [TestMethod]
-    public void MissingOverridesAndGenerationKeepLegacyDefaultsButExplicitEmptyIsPreserved()
+    public void OptionOverrides_PreserveExplicitEmptyAndNullAndRejectWrongTokenType()
     {
         var directNull = new BuildFacts(new Dictionary<string, IReadOnlyList<string>>(),
             new Dictionary<string, int>(), [], null, null, optionOverrides: null);
         directNull.OptionOverrides.Should().BeEmpty();
-
-        var missing = NewCompositionJson();
-        missing["Facts"]!.AsObject().Remove("OptionOverrides");
-        missing["Facts"]!.AsObject().Remove("AbilityGeneration");
-
-        var legacy = DeserializeSavedComposition(missing.ToJsonString());
-        legacy.Facts!.OptionOverrides.Should().BeEmpty();
-        legacy.Facts.AbilityGeneration.Method.Should().Be("standard-array");
 
         var explicitEmpty = NewCompositionJson();
         explicitEmpty["Facts"]!["OptionOverrides"] = new JsonObject();

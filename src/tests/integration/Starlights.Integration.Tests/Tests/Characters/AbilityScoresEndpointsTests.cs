@@ -5,6 +5,7 @@ using Starlights.Integration.Extensions;
 namespace Starlights.Integration.Tests.Characters;
 
 [TestClass]
+[Ignore("Rewrite retirement: exercises Element-initialized Character components via CreateLegacyAsync, not CharacterBuild. - Do not enable without explicit permission.")]
 public sealed class AbilityScoresEndpointsTests : IntegrationTestBase
 {
     private IntegrationHost _integration = default!;

@@ -6,6 +6,7 @@ using Starlights.Modules.Characters.Domain.Registrations;
 namespace Starlights.Modules.Characters.Tests.Registrations;
 
 [TestClass]
+[Ignore("Rewrite retirement: exercises mutable Element registrations, not pinned Ruleset content and composition. - Do not enable without explicit permission.")]
 public sealed class RegistrationStatisticRuleTests
 {
     [TestMethod]

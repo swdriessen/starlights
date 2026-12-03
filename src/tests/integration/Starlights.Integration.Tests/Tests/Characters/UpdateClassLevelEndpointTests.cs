@@ -6,6 +6,7 @@ using Starlights.Modules.Characters.Domain.Progression.Eventing;
 namespace Starlights.Integration.Tests.Characters;
 
 [TestClass]
+[Ignore("Rewrite retirement: exercises Element registrations via CreateLegacyAsync, not Ruleset build progression. - Do not enable without explicit permission.")]
 public sealed class UpdateClassLevelEndpointTests : IntegrationTestBase
 {
     private IntegrationHost _integration = default!;

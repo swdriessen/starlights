@@ -1,3 +1,5 @@
+@ignore
+# Rewrite retirement: uses Element-initialized Character components, not the Ruleset CharacterBuild flow. - Do not enable without explicit permission.
 Feature: character builder ability scores
 
 As a user
