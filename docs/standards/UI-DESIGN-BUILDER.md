@@ -1,4 +1,4 @@
-# Character builder UI design
+# Character builder UI design standard
 
 ## Contents
 
@@ -15,8 +15,8 @@
 - [Reference-build editor](#reference-build-editor)
   - [Fighter advancement (F05 pinned builds)](#fighter-advancement-f05-pinned-builds)
 
-Read the [shared UI design guide](UI-DESIGN.md) first. This document contains
-builder-specific guidance and distinguishes the v5 prototype from the
+Read the [shared UI design standard](UI-DESIGN.md) first. This document contains
+builder-specific design requirements and distinguishes the v5 prototype from the
 reference-build editor; neither should be mistaken for the other. The
 [landing page guide](UI-DESIGN-LANDING.md) documents the prototype's visual
 tokens and imagery, including their publication limitations.

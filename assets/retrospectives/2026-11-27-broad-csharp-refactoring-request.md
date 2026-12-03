@@ -12,7 +12,7 @@ files and made no changes.
 
 The response did not establish whether the requested work was actually
 behavior-changing. [AGENTS.md](../../AGENTS.md) points C# work to
-[CSHARP-GUIDANCE.md](../../docs/guidance/CSHARP-GUIDANCE.md), which explicitly
+[CSHARP-GUIDANCE.md](../../docs/standards/CSHARP.md), which explicitly
 applies to behavior-preserving refactoring. The existing
 [structure inventory](../learnings/2026-11-27-csharp-structure-inventory.md) identifies
 potential Ruleset and other candidates, but explicitly is not itself

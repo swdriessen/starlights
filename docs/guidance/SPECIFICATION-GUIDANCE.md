@@ -145,5 +145,5 @@ If requirements materially change, update the checklist and use the same
 criteria to decide whether upfront review is needed. Preserve original intent
 and do not silently relax acceptance to match code. Persist stable requirements
 in the authoritative documents when they change. Apply the separate
-[architecture gate](./ARCHITECTURE-GUIDANCE.md#independent-architecture-review)
+[architecture gate](../standards/ARCHITECTURE.md#independent-architecture-review)
 where required.

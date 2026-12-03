@@ -16,7 +16,7 @@ remove this document and its guidance links.
 Apply this guidance to planning, design, implementation and QA before the
 first product release. It owns prototype scope, verification and saved-Character
 compatibility policy. Use it alongside the
-[integration testing guidance](./INTEGRATION-TESTING.md).
+[integration testing standard](../standards/INTEGRATION-TESTING.md).
 
 ## Prototype increments
 

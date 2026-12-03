@@ -1,4 +1,4 @@
-# Starlights UI design
+# Starlights UI design standard
 
 ## Contents
 
@@ -8,7 +8,7 @@
 - [Motion, accessibility and responsive design](#motion-accessibility-and-responsive-design)
 - [Imagery and provenance](#imagery-and-provenance)
 
-This guide describes the shared visual direction for Starlights web interfaces.
+This standard defines the shared visual direction for new and changed Starlights web interfaces.
 It is the starting point for frontend design, not a claim that every app has
 already adopted the landing-page prototype's implementation.
 

@@ -6,13 +6,13 @@
 - **Product and architecture:** For feature work, read [the specification](docs/specifications/SPECIFICATION.md); use [the roadmap](docs/ROADMAP.md) for delivery scope and distinguish the planned target from the current implementation.
 - **Specification authoring:** When refining requests or changing agreed behavior, use [starlights-specification](.agents/skills/starlights-specification/SKILL.md) and follow [specification guidance](docs/guidance/SPECIFICATION-GUIDANCE.md), including selective upfront review and blocker escalation.
 - **Planning:** For broad feature decomposition or implementation plans, use [starlights-planning](.agents/skills/starlights-planning/SKILL.md).
-- **Architecture and agent workflow:** For changes introducing or modifying shared contracts, module dependencies or Ruleset extension points, follow [the architecture guidance](docs/guidance/ARCHITECTURE-GUIDANCE.md), including its independent review gate before implementation.
+- **Architecture and agent workflow:** For changes introducing or modifying shared contracts, module dependencies or Ruleset extension points, follow [the architecture standard](docs/standards/ARCHITECTURE.md), including its independent review gate before implementation.
 - **Domain language and rules:** For Character or content work, read [the glossary](GLOSSARY.md), [content contracts](docs/specifications/CONTENT-AND-COMPUTATION.md), and the relevant [character rules](docs/specifications/CHARACTER-RULES.md) and [behavior examples](docs/specifications/BEHAVIOR.md). Consult [the content example](docs/specifications/CONTENT-EXAMPLE.md) when working on the content format.
 - **Ruleset semantics:** Use [starlights-ruleset](.agents/skills/starlights-ruleset/SKILL.md) for Character mechanics, Ruleset content, semantic design, or review of their requirements and implementation.
 - **Ruleset source PDFs:** When Character mechanics or Ruleset content require rules evidence, use the [pdf skill](.agents/skills/pdf/SKILL.md) to inspect local PDF assets under `assets/rulesets/<Ruleset>/`; follow [specification guidance](docs/guidance/SPECIFICATION-GUIDANCE.md) for evidence and permissions. Do not treat implementation output or JSON as the rules oracle.
-- **C# work:** Read [the C# guidance](docs/guidance/CSHARP-GUIDANCE.md) when creating, changing, reviewing or refactoring C# code.
+- **C# work:** Read [the C# standard](docs/standards/CSHARP.md) when creating, changing, reviewing or refactoring C# code.
 - Check `global.json`, project files and `src/frontend/package.json` for the current SDK, dependencies and scripts; do not assume the target stack is already implemented.
-- **UI and visual design:** For any work on the landing page, website look and feel, or new frontend pages, read [the UI design guide](docs/guidance/UI-DESIGN.md) first (palette, typography, layout, the star-map roadmap, motion, imagery, light theme) and follow it. Update that document in the same change when the design changes.
+- **UI and visual design:** For any work on the landing page, website look and feel, or new frontend pages, read [the UI design standard](docs/standards/UI-DESIGN.md) first (palette, typography, layout, the star-map roadmap, motion, imagery, light theme) and follow it. Update that document in the same change when the design changes.
 
 ## Local workflow
 
@@ -28,14 +28,14 @@
 - Prefer immutable values, explicit access modifiers, nullable reference types, async I/O and constructor injection. Trust non-nullable DI parameters; add null checks only where runtime input requires them.
 - Use explicit EF Core configurations for mapped entities and migrations for schema changes. Follow the relevant module's existing mapping and migration layout.
 - Use ASP.NET Core Minimal APIs with request validation, authentication, ownership and authorization at the appropriate boundary. Allow anonymous access only when specifically required. Migrate existing FastEndpoints endpoints according to the roadmap.
-- For frontend work, use the existing npm workspaces, feature folders, TanStack Query and shared UI packages. Follow the specification's same-origin `/api` direction and regenerate affected API contracts through the [documented OpenAPI workflow](README.md#frontend-dependencies). For UI reuse and app-versus-package placement, follow [frontend guidance](src/frontend/AGENTS.md); for how it should look, follow [the UI design guide](docs/guidance/UI-DESIGN.md).
+- For frontend work, use the existing npm workspaces, feature folders, TanStack Query and shared UI packages. Follow the specification's same-origin `/api` direction and regenerate affected API contracts through the [documented OpenAPI workflow](README.md#frontend-dependencies). For UI reuse and app-versus-package placement, follow [frontend guidance](src/frontend/AGENTS.md); for how it should look, follow [the UI design standard](docs/standards/UI-DESIGN.md).
 - Instrument endpoint actions, domain operations and persistence with structured Serilog logs and correlated OpenTelemetry traces, including relevant outcomes and failures. Instrument domain operations at an appropriate boundary without coupling the domain model to telemetry infrastructure. Exclude credentials, private character content and other sensitive data from logs and traces.
 - When changing source generators, retain analyzer references in generator tests.
 
 ## Verification
 
 - **Integration tests and reuse:** Before designing, adding, changing or reviewing
-  integration tests, read [integration testing guidance](docs/guidance/INTEGRATION-TESTING.md).
+  integration tests, read [integration testing standard](docs/standards/INTEGRATION-TESTING.md).
   It defines mandatory harness reuse, prerequisite improvements, reusable user
   journeys and event-based verification.
 - Add focused tests for changed behavior and its important error and edge cases. Use MSTest, AwesomeAssertions and Moq for .NET tests; use endpoint integration tests rather than endpoint unit tests. Use Reqnroll and C# Playwright for selected end-to-end journeys.

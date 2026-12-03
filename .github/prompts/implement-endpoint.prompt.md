@@ -15,7 +15,7 @@ Minimal APIs for new and replaced endpoints.
 
 1. Follow [repository instructions](../../AGENTS.md), including the applicable
    specification and architecture review gates. Read the
-   [C# guidance](../../docs/guidance/CSHARP-GUIDANCE.md).
+   [C# standard](../../docs/standards/CSHARP.md).
 2. Inspect the target module's route registration, authorization, validation,
    persistence, error handling and integration-test patterns. Read the actual
    dependency configuration rather than assuming package versions.

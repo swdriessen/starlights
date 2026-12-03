@@ -25,7 +25,7 @@ parallelism helps. Independent reviewers must not review their own work.
    for when independent upfront requirements review is needed. For shared
    contracts, module dependencies or Ruleset extension points, obtain
    independent architecture approval under
-   [architecture guidance](../../docs/guidance/ARCHITECTURE-GUIDANCE.md)
+   [architecture standard](../../docs/standards/ARCHITECTURE.md)
    before implementation. Use the
    [Ruleset skill](../../.agents/skills/starlights-ruleset/SKILL.md) when
    mechanics or content require source evidence. Do not equate a skill with

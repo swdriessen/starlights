@@ -35,7 +35,7 @@ independent QA detected it.
   that the catalog lookup was removed and that the final snapshot passed.
 - [Status](../../.agent-work/local-001/status.md) recorded approval while the
   specification draft retained conflicting wording until it was corrected.
-- [Architecture guidance](../../docs/guidance/ARCHITECTURE-GUIDANCE.md) requires
+- [Architecture guidance](../../docs/standards/ARCHITECTURE.md) requires
   implementing only approved scope and renewed review for material design
   changes.
 - [Local workflow guidance](../../docs/guidance/LOCAL-WORKFLOW.md) requires

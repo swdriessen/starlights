@@ -265,7 +265,7 @@ An ordinary ticket and acceptance checklist can proceed without a separate
 specification approval. Apply independent upfront requirements review when
 specified by [specification guidance](./SPECIFICATION-GUIDANCE.md), and the
 independent architecture gate when applicable under
-[architecture guidance](./ARCHITECTURE-GUIDANCE.md). For coordinated delivery,
+[architecture standard](../standards/ARCHITECTURE.md). For coordinated delivery,
 an independent reviewer checks the actual integrated changes and acceptance
 criteria; a worker cannot approve their own work.
 
@@ -275,7 +275,7 @@ claim verification and provenance. Independent review checks that evidence;
 the record checker is not a rules oracle.
 
 For integration-test design, implementation and QA, apply
-[integration testing guidance](./INTEGRATION-TESTING.md). Include required
+[integration testing standard](../standards/INTEGRATION-TESTING.md). Include required
 harness improvements in the prerequisites before assigning dependent journeys;
 review shared-driver reuse and event/state verification at handoff.
 

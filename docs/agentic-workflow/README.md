@@ -103,7 +103,7 @@ exceptions into each entry point.
   escalation and verification preflight.
 - [Specification guidance](../guidance/SPECIFICATION-GUIDANCE.md): requirements,
   evidence, decision triage and approval.
-- [Architecture guidance](../guidance/ARCHITECTURE-GUIDANCE.md): design boundaries,
+- [Architecture standard](../standards/ARCHITECTURE.md): design boundaries,
   independent review and integrated comparison.
 - [Repository instructions](../../AGENTS.md): product, implementation and
   verification conventions.

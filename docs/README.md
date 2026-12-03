@@ -1,5 +1,14 @@
 # Documentation
 
+## Contents
+
+- [Start here](#start-here)
+- [Specifications](#specifications)
+- [Engineering standards](#engineering-standards)
+- [Implementation references](#implementation-references)
+- [Agent workflow](#agent-workflow)
+- [Development policy](#development-policy)
+
 ## Start here
 
 - [Local setup, development and tests](../README.md)
@@ -20,8 +29,18 @@ promise that every check or limitation still describes the current checkout.
 - [Representative content JSON baseline](specifications/CONTENT-EXAMPLE.md)
 - [F01.1 create, list and reopen contract](specifications/F01-01-CREATE-LIST-REOPEN.md)
 
+## Engineering standards
+
+- [Architecture standard](standards/ARCHITECTURE.md)
+- [C# standard](standards/CSHARP.md)
+- [Integration testing: shared harness, reusable journeys and event verification](standards/INTEGRATION-TESTING.md)
+- [UI design: shared direction](standards/UI-DESIGN.md)
+- [UI design: landing page](standards/UI-DESIGN-LANDING.md)
+- [UI design: character builder](standards/UI-DESIGN-BUILDER.md)
+
 ## Implementation references
 
+- [Ruleset content loading](guidance/RULESET-CONTENT-LOADING.md)
 - [Character build API, reliable edits and isolated browser fixture](reference/REFERENCE-BUILD-API.md)
 - [DND Truesight client compatibility and coordinated rollout](../src/frontend/packages/api-client/TRUESIGHT-COMPATIBILITY.md)
 - [Shared UI package configuration and CLI working directory](../src/frontend/packages/ui-framework/src/README.md)
@@ -32,18 +51,11 @@ promise that every check or limitation still describes the current checkout.
 
 - [Start or resume work: workflow overview, lifecycle and roles](agentic-workflow/README.md)
 - [Agentic roadmap: workflow navigation](AGENTIC_ROADMAP.md)
+- [Local workflow](guidance/LOCAL-WORKFLOW.md)
+- [Specification authoring process](guidance/SPECIFICATION-GUIDANCE.md)
 - [Workflow retrospectives: historical lessons and improvement proposals](../assets/retrospectives/)
 - [Review inventories and learnings](../assets/learnings/)
 
-## Guidance
+## Development policy
 
-- [Architecture guidance](guidance/ARCHITECTURE-GUIDANCE.md)
-- [C# guidance](guidance/CSHARP-GUIDANCE.md)
-- [Integration testing: shared harness, reusable journeys and event verification](guidance/INTEGRATION-TESTING.md)
-- [Local workflow](guidance/LOCAL-WORKFLOW.md)
 - [Prototyping phase: scope, saved-Character compatibility and verification](guidance/PROTOTYPING.md)
-- [Ruleset content loading](guidance/RULESET-CONTENT-LOADING.md)
-- [Specification guidance](guidance/SPECIFICATION-GUIDANCE.md)
-- [UI design: shared direction](guidance/UI-DESIGN.md)
-- [UI design: landing page](guidance/UI-DESIGN-LANDING.md)
-- [UI design: character builder](guidance/UI-DESIGN-BUILDER.md)

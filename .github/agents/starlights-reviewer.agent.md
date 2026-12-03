@@ -60,7 +60,7 @@ assignments with separate verdicts.
    unstaged and untracked implementation paths against the assigned criteria,
    existing behavior and guidance. Check errors, retained intent, compatibility
    and regressions. When an architecture proposal applies, perform the final
-   comparison in [architecture guidance](../../docs/guidance/ARCHITECTURE-GUIDANCE.md#independent-architecture-review):
+   comparison in [architecture standard](../../docs/standards/ARCHITECTURE.md#independent-architecture-review):
    report every changed responsibility and public, registration and dependency
    boundary against the approved proposal. Fail QA for uncovered responsibilities
    or paths until the proposal is revised and independently re-approved. If

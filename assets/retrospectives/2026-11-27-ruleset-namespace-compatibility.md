@@ -18,7 +18,7 @@ without adding facades. Persisted JSON shape is a separate boundary; the current
 `CharacterComposition` can be tested against the old `{"Build":{"Stage":"awaiting-choices"}}`
 payload without retaining the old CLR type.
 
-The [C# guidance](../../docs/guidance/CSHARP-GUIDANCE.md) says to retain an
+The [C# guidance](../../docs/standards/CSHARP.md) says to retain an
 `[Obsolete]` facade for a public rename. The
 [refactoring skill](../../.agents/skills/csharp-refactoring/SKILL.md) first
 allows an explicitly authorized breaking change, but its later guidance-driven

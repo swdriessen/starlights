@@ -1,4 +1,4 @@
-# Integration testing guidance
+# Integration testing standard
 
 ## Contents
 
@@ -7,18 +7,19 @@
 - [Event-based verification](#event-based-verification)
 - [Handoff and review](#handoff-and-review)
 
-Apply this guidance when designing, adding, changing or reviewing integration
-tests. It defines the required direction for the rewrite, not a claim that the
+These requirements apply when designing, adding, changing or reviewing integration
+tests. Existing deviations are migration work, not precedent.
+This standard defines the required direction for the rewrite, not a claim that the
 existing harness or suites already satisfy it.
 
 Before the first release, also apply
-[prototyping guidance](./PROTOTYPING.md) for scope, compatibility and proportionate
+[prototyping guidance](../guidance/PROTOTYPING.md) for scope, compatibility and proportionate
 verification.
 
 ## Shared harness and prerequisites
 
 - Application integration tests must use
-  [Starlights.Integration.Harness](../../src/tests/integration/Starlights.Integration.Harness/)
+  [Starlights.Integration.Harness](../../src/tests/integration/Starlights.Integration.Harness)
   as their common hosting and lifecycle foundation. Extend its
   [IntegrationHost](../../src/tests/integration/Starlights.Integration.Harness/IntegrationHost.cs)
   and builder rather than introducing independent application factories,
@@ -28,7 +29,7 @@ verification.
   owner sessions, bounded event observation, and asynchronous cleanup first.
   Propose and verify only the capabilities needed by the affected journeys;
   shared-contract changes follow the
-  [architecture review gate](./ARCHITECTURE-GUIDANCE.md#independent-architecture-review).
+  [architecture review gate](./ARCHITECTURE.md#independent-architecture-review).
   If a prerequisite cannot be delivered within the assignment, report it as
   blocked and obtain a scoped prerequisite assignment rather than bypassing
   the harness requirement.
@@ -49,7 +50,7 @@ verification.
 ## Reusable user journeys
 
 - Before adding setup or HTTP helpers, inspect the harness and
-  [existing driver projects](../../src/tests/integration/). Reuse or modernize
+  [existing driver projects](../../src/tests/integration). Reuse or modernize
   applicable behavior; keep obsolete endpoints and event assumptions retired.
 - Put shared host, session, antiforgery, storage and observation mechanics in
   the harness. Keep Character-specific operations and content fixtures in
@@ -70,7 +71,7 @@ verification.
 ## Event-based verification
 
 Use the event semantics defined in
-[architecture guidance](./ARCHITECTURE-GUIDANCE.md#domain-and-integration-events).
+[architecture standard](./ARCHITECTURE.md#domain-and-integration-events).
 For an operation with an event contract:
 
 1. Arrange isolated data and establish observation before triggering the

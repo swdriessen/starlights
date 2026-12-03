@@ -1,6 +1,6 @@
-# Starlights UI design: the "Eclipse" landing page (v4)
+# Starlights UI design standard: the "Eclipse" landing page (v4)
 
-Status: the approved visual direction for the Starlights landing page. Read the [shared UI design guide](UI-DESIGN.md) first, then use this page for landing-specific decisions. Follow [the frontend guidance](../../src/frontend/AGENTS.md) for where code belongs.
+Status: the approved visual direction for the Starlights landing page. Read the [shared UI design standard](UI-DESIGN.md) first, then use this page for landing-specific decisions. Follow [the frontend guidance](../../src/frontend/AGENTS.md) for where code belongs.
 
 The reference implementation is `src/frontend/apps/landing-page/src/variants/v4/` (route `/v4` in the landing-page app). `v0` to `v3` are earlier explorations kept for comparison; **v4 is the one to build from**.
 

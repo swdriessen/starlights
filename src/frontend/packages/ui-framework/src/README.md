@@ -19,7 +19,7 @@ The package's public exports are defined in [package.json](../package.json)
 and [index.ts](./index.ts). Apps should consume those exports rather than
 importing implementation files. Follow [frontend guidance](../../../AGENTS.md)
 for app-versus-package ownership and the
-[UI design guide](../../../../../docs/guidance/UI-DESIGN.md) for visual direction;
+[UI design standard](../../../../../docs/standards/UI-DESIGN.md) for visual direction;
 the shared preset is not the landing prototype's separate token palette.
 
 When changing presets, merge upstream component styles rather than overwriting

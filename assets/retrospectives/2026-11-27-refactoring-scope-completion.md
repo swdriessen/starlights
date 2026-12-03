@@ -12,7 +12,7 @@ account for the remaining project files or guidance findings.
 ## Impact and evidence
 
 The change did not establish project-wide compliance. The
-[C# guidance](../../docs/guidance/CSHARP-GUIDANCE.md) includes Ruleset
+[C# guidance](../../docs/standards/CSHARP.md) includes Ruleset
 organization, class naming, braces and documentation, while the
 [inventory](../learnings/2026-11-27-csharp-structure-inventory.md) records potential
 project-wide findings. The

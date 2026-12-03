@@ -1,4 +1,4 @@
-# Architecture guidance
+# Architecture standard
 
 ## Contents
 
@@ -7,10 +7,11 @@
 - [Independent architecture review](#independent-architecture-review)
 - [Specialist coordination](#specialist-coordination)
 
-Apply this guidance to new and changed architecture, including agent-authored
-work. The [specification](../specifications/SPECIFICATION.md) and
+These requirements apply to new and changed architecture, including agent-authored
+work. Existing deviations are migration work, not precedent.
+The [specification](../specifications/SPECIFICATION.md) and
 [content contracts](../specifications/CONTENT-AND-COMPUTATION.md) define
-product and domain requirements; this document guides their implementation.
+product and domain requirements; this standard defines implementation requirements.
 
 ## Design and ownership
 
@@ -130,17 +131,17 @@ invariant; review remains necessary for responsibilities and domain meaning.
 
 ## Specialist coordination
 
-Default to [local workflow guidance](./LOCAL-WORKFLOW.md). Local tickets and
+Default to [local workflow guidance](../guidance/LOCAL-WORKFLOW.md). Local tickets and
 reports replace remote issue/PR steps unless the requester explicitly authorizes
 remote operations. Coordinate default local Git operations under
-[local Git coordination](./LOCAL-WORKFLOW.md#local-git-coordination); requester
+[local Git coordination](../guidance/LOCAL-WORKFLOW.md#local-git-coordination); requester
 restrictions and runtime permissions still apply. The review and verification
 gates still apply.
 
 For new or ambiguous requirements, the orchestrator or implementer uses
 [starlights-specification](../../.agents/skills/starlights-specification/SKILL.md)
 and
-[specification guidance](./SPECIFICATION-GUIDANCE.md). Apply its selective
+[specification guidance](../guidance/SPECIFICATION-GUIDANCE.md). Apply its selective
 upfront requirements review separately from independent architecture approval.
 
 Use [starlights-orchestrator](../../.github/agents/starlights-orchestrator.agent.md)
@@ -168,7 +169,7 @@ Record the integration commit and any included uncommitted changes. Hold the
 snapshot stable during QA; subsequent changes require renewed verification.
 
 The coordinator assigns and each specialist confirms
-[verification resources](./LOCAL-WORKFLOW.md#verification-resources) before
+[verification resources](../guidance/LOCAL-WORKFLOW.md#verification-resources) before
 execution, including direct invocation. Apply that policy's serialization,
 cleanup and restricted-network preflight requirements.
 

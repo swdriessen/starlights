@@ -8,19 +8,20 @@
 - [Requirements and evidence](#requirements-and-evidence)
 
 Use this map when choosing a document's owner or preparing an authorized
-migration. Check which paths exist; these are source-to-target mappings, not
-instructions to move files during every writing task.
+migration. Engineering standards list current owners; the remaining
+source-to-target mappings are not instructions to move files during every
+writing task. Check which paths exist before linking.
 
 ## Engineering standards
 
-| Existing source | Target |
+| Owns | Current document |
 | --- | --- |
-| `docs/guidance/ARCHITECTURE-GUIDANCE.md` | `docs/standards/ARCHITECTURE.md` |
-| `docs/guidance/CSHARP-GUIDANCE.md` | `docs/standards/CSHARP.md` |
-| `docs/guidance/INTEGRATION-TESTING.md` | `docs/standards/INTEGRATION-TESTING.md` |
-| `docs/guidance/UI-DESIGN.md` | `docs/standards/UI-DESIGN.md` |
-| `docs/guidance/UI-DESIGN-LANDING.md` | `docs/standards/UI-DESIGN-LANDING.md` |
-| `docs/guidance/UI-DESIGN-BUILDER.md` | `docs/standards/UI-DESIGN-BUILDER.md` |
+| Architecture and event contracts | [Architecture](../../../../docs/standards/ARCHITECTURE.md) |
+| C# engineering requirements | [C#](../../../../docs/standards/CSHARP.md) |
+| Harness reuse and integration verification | [Integration testing](../../../../docs/standards/INTEGRATION-TESTING.md) |
+| Shared visual direction | [UI design](../../../../docs/standards/UI-DESIGN.md) |
+| Landing-page design | [Landing page](../../../../docs/standards/UI-DESIGN-LANDING.md) |
+| Character builder design | [Character builder](../../../../docs/standards/UI-DESIGN-BUILDER.md) |
 
 `docs/standards/TESTING.md` is the target owner for general testing requirements:
 test levels, meaningful assertions, fixtures and coverage selection. Create it

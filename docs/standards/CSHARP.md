@@ -1,4 +1,4 @@
-# C# guidance
+# C# standard
 
 ## Contents
 
@@ -6,7 +6,8 @@
 - [Names and files](#names-and-files)
 - [Style and verification](#style-and-verification)
 
-Apply this guidance to new and changed C# code, including agent-authored code.
+These requirements apply to new and changed C# code, including agent-authored code.
+Existing deviations are migration work, not precedent.
 Inventory unrelated existing issues separately instead of expanding a task into
 an unrequested refactor.
 
@@ -22,7 +23,7 @@ an unrequested refactor.
   a meaningful boundary. For non-Web API services, use strategies or other
   polymorphism for genuine variation, not an interface or class for every
   conditional. For Web API services, follow the service-layer boundary in
-  [architecture guidance](./ARCHITECTURE-GUIDANCE.md#design-and-ownership).
+  [architecture standard](./ARCHITECTURE.md#design-and-ownership).
 - Let each feature own its dispatch rather than requiring a shared switch to
   change for every new request type. A small switch over stable, related
   alternatives can still be the clearest solution.
