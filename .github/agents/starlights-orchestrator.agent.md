@@ -68,7 +68,7 @@ parallelism helps. Independent reviewers must not review their own work.
    comparison. Route browser execution to the implementer for focused checks
    and to the reviewer for independent acceptance; the orchestrator coordinates
    rather than running browser journeys itself.
-   Apply [proportionate prototype verification](../../docs/guidance/PROTOTYPING.md#proportionate-prototype-verification)
+   Apply [proportionate prototype verification](../../docs/development/PROTOTYPING.md#proportionate-prototype-verification)
    where applicable. Route findings together to their owners and require the
    repaired snapshot to satisfy the same handoff before returning it to QA.
 5. **Report:** Keep the compact status, recovery and permission information

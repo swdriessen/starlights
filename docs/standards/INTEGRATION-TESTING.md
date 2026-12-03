@@ -13,7 +13,7 @@ This standard defines the required direction for the rewrite, not a claim that t
 existing harness or suites already satisfy it.
 
 Before the first release, also apply
-[prototyping guidance](../guidance/PROTOTYPING.md) for scope, compatibility and proportionate
+[prototyping policy](../development/PROTOTYPING.md) for scope, compatibility and proportionate
 verification.
 
 ## Shared harness and prerequisites

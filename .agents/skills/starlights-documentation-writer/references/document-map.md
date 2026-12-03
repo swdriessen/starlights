@@ -1,16 +1,15 @@
-# Documentation ownership and migration map
+# Documentation ownership map
 
 ## Contents
 
 - [Engineering standards](#engineering-standards)
-- [Workflow and temporary development policy](#workflow-and-temporary-development-policy)
+- [Workflow, development policy and references](#workflow-development-policy-and-references)
 - [Navigation and vocabulary](#navigation-and-vocabulary)
 - [Requirements and evidence](#requirements-and-evidence)
 
 Use this map when choosing a document's owner or preparing an authorized
-migration. Engineering standards and workflow list current owners; the remaining
-source-to-target mappings are not instructions to move files during every
-writing task. Check which paths exist before linking.
+migration. These paths identify current owners, not instructions to move files
+during every writing task. Check which paths exist before linking.
 
 ## Engineering standards
 
@@ -34,17 +33,14 @@ Architecture owns event meaning, publication and delivery guarantees, and
 module boundaries. Testing references these contracts; it does not invent
 production events solely to coordinate tests.
 
-## Workflow and temporary development policy
+## Workflow, development policy and references
 
 | Owns | Current document |
 | --- | --- |
 | Permissions, records, coordination and delivery gates | [Local workflow](../../../../docs/agentic-workflow/LOCAL-WORKFLOW.md) |
 | Requirements authoring, decision triage and review | [Specification authoring process](../../../../docs/agentic-workflow/SPECIFICATION-PROCESS.md) |
-
-| Existing source | Target |
-| --- | --- |
-| `docs/guidance/PROTOTYPING.md` | `docs/development/PROTOTYPING.md` |
-| `docs/guidance/RULESET-CONTENT-LOADING.md` | `docs/reference/RULESET-CONTENT-LOADING.md` |
+| Temporary prototype exceptions and release transition | [Prototyping policy](../../../../docs/development/PROTOTYPING.md) |
+| Implemented content-loading pipeline | [Ruleset content-loading reference](../../../../docs/reference/RULESET-CONTENT-LOADING.md) |
 
 Specification authoring is a workflow, distinct from product specifications.
 The Ruleset content-loading page describes the implemented pipeline; stable

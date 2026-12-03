@@ -17,7 +17,7 @@
 ## Local workflow
 
 - **Local workflow and permissions:** Start with the [workflow overview](docs/agentic-workflow/README.md) for entry points and roles. Follow [local workflow](docs/agentic-workflow/LOCAL-WORKFLOW.md) for dependency access, local Git coordination, explicit restrictions and remote operations. Use `.agent-work/` for temporary tickets and reports.
-- **Prototyping phase:** Before the first release, follow [prototyping guidance](docs/guidance/PROTOTYPING.md) for increment scope, saved-Character compatibility, content verification and proportionate checks.
+- **Prototyping phase:** Before the first release, follow [prototyping policy](docs/development/PROTOTYPING.md) for increment scope, saved-Character compatibility, content verification and proportionate checks.
 - **Git and delivery:** Use [starlights-git-ops](.agents/skills/starlights-git-ops/SKILL.md) for Git, integration, GitHub or CI/CD operations, within the applicable permissions and role boundaries.
 - **Ticket preparation:** When asked to draft, refine or save a local ticket for the orchestrator, use [starlights-write-ticket](.agents/skills/starlights-write-ticket/SKILL.md).
 

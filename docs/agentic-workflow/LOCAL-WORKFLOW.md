@@ -25,7 +25,7 @@ to direct work and coordinated agents.
 ## Prototyping phase
 
 Before the first product release, apply
-[prototyping guidance](../guidance/PROTOTYPING.md) for increment scope, content verification,
+[prototyping policy](../development/PROTOTYPING.md) for increment scope, content verification,
 proportionate checks and saved-Character compatibility.
 
 ## Permissions

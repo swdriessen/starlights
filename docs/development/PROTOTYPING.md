@@ -1,4 +1,4 @@
-# Prototyping phase guidance
+# Prototyping phase policy
 
 ## Contents
 
@@ -9,11 +9,11 @@
 - [Keep other compatibility contracts separate](#keep-other-compatibility-contracts-separate)
 - [Release transition](#release-transition)
 
-**Status:** Temporary development guidance. Replace it with an independently
+**Status:** Temporary development policy. Replace it with an independently
 reviewed release compatibility contract before the first product release, then
-remove this document and its guidance links.
+remove this document and its links.
 
-Apply this guidance to planning, design, implementation and QA before the
+Apply this policy to planning, design, implementation and QA before the
 first product release. It owns prototype scope, verification and saved-Character
 compatibility policy. Use it alongside the
 [integration testing standard](../standards/INTEGRATION-TESTING.md).
@@ -34,7 +34,7 @@ requester if no suitable follow-up exists, the dependency is essential to the
 requested outcome, or the request explicitly requires it now. Deferral does
 not waive ownership, data safety, correctness or current-increment tests, and
 the parent feature remains incomplete until its full requirements pass.
-Remove this temporary guidance when the release contract is adopted.
+Remove this temporary policy when the release contract is adopted.
 
 ## Prototype content verification
 
@@ -98,7 +98,7 @@ Preserve applicable ownership, revision, atomicity, replay, concurrency, and
 failure-boundary guarantees. Use valid fixtures created for the current
 increment rather than treating older-build fixture support as a prerequisite.
 
-This guidance does not authorize deleting, resetting, overwriting, or silently
+This policy does not authorize deleting, resetting, overwriting, or silently
 changing saved data. If older data fails existing parsing, validation, or
 operation contracts, follow the existing visible failure behavior; do not
 report a successful load or migration. No new behavior for detecting every
@@ -107,12 +107,12 @@ older-build save is implied.
 ## Keep other compatibility contracts separate
 
 An application build and a pinned Ruleset/content version are different
-concerns. This guidance does not waive explicit content-pin migration
+concerns. This policy does not waive explicit content-pin migration
 requirements, permit silent repinning, or change immutable content-resource
 rules. Preserve any specified migration between content pins independently of
 the application build that created the Character.
 
-This guidance also does not waive independently applicable API/schema
+This policy also does not waive independently applicable API/schema
 compatibility requirements, strict-older-client rollout constraints, or
 feature-specific regression criteria. If a feature request explicitly adds a
 cross-build compatibility outcome, specify and review that outcome separately.

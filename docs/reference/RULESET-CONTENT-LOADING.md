@@ -1,4 +1,4 @@
-# Ruleset content loading
+# Ruleset content-loading reference
 
 ## Contents
 

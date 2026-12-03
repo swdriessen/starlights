@@ -62,7 +62,7 @@ the complete user journey and its contracts in view.
    Record the check selection, results and reusable evidence for the completed
    snapshot; resolve handoff blockers before requesting review.
    During prototyping, use
-   [proportionate verification](../../docs/guidance/PROTOTYPING.md#proportionate-prototype-verification)
+   [proportionate verification](../../docs/development/PROTOTYPING.md#proportionate-prototype-verification)
    rather than duplicating tests for each item or feature.
    Complete the required self-review against the approved design and acceptance
    criteria. Independent acceptance belongs to the reviewer; route gate

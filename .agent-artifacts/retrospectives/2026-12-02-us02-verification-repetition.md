@@ -36,7 +36,7 @@ not needed to establish the existing US02 acceptance.
 - **Verification:** Review examples for an ignored-only restoration, a
   changed test and an unchanged reviewed snapshot, while retaining required
   gates and accurately reporting skips.
-- **Outcome:** Applied in [local workflow](../../docs/guidance/PROTOTYPING.md#proportionate-prototype-verification).
+- **Outcome:** Applied in [local workflow](../../docs/development/PROTOTYPING.md#proportionate-prototype-verification).
 - **Outcome evidence:** The guidance now requires a changed-behavior and
   evidence check before scheduling repeated tests.
 - **Processing:** Already addressed; retained the existing guidance and made

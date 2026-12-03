@@ -25,7 +25,7 @@ approval or permission to implement.
    dependent task, and any shared ownership or resources requiring sequencing.
    Include required architecture probes, final build, full test suite and
    integrated QA as applicable. During prototyping, apply
-   [proportionate verification](../../../docs/guidance/PROTOTYPING.md#proportionate-prototype-verification)
+   [proportionate verification](../../../docs/development/PROTOTYPING.md#proportionate-prototype-verification)
    and assign nonblocking gaps to follow-up work.
 4. **Check and report:** Use identifiers when needed for coordination.
    Check dependencies for unknowns and cycles, identify safe

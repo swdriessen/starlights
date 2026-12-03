@@ -21,7 +21,7 @@ description: 'Write, review or restructure Starlights documentation using its ta
    behavior, proposals and historical evidence. A wording cleanup is not
    permission to change product behavior, delivery guarantees or review gates.
 2. **Choose the owner:** Use the target layout below. Inspect the current tree
-   before choosing a destination; some documents may still be in `docs/guidance`.
+   before choosing a destination.
    A request to author a document does not authorize moving its entire category.
    For an authorized restructuring, identify the bounded source/destination map
    and dependent links before moving anything.
@@ -36,8 +36,8 @@ description: 'Write, review or restructure Starlights documentation using its ta
 
 ## Document ownership and target layout
 
-This is the requester-approved target organization, not a claim that the
-repository has already migrated. Resolve actual paths before linking.
+This requester-approved organization defines document ownership.
+Resolve actual paths before linking.
 
 | Location | Owns |
 | --- | --- |
@@ -50,7 +50,7 @@ repository has already migrated. Resolve actual paths before linking.
 | `progress/` | Snapshot-specific execution and verification evidence. |
 | `assets/retrospectives/` | Historical observations and improvement proposals, not active instructions. |
 
-For migration mappings and document-specific ownership, read
+For document-specific ownership, read
 [the document map](references/document-map.md). Keep specifications separate
 from engineering standards and agent workflow even when they discuss the same
 feature. Link the relevant owner rather than copying its rules.
@@ -86,8 +86,8 @@ feature. Link the relevant owner rather than copying its rules.
 
 - Use one descriptive H1 and a logical heading hierarchy. Preserve existing
   TOCs. Add a linked TOC to documents with at least 100 lines or six content
-  sections, and to all engineering standards, including documents still under
-  `docs/guidance`. Include nested sections, omit the TOC's own heading and
+  sections, and to all engineering standards.
+  Include nested sections, omit the TOC's own heading and
   check actual Markdown anchors, including punctuation and duplicate headings.
   Short routing READMEs, agents and skills need no empty TOC.
 - Use relative links in Markdown files, resolved from the final destination.

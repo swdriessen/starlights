@@ -40,7 +40,7 @@ promise that every check or limitation still describes the current checkout.
 
 ## Implementation references
 
-- [Ruleset content loading](guidance/RULESET-CONTENT-LOADING.md)
+- [Ruleset content loading](reference/RULESET-CONTENT-LOADING.md)
 - [Character build API, reliable edits and isolated browser fixture](reference/REFERENCE-BUILD-API.md)
 - [DND Truesight client compatibility and coordinated rollout](../src/frontend/packages/api-client/TRUESIGHT-COMPATIBILITY.md)
 - [Shared UI package configuration and CLI working directory](../src/frontend/packages/ui-framework/src/README.md)
@@ -58,4 +58,4 @@ promise that every check or limitation still describes the current checkout.
 
 ## Development policy
 
-- [Prototyping phase: scope, saved-Character compatibility and verification](guidance/PROTOTYPING.md)
+- [Prototyping phase: scope, saved-Character compatibility and verification](development/PROTOTYPING.md)
