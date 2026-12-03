@@ -2,6 +2,7 @@
 
 ## Context
 
+- **Documentation:** Use [starlights-documentation-writer](.agents/skills/starlights-documentation-writer/SKILL.md) when authoring, reviewing or restructuring documentation, including READMEs, glossary and agent-facing files. It defines the target layout and safe migration procedure.
 - **Product and architecture:** For feature work, read [the specification](docs/specifications/SPECIFICATION.md); use [the roadmap](docs/ROADMAP.md) for delivery scope and distinguish the planned target from the current implementation.
 - **Specification authoring:** When refining requests or changing agreed behavior, use [starlights-specification](.agents/skills/starlights-specification/SKILL.md) and follow [specification guidance](docs/guidance/SPECIFICATION-GUIDANCE.md), including selective upfront review and blocker escalation.
 - **Planning:** For broad feature decomposition or implementation plans, use [starlights-planning](.agents/skills/starlights-planning/SKILL.md).
