@@ -15,19 +15,20 @@ during every writing task. Check which paths exist before linking.
 
 | Owns | Current document |
 | --- | --- |
-| Architecture and event contracts | [Architecture](../../../../docs/standards/ARCHITECTURE.md) |
+| Technology stack, module boundaries and event contracts | [Architecture](../../../../docs/standards/ARCHITECTURE.md) |
 | C# engineering requirements | [C#](../../../../docs/standards/CSHARP.md) |
+| Frontend organization, UI reuse and API boundaries | [Frontend](../../../../docs/standards/FRONTEND.md) |
+| General test levels, frameworks and browser verification | [Testing](../../../../docs/standards/TESTING.md) |
 | Harness reuse and integration verification | [Integration testing](../../../../docs/standards/INTEGRATION-TESTING.md) |
 | Shared visual direction | [UI design](../../../../docs/standards/UI-DESIGN.md) |
 | Landing-page design | [Landing page](../../../../docs/standards/UI-DESIGN-LANDING.md) |
 | Character builder design | [Character builder](../../../../docs/standards/UI-DESIGN-BUILDER.md) |
 
-`docs/standards/TESTING.md` is the target owner for general testing requirements:
-test levels, meaningful assertions, fixtures and coverage selection. Create it
-when authorized consolidation has actual content to own, not as an empty page.
 Keep harness, driver, isolation and event/state verification details in the
-integration-testing standard. Execution schedules and acceptance gates remain
-workflow policy.
+integration-testing standard rather than duplicating them in general testing
+requirements. Execution schedules and acceptance gates remain workflow policy;
+executable setup and test commands remain owned by the root README and its
+linked operational references.
 
 Architecture owns event meaning, publication and delivery guarantees, and
 module boundaries. Testing references these contracts; it does not invent
@@ -41,6 +42,7 @@ production events solely to coordinate tests.
 | Requirements authoring, decision triage and review | [Specification authoring process](../../../../docs/agentic-workflow/SPECIFICATION-PROCESS.md) |
 | Temporary prototype exceptions and release transition | [Prototyping policy](../../../../docs/development/PROTOTYPING.md) |
 | Implemented content-loading pipeline | [Ruleset content-loading reference](../../../../docs/reference/RULESET-CONTENT-LOADING.md) |
+| Account administration, sessions and private-file operations | [Local operations](../../../../docs/reference/LOCAL-OPERATIONS.md) |
 
 Specification authoring is a workflow, distinct from product specifications.
 The Ruleset content-loading page describes the implemented pipeline; stable

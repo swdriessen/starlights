@@ -33,6 +33,8 @@ promise that every check or limitation still describes the current checkout.
 
 - [Architecture standard](standards/ARCHITECTURE.md)
 - [C# standard](standards/CSHARP.md)
+- [Frontend organization, shared UI and API contracts](standards/FRONTEND.md)
+- [Testing levels, frameworks and browser verification](standards/TESTING.md)
 - [Integration testing: shared harness, reusable journeys and event verification](standards/INTEGRATION-TESTING.md)
 - [UI design: shared direction](standards/UI-DESIGN.md)
 - [UI design: landing page](standards/UI-DESIGN-LANDING.md)
@@ -40,6 +42,7 @@ promise that every check or limitation still describes the current checkout.
 
 ## Implementation references
 
+- [Local account administration, sessions and private-file operations](reference/LOCAL-OPERATIONS.md)
 - [Ruleset content loading](reference/RULESET-CONTENT-LOADING.md)
 - [Character build API, reliable edits and isolated browser fixture](reference/REFERENCE-BUILD-API.md)
 - [DND Truesight client compatibility and coordinated rollout](../src/frontend/packages/api-client/TRUESIGHT-COMPATIBILITY.md)

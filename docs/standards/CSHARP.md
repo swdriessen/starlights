@@ -61,6 +61,11 @@ an unrequested refactor.
 
 ## Style and verification
 
+- Prefer immutable values, explicit access modifiers, nullable reference types,
+  async I/O and constructor injection. Trust non-nullable DI parameters; add
+  null checks only where runtime input requires them.
+- When changing source generators, retain analyzer references in generator tests.
+
 - Aim for no more than eight parameters in a constructor. Treat a larger
   parameter list as a prompt to reconsider the design, not as an absolute
   prohibition. Group related primitive values into a cohesive value object or

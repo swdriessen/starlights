@@ -9,6 +9,24 @@ There is no public-facing website hosted for this project at this time, and more
 Start with the [documentation index](docs/README.md) for product contracts,
 current delivery status and implementation references.
 
+## Contents
+
+- [Running Locally](#running-locally)
+  - [Prerequisites](#prerequisites)
+  - [Using Visual Studio](#using-visual-studio)
+  - [Using Aspire CLI](#using-aspire-cli)
+  - [Initial Setup](#initial-setup)
+  - [Frontend Dependencies](#frontend-dependencies)
+  - [Private File Library](#private-file-library)
+- [Running Tests](#running-tests)
+  - [Using Visual Studio 2026](#using-visual-studio-2026)
+  - [.NET CLI](#net-cli)
+  - [Test timing benchmarks](#test-timing-benchmarks)
+  - [Frontend tests](#frontend-tests)
+- [Architecture](#architecture)
+- [Acknowledgements](#acknowledgements)
+- [License](#license)
+
 <hr />
 
 _A screenshot from the experimental Development UI in this project._
@@ -60,8 +78,6 @@ This will start the AppHost, which orchestrates:
 
 Aspire applies the Identity, FileManagement, Elements and Characters migrations before starting the API. Provision an account before opening the builder; there is no public registration or account-administration API.
 
-The Characters migration host explicitly runs without an authenticated user. It can construct the ownership-aware persistence services for schema migration without impersonating an account or bypassing ownership checks for Character operations.
-
 For local development, configure the demo password once in the AppHost's user secrets.
 From the repository root in PowerShell, enter the desired password at the masked prompt:
 
@@ -78,28 +94,15 @@ automates the existing operator command in a private terminal and reports succes
 only when creation is confirmed; it is unavailable when publishing. The password
 must meet the Identity password policy. If `demo` already exists, creation fails
 without changing it. Changing the secret does not update an existing account's
-password; use the operator password-reset command below if needed.
+password; use the [operator password-reset command](docs/reference/LOCAL-OPERATIONS.md#account-administration)
+if needed.
 After a timeout or cancellation, check whether the account exists before retrying.
 User secrets are local development storage, not encrypted; protect access to the
 machine and dashboard. Passwords are not placed in command arguments.
 
-From a private operator terminal, supply the SQL Server connection string for the same database used by Aspire through `ConnectionStrings__starlights-db` (or an operator-managed configuration provider). Do not commit credentials or pass passwords as command arguments:
-
-```powershell
-${env:ConnectionStrings__starlights-db} = "<operator-connection-string>"
-dotnet run --project src\apps\Starlights.Application --no-launch-profile -- accounts create <username>
-dotnet run --project src\apps\Starlights.Application --no-launch-profile -- accounts reset-password <username>
-dotnet run --project src\apps\Starlights.Application --no-launch-profile -- accounts disable <username>
-dotnet run --project src\apps\Starlights.Application --no-launch-profile -- accounts enable <username>
-```
-
-Create and reset prompt for the password twice without echoing it; redirected password input is rejected. Passwords must satisfy ASP.NET Core Identity's default password policy. Accounts require a unique username, but no email or profile.
-
-Sign in through the builder. Sessions have an eight-hour inactivity timeout and no remember-me option. Application restarts preserve valid sessions; sign-out revokes only the current session, while password reset and disabling revoke every account session by the next API request. Re-enabling requires a new sign-in. Keep the database, its persisted authentication keys and its backups private to the application and authorized operators.
-
-The retained Character routes now require sign-in and enforce owner isolation, including lists and nested selections. The ownership migration leaves pre-existing ownerless development Characters inaccessible rather than assigning them to an arbitrary account. Reset disposable development data if needed; new Characters receive the authenticated user's stable GUID. This is a security adapter for the retained model, not the target Character redesign.
-
-To initialize sample content, use the authenticated `POST /api/elements/initialize` request in [Identity.http](src/apps/Starlights.Application/Identity.http) after signing in and obtaining a fresh antiforgery token. Initialization is no longer a state-changing GET or an anonymous Aspire dashboard action.
+Sign in through the builder. See the [local operations reference](docs/reference/LOCAL-OPERATIONS.md)
+for account creation, password reset, session behavior, ownership/migration
+caveats and authenticated sample-content initialization.
 
 ### Frontend Dependencies
 
@@ -121,17 +124,11 @@ Use the API's actual HTTP address when Aspire assigns a different port. Generati
 
 ### Private File Library
 
-Open **Private files** in the signed-in account bar, or navigate to `/files`. Upload, list, view and permanently delete your own PNG, JPEG and WebP images. Images must be at most 5 MiB and 4096 pixels per side; animated images, SVG and malformed content are rejected. Originals, including embedded metadata, are preserved rather than sanitized or re-encoded. Uploading again creates a new file identifier.
-
-`Modules.FileManagement` owns SQL metadata in `file_management` and private blob content. Aspire supplies the `files` storage connection, starts a persistent Azurite emulator and waits for the FileManagement migration worker. The emulator skips API-version-header checks because the current Azure SDK is newer than its supported version list; this setting applies only to local emulation. The worker creates the `private-files` container without public access and fails startup if an existing container is public.
-
-Outside Aspire, supply both `ConnectionStrings__starlights-db` and `ConnectionStrings__files` privately to the FileManagement migration worker and API. Run `Modules.FileManagement.MigrationService` before starting the API. Keep storage credentials and service endpoints out of frontend configuration and source control. Browsers receive only authenticated same-origin `/api/files/{id}/content` addresses, never blob URLs or SAS tokens.
-
-The upload transport is JSON with `fileName` and base64 `contentBase64`. The decoded limit remains 5 MiB; the HTTP body limit is 8 MiB to accommodate base64 and JSON overhead. Lists are owner-filtered, stably ordered and bounded to 50 entries per page. [Files.http](src/apps/Starlights.Application/Files.http) demonstrates the Minimal API requests.
-
-Deletion first records its intent in SQL, then removes the blob and metadata. An interrupted deletion remains visible as pending, cannot serve content and can be retried after reconnecting or restarting. Failed upload metadata writes trigger blob cleanup; if cleanup also fails, both errors and the opaque file identifier are logged for operator recovery. Check these explicit errors rather than assuming a failed request completed.
-
-This is a standalone private image library. Character assignment and protection against deleting referenced files are deferred together; do not inject these identifiers into the retained portrait-URL field. Quotas, sharing and additional file formats remain future work.
+Open **Private files** in the signed-in account bar, or navigate to `/files`,
+to upload, list, view and delete your own images. The
+[private-file reference](docs/reference/LOCAL-OPERATIONS.md#private-file-library)
+covers supported formats and limits, storage configuration, failure recovery
+and the boundary between the library and future Character assignment.
 
 Identity and private storage are F00 increments, not completion of the platform foundation. See the [roadmap's current-status table](docs/ROADMAP.md#current-status) for delivered Character-builder increments, verification evidence and outstanding foundation checks.
 
@@ -201,15 +198,11 @@ Frontend build and lint remain separate checks described above.
 
 ## Architecture
 
-The project follows a **Modular Monolith** architecture, organized by business capability:
-
-- **Elements Module**: Manages game data (classes, abilities, features, rules).
-- **Characters Module**: Handles character creation and management.
-- **Identity Module**: Owns local accounts, credentials, durable cookie sessions and shared authenticated-user integration.
-- **FileManagement Module**: Owns private file identifiers, owner-filtered metadata and immutable blob content; consumers own the meaning of file references.
-- **Platform Layer**: Provides shared infrastructure (hosting, logging, data, eventing).
-
-Each module is self-contained with its own domain logic, data persistence, and API endpoints.
+Starlights is a modular monolith. The
+[architecture standard](docs/standards/ARCHITECTURE.md#platform-and-modules)
+owns the technology stack, module responsibilities and engineering boundaries.
+The [product specification](docs/specifications/SPECIFICATION.md) defines the
+target behavior; retained implementation is not proof of target compliance.
 
 ## Acknowledgements
 

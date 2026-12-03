@@ -2,7 +2,12 @@
 
 ## Contents
 
+- [Platform and modules](#platform-and-modules)
+  - [Selected technology stack](#selected-technology-stack)
+  - [Module responsibilities](#module-responsibilities)
 - [Design and ownership](#design-and-ownership)
+- [Persistence and HTTP boundaries](#persistence-and-http-boundaries)
+- [Observability](#observability)
 - [Domain and integration events](#domain-and-integration-events)
 - [Independent architecture review](#independent-architecture-review)
 - [Specialist coordination](#specialist-coordination)
@@ -12,6 +17,51 @@ work. Existing deviations are migration work, not precedent.
 The [specification](../specifications/SPECIFICATION.md) and
 [content contracts](../specifications/CONTENT-AND-COMPUTATION.md) define
 product and domain requirements; this standard defines implementation requirements.
+
+## Platform and modules
+
+Starlights is one modular-monolith application, organized by business capability
+with clean architecture and domain projects. Evolve the existing application
+in place; module boundaries do not require separate deployments.
+The [application architecture contract](../specifications/SPECIFICATION.md#application-architecture)
+defines the product constraints. The selected foundations below do not imply
+that every retained feature already follows the target.
+
+### Selected technology stack
+
+| Area | Foundation |
+| --- | --- |
+| Backend | C# and ASP.NET Core on .NET; Minimal APIs are the target HTTP boundary. Retire retained FastEndpoints routes incrementally according to the roadmap. |
+| Durable data | Entity Framework Core and SQL Server, with persistence adapting to the domain. |
+| Private files | Azure Blob Storage, with Azurite for local development and API-mediated access. |
+| Identity | ASP.NET Core Identity, cookie authentication and antiforgery validation for state-changing browser requests. |
+| Frontend | React, TypeScript and Vite, with the shared Shadcn-based UI, Tailwind CSS and TanStack Query. |
+| API contracts | OpenAPI-generated TypeScript contracts; browser requests use the same-origin `/api` boundary. |
+| Local orchestration | Aspire AppHost and Service Defaults, including database/blob-emulator startup and migration workers. |
+| Observability | Structured Serilog logging and correlated OpenTelemetry traces. |
+
+Check [global.json](../../global.json), the relevant project files under
+[src](../../src/) and the [frontend manifest](../../src/frontend/package.json)
+for the actual SDK, dependencies and scripts. Exact versions belong in those
+manifests, not a second architecture version list. See the
+[local setup instructions](../../README.md#running-locally) for prerequisites
+and commands, and the [frontend standard](./FRONTEND.md) for client organization.
+
+### Module responsibilities
+
+| Area | Ownership |
+| --- | --- |
+| Characters | Character creation, edits and persisted builds, with shared orchestration independent of game-specific mechanics. |
+| Elements (retained) | The existing content catalog and initialization routes; evolve these toward the content contracts rather than treating the retained model as the target domain. |
+| Identity | Accounts, credentials, authentication and shared access infrastructure. Resource modules own resource-specific authorization. |
+| FileManagement | Private file identifiers, ownership, metadata, immutable stored bytes and lifecycle. Consumers own the meaning of file references. |
+| Ruleset Core and implementations | Ruleset-neutral contracts in Core; initialization, mechanics, parsers and validation in their owning Ruleset. TEST remains synthetic test support, not a playable Ruleset. |
+| Platform and application host | Shared hosting, logging, tracing, data and eventing infrastructure, plus application composition; no game-specific mechanics. |
+
+Modules own their data and expose explicit contracts or domain events.
+They must not directly modify another module's tables, even when sharing a SQL
+Server instance. Keep identity entities inside Identity; other modules reference
+an owner by identifier through the trusted access contract.
 
 ## Design and ownership
 
@@ -32,9 +82,10 @@ product and domain requirements; this standard defines implementation requiremen
   contracts. Share behavior only when its meaning and invariants match across
   its consumers; adding content using supported mechanics must not require
   hardcoded generic-core cases.
-- Keep module-owned data private. Other modules use explicit contracts or
-  domain events, not direct writes to another module's tables. Keep domain
-  behavior independent of HTTP, persistence and dependency injection.
+- Keep domain behavior independent of HTTP, persistence and dependency injection.
+  Aggregate roots control mutations and invariants; Ruleset-specific behavior
+  stays in its module. Follow domain-first composition and vertical slices.
+  Persistence adapts to the domain rather than requiring ORM-driven inheritance.
 - Make registration ownership, lifetimes, required dependencies, supported
   declarations and failures explicit. Missing, duplicate or ambiguous
   registrations are errors; registration order must not select a Ruleset
@@ -47,6 +98,23 @@ product and domain requirements; this standard defines implementation requiremen
   parsing, validation and evaluation steps. A shared module can contain
   multiple cohesive internal implementations without exposing each as a
   separate public contract.
+
+## Persistence and HTTP boundaries
+
+- Use explicit EF Core configurations for mapped entities and migrations for
+  schema changes. Follow the owning module's existing mapping and migration layout.
+- Use ASP.NET Core Minimal APIs with request validation, authentication,
+  ownership and authorization at the appropriate boundary. Allow anonymous
+  access only when specifically required. Migrate retained FastEndpoints
+  endpoints according to the roadmap.
+
+## Observability
+
+Instrument endpoint actions, domain operations and persistence with structured
+Serilog logs and correlated OpenTelemetry traces, including relevant outcomes
+and failures. Instrument domain operations at an appropriate boundary without
+coupling the domain model to telemetry infrastructure. Exclude credentials,
+private Character content and other sensitive data from logs and traces.
 
 ## Domain and integration events
 
