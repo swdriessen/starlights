@@ -5,7 +5,7 @@ description: Refine Starlights requests into scoped, testable requirements and m
 
 # Specification
 
-Follow [specification guidance](../../../docs/guidance/SPECIFICATION-GUIDANCE.md)
+Follow [specification authoring process](../../../docs/agentic-workflow/SPECIFICATION-PROCESS.md)
 and the invoking agent's assignment, tools and permissions. This skill does not
 grant approval or waive independent review.
 

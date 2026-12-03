@@ -48,7 +48,7 @@ not authorize changes.
 - **Verification:** Check current-task, unrelated and history-only merge
   scenarios against the guidance.
 - **Outcome:** Applied locally, not committed.
-- **Outcome evidence:** The [branch-scope guidance](../../docs/guidance/LOCAL-WORKFLOW.md#branch-scope)
+- **Outcome evidence:** The [branch-scope guidance](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#branch-scope)
   contains this boundary; the current checkout reports that file modified.
 
 ### SESSION-03 Resolve repeated full-suite gates
@@ -61,7 +61,7 @@ not authorize changes.
   without comparable measurements.
 - **Outcome:** Pending requester approval of a policy change.
 - **Outcome evidence:** Existing full-suite gates remain in
-  [local workflow](../../docs/guidance/LOCAL-WORKFLOW.md#green-base-and-checkout-ownership).
+  [local workflow](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#green-base-and-checkout-ownership).
 
 ### SESSION-04 Run existing Builder tests in CI
 

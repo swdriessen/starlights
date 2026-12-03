@@ -42,7 +42,7 @@ reliability.
   until its full acceptance is met or scope is explicitly changed and approved.
 - **Distinguish review limits:** [Status](../../.agent-work/local-005/status.md)
   stopped automatic proposal retries after the initial and revised proposal
-  rejections. [Local workflow](../../docs/guidance/LOCAL-WORKFLOW.md#progress-and-bounded-escalation)
+  rejections. [Local workflow](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#progress-and-bounded-escalation)
   counts rejected *final integrated* architecture-diff comparisons and QA
   reviews toward its two-rejection limit; it separately limits unchanged
   failure retries. Proposal reviews and prerequisite probes are not stated
@@ -62,7 +62,7 @@ reliability.
 - **Capture event times:** Consider recording each transition's actual UTC
   timestamp from runtime/session event metadata, with its source, rather than
   copying another event's time. Fall back to `unknown` when unavailable, as
-  [local workflow](../../docs/guidance/LOCAL-WORKFLOW.md#current-status-and-recovery)
+  [local workflow](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#current-status-and-recovery)
   already requires.
 - **Check provenance as well as consistency:** The
   [record checker](../../tools/check-local-request-records.ps1) checks

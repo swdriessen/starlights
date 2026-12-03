@@ -8,7 +8,7 @@
 - [Requirements and evidence](#requirements-and-evidence)
 
 Use this map when choosing a document's owner or preparing an authorized
-migration. Engineering standards list current owners; the remaining
+migration. Engineering standards and workflow list current owners; the remaining
 source-to-target mappings are not instructions to move files during every
 writing task. Check which paths exist before linking.
 
@@ -36,10 +36,13 @@ production events solely to coordinate tests.
 
 ## Workflow and temporary development policy
 
+| Owns | Current document |
+| --- | --- |
+| Permissions, records, coordination and delivery gates | [Local workflow](../../../../docs/agentic-workflow/LOCAL-WORKFLOW.md) |
+| Requirements authoring, decision triage and review | [Specification authoring process](../../../../docs/agentic-workflow/SPECIFICATION-PROCESS.md) |
+
 | Existing source | Target |
 | --- | --- |
-| `docs/guidance/LOCAL-WORKFLOW.md` | `docs/agentic-workflow/LOCAL-WORKFLOW.md` |
-| `docs/guidance/SPECIFICATION-GUIDANCE.md` | `docs/agentic-workflow/SPECIFICATION-PROCESS.md` |
 | `docs/guidance/PROTOTYPING.md` | `docs/development/PROTOTYPING.md` |
 | `docs/guidance/RULESET-CONTENT-LOADING.md` | `docs/reference/RULESET-CONTENT-LOADING.md` |
 

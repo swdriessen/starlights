@@ -16,7 +16,7 @@ architecture-diff comparison; assist when architecture judgment is needed.
 - May read proposals, repository code, tests and guidance to assess the design.
 - May identify defects, recommend alternatives and specify required verification.
 - May write only assigned local review records following
-  [local workflow guidance](../../docs/guidance/LOCAL-WORKFLOW.md).
+  [local workflow](../../docs/agentic-workflow/LOCAL-WORKFLOW.md).
 - May execute read-only local Git inspection for assigned implementation
   snapshots, local file-hash operations on the assigned proposal
   snapshots and review records. Must not edit other files, run other commands,

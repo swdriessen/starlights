@@ -140,7 +140,7 @@ Identity and private storage are F00 increments, not completion of the platform 
 The .NET solution suite, frontend tests and opt-in acceptance checks are
 separate. A passing default run does not establish that skipped SQL Server or
 browser journeys were exercised. For agent-driven work, follow the
-[verification gates](docs/guidance/LOCAL-WORKFLOW.md#gates-and-local-delivery)
+[verification gates](docs/agentic-workflow/LOCAL-WORKFLOW.md#gates-and-local-delivery)
 for test scope and timing.
 
 ### Using Visual Studio 2026

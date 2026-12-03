@@ -22,7 +22,7 @@ Do not create, update, reformat, or otherwise modify `.feature` files.
 Follow [repository instructions](../../AGENTS.md) and the applicable
 specification. Inspect existing bindings, hooks, drivers and fixture opt-ins
 before adding automation. Use the
-[verification gates](../../docs/guidance/LOCAL-WORKFLOW.md#gates-and-local-delivery)
+[verification gates](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#gates-and-local-delivery)
 for check selection, resource ownership and handoff.
 
 # Guidelines

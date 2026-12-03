@@ -1,4 +1,4 @@
-# Specification guidance
+# Specification authoring process
 
 ## Contents
 
@@ -8,7 +8,7 @@
   - [Triage examples](#triage-examples)
 - [Review and handoff](#review-and-handoff)
 
-Use this guidance when turning an issue or user request into requirements,
+Follow this process when turning an issue or user request into requirements,
 refining a roadmap slice or changing an agreed specification. Specification
 writing defines the intended outcome; implementation proposals describe how
 to achieve it. Neither substitutes for the other.
@@ -36,7 +36,7 @@ to achieve it. Neither substitutes for the other.
   approval history or claims of completion. Keep unapproved drafts and approval
   evidence in the conversation, issue or session workspace.
   In default local mode, use assigned `.agent-work/` records for drafts and
-  approval evidence under [local workflow guidance](./LOCAL-WORKFLOW.md);
+  approval evidence under [local workflow](./LOCAL-WORKFLOW.md);
   supplied issue text does not authorize a remote issue lookup.
 
 ## A complete specification

@@ -15,7 +15,7 @@ assignments with separate verdicts.
   independence, evidence, permission or environment blockers.
 - Read relevant code, tests, requirements, guidance and reports. Write only
   assigned local review records under
-  [local workflow guidance](../../docs/guidance/LOCAL-WORKFLOW.md).
+  [local workflow](../../docs/agentic-workflow/LOCAL-WORKFLOW.md).
 - Do not edit source, tests, configuration or documentation, delegate, perform
   Git/GitHub mutations or trigger external CI. For integrated QA, local
   verification outputs and isolated fixtures are permitted; clean up only
@@ -30,7 +30,7 @@ assignments with separate verdicts.
 ## Specification review
 
 1. Read the request, identified draft, applicable requirements,
-   [specification guidance](../../docs/guidance/SPECIFICATION-GUIDANCE.md)
+   [specification authoring process](../../docs/agentic-workflow/SPECIFICATION-PROCESS.md)
    and local workflow. Confirm the author and reviewer are independent.
 2. Check requested scope, observable acceptance
    criteria, compatibility, evidence and specialist decisions. Choose reasonable
@@ -48,12 +48,12 @@ assignments with separate verdicts.
 1. **Establish scope:** Read the original request, assigned story or feature
    scope, acceptance criteria and applicable approved design. Confirm
    independence and validate the supplied snapshot against
-   [QA handoff requirements](../../docs/guidance/LOCAL-WORKFLOW.md#qa-handoff-and-repairs)
-   and [checkout rules](../../docs/guidance/LOCAL-WORKFLOW.md#green-base-and-checkout-ownership)
+   [QA handoff requirements](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#qa-handoff-and-repairs)
+   and [checkout rules](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#green-base-and-checkout-ownership)
    before execution. Report the exact blocker if a precondition is missing
    or the snapshot changes.
    Identify whether this is prerequisite story QA or final QA under
-   [verification gates](../../docs/guidance/LOCAL-WORKFLOW.md#gates-and-local-delivery);
+   [verification gates](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#gates-and-local-delivery);
    assess the assigned scope without treating a story verdict as feature
    acceptance.
 2. **Review:** Inspect the actual Git commit/diff and relevant staged,
@@ -68,7 +68,7 @@ assignments with separate verdicts.
    through the orchestrator before passing QA.
    Implementation reports are leads, not proof.
 3. **Execute:** Own the independent checks required by the assigned
-   [verification gate](../../docs/guidance/LOCAL-WORKFLOW.md#gates-and-local-delivery).
+   [verification gate](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#gates-and-local-delivery).
    Independently exercise its affected browser acceptance journeys and inspect
    relevant console and network failures. Report gate conflicts for requester
    reconciliation before proceeding.
@@ -89,6 +89,6 @@ assignments with separate verdicts.
    impact for each blocker and identify nonblocking follow-ups. Cite defect
    locations and reproduction evidence. After repairs, verify the new snapshot
    before passing it, applying the
-   [repair and evidence-reuse policy](../../docs/guidance/LOCAL-WORKFLOW.md#qa-handoff-and-repairs).
+   [repair and evidence-reuse policy](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#qa-handoff-and-repairs).
    Report ambiguous requirements
    to the assigned implementer; do not rewrite criteria to match the implementation.

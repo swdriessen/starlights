@@ -19,13 +19,13 @@
 - [Runtime checks](#runtime-checks)
 
 Local mode is the default. Use `.agent-work/` for request records; these
-Git-ignored files are not backups or access controls. This guidance applies
+Git-ignored files are not backups or access controls. This workflow applies
 to direct work and coordinated agents.
 
 ## Prototyping phase
 
 Before the first product release, apply
-[prototyping guidance](./PROTOTYPING.md) for increment scope, content verification,
+[prototyping guidance](../guidance/PROTOTYPING.md) for increment scope, content verification,
 proportionate checks and saved-Character compatibility.
 
 ## Permissions
@@ -263,7 +263,7 @@ path for each intended build, test and package command before running it:
 
 An ordinary ticket and acceptance checklist can proceed without a separate
 specification approval. Apply independent upfront requirements review when
-specified by [specification guidance](./SPECIFICATION-GUIDANCE.md), and the
+specified by [specification authoring process](./SPECIFICATION-PROCESS.md), and the
 independent architecture gate when applicable under
 [architecture standard](../standards/ARCHITECTURE.md). For coordinated delivery,
 an independent reviewer checks the actual integrated changes and acceptance

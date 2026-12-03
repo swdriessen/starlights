@@ -131,17 +131,17 @@ invariant; review remains necessary for responsibilities and domain meaning.
 
 ## Specialist coordination
 
-Default to [local workflow guidance](../guidance/LOCAL-WORKFLOW.md). Local tickets and
+Default to [local workflow](../agentic-workflow/LOCAL-WORKFLOW.md). Local tickets and
 reports replace remote issue/PR steps unless the requester explicitly authorizes
 remote operations. Coordinate default local Git operations under
-[local Git coordination](../guidance/LOCAL-WORKFLOW.md#local-git-coordination); requester
+[local Git coordination](../agentic-workflow/LOCAL-WORKFLOW.md#local-git-coordination); requester
 restrictions and runtime permissions still apply. The review and verification
 gates still apply.
 
 For new or ambiguous requirements, the orchestrator or implementer uses
 [starlights-specification](../../.agents/skills/starlights-specification/SKILL.md)
 and
-[specification guidance](../guidance/SPECIFICATION-GUIDANCE.md). Apply its selective
+[specification authoring process](../agentic-workflow/SPECIFICATION-PROCESS.md). Apply its selective
 upfront requirements review separately from independent architecture approval.
 
 Use [starlights-orchestrator](../../.github/agents/starlights-orchestrator.agent.md)
@@ -169,7 +169,7 @@ Record the integration commit and any included uncommitted changes. Hold the
 snapshot stable during QA; subsequent changes require renewed verification.
 
 The coordinator assigns and each specialist confirms
-[verification resources](../guidance/LOCAL-WORKFLOW.md#verification-resources) before
+[verification resources](../agentic-workflow/LOCAL-WORKFLOW.md#verification-resources) before
 execution, including direct invocation. Apply that policy's serialization,
 cleanup and restricted-network preflight requirements.
 

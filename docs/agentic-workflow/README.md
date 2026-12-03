@@ -1,5 +1,14 @@
 # Starlights Agentic Workflow
 
+## Contents
+
+- [Start or resume work](#start-or-resume-work)
+- [Lifecycle](#lifecycle)
+- [Roles](#roles)
+- [Records and permissions](#records-and-permissions)
+- [Policies and procedures](#policies-and-procedures)
+- [Learning records](#learning-records)
+
 Starlights uses a local workflow: an orchestrator can implement directly or
 coordinate specialists, with independent review of delivery and selected
 requirements and designs. These instructions are not a deployed service.
@@ -42,13 +51,13 @@ flowchart TD
 An ordinary ticket is enough; detailed planning and upfront specification
 review are selective. Existing approved requirements and designs can be reused.
 Independent stories can run in parallel in isolated worktrees when authorized
-under the [checkout rules](../guidance/LOCAL-WORKFLOW.md#green-base-and-checkout-ownership),
+under the [checkout rules](LOCAL-WORKFLOW.md#green-base-and-checkout-ownership),
 then integrate in dependency order. A story pass does not complete the feature: final QA
 checks the full requested scope. Where authorized, make frequent cohesive,
 working commits after focused checks to support recovery and human review.
 For frontend work, implementation includes focused browser checks; independent
 QA exercises the affected acceptance journeys on the integrated snapshot. See
-[work hierarchy and planning](../guidance/LOCAL-WORKFLOW.md#work-hierarchy-and-plans)
+[work hierarchy and planning](LOCAL-WORKFLOW.md#work-hierarchy-and-plans)
 and the [roadmap](../ROADMAP.md).
 
 ## Roles
@@ -69,13 +78,13 @@ snapshots, checks and blockers; preserved historical verdicts do not imply
 current approval. Keep the status tables current without a running action log;
 add a short timeline TL;DR when the feature is finished. These files are
 Git-ignored working records, not backups.
-See [records and recovery](../guidance/LOCAL-WORKFLOW.md#records-and-ownership).
+See [records and recovery](LOCAL-WORKFLOW.md#records-and-ownership).
 
 Permissions for dependency access, local Git and remote operations follow
-[local workflow guidance](../guidance/LOCAL-WORKFLOW.md#permissions) and
+[local workflow](LOCAL-WORKFLOW.md#permissions) and
 requester restrictions. Assignment to an agent does not expand them. Checks use assigned or isolated resources; restricted-network work
 requires the applicable
-[offline preflight](../guidance/LOCAL-WORKFLOW.md#offline-verification-preflight).
+[offline preflight](LOCAL-WORKFLOW.md#offline-verification-preflight).
 If tools, evidence or a required review are unavailable, the work is reported
 as blocked rather than complete.
 
@@ -92,16 +101,16 @@ The orchestrator or implementer uses [starlights-planning](../../.agents/skills/
 and [starlights-specification](../../.agents/skills/starlights-specification/SKILL.md)
 for assigned planning and requirements.
 
-## Further guidance
+## Policies and procedures
 
-Policy belongs in the guidance below; agent definitions assign role
+The documents below own policy; agent definitions assign role
 responsibilities, skills describe procedures, and prompts are task entry
 points. Link to the owning policy rather than copying its full rules and
 exceptions into each entry point.
 
-- [Local workflow](../guidance/LOCAL-WORKFLOW.md): permissions, records,
+- [Local workflow](LOCAL-WORKFLOW.md): permissions, records,
   escalation and verification preflight.
-- [Specification guidance](../guidance/SPECIFICATION-GUIDANCE.md): requirements,
+- [Specification authoring process](SPECIFICATION-PROCESS.md): requirements,
   evidence, decision triage and approval.
 - [Architecture standard](../standards/ARCHITECTURE.md): design boundaries,
   independent review and integrated comparison.

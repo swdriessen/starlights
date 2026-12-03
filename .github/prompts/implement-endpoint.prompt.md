@@ -52,7 +52,7 @@ unit-testing endpoint delegates. Cover successful behavior, invalid input and
 applicable domain failures, authentication and owner isolation. Check response
 shape and persistence effects where relevant; keep fixtures isolated.
 
-Follow [verification and handoff gates](../../docs/guidance/LOCAL-WORKFLOW.md#gates-and-local-delivery)
+Follow [verification and handoff gates](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#gates-and-local-delivery)
 for check selection and independent acceptance. Report the implemented routes,
 contract changes, executed checks and remaining blockers. A skipped or
 unavailable required check is not a pass.

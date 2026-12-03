@@ -51,8 +51,8 @@ promise that every check or limitation still describes the current checkout.
 
 - [Start or resume work: workflow overview, lifecycle and roles](agentic-workflow/README.md)
 - [Agentic roadmap: workflow navigation](AGENTIC_ROADMAP.md)
-- [Local workflow](guidance/LOCAL-WORKFLOW.md)
-- [Specification authoring process](guidance/SPECIFICATION-GUIDANCE.md)
+- [Local workflow](agentic-workflow/LOCAL-WORKFLOW.md)
+- [Specification authoring process](agentic-workflow/SPECIFICATION-PROCESS.md)
 - [Workflow retrospectives: historical lessons and improvement proposals](../assets/retrospectives/)
 - [Review inventories and learnings](../assets/learnings/)
 

@@ -9,7 +9,7 @@ Turn a rough request into a clear intake ticket, not a technical design.
 The requester owns intent and scope; the orchestrator or implementer refines
 acceptance criteria using
 [starlights-specification](../starlights-specification/SKILL.md). Read
-[local workflow guidance](../../../docs/guidance/LOCAL-WORKFLOW.md) before starting.
+[local workflow](../../../docs/agentic-workflow/LOCAL-WORKFLOW.md) before starting.
 
 ## Workflow
 
@@ -24,7 +24,7 @@ acceptance criteria using
    questions needing specialist evidence explicitly open; do not invent answers
    or prescribe interfaces, project layouts or implementation steps.
    Classify open items using
-   [decision triage](../../../docs/guidance/SPECIFICATION-GUIDANCE.md#decision-triage);
+   [decision triage](../../../docs/agentic-workflow/SPECIFICATION-PROCESS.md#decision-triage);
    identify specialist evidence separately from requester decisions.
    If a blocker requires a question and questioning is unavailable, return the
    draft and blocker without saving.

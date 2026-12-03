@@ -38,7 +38,7 @@ independent QA detected it.
 - [Architecture guidance](../../docs/standards/ARCHITECTURE.md) requires
   implementing only approved scope and renewed review for material design
   changes.
-- [Local workflow guidance](../../docs/guidance/LOCAL-WORKFLOW.md) requires
+- [Local workflow guidance](../../docs/agentic-workflow/LOCAL-WORKFLOW.md) requires
   approval evidence to be recorded against the exact draft or proposal revision.
 
 ## Candidate improvements

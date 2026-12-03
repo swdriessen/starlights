@@ -36,12 +36,12 @@ not needed to establish the existing US02 acceptance.
 - **Verification:** Review examples for an ignored-only restoration, a
   changed test and an unchanged reviewed snapshot, while retaining required
   gates and accurately reporting skips.
-- **Outcome:** Applied in [local workflow](../../docs/guidance/LOCAL-WORKFLOW.md#proportionate-prototype-verification).
+- **Outcome:** Applied in [local workflow](../../docs/guidance/PROTOTYPING.md#proportionate-prototype-verification).
 - **Outcome evidence:** The guidance now requires a changed-behavior and
   evidence check before scheduling repeated tests.
 - **Processing:** Already addressed; retained the existing guidance and made
   ignored-only restoration and skip reporting explicit in the general
-  [verification gates](../../docs/guidance/LOCAL-WORKFLOW.md#gates-and-local-delivery),
+  [verification gates](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#gates-and-local-delivery),
   rather than limiting them to prototype work.
 
 ### VERIFY-02 Full suite only at the final gate
@@ -55,7 +55,7 @@ not needed to establish the existing US02 acceptance.
 - **Outcome:** Applied with explicit requester approval on 2026-12-02.
 - **Outcome evidence:** Updated
   [repository instructions](../../AGENTS.md#verification),
-  [local workflow](../../docs/guidance/LOCAL-WORKFLOW.md#gates-and-local-delivery)
+  [local workflow](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#gates-and-local-delivery)
   and the [orchestrator](../../.github/agents/starlights-orchestrator.agent.md),
   [implementer](../../.github/agents/starlights-implementer.agent.md) and
   [reviewer](../../.github/agents/starlights-reviewer.agent.md) instructions.

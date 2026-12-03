@@ -27,7 +27,7 @@ or approve work, and using it does not make an execution independent.
    oracle. Mark unsupported claims and unavailable evidence explicitly.
 4. **Report:** Provide evidence-linked findings, open decisions and focused
    verification scenarios. Record assigned local evidence as described in
-   [local workflow guidance](../../../docs/guidance/LOCAL-WORKFLOW.md#gates-and-local-delivery).
+   [local workflow](../../../docs/agentic-workflow/LOCAL-WORKFLOW.md#gates-and-local-delivery).
    Preserve existing evidence and identify the actual verifier. If source
    extraction is needed but unavailable to your role, request an authorized
    execution-capable agent through the orchestrator, or report the blocker when

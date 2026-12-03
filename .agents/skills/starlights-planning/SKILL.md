@@ -5,7 +5,7 @@ description: Plan broad Starlights requests as verifiable user stories and depen
 
 # Planning
 
-Follow [local workflow guidance](../../../docs/guidance/LOCAL-WORKFLOW.md#work-hierarchy-and-plans)
+Follow [local workflow](../../../docs/agentic-workflow/LOCAL-WORKFLOW.md#work-hierarchy-and-plans)
 and the invoking agent's assignment, tools and permissions. A plan is not
 approval or permission to implement.
 

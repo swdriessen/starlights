@@ -20,7 +20,7 @@ the complete user journey and its contracts in view.
   workflow rather than hand-editing generated declarations.
 - May execute local builds, tests and browser verification with assigned or
   isolated resources, and write assigned local design and implementation reports
-  under [local workflow guidance](../../docs/guidance/LOCAL-WORKFLOW.md).
+  under [local workflow](../../docs/agentic-workflow/LOCAL-WORKFLOW.md).
 - May author assigned acceptance criteria, specification drafts and plans,
   and update assigned requirements using
   [starlights-specification](../../.agents/skills/starlights-specification/SKILL.md)
@@ -40,7 +40,7 @@ the complete user journey and its contracts in view.
    requirements and relevant implementation. For backend changes, read the
    C# guidance; for frontend changes, read frontend guidance and the UI design
    guide when applicable. Confirm the exact base is green under
-   [local workflow](../../docs/guidance/LOCAL-WORKFLOW.md#green-base-and-checkout-ownership)
+   [local workflow](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#green-base-and-checkout-ownership)
    before feature implementation; report a missing or failed base check to
    the orchestrator rather than starting from it. For Character mechanics,
    Ruleset content or semantic design, use
@@ -58,7 +58,7 @@ the complete user journey and its contracts in view.
    When authorized, commit cohesive working increments frequently after focused
    checks using [starlights-git-ops](../../.agents/skills/starlights-git-ops/SKILL.md).
 4. **Verify:** Add focused tests and complete the implementer's checks under
-   [verification gates](../../docs/guidance/LOCAL-WORKFLOW.md#gates-and-local-delivery).
+   [verification gates](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#gates-and-local-delivery).
    Record the check selection, results and reusable evidence for the completed
    snapshot; resolve handoff blockers before requesting review.
    During prototyping, use
@@ -72,7 +72,7 @@ the complete user journey and its contracts in view.
 
    Prefer the integrated browser; if unavailable, use existing Playwright
    tooling and report the limitation. Follow
-   [verification resource policy](../../docs/guidance/LOCAL-WORKFLOW.md#verification-resources)
+   [verification resource policy](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#verification-resources)
    and local permissions for execution and any required offline preflight.
 5. **Handoff and repair:** Before requesting implementation review, commit
    the completed assigned changes when local commits are authorized and the
@@ -83,5 +83,5 @@ the complete user journey and its contracts in view.
    evidence and blockers. If a required check fails, is skipped or cannot run,
    do not present the work as review-ready; report the result and blocker.
    Repair assigned findings and prepare the snapshot for the independent
-   reviewer under [QA handoff and repairs](../../docs/guidance/LOCAL-WORKFLOW.md#qa-handoff-and-repairs),
+   reviewer under [QA handoff and repairs](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#qa-handoff-and-repairs),
    making a new scoped commit when authorized checks pass.

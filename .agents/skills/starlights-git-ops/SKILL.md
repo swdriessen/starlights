@@ -5,7 +5,7 @@ description: Coordinate authorized Starlights Git, worktrees, commits, integrati
 
 # Git and delivery operations
 
-Follow [local workflow guidance](../../../docs/guidance/LOCAL-WORKFLOW.md)
+Follow [local workflow](../../../docs/agentic-workflow/LOCAL-WORKFLOW.md)
 and execute the assigned Git or delivery operation. The coordinating workflow
 owns decisions about worktree strategy, verification gates and readiness; this
 skill does not grant Git, network, publication or deployment authority.

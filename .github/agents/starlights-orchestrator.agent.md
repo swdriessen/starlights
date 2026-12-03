@@ -21,7 +21,7 @@ parallelism helps. Independent reviewers must not review their own work.
    conflict or permission cannot be resolved safely. Reuse valid approvals,
    evidence and existing records on resume.
 2. **Choose review and execution:** Follow
-   [specification guidance](../../docs/guidance/SPECIFICATION-GUIDANCE.md)
+   [specification authoring process](../../docs/agentic-workflow/SPECIFICATION-PROCESS.md)
    for when independent upfront requirements review is needed. For shared
    contracts, module dependencies or Ruleset extension points, obtain
    independent architecture approval under
@@ -31,7 +31,7 @@ parallelism helps. Independent reviewers must not review their own work.
    mechanics or content require source evidence. Do not equate a skill with
    independent review.
 3. **Implement:** Follow the
-   [green-base and checkout rules](../../docs/guidance/LOCAL-WORKFLOW.md#green-base-and-checkout-ownership)
+   [green-base and checkout rules](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#green-base-and-checkout-ownership)
    before creating a worktree or assigning feature implementation. Work directly
    or assign one `starlights-implementer` a cohesive vertical slice in the
    owned checkout, reusing it for sequential work and review. Additional
@@ -57,13 +57,13 @@ parallelism helps. Independent reviewers must not review their own work.
    [starlights-git-ops](../../.agents/skills/starlights-git-ops/SKILL.md) for
    authorized rolling integration, serialized in the integration checkout.
    Prepare the stable combined snapshot and verify the
-   [QA handoff](../../docs/guidance/LOCAL-WORKFLOW.md#qa-handoff-and-repairs)
+   [QA handoff](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#qa-handoff-and-repairs)
    before dispatching `starlights-reviewer`. Supply the original acceptance
    checklist, approved designs and passing implementer evidence; resolve
    preflight blockers with their owners first.
 
    Select final QA, prerequisite review or a bounded probe under the canonical
-   [verification gates](../../docs/guidance/LOCAL-WORKFLOW.md#gates-and-local-delivery).
+   [verification gates](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#gates-and-local-delivery).
    Assign the reviewer independent acceptance and any applicable architecture
    comparison. Route browser execution to the implementer for focused checks
    and to the reviewer for independent acceptance; the orchestrator coordinates
@@ -72,7 +72,7 @@ parallelism helps. Independent reviewers must not review their own work.
    where applicable. Route findings together to their owners and require the
    repaired snapshot to satisfy the same handoff before returning it to QA.
 5. **Report:** Keep the compact status, recovery and permission information
-   described in [local workflow](../../docs/guidance/LOCAL-WORKFLOW.md),
+   described in [local workflow](../../docs/agentic-workflow/LOCAL-WORKFLOW.md),
    including each story's planned size and evidence-based progress. Revisit
    estimates with the planning skill when material evidence changes. Record
    each agent execution's actual model when exposed by the runtime; otherwise

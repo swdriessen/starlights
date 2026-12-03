@@ -6,7 +6,7 @@ description: 'Make one small, behavior-preserving improvement to Starlights test
 # One maintenance fix
 
 Follow [repository instructions](../../../AGENTS.md) and
-[local workflow guidance](../../../docs/guidance/LOCAL-WORKFLOW.md).
+[local workflow](../../../docs/agentic-workflow/LOCAL-WORKFLOW.md).
 Work directly; use independent review where repository guidance requires it.
 
 1. **Focus:** Use the supplied issue, test, file or folder. Otherwise choose one

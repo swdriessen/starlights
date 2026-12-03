@@ -41,6 +41,6 @@ preserved. Nothing was pushed.
   make old experiments part of US02.
 - **Verification:** Check that a current-task branch can be assigned, while an
   unrelated old branch and a history-only merge require explicit selection.
-- **Outcome:** Applied in [local workflow](../../docs/guidance/LOCAL-WORKFLOW.md#branch-scope).
+- **Outcome:** Applied in [local workflow](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#branch-scope).
 - **Outcome evidence:** The guidance assigns the boundary to the coordinator
   and distinguishes reference cleanup from disk-artifact cleanup.

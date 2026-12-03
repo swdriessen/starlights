@@ -29,7 +29,7 @@ do not fabricate results or present it as complete.
 
 Update the affected plan and acceptance boundaries, and obtain independent
 requirements review when the change meets the
-[review criteria](./SPECIFICATION-GUIDANCE.md#review-and-handoff). Ask the
+[review criteria](../agentic-workflow/SPECIFICATION-PROCESS.md#review-and-handoff). Ask the
 requester if no suitable follow-up exists, the dependency is essential to the
 requested outcome, or the request explicitly requires it now. Deferral does
 not waive ownership, data safety, correctness or current-increment tests, and
@@ -53,7 +53,7 @@ not prove an entry's meaning or a homebrew author's intent.
 
 When an approved acceptance criterion explicitly requires individual content
 cases, reconcile that scope through
-[requirements review](./SPECIFICATION-GUIDANCE.md#review-and-handoff) rather
+[requirements review](../agentic-workflow/SPECIFICATION-PROCESS.md#review-and-handoff) rather
 than silently dropping it. Record unverified behavior and preserve focused
 regression tests for actual bugs.
 

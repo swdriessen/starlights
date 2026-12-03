@@ -35,7 +35,7 @@ here without requiring those records.
 ## Improvements applied and candidate verification
 
 Decision triage now lives in
-[specification guidance](../../docs/guidance/SPECIFICATION-GUIDANCE.md#decision-triage).
+[specification guidance](../../docs/agentic-workflow/SPECIFICATION-PROCESS.md#decision-triage).
 The author, orchestrator and intake/implementation skills point to it. It assigns
 evidence and technical choices to specialists, requires concrete consequences
 before escalation, preserves exact-draft approval and independent architecture
