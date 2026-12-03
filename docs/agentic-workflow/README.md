@@ -6,6 +6,13 @@ requirements and designs. These instructions are not a deployed service.
 
 ## Start or resume work
 
+Handle small, clearly scoped fixes, removals, test cleanups and documentation
+edits directly, with applicable checks and review gates. Use
+[starlights-maintenance](../../.agents/skills/starlights-maintenance/SKILL.md)
+for one autonomous test-cleanup cycle. The orchestration entry point below is
+for explicitly requested orchestration, resuming coordinated delivery or work
+needing coordinated assignments; a local request alone does not require it.
+
 1. Provide a request or a local ticket. To prepare a ticket first, use
    [starlights-write-ticket](../../.agents/skills/starlights-write-ticket/SKILL.md).
    Saving a ticket does not start implementation.

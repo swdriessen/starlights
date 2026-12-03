@@ -160,6 +160,23 @@ The SDK configuration selects Microsoft.Testing.Platform. When selecting one
 project, use `--project` rather than a positional project path. Fixtures requiring
 explicit environment settings remain opt-in; inspect skipped results separately.
 
+Character API integration fixtures use local console logging instead of the
+production Serilog OTLP exporter, avoiding collector connection and flush waits
+during host disposal. Authentication, background workers and isolated databases
+remain enabled.
+
+### Test timing benchmarks
+
+Use PowerShell 7.2 or newer to build once and benchmark the full .NET solution:
+
+```powershell
+pwsh -File .\tools\diagnostics\benchmark-tests.ps1
+```
+
+Reports and history remain in the Git-ignored `artifacts/test-benchmarks/`.
+See the [diagnostics guide](tools/diagnostics/README.md) for focused runs,
+comparison rules, retained output and the script's self-tests.
+
 ### Frontend tests
 
 From `src/frontend`, run the builder's Node.js tests separately:
