@@ -11,7 +11,7 @@ internal sealed class PrivateFiles(FileManagementContext context, IFileContentSt
     TimeProvider clock, ILogger<PrivateFiles> logger) : IPrivateFiles
 {
     internal static readonly ActivitySource ActivitySource = new("Starlights.Modules.FileManagement");
-    private const int PageSize = 50;
+    private const int _pageSize = 50;
     private Guid OwnerId => currentUser.UserId ?? throw new InvalidOperationException("Private files require an authenticated owner.");
     private IQueryable<StoredFile> OwnedFiles => context.Files.Where(file => file.OwnerId == OwnerId);
 
@@ -21,7 +21,10 @@ internal sealed class PrivateFiles(FileManagementContext context, IFileContentSt
         var owner = OwnerId;
         var fileName = Path.GetFileName(request.FileName.Replace('\\', '/'));
         if (string.IsNullOrWhiteSpace(fileName) || fileName.Any(char.IsControl))
+        {
             throw new FileUploadException("Choose a valid filename.");
+        }
+
         var validated = ImageUploadValidator.Validate(request.ContentBase64);
         var file = new StoredFile(Guid.NewGuid(), owner, fileName, validated.ContentType, validated.Bytes.LongLength, clock.GetUtcNow());
         await content.UploadAsync(file.Id, validated.Bytes, file.ContentType, cancellationToken);
@@ -51,9 +54,9 @@ internal sealed class PrivateFiles(FileManagementContext context, IFileContentSt
     public async Task<FileListResponse> ListAsync(int offset, CancellationToken cancellationToken)
     {
         var page = await OwnedFiles.AsNoTracking().OrderByDescending(file => file.CreatedAt).ThenBy(file => file.Id)
-            .Skip(offset).Take(PageSize + 1).ToListAsync(cancellationToken);
-        return new FileListResponse(page.Take(PageSize).Select(ToResponse).ToArray(),
-            page.Count > PageSize ? checked(offset + PageSize) : null);
+            .Skip(offset).Take(_pageSize + 1).ToListAsync(cancellationToken);
+        return new FileListResponse(page.Take(_pageSize).Select(ToResponse).ToArray(),
+            page.Count > _pageSize ? checked(offset + _pageSize) : null);
     }
 
     public async Task<FileResponse?> GetAsync(Guid id, CancellationToken cancellationToken)
@@ -73,7 +76,10 @@ internal sealed class PrivateFiles(FileManagementContext context, IFileContentSt
         using var activity = ActivitySource.StartActivity("DeletePrivateFile");
         var file = await OwnedFiles.SingleOrDefaultAsync(file => file.Id == id, cancellationToken);
         if (file is null)
+        {
             return false;
+        }
+
         file.BeginDeletion();
         await context.SaveChangesAsync(cancellationToken);
         await content.DeleteAsync(id, cancellationToken);
@@ -83,5 +89,7 @@ internal sealed class PrivateFiles(FileManagementContext context, IFileContentSt
     }
 
     private static FileResponse ToResponse(StoredFile file)
-        => new(file.Id, file.FileName, file.ContentType, file.SizeBytes, file.CreatedAt, $"/api/files/{file.Id}/content", file.IsDeleting);
+    {
+        return new(file.Id, file.FileName, file.ContentType, file.SizeBytes, file.CreatedAt, $"/api/files/{file.Id}/content", file.IsDeleting);
+    }
 }

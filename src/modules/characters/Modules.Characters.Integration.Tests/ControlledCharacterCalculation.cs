@@ -12,7 +12,11 @@ internal sealed class ControlledCharacterCalculation(bool fail = false) : IChara
     {
         Started.TrySetResult();
         await Release.Task;
-        if (fail) throw new InvalidOperationException("Private internal failure should not reach clients.");
+        if (fail)
+        {
+            throw new InvalidOperationException("Private internal failure should not reach clients.");
+        }
+
         return await new DndCharacterSheetCalculation().CalculateAsync(rules, composition);
     }
 }

@@ -13,7 +13,7 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
     IPersistedCompositionContentValidatorResolver contentValidatorResolver,
     ILogger<CharacterEditStore> logger) : ICharacterEditStore
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
+    private static readonly JsonSerializerOptions _jsonOptions = new()
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         AllowDuplicateProperties = false,
@@ -114,7 +114,7 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
             ?? throw new InvalidOperationException("Accepted Character edits require initialized navigation.");
         var nextRevision = checked(operation.ExpectedRevision + 1);
         var composition = JsonSerializer.Serialize(build.Composition, build.Composition.GetType());
-        var navigationJson = JsonSerializer.Serialize(navigation, JsonOptions);
+        var navigationJson = JsonSerializer.Serialize(navigation, _jsonOptions);
         var updated = await context.Set<CharacterBuildRecord>()
             .Where(record => record.CharacterId == character.Id
                 && record.Revision == operation.ExpectedRevision
@@ -380,7 +380,7 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
         var navigation = acceptedCharacter.Navigation
             ?? throw new InvalidOperationException("Accepted Character edits require initialized navigation.");
         var serializedComposition = JsonSerializer.Serialize(composition, composition.GetType());
-        var serializedNavigation = JsonSerializer.Serialize(navigation, JsonOptions);
+        var serializedNavigation = JsonSerializer.Serialize(navigation, _jsonOptions);
         var changed = await context.Set<CharacterBuildRecord>()
             .Where(state => state.CharacterId == character.Id
                 && state.Revision == operation.ExpectedRevision
@@ -495,7 +495,11 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
             throw new InvalidOperationException("A preview operation cannot complete accepted-edit processing.");
         }
 
-        if (operation.Status != CharacterEditOperationStatuses.Pending) return;
+        if (operation.Status != CharacterEditOperationStatuses.Pending)
+        {
+            return;
+        }
+
         var state = await context.Set<CharacterBuildRecord>().SingleAsync(record => record.CharacterId == id, cancellationToken);
         operation.Status = failure is null
             ? CharacterEditOperationStatuses.Ready
@@ -522,7 +526,11 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
                 throw new InvalidOperationException("A preview operation cannot complete accepted-edit processing.");
             }
 
-            if (operation.Status != CharacterEditOperationStatuses.Pending) return;
+            if (operation.Status != CharacterEditOperationStatuses.Pending)
+            {
+                return;
+            }
+
             operation.Status = failure is null
                 ? CharacterEditOperationStatuses.Ready
                 : CharacterEditOperationStatuses.Failed;
@@ -559,7 +567,10 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
             state.SheetRevision = null;
         }
         await context.SaveChangesAsync(cancellationToken);
-        if (pending.Count > 0) logger.LogWarning("Explicitly failed {OperationCount} interrupted Character calculations", pending.Count);
+        if (pending.Count > 0)
+        {
+            logger.LogWarning("Explicitly failed {OperationCount} interrupted Character calculations", pending.Count);
+        }
     }
 
     private async Task<CharacterOperationResult> MarkStaleAfterRaceAsync(
@@ -613,27 +624,31 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
         Guid ownerId,
         Guid operationId,
         CancellationToken cancellationToken)
-        => await (from record in context.Set<CharacterEditOperationRecord>()
-                  join character in context.Set<Character>() on record.CharacterId equals character.Id
-                  where record.CharacterId == new CharacterId(characterId)
-                      && record.OperationId == operationId
-                      && character.OwnerId == ownerId
-                  select record)
-            .SingleOrDefaultAsync(cancellationToken);
+    {
+        return await (from record in context.Set<CharacterEditOperationRecord>()
+                      join character in context.Set<Character>() on record.CharacterId equals character.Id
+                      where record.CharacterId == new CharacterId(characterId)
+                          && record.OperationId == operationId
+                          && character.OwnerId == ownerId
+                      select record)
+                .SingleOrDefaultAsync(cancellationToken);
+    }
 
     private static async Task<int> TrySetPreviewStateAsync(
         CharactersContext context,
         CharacterEditOperationRecord record,
         string lifecycleState,
         CancellationToken cancellationToken)
-        => await context.Set<CharacterEditOperationRecord>()
-            .Where(item => item.CharacterId == record.CharacterId
-                && item.OperationId == record.OperationId
-                && item.FingerprintVersion == 2
-                && item.Fingerprint == record.Fingerprint
-                && item.LifecycleState == CharacterEditOperationLifecycle.PreviewReady)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.LifecycleState, lifecycleState),
-                cancellationToken);
+    {
+        return await context.Set<CharacterEditOperationRecord>()
+                .Where(item => item.CharacterId == record.CharacterId
+                    && item.OperationId == record.OperationId
+                    && item.FingerprintVersion == 2
+                    && item.Fingerprint == record.Fingerprint
+                    && item.LifecycleState == CharacterEditOperationLifecycle.PreviewReady)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.LifecycleState, lifecycleState),
+                    cancellationToken);
+    }
 
     private static CharacterOperationResult ResolvePrepareRetry(
         CharacterOperationResult result,
@@ -665,7 +680,9 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
     private static CharacterOperationResult ResolveLifecycleRetry(
         CharacterOperationResult result,
         CharacterEditOperationRequest operation)
-        => ResolvePrepareRetry(result, operation, CharacterEditOperationOrigins.Preview);
+    {
+        return ResolvePrepareRetry(result, operation, CharacterEditOperationOrigins.Preview);
+    }
 
     private async Task<(CharacterOperationResult Result, string Origin)?> FindOperationForPrepareAsync(
         Guid characterId,
@@ -773,7 +790,9 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
     }
 
     private static bool ContentMatches(CharacterBuildRecord record, CharacterContentBinding content)
-        => record.PackId == content.PackId
-            && record.PackVersion == content.PackVersion
-            && record.CharacterElementId == content.CharacterElementId;
+    {
+        return record.PackId == content.PackId
+                && record.PackVersion == content.PackVersion
+                && record.CharacterElementId == content.CharacterElementId;
+    }
 }

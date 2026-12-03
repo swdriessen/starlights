@@ -10,7 +10,7 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 [TestClass]
 public sealed class SuccessorFeatDeclarationTests
 {
-    private const string Grappler = """
+    private const string _grappler = """
         {
           "kind":"feat-definition",
           "category":"general",
@@ -32,7 +32,7 @@ public sealed class SuccessorFeatDeclarationTests
     [TestMethod]
     public void ParsesCompositePrerequisitesRepeatabilityAndNumericDecisions()
     {
-        var feat = Parse(Grappler);
+        var feat = Parse(_grappler);
         feat.Category.Should().Be("general");
         feat.Repeat.Kind.Should().Be("once");
         feat.Prerequisite.Kind.Should().Be("all");
@@ -43,12 +43,12 @@ public sealed class SuccessorFeatDeclarationTests
         feat.AbilityIncrease!.Maximum.Should().Be(20);
         feat.AbilityIncrease.Options.Should().ContainSingle(option => option.Count == 1 && option.Amount == 1);
 
-        var asi = Grappler.Replace("\"kind\":\"once\"", "\"kind\":\"repeatable\"", StringComparison.Ordinal)
+        var asi = _grappler.Replace("\"kind\":\"once\"", "\"kind\":\"repeatable\"", StringComparison.Ordinal)
             .Replace("\"count\":1,\"amount\":1", "\"count\":1,\"amount\":2},{\"count\":2,\"amount\":1", StringComparison.Ordinal);
         var parsedAsi = Parse(asi);
         parsedAsi.Repeat.Kind.Should().Be("repeatable");
         parsedAsi.AbilityIncrease!.Options.Should().HaveCount(2);
-        var magic = Grappler.Replace("\"kind\":\"once\"", "\"kind\":\"different-choice\",\"decisionId\":\"spell-list\"", StringComparison.Ordinal);
+        var magic = _grappler.Replace("\"kind\":\"once\"", "\"kind\":\"different-choice\",\"decisionId\":\"spell-list\"", StringComparison.Ordinal);
         Parse(magic).Repeat.DecisionId.Should().Be("spell-list");
     }
 
@@ -81,16 +81,16 @@ public sealed class SuccessorFeatDeclarationTests
     {
         string[] invalid =
         [
-            Grappler.Replace("\"category\":\"general\"", "\"category\":\"general\",\"unknown\":true", StringComparison.Ordinal),
-            Grappler.Replace("\"category\":\"general\"", "\"category\":\"general\",\"category\":\"general\"", StringComparison.Ordinal),
-            Grappler.Replace("\"abilityIncrease\":{", "\"abilityIncrease\":null,\"unused\":{", StringComparison.Ordinal),
+            _grappler.Replace("\"category\":\"general\"", "\"category\":\"general\",\"unknown\":true", StringComparison.Ordinal),
+            _grappler.Replace("\"category\":\"general\"", "\"category\":\"general\",\"category\":\"general\"", StringComparison.Ordinal),
+            _grappler.Replace("\"abilityIncrease\":{", "\"abilityIncrease\":null,\"unused\":{", StringComparison.Ordinal),
             """{"kind":"feat-definition","category":"general","repeatability":{"kind":"once"},"prerequisite":{"kind":"none"},"abilityIncrease":null,"effects":[]}""",
-            Grappler.Replace("\"kind\":\"once\"", "\"kind\":\"once\",\"decisionId\":\"unwanted\"", StringComparison.Ordinal),
-            Grappler.Replace("\"kind\":\"any\",\"terms\":[", "\"kind\":\"any\",\"minimum\":13,\"terms\":[", StringComparison.Ordinal),
-            Grappler.Replace("\"srd521:ability:dexterity\"],", "\"srd521:ability:strength\"],", StringComparison.Ordinal),
-            Grappler.Replace("\"maximum\":20", "\"maximum\":30", StringComparison.Ordinal)
+            _grappler.Replace("\"kind\":\"once\"", "\"kind\":\"once\",\"decisionId\":\"unwanted\"", StringComparison.Ordinal),
+            _grappler.Replace("\"kind\":\"any\",\"terms\":[", "\"kind\":\"any\",\"minimum\":13,\"terms\":[", StringComparison.Ordinal),
+            _grappler.Replace("\"srd521:ability:dexterity\"],", "\"srd521:ability:strength\"],", StringComparison.Ordinal),
+            _grappler.Replace("\"maximum\":20", "\"maximum\":30", StringComparison.Ordinal)
                 .Replace("\"amount\":1", "\"amount\":2", StringComparison.Ordinal),
-            Grappler.Replace("\"count\":1,\"amount\":1", "\"count\":2,\"amount\":2", StringComparison.Ordinal)
+            _grappler.Replace("\"count\":1,\"amount\":1", "\"count\":2,\"amount\":2", StringComparison.Ordinal)
         ];
         foreach (var json in invalid)
         {
@@ -102,18 +102,18 @@ public sealed class SuccessorFeatDeclarationTests
     [TestMethod]
     public void SyntheticSuccessorChecksCategoryReferencesAndSourceConditionWhileLegacyRejectsNewProperty()
     {
-        var successor = Fixture("1.1.0", Grappler, "general-feat");
+        var successor = Fixture("1.1.0", _grappler, "general-feat");
         var pack = Interpret(successor);
         var element = pack.Elements["synthetic:feat:grappler"];
         element.Property<FeatDefinitionProperty>().Should().NotBeNull();
         element.Entries.Single().Description.Should().Contain("Attack action on your turn");
 
-        Action wrongCategory = () => Interpret(Fixture("1.1.0", Grappler, "origin-feat"));
+        Action wrongCategory = () => Interpret(Fixture("1.1.0", _grappler, "origin-feat"));
         wrongCategory.Should().Throw<InvalidOperationException>();
         Action missingAbility = () => Interpret(Fixture("1.1.0",
-            Grappler.Replace("srd521:ability:strength", "synthetic:missing:ability", StringComparison.Ordinal), "general-feat"));
+            _grappler.Replace("srd521:ability:strength", "synthetic:missing:ability", StringComparison.Ordinal), "general-feat"));
         missingAbility.Should().Throw<InvalidOperationException>();
-        var featurePrerequisite = JsonNode.Parse(Grappler)!.AsObject();
+        var featurePrerequisite = JsonNode.Parse(_grappler)!.AsObject();
         featurePrerequisite["prerequisite"] = new JsonObject
         {
             ["kind"] = "feature",
@@ -121,7 +121,7 @@ public sealed class SuccessorFeatDeclarationTests
         };
         Action missingFeature = () => Interpret(Fixture("1.1.0", featurePrerequisite.ToJsonString(), "general-feat"));
         missingFeature.Should().Throw<InvalidOperationException>();
-        Action legacy = () => Interpret(Fixture("1.0.0", Grappler, "general-feat"));
+        Action legacy = () => Interpret(Fixture("1.0.0", _grappler, "general-feat"));
         legacy.Should().Throw<InvalidOperationException>();
     }
 

@@ -41,7 +41,9 @@ public sealed class Program
         public IPersistedCompositionContentValidator ResolveRequired(
             CharacterCapabilityKey key,
             Type expectedCompositionType)
-            => throw new CompositionContentValidatorConfigurationException(
-                "The Characters migration service does not host persisted-content providers.");
+        {
+            throw new CompositionContentValidatorConfigurationException(
+                        "The Characters migration service does not host persisted-content providers.");
+        }
     }
 }

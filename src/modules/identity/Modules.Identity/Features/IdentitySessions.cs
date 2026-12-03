@@ -42,7 +42,9 @@ internal sealed class IdentitySessions(
     }
 
     public SessionResponse GetSession()
-        => new(currentUser.UserId ?? throw new InvalidOperationException("An authenticated user is required."),
-            accessor.HttpContext?.User.Identity?.Name
-                ?? throw new InvalidOperationException("The authenticated account has no username."));
+    {
+        return new(currentUser.UserId ?? throw new InvalidOperationException("An authenticated user is required."),
+                accessor.HttpContext?.User.Identity?.Name
+                    ?? throw new InvalidOperationException("The authenticated account has no username."));
+    }
 }

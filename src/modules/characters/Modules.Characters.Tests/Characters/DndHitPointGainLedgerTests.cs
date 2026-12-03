@@ -14,19 +14,19 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 [TestClass]
 public sealed class DndHitPointGainLedgerTests
 {
-    private const string F05PackId = "srd-5.2.1-f05";
-    private const string CharacterElementId = "srd521:character:default";
-    private const string FighterElementId = "srd521:class:fighter";
-    private const string EntryId = "11111111-1111-4111-8111-111111111111";
+    private const string _f05PackId = "srd-5.2.1-f05";
+    private const string _characterElementId = "srd521:character:default";
+    private const string _fighterElementId = "srd521:class:fighter";
+    private const string _entryId = "11111111-1111-4111-8111-111111111111";
 
     [TestMethod]
     public void MixedGainMethodsRetainAcceptedFactsAcrossReopenAndLevelRestoration()
     {
         var (binding, pack, lifecycle, buildRules) = Fixture("1.1.0");
         var initial = BuildRules.Facts(buildRules.Initialize(binding)).Advancement!;
-        var started = lifecycle.StartFighter(initial, Guid.Parse(EntryId),
-            $"{CharacterElementId}/class", 2);
-        var accepted = lifecycle.SetFighterLevelWithGainIntents(started, EntryId, 4,
+        var started = lifecycle.StartFighter(initial, Guid.Parse(_entryId),
+            $"{_characterElementId}/class", 2);
+        var accepted = lifecycle.SetFighterLevelWithGainIntents(started, _entryId, 4,
         [
             new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed),
             new(3, FighterAdvancementFacts.HitPointGainMethod.ApplicationRoll, 4),
@@ -62,10 +62,10 @@ public sealed class DndHitPointGainLedgerTests
         restoredFacts.HitPointGains.Select(gain => gain.GainId).Should().Equal(gainIds);
         lifecycle.ProjectHitPoints(restoredFacts, 2).MaximumHitPoints.Should().Be(35);
 
-        var lowered = lifecycle.SetFighterLevel(restoredFacts, EntryId, 2, [], 2);
+        var lowered = lifecycle.SetFighterLevel(restoredFacts, _entryId, 2, [], 2);
         lowered.HitPointGains.Select(gain => gain.GainId).Should().Equal(gainIds);
         lifecycle.ProjectHitPoints(lowered, 2).MaximumHitPoints.Should().Be(20);
-        var restored = lifecycle.SetFighterLevel(lowered, EntryId, 4, [], 2);
+        var restored = lifecycle.SetFighterLevel(lowered, _entryId, 4, [], 2);
         restored.HitPointGains.Select(gain => gain.GainId).Should().Equal(gainIds);
         restored.HitPointGains.Select(gain => gain.AcceptedBase).Should().Equal(12, 8, 6, 9);
         lifecycle.ProjectHitPoints(restored, 2).MaximumHitPoints.Should().Be(35);
@@ -82,8 +82,8 @@ public sealed class DndHitPointGainLedgerTests
     {
         var (binding, _, lifecycle, buildRules) = Fixture("1.0.0");
         var started = lifecycle.StartFighter(BuildRules.Facts(buildRules.Initialize(binding)).Advancement!,
-            Guid.Parse(EntryId), $"{CharacterElementId}/class", -2);
-        var accepted = lifecycle.SetFighterLevelWithGainIntents(started, EntryId, 3,
+            Guid.Parse(_entryId), $"{_characterElementId}/class", -2);
+        var accepted = lifecycle.SetFighterLevelWithGainIntents(started, _entryId, 3,
         [
             new(2, FighterAdvancementFacts.HitPointGainMethod.ApplicationRoll, 1),
             new(3, FighterAdvancementFacts.HitPointGainMethod.Fixed)
@@ -109,8 +109,8 @@ public sealed class DndHitPointGainLedgerTests
     {
         var (binding, _, lifecycle, buildRules) = Fixture("1.1.0");
         var started = lifecycle.StartFighter(BuildRules.Facts(buildRules.Initialize(binding)).Advancement!,
-            Guid.Parse(EntryId), $"{CharacterElementId}/class", null);
-        var pending = lifecycle.SetFighterLevelWithGainIntents(started, EntryId, 4,
+            Guid.Parse(_entryId), $"{_characterElementId}/class", null);
+        var pending = lifecycle.SetFighterLevelWithGainIntents(started, _entryId, 4,
         [
             new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed),
             new(3, FighterAdvancementFacts.HitPointGainMethod.ApplicationRoll, 4),
@@ -127,7 +127,7 @@ public sealed class DndHitPointGainLedgerTests
             .Should().OnlyContain(gain => gain.CurrentContribution == null
                 && gain.CurrentConstitutionAdjustment == null);
 
-        var resolved = lifecycle.SetFighterLevelWithGainIntents(pending, EntryId, 4, [], 2);
+        var resolved = lifecycle.SetFighterLevelWithGainIntents(pending, _entryId, 4, [], 2);
         resolved.HitPointGains.Select(gain => gain.State)
             .Should().OnlyContain(state => state == FighterAdvancementFacts.HitPointGainState.Accepted);
         resolved.HitPointGains.Select(gain => gain.AcceptedBase).Should().Equal(12, 8, 6, 9);
@@ -327,18 +327,18 @@ public sealed class DndHitPointGainLedgerTests
     {
         var (binding, _, lifecycle, buildRules) = Fixture(packVersion);
         var started = lifecycle.StartFighter(BuildRules.Facts(buildRules.Initialize(binding)).Advancement!,
-            Guid.Parse(EntryId), $"{CharacterElementId}/class", 2);
-        var facts = lifecycle.SetFighterLevel(started, EntryId, factVersion == 1 ? 2 : 4,
+            Guid.Parse(_entryId), $"{_characterElementId}/class", 2);
+        var facts = lifecycle.SetFighterLevel(started, _entryId, factVersion == 1 ? 2 : 4,
             factVersion == 1 ? [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed)]
                 : [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed),
                    new(3, FighterAdvancementFacts.HitPointGainMethod.Fixed),
                    new(4, FighterAdvancementFacts.HitPointGainMethod.Fixed)], 2);
         if (factVersion >= 2)
         {
-            var path = new[] { FighterElementId, "class-level:4" };
-            var choice = new FighterAdvancementFacts.ClassChoice(EntryId, path, "advancement",
+            var path = new[] { _fighterElementId, "class-level:4" };
+            var choice = new FighterAdvancementFacts.ClassChoice(_entryId, path, "advancement",
                 ["srd521:general-feat:ability-score-improvement"]);
-            var numeric = new FighterAdvancementFacts.AbilityIncreaseDecision(EntryId, path, "advancement",
+            var numeric = new FighterAdvancementFacts.AbilityIncreaseDecision(_entryId, path, "advancement",
                 "srd521:general-feat:ability-score-improvement", "ability-increase",
                 [new("srd521:ability:strength", 2)]);
             facts = new FighterAdvancementFacts(factVersion, facts.Entries, [choice], facts.HitPointGains, [numeric]);
@@ -369,8 +369,8 @@ public sealed class DndHitPointGainLedgerTests
         current.AbilityIncreases.Should().BeEquivalentTo(facts.AbilityIncreases ?? []);
         decoder.Validate(binding, decoded);
 
-        var wrongBinding = new CharacterContentBinding(F05PackId,
-            packVersion == "1.0.0" ? "1.1.0" : "1.0.0", CharacterElementId);
+        var wrongBinding = new CharacterContentBinding(_f05PackId,
+            packVersion == "1.0.0" ? "1.1.0" : "1.0.0", _characterElementId);
         Action wrongPin = () => decoder.Validate(wrongBinding, decoded);
         wrongPin.Should().Throw<InvalidSavedBuildCompositionException>();
     }
@@ -380,8 +380,8 @@ public sealed class DndHitPointGainLedgerTests
     {
         var (binding, _, lifecycle, buildRules) = Fixture("1.1.0");
         var started = lifecycle.StartFighter(BuildRules.Facts(buildRules.Initialize(binding)).Advancement!,
-            Guid.Parse(EntryId), $"{CharacterElementId}/class", 2);
-        var legacy = lifecycle.SetFighterLevel(started, EntryId, 2,
+            Guid.Parse(_entryId), $"{_characterElementId}/class", 2);
+        var legacy = lifecycle.SetFighterLevel(started, _entryId, 2,
             [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed)], 2);
         var source = JsonSerializer.Serialize(WithAdvancement(buildRules.Initialize(binding), legacy));
         var unknown = JsonNode.Parse(source)!;
@@ -400,7 +400,7 @@ public sealed class DndHitPointGainLedgerTests
         inconsistentBase.Should().Throw<InvalidSavedBuildCompositionException>();
 
         var legacyBinding = new CharacterContentBinding(
-            "srd-5.2.1", "0.2.0", CharacterElementId);
+            "srd-5.2.1", "0.2.0", _characterElementId);
         var legacyComposition = new Ruleset().Initialize(legacyBinding)
             .Should().BeOfType<CharacterComposition>().Subject;
         var legacyJson = JsonSerializer.Serialize(legacyComposition);
@@ -426,9 +426,9 @@ public sealed class DndHitPointGainLedgerTests
         var interpreter = new ContentPackInterpreter();
         var pack = interpreter.Interpret(
             new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(stream));
-        var binding = new CharacterContentBinding(F05PackId, version, CharacterElementId);
+        var binding = new CharacterContentBinding(_f05PackId, version, _characterElementId);
         var lifecycle = new FighterAdvancementLifecycle(
-            pack, pack.Elements[FighterElementId].Property<FighterAdvancementProperty>()!);
+            pack, pack.Elements[_fighterElementId].Property<FighterAdvancementProperty>()!);
         return (binding, pack, lifecycle, new BuildRules(pack, binding));
     }
 
@@ -440,19 +440,19 @@ public sealed class DndHitPointGainLedgerTests
             new("DND5E5", binding.PackId, binding.PackVersion, binding.CharacterElementId,
                 "character-advancement", 1),
             pack.RawPackSha256,
-            pack.Elements[FighterElementId].Property<FighterAdvancementProperty>()!,
+            pack.Elements[_fighterElementId].Property<FighterAdvancementProperty>()!,
             pack);
         var composition = rules.Initialize(binding);
         composition = rules.ChangeAbilityGeneration(composition, "physical-dice", false);
         composition = rules.RecordChoice(
-            composition, $"{CharacterElementId}/class", [FighterElementId]);
-        var entryId = Guid.Parse(EntryId);
+            composition, $"{_characterElementId}/class", [_fighterElementId]);
+        var entryId = Guid.Parse(_entryId);
         var started = lifecycle.StartFighter(
             BuildRules.Facts(composition).Advancement!,
             entryId,
-            $"{CharacterElementId}/class",
+            $"{_characterElementId}/class",
             constitutionModifier);
-        var advanced = lifecycle.SetFighterLevelWithGainIntents(started, EntryId, 4,
+        var advanced = lifecycle.SetFighterLevelWithGainIntents(started, _entryId, 4,
         [
             new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed),
             new(3, FighterAdvancementFacts.HitPointGainMethod.ApplicationRoll, 4),

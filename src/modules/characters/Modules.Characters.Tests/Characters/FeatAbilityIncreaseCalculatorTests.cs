@@ -80,5 +80,7 @@ public sealed class FeatAbilityIncreaseCalculatorTests
 
     private static FeatAbilityIncreaseCalculator.Increase Increase(
         int level, string source, int maximum, params FighterAdvancementFacts.AbilityIncrease[] abilities)
-        => new(level, source, maximum, abilities);
+    {
+        return new(level, source, maximum, abilities);
+    }
 }

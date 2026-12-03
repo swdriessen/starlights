@@ -14,13 +14,13 @@ internal sealed class CharacterBuildStore(
     IPersistedCompositionContentValidatorResolver contentValidatorResolver,
     ILogger<CharacterBuildStore> logger) : ICharacterBuildStore
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
+    private static readonly JsonSerializerOptions _jsonOptions = new()
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         AllowDuplicateProperties = false,
         RespectRequiredConstructorParameters = true
     };
-    private static readonly JsonSerializerOptions NavigationJsonOptions = new()
+    private static readonly JsonSerializerOptions _navigationJsonOptions = new()
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         AllowDuplicateProperties = false,
@@ -42,9 +42,9 @@ internal sealed class CharacterBuildStore(
             PackId = build.Content.PackId,
             PackVersion = build.Content.PackVersion,
             CharacterElementId = build.Content.CharacterElementId,
-            Composition = JsonSerializer.Serialize(build.Composition, ruleset.CompositionType, JsonOptions),
+            Composition = JsonSerializer.Serialize(build.Composition, ruleset.CompositionType, _jsonOptions),
             NavigationJson = character.Navigation is null
-                ? null : JsonSerializer.Serialize(character.Navigation, NavigationJsonOptions)
+                ? null : JsonSerializer.Serialize(character.Navigation, _navigationJsonOptions)
         });
         await context.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Committed Character {CharacterId} with Ruleset {RulesetId}", character.Id, build.RulesetId);

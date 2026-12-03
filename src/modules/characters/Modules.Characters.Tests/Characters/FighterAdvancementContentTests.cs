@@ -191,5 +191,8 @@ public sealed class FighterAdvancementContentTests
         return reader.ReadToEnd();
     }
 
-    private static JsonObject Clone(JsonObject value) => (JsonObject)value.DeepClone();
+    private static JsonObject Clone(JsonObject value)
+    {
+        return (JsonObject)value.DeepClone();
+    }
 }

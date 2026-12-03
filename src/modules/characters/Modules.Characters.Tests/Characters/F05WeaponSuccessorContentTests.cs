@@ -11,17 +11,17 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 [TestClass]
 public sealed class F05WeaponSuccessorContentTests
 {
-    private const string DirectoryPath = "src/rulesets/Starlights.RuleSets.DND5E5/Content";
-    private const string FileName = "srd-5.2.1-f05-1.2.0.json";
-    private const string Digest = "565BA5627FAA8B1F107E82B9882A230DE18AE9031BCAFBD65C03EBF667F82E04";
+    private const string _directoryPath = "src/rulesets/Starlights.RuleSets.DND5E5/Content";
+    private const string _fileName = "srd-5.2.1-f05-1.2.0.json";
+    private const string _digest = "565BA5627FAA8B1F107E82B9882A230DE18AE9031BCAFBD65C03EBF667F82E04";
 
     [TestMethod]
     public void StrictReaderAndInterpreterLoadFrozenSourceWithAllFiveExactProfiles()
     {
-        var bytes = File.ReadAllBytes(PathFor(FileName));
-        Convert.ToHexString(SHA256.HashData(bytes)).Should().Be(Digest);
+        var bytes = File.ReadAllBytes(PathFor(_fileName));
+        Convert.ToHexString(SHA256.HashData(bytes)).Should().Be(_digest);
         var pack = Interpret(bytes);
-        pack.RawPackSha256.Should().Be(Digest);
+        pack.RawPackSha256.Should().Be(_digest);
         pack.PackId.Should().Be("srd-5.2.1-f05");
         pack.Version.Should().Be("1.2.0");
         pack.Elements.Values.Count(element => element.Property<WeaponProfileProperty>() is not null).Should().Be(5);
@@ -70,7 +70,7 @@ public sealed class F05WeaponSuccessorContentTests
         Interpret(old).Version.Should().Be("1.0.0");
         Interpret(prior).Version.Should().Be("1.1.0");
         var previous = JsonNode.Parse(prior)!["elements"]!.AsArray();
-        var successor = JsonNode.Parse(File.ReadAllBytes(PathFor(FileName)))!["elements"]!.AsArray()
+        var successor = JsonNode.Parse(File.ReadAllBytes(PathFor(_fileName)))!["elements"]!.AsArray()
             .ToDictionary(element => element!["id"]!.GetValue<string>(), element => element!);
         var changed = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -113,8 +113,8 @@ public sealed class F05WeaponSuccessorContentTests
         parsed.Traits.Should().Equal("finesse", "thrown");
         parsed.Uses.Single().Delivery.Should().Be("thrown");
         parsed.Uses.Single().Abilities.Should().Equal("strength", "dexterity");
-        Profile(Interpret(File.ReadAllBytes(PathFor(FileName))), "javelin").Classification.Should().Be("melee");
-        var renamed = JsonNode.Parse(File.ReadAllText(PathFor(FileName)))!.AsObject();
+        Profile(Interpret(File.ReadAllBytes(PathFor(_fileName))), "javelin").Classification.Should().Be("melee");
+        var renamed = JsonNode.Parse(File.ReadAllText(PathFor(_fileName)))!.AsObject();
         Item(renamed, "srd521:item:javelin")["name"] = "Misleading ranged label";
         Profile(Interpret(Encoding.UTF8.GetBytes(renamed.ToJsonString())), "javelin").Classification.Should().Be("melee");
     }
@@ -192,7 +192,7 @@ public sealed class F05WeaponSuccessorContentTests
     [TestMethod]
     public void WholePackRejectsMissingProfilesUsesHandPolicyAndBadAmmunitionReferences()
     {
-        var original = File.ReadAllText(PathFor(FileName));
+        var original = File.ReadAllText(PathFor(_fileName));
         Action<JsonObject>[] mutations =
         [
             root => Item(root, "srd521:item:spear").Remove("properties"),
@@ -228,10 +228,14 @@ public sealed class F05WeaponSuccessorContentTests
     }
 
     private static WeaponProfileProperty Profile(ContentPack pack, string name)
-        => pack.Elements[$"srd521:item:{name}"].Property<WeaponProfileProperty>()!;
+    {
+        return pack.Elements[$"srd521:item:{name}"].Property<WeaponProfileProperty>()!;
+    }
 
     private static JsonObject Item(JsonObject root, string id)
-        => root["elements"]!.AsArray().Single(element => element!["id"]!.GetValue<string>() == id)!.AsObject();
+    {
+        return root["elements"]!.AsArray().Single(element => element!["id"]!.GetValue<string>() == id)!.AsObject();
+    }
 
     private static ContentPack Interpret(byte[] bytes)
     {
@@ -245,7 +249,7 @@ public sealed class F05WeaponSuccessorContentTests
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null)
         {
-            var path = Path.Combine(directory.FullName, DirectoryPath, file);
+            var path = Path.Combine(directory.FullName, _directoryPath, file);
             if (File.Exists(path))
             {
                 return path;

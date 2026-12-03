@@ -14,7 +14,7 @@ namespace Starlights.Modules.Characters.Data.EntityFramework.Building;
 /// <summary>Reads one owner-scoped persisted snapshot and reconstitutes its Character state.</summary>
 internal static class CharacterReconstitution
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
+    private static readonly JsonSerializerOptions _jsonOptions = new()
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         AllowDuplicateProperties = false,
@@ -37,32 +37,53 @@ internal static class CharacterReconstitution
         object? Sheet,
         object? SheetRevision)
     {
-        public long ReadRevision() => ReadRequiredValue<long>(Revision, "revision");
-
-        public string ReadStatus() => ReadRequiredValue<string>(Status, "status");
-
-        public Guid? ReadOperationId() => OperationId switch
+        public long ReadRevision()
         {
-            null => null,
-            Guid value => value,
-            string value when Guid.TryParse(value, out var parsed) => parsed,
-            _ => throw new InvalidCastException("The saved operation identity has an invalid storage type.")
-        };
+            return ReadRequiredValue<long>(Revision, "revision");
+        }
 
-        public string? ReadFailure() => ReadOptionalString(Failure, "failure");
+        public string ReadStatus()
+        {
+            return ReadRequiredValue<string>(Status, "status");
+        }
 
-        public string? ReadSheet() => ReadOptionalString(Sheet, "sheet");
+        public Guid? ReadOperationId()
+        {
+            return OperationId switch
+            {
+                null => null,
+                Guid value => value,
+                string value when Guid.TryParse(value, out var parsed) => parsed,
+                _ => throw new InvalidCastException("The saved operation identity has an invalid storage type.")
+            };
+        }
+
+        public string? ReadFailure()
+        {
+            return ReadOptionalString(Failure, "failure");
+        }
+
+        public string? ReadSheet()
+        {
+            return ReadOptionalString(Sheet, "sheet");
+        }
 
         public long? ReadSheetRevision()
-            => SheetRevision is null ? null : ReadRequiredValue<long>(SheetRevision, "sheet_revision");
+        {
+            return SheetRevision is null ? null : ReadRequiredValue<long>(SheetRevision, "sheet_revision");
+        }
 
         private static T ReadRequiredValue<T>(object? value, string column)
-            => value is T typed
-                ? typed
-                : throw new InvalidCastException($"The saved {column} value has an invalid storage type.");
+        {
+            return value is T typed
+                        ? typed
+                        : throw new InvalidCastException($"The saved {column} value has an invalid storage type.");
+        }
 
         private static string? ReadOptionalString(object? value, string column)
-            => value is null ? null : ReadRequiredValue<string>(value, column);
+        {
+            return value is null ? null : ReadRequiredValue<string>(value, column);
+        }
     }
 
     public static async Task<SavedState?> ReadOwnedAsync(CharactersContext context, Guid characterId,
@@ -147,7 +168,9 @@ internal static class CharacterReconstitution
     }
 
     public static string? ReadRulesetId(SavedState state)
-        => ReadRulesetIdValue(state.RulesetId);
+    {
+        return ReadRulesetIdValue(state.RulesetId);
+    }
 
     internal static string? ReadRulesetIdValue(object? value)
     {
@@ -165,7 +188,9 @@ internal static class CharacterReconstitution
     }
 
     public static string ReadName(SavedState state)
-        => ReadNameValue(state.Name);
+    {
+        return ReadNameValue(state.Name);
+    }
 
     internal static string ReadNameValue(object? value)
     {
@@ -286,7 +311,7 @@ internal static class CharacterReconstitution
         CharacterNavigation? navigation;
         try
         {
-            navigation = JsonSerializer.Deserialize<CharacterNavigation>(json, JsonOptions);
+            navigation = JsonSerializer.Deserialize<CharacterNavigation>(json, _jsonOptions);
         }
         catch (JsonException exception)
         {
@@ -319,10 +344,14 @@ internal static class CharacterReconstitution
     }
 
     internal static string ReadCompositionJson(object? value)
-        => value is string json ? json : throw Invalid("Character composition");
+    {
+        return value is string json ? json : throw Invalid("Character composition");
+    }
 
     private static InvalidCharacterStateException Invalid(string field, Exception? inner = null)
-        => new($"Saved {field} is invalid.", inner);
+    {
+        return new($"Saved {field} is invalid.", inner);
+    }
 
     private static void AddParameter(DbCommand command, string name, Guid value)
     {

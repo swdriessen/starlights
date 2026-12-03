@@ -8,7 +8,10 @@ namespace Starlights.Modules.Characters.Data.EntityFramework;
 
 internal class CharactersRepository(ICurrentUser currentUser) : RepositoryBase<Character>, ICharactersRepository
 {
-    public void Add(Character character) => Entities.Add(character);
+    public void Add(Character character)
+    {
+        Entities.Add(character);
+    }
 
     public Task<bool> DeleteCharacterAsync(CharacterId identifier)
     {

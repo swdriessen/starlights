@@ -46,5 +46,7 @@ internal sealed class IdentityApplicationFactory(string databasePath, TestClock 
     }
 
     public HttpClient CreateBrowser()
-        => CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+    {
+        return CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+    }
 }

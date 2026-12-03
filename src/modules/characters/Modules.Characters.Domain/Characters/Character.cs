@@ -49,9 +49,15 @@ public sealed class Character : AggregateRoot<CharacterId>
     public static Character Create(Guid ownerId, string? name, CharacterBuild build)
     {
         if (ownerId == Guid.Empty)
+        {
             throw new ArgumentException("An authenticated owner is required.", nameof(ownerId));
+        }
+
         if (name?.Length > 100)
+        {
             throw new ArgumentException("Character name cannot exceed 100 characters.", nameof(name));
+        }
+
         return new Character(string.IsNullOrWhiteSpace(name) ? "The Nameless One" : name)
         {
             OwnerId = ownerId,
@@ -74,49 +80,66 @@ public sealed class Character : AggregateRoot<CharacterId>
         };
     }
 
-    private Character(CharacterId id, string name) : base(id) => Name = name;
+    private Character(CharacterId id, string name) : base(id)
+    {
+        Name = name;
+    }
 
     /// <summary>Records a validated Choice through the selected Ruleset's policy.</summary>
     public void RecordChoice(ICharacterBuildRules rules, string selectionId, IReadOnlyList<string> answers,
         ICharacterCompositionReconciler? reconciler = null)
-        => ReplaceBuild(rules, () => rules.RecordChoice(Build!.Composition, selectionId, answers),
+    {
+        ReplaceBuild(rules, () => rules.RecordChoice(Build!.Composition, selectionId, answers),
             reconciler, new(CompositionEditKind.Choice, selectionId));
+    }
 
     /// <summary>Records optional candidate Source restrictions through the pinned Ruleset.</summary>
     public void SetSourceRestrictions(ICharacterBuildRules rules, IReadOnlyList<string> sourceIds,
         ICharacterCompositionReconciler? reconciler = null)
-        => ReplaceBuild(rules, () => rules.SetSourceRestrictions(Build!.Composition, sourceIds),
+    {
+        ReplaceBuild(rules, () => rules.SetSourceRestrictions(Build!.Composition, sourceIds),
             reconciler, new(CompositionEditKind.SourceRestriction, null));
+    }
 
     /// <summary>Records or clears one offered Character Option override through the pinned Ruleset.</summary>
     public void SetCharacterOptionOverride(ICharacterBuildRules rules, string offerId, bool? enabled,
         ICharacterCompositionReconciler? reconciler = null)
-        => ReplaceBuild(rules, () => rules.SetCharacterOptionOverride(Build!.Composition, offerId, enabled),
+    {
+        ReplaceBuild(rules, () => rules.SetCharacterOptionOverride(Build!.Composition, offerId, enabled),
             reconciler, new(CompositionEditKind.OptionOverride, null));
+    }
 
     /// <summary>Assigns validated ability inputs without exposing mutable Ruleset parts.</summary>
     public void AssignAbilityScores(ICharacterBuildRules rules, IReadOnlyDictionary<string, int> inputs,
         ICharacterCompositionReconciler? reconciler = null)
-        => ReplaceBuild(rules, () => rules.AssignAbilities(Build!.Composition, inputs),
+    {
+        ReplaceBuild(rules, () => rules.AssignAbilities(Build!.Composition, inputs),
             reconciler, new(CompositionEditKind.AbilityInput, null));
+    }
 
     /// <summary>Changes ability generation through the selected Ruleset without exposing mutable state.</summary>
     public void ChangeAbilityGeneration(ICharacterAbilityGenerationRules rules, string method, bool reroll,
         ICharacterCompositionReconciler? reconciler = null)
-        => ReplaceBuild(rules, () => rules.ChangeAbilityGeneration(Build!.Composition, method, reroll),
+    {
+        ReplaceBuild(rules, () => rules.ChangeAbilityGeneration(Build!.Composition, method, reroll),
             reconciler, new(CompositionEditKind.AbilityGeneration, null));
+    }
 
     /// <summary>Claims a starting package once, separately from the selected option.</summary>
     public void ClaimEquipment(ICharacterBuildRules rules, string selectionId,
         ICharacterCompositionReconciler? reconciler = null)
-        => ReplaceBuild(rules, () => rules.ClaimEquipment(Build!.Composition, selectionId),
+    {
+        ReplaceBuild(rules, () => rules.ClaimEquipment(Build!.Composition, selectionId),
             reconciler, new(CompositionEditKind.EquipmentClaim, null));
+    }
 
     /// <summary>Allocates owned armor and a weapon using the Ruleset's equipment rules.</summary>
     public void Equip(ICharacterBuildRules rules, string? armorId, string? weaponId,
         ICharacterCompositionReconciler? reconciler = null)
-        => ReplaceBuild(rules, () => rules.Equip(Build!.Composition, armorId, weaponId),
+    {
+        ReplaceBuild(rules, () => rules.Equip(Build!.Composition, armorId, weaponId),
             reconciler, new(CompositionEditKind.EquipmentAllocation, null));
+    }
 
     /// <summary>Applies a named, server-bound capability edit as one validated composition change.</summary>
     public void ApplyCompositionEdit<TCommand>(
@@ -140,10 +163,7 @@ public sealed class Character : AggregateRoot<CharacterId>
     /// <summary>Initializes the legacy navigation sentinel without changing accepted composition.</summary>
     public void EnsureNavigation(string firstStageId)
     {
-        if (Navigation is null)
-        {
-            Navigation = CharacterNavigation.Initial(firstStageId);
-        }
+        Navigation ??= CharacterNavigation.Initial(firstStageId);
     }
 
     /// <summary>Records a Ruleset-validated stage position.</summary>
@@ -174,7 +194,10 @@ public sealed class Character : AggregateRoot<CharacterId>
     public void Rename(string name)
     {
         if (Build is null || string.IsNullOrWhiteSpace(name) || name.Length > 100)
+        {
             throw new ArgumentException("A Character name must contain 1 to 100 characters.", nameof(name));
+        }
+
         Name = name;
     }
 
@@ -216,7 +239,10 @@ public sealed class Character : AggregateRoot<CharacterId>
     public T AddComponent<T>(T component) where T : CharacterComponentBase
     {
         if (RulesetId is not null)
+        {
             throw new InvalidOperationException("Legacy components cannot be attached to a Ruleset-based Character.");
+        }
+
         if (component.ParentCharacter != Id)
         {
             throw new InvalidOperationException("Component's CharacterId does not match this Character's Id.");
@@ -237,7 +263,10 @@ public sealed class Character : AggregateRoot<CharacterId>
     /// <summary>
     /// Gets all components of the specified type.
     /// </summary>
-    public IEnumerable<T> GetComponents<T>() where T : CharacterComponentBase => _components.OfType<T>();
+    public IEnumerable<T> GetComponents<T>() where T : CharacterComponentBase
+    {
+        return _components.OfType<T>();
+    }
 
     /// <summary>
     /// Executes an action on a component of the specified type and adds any resulting domain events.
@@ -270,7 +299,10 @@ public sealed class Character : AggregateRoot<CharacterId>
             _character = character;
         }
 
-        public void AddDomainEvent(IDomainEvent domainEvent) => _character.AddDomainEvent(domainEvent);
+        public void AddDomainEvent(IDomainEvent domainEvent)
+        {
+            _character.AddDomainEvent(domainEvent);
+        }
     }
 
     #endregion

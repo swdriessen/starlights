@@ -38,10 +38,14 @@ internal static class FeatPrerequisiteEvaluator
     }
 
     private static State Compare(int? actual, int minimum)
-        => actual is null ? State.Unresolved : actual >= minimum ? State.Eligible : State.Unmet;
+    {
+        return actual is null ? State.Unresolved : actual >= minimum ? State.Eligible : State.Unmet;
+    }
 
     private static State Feature(bool? present)
-        => present is null ? State.Unresolved : present.Value ? State.Eligible : State.Unmet;
+    {
+        return present is null ? State.Unresolved : present.Value ? State.Eligible : State.Unmet;
+    }
 
     private static State All(IEnumerable<State> terms)
     {

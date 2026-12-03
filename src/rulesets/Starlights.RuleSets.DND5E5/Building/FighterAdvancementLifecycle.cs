@@ -1,5 +1,5 @@
-using Starlights.RuleSets.DND5E5.Content;
 using Starlights.RuleSets.Core.Content;
+using Starlights.RuleSets.DND5E5.Content;
 
 namespace Starlights.RuleSets.DND5E5.Building;
 
@@ -8,7 +8,7 @@ namespace Starlights.RuleSets.DND5E5.Building;
 /// </summary>
 public sealed class FighterAdvancementLifecycle
 {
-    private const string FighterElementId = "srd521:class:fighter";
+    private const string _fighterElementId = "srd521:class:fighter";
     private readonly ContentPack _pack;
     private readonly FighterAdvancementProperty _advancement;
     private readonly int _factVersion;
@@ -20,7 +20,7 @@ public sealed class FighterAdvancementLifecycle
     {
         ArgumentNullException.ThrowIfNull(pack);
         ArgumentNullException.ThrowIfNull(advancement);
-        if (!pack.Elements.TryGetValue(FighterElementId, out var fighter)
+        if (!pack.Elements.TryGetValue(_fighterElementId, out var fighter)
             || fighter.Property<FighterAdvancementProperty>() is not { } pinned
             || !pinned.HasSameDeclarationAs(advancement)
             || pack.PackId != "srd-5.2.1-f05"
@@ -52,7 +52,7 @@ public sealed class FighterAdvancementLifecycle
         }
 
         var id = entryId.ToString("D");
-        var entry = new FighterAdvancementFacts.ClassEntry(id, FighterElementId, grantOccurrence, 0, 1, true);
+        var entry = new FighterAdvancementFacts.ClassEntry(id, _fighterElementId, grantOccurrence, 0, 1, true);
         var startingGain = CreateGain(id, 1, FighterAdvancementFacts.HitPointGainRole.PrimaryStarting,
             FighterAdvancementFacts.HitPointGainMethod.Starting, _advancement.HitPointDie, currentConstitutionModifier);
         var result = new FighterAdvancementFacts(
@@ -83,7 +83,7 @@ public sealed class FighterAdvancementLifecycle
 
         var entry = facts.Entries.SingleOrDefault(candidate => candidate.EntryId == entryId)
             ?? throw new ArgumentException("The Fighter entry is unavailable.", nameof(entryId));
-        if (!entry.Active || entry.ClassElementId != FighterElementId)
+        if (!entry.Active || entry.ClassElementId != _fighterElementId)
         {
             throw new ArgumentException("Only an active pinned Fighter entry can be advanced.", nameof(entryId));
         }
@@ -173,7 +173,7 @@ public sealed class FighterAdvancementLifecycle
         var currentFacts = facts.UpgradeForWrite();
         var entry = currentFacts.Entries.SingleOrDefault(candidate => candidate.EntryId == entryId)
             ?? throw new ArgumentException("The Fighter entry is unavailable.", nameof(entryId));
-        if (!entry.Active || entry.ClassElementId != FighterElementId)
+        if (!entry.Active || entry.ClassElementId != _fighterElementId)
         {
             throw new ArgumentException("Only an active pinned Fighter entry can be advanced.", nameof(entryId));
         }
@@ -410,7 +410,7 @@ public sealed class FighterAdvancementLifecycle
         FighterAdvancementFacts.ClassChoice choice)
     {
         if (choice.GrantPath.Count == 2
-            && StringComparer.Ordinal.Equals(choice.GrantPath[0], FighterElementId)
+            && StringComparer.Ordinal.Equals(choice.GrantPath[0], _fighterElementId)
             && TryReadCanonicalLevel(choice.GrantPath[1], "class-level:", out var classLevel))
         {
             var declarations = advancement.ClassLevels
@@ -432,7 +432,7 @@ public sealed class FighterAdvancementLifecycle
         }
 
         if (choice.GrantPath.Count == 3
-            && StringComparer.Ordinal.Equals(choice.GrantPath[0], FighterElementId)
+            && StringComparer.Ordinal.Equals(choice.GrantPath[0], _fighterElementId)
             && TryReadCanonicalLevel(choice.GrantPath[2], "subclass-level:", out var subclassLevel))
         {
             var subclasses = advancement.Subclasses
@@ -516,7 +516,7 @@ public sealed class FighterAdvancementLifecycle
             candidate.EntryId == choice.EntryId
             && candidate.DecisionId == "subclass"
             && candidate.GrantPath.SequenceEqual(
-                [FighterElementId, $"class-level:{subclass.Level}"],
+                [_fighterElementId, $"class-level:{subclass.Level}"],
                 StringComparer.Ordinal));
         return parentChoice is not null
             && FighterAdvancementReferenceValidator.IsChoiceReferenceSupported(
@@ -575,7 +575,7 @@ public sealed class FighterAdvancementLifecycle
             return null;
         }
 
-        if (entry.ClassElementId != FighterElementId)
+        if (entry.ClassElementId != _fighterElementId)
         {
             throw new InvalidSavedBuildCompositionException("The active class entry is not the pinned Fighter.");
         }
@@ -611,7 +611,7 @@ public sealed class FighterAdvancementLifecycle
             return [];
         }
 
-        if (entry.ClassElementId != FighterElementId)
+        if (entry.ClassElementId != _fighterElementId)
         {
             throw new InvalidSavedBuildCompositionException("The active class entry is not the pinned Fighter.");
         }
@@ -621,7 +621,7 @@ public sealed class FighterAdvancementLifecycle
         foreach (var level in _advancement.ClassLevels.Where(level => level.Level <= entry.ClassLevel)
                      .OrderBy(level => level.Level))
         {
-            string[] path = [FighterElementId, $"class-level:{level.Level}"];
+            string[] path = [_fighterElementId, $"class-level:{level.Level}"];
             if (level.SubclassChoice is not null)
             {
                 opportunities.Add(new(FighterChoiceIdentity.Selection(id, path, "subclass"),
@@ -638,7 +638,7 @@ public sealed class FighterAdvancementLifecycle
 
         foreach (var subclass in _advancement.Subclasses)
         {
-            var parentPath = new[] { FighterElementId, $"class-level:{subclass.Level}" };
+            var parentPath = new[] { _fighterElementId, $"class-level:{subclass.Level}" };
             var parent = facts.ClassChoices.SingleOrDefault(choice =>
                 choice.EntryId == entry.EntryId && choice.DecisionId == "subclass"
                 && choice.GrantPath.SequenceEqual(parentPath, StringComparer.Ordinal));
@@ -653,7 +653,7 @@ public sealed class FighterAdvancementLifecycle
                          .OrderBy(level => level.Level))
             {
                 var choice = level.Choice!;
-                string[] path = [FighterElementId, subclass.Id, $"subclass-level:{level.Level}"];
+                string[] path = [_fighterElementId, subclass.Id, $"subclass-level:{level.Level}"];
                 opportunities.Add(new(FighterChoiceIdentity.Selection(id, path, choice.Type),
                     Array.AsReadOnly(path), choice.Type, level.Level, choice.Count,
                     choice.Type == "fighting-style" ? "fighting-style" : null, parentId));
@@ -779,7 +779,7 @@ public sealed class FighterAdvancementLifecycle
         }
 
         if (choice.GrantPath.Count == 2
-            && choice.GrantPath[0] == FighterElementId
+            && choice.GrantPath[0] == _fighterElementId
             && TryReadLevel(choice.GrantPath[1], "class-level:", out var classLevel))
         {
             var declaration = _advancement.ClassLevels.SingleOrDefault(level => level.Level == classLevel);
@@ -791,7 +791,7 @@ public sealed class FighterAdvancementLifecycle
         }
 
         if (choice.GrantPath.Count == 3
-            && choice.GrantPath[0] == FighterElementId
+            && choice.GrantPath[0] == _fighterElementId
             && _advancement.Subclasses.Any(subclass => subclass.Id == choice.GrantPath[1])
             && TryReadLevel(choice.GrantPath[2], "subclass-level:", out var subclassLevel))
         {
@@ -804,10 +804,12 @@ public sealed class FighterAdvancementLifecycle
     }
 
     private static string? RequiredSubclass(FighterAdvancementFacts.ClassChoice choice)
-        => choice.GrantPath.Count == 3
-            && choice.GrantPath[0] == FighterElementId
-            ? choice.GrantPath[1]
-            : null;
+    {
+        return choice.GrantPath.Count == 3
+                && choice.GrantPath[0] == _fighterElementId
+                ? choice.GrantPath[1]
+                : null;
+    }
 
     private static bool TryReadLevel(string value, string prefix, out int level)
     {

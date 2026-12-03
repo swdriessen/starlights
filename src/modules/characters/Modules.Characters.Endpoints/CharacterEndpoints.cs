@@ -74,7 +74,10 @@ public static class CharacterEndpoints
             ICharacterWorkflows workflows, CancellationToken cancellationToken, int offset = 0) =>
         {
             if (offset < 0 || offset > int.MaxValue - 50)
+            {
                 return TypedResults.Problem(statusCode: 400, title: "The Character offset is outside the supported range.");
+            }
+
             return TypedResults.Ok(await workflows.ListAsync(offset, cancellationToken));
         }).WithName("ListCharacters").WithSummary("List a page of the authenticated owner's Characters.").Produces(401);
 

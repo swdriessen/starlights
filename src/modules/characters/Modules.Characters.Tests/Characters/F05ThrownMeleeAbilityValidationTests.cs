@@ -10,7 +10,7 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 [TestClass]
 public sealed class F05ThrownMeleeAbilityValidationTests
 {
-    private const string MeleeThrown = """
+    private const string _meleeThrown = """
         {"kind":"weapon-v2","classification":"melee","trainingCategory":"simple","mastery":"Slow","traits":["thrown"],
          "uses":[
            {"id":"melee","label":"Melee","mode":"melee","delivery":"melee","abilities":["strength"],
@@ -95,10 +95,15 @@ public sealed class F05ThrownMeleeAbilityValidationTests
         interpret.Should().Throw<InvalidOperationException>();
     }
 
-    private static JsonObject Fixture() => JsonNode.Parse(MeleeThrown)!.AsObject();
+    private static JsonObject Fixture()
+    {
+        return JsonNode.Parse(_meleeThrown)!.AsObject();
+    }
 
     private static void Abilities(JsonObject root, int index, params string[] abilities)
-        => root["uses"]![index]!["abilities"] = new JsonArray(abilities.Select(value => (JsonNode?)JsonValue.Create(value)).ToArray());
+    {
+        root["uses"]![index]!["abilities"] = new JsonArray(abilities.Select(value => (JsonNode?)JsonValue.Create(value)).ToArray());
+    }
 
     private static WeaponProfileProperty Parse(JsonObject root)
     {

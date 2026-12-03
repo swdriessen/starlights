@@ -10,5 +10,8 @@ internal sealed class StoredFile(Guid id, Guid ownerId, string fileName, string 
     public DateTimeOffset CreatedAt { get; private set; } = createdAt;
     public bool IsDeleting { get; private set; }
 
-    public void BeginDeletion() => IsDeleting = true;
+    public void BeginDeletion()
+    {
+        IsDeleting = true;
+    }
 }

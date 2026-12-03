@@ -57,6 +57,8 @@ internal static class CharacterQueryExtensions
         }
 
         protected override Expression VisitParameter(ParameterExpression node)
-            => node == _oldParam ? _newExpression : base.VisitParameter(node);
+        {
+            return node == _oldParam ? _newExpression : base.VisitParameter(node);
+        }
     }
 }

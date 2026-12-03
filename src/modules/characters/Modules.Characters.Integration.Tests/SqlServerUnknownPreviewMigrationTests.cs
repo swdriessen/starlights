@@ -20,11 +20,11 @@ namespace Starlights.Modules.Characters.Integration.Tests;
 [DoNotParallelize]
 public sealed class SqlServerUnknownPreviewMigrationTests(TestContext testContext)
 {
-    private const string LifecycleMigration = "20261201071831_CharacterEditOperationLifecycleCompatibility";
-    private const string OriginMigration = "20261201194811_CharacterEditOperationOrigin";
-    private const string Kind = "dnd-advancement-level-edit";
-    private const string Payload = """{"sql":"preview"}""";
-    private static readonly CharacterContentBinding Content =
+    private const string _lifecycleMigration = "20261201071831_CharacterEditOperationLifecycleCompatibility";
+    private const string _originMigration = "20261201194811_CharacterEditOperationOrigin";
+    private const string _kind = "dnd-advancement-level-edit";
+    private const string _payload = """{"sql":"preview"}""";
+    private static readonly CharacterContentBinding _content =
         new("srd-5.2.1", "0.2.0", "srd521:character:default");
 
     [TestMethod]
@@ -33,7 +33,7 @@ public sealed class SqlServerUnknownPreviewMigrationTests(TestContext testContex
         var options = Options("F05_US02_ORIGIN_PRE_CONNECTION");
         await using (var context = new CharactersContext(options))
         {
-            await context.Database.MigrateAsync(LifecycleMigration, testContext.CancellationToken);
+            await context.Database.MigrateAsync(_lifecycleMigration, testContext.CancellationToken);
         }
 
         var readyConfirm = await CreateFixture(options, "ready confirm");
@@ -61,8 +61,8 @@ public sealed class SqlServerUnknownPreviewMigrationTests(TestContext testContex
                        [capability_payload], [capability_payload_digest], [expected_revision],
                        [fingerprint_version], [lifecycle_state], [operation_kind])
                     VALUES ({fixture.Character.Id.Value}, {fixture.Operation.OperationId}, NULL,
-                      {fixture.Operation.Fingerprint}, NULL, NULL, NULL, {Payload},
-                      {CharacterOperationPayload.Digest(Payload)}, 0, 2, {state}, {Kind})
+                      {fixture.Operation.Fingerprint}, NULL, NULL, NULL, {_payload},
+                      {CharacterOperationPayload.Digest(_payload)}, 0, 2, {state}, {_kind})
                     """, testContext.CancellationToken);
             }
             await context.Database.MigrateAsync(testContext.CancellationToken);
@@ -77,21 +77,21 @@ public sealed class SqlServerUnknownPreviewMigrationTests(TestContext testContex
             row.Fingerprint.Should().Be(fixture.Operation.Fingerprint);
             row.FingerprintVersion.Should().Be(2);
             row.OperationOrigin.Should().Be(CharacterEditOperationOrigins.Unknown);
-            row.OperationKind.Should().Be(Kind);
+            row.OperationKind.Should().Be(_kind);
             row.ExpectedRevision.Should().Be(0);
             row.Revision.Should().BeNull();
             row.Status.Should().BeNull();
             row.Failure.Should().BeNull();
             row.Sheet.Should().BeNull();
             row.LifecycleState.Should().Be(state);
-            row.CapabilityPayload.Should().Be(Payload);
-            row.CapabilityPayloadDigest.Should().Be(CharacterOperationPayload.Digest(Payload));
+            row.CapabilityPayload.Should().Be(_payload);
+            row.CapabilityPayloadDigest.Should().Be(CharacterOperationPayload.Digest(_payload));
             row.ValidateLifecycle();
 
             var generated = 0;
             Func<Task> retry = async () => await fixture.Store.PreparePreviewAsync(
                 fixture.Character.Id.Value, fixture.OwnerId, fixture.Operation,
-                _ => { generated++; return Task.FromResult(Payload); }, testContext.CancellationToken);
+                _ => { generated++; return Task.FromResult(_payload); }, testContext.CancellationToken);
             await retry.Should().ThrowAsync<CharacterOperationConflictException>();
             generated.Should().Be(0);
         }
@@ -126,7 +126,7 @@ public sealed class SqlServerUnknownPreviewMigrationTests(TestContext testContex
             .Which.LifecycleState.Should().Be(CharacterEditOperationLifecycle.PreviewStale);
         var newlyStale = await ReadRow(options, readyStale);
         newlyStale.OperationOrigin.Should().Be(CharacterEditOperationOrigins.Unknown);
-        newlyStale.CapabilityPayload.Should().Be(Payload);
+        newlyStale.CapabilityPayload.Should().Be(_payload);
 
         var confirmResult = await readyConfirm.Store.ConfirmPreviewAsync(
             readyConfirm.Character, readyConfirm.OwnerId, readyConfirm.Operation,
@@ -135,11 +135,11 @@ public sealed class SqlServerUnknownPreviewMigrationTests(TestContext testContex
         var confirmed = await ReadRow(options, readyConfirm);
         confirmed.OperationOrigin.Should().Be(CharacterEditOperationOrigins.Unknown);
         confirmed.LifecycleState.Should().Be(CharacterEditOperationLifecycle.Accepted);
-        confirmed.CapabilityPayload.Should().Be(Payload);
+        confirmed.CapabilityPayload.Should().Be(_payload);
         var generationAfterConfirm = 0;
         Func<Task> confirmedRetry = async () => await readyConfirm.Store.PreparePreviewAsync(
             readyConfirm.Character.Id.Value, readyConfirm.OwnerId, readyConfirm.Operation,
-            _ => { generationAfterConfirm++; return Task.FromResult(Payload); }, testContext.CancellationToken);
+            _ => { generationAfterConfirm++; return Task.FromResult(_payload); }, testContext.CancellationToken);
         await confirmedRetry.Should().ThrowAsync<CharacterOperationConflictException>();
         generationAfterConfirm.Should().Be(0);
 
@@ -150,7 +150,7 @@ public sealed class SqlServerUnknownPreviewMigrationTests(TestContext testContex
         var freshPreview = await CreateFixture(options, "new preview");
         await freshPreview.Store.PreparePreviewAsync(
             freshPreview.Character.Id.Value, freshPreview.OwnerId, freshPreview.Operation,
-            _ => Task.FromResult(Payload), testContext.CancellationToken);
+            _ => Task.FromResult(_payload), testContext.CancellationToken);
         (await ReadRow(options, freshPreview)).OperationOrigin.Should().Be(CharacterEditOperationOrigins.Preview);
 
         await readyConfirm.Store.FailInterruptedAsync(testContext.CancellationToken);
@@ -160,7 +160,7 @@ public sealed class SqlServerUnknownPreviewMigrationTests(TestContext testContex
 
         await using var downgrade = new CharactersContext(options);
         Func<Task> unsafeDowngrade = () => downgrade.GetService<IMigrator>()
-            .MigrateAsync(LifecycleMigration, testContext.CancellationToken);
+            .MigrateAsync(_lifecycleMigration, testContext.CancellationToken);
         await unsafeDowngrade.Should().ThrowAsync<SqlException>()
             .WithMessage("*Cannot downgrade Character operation origin while known-origin receipts exist*");
         (await ReadRow(options, freshPreview)).OperationOrigin.Should().Be(CharacterEditOperationOrigins.Preview);
@@ -171,7 +171,7 @@ public sealed class SqlServerUnknownPreviewMigrationTests(TestContext testContex
     {
         var options = Options("F05_US02_ORIGIN_APPLIED_CONNECTION");
         await using var context = new CharactersContext(options);
-        await context.Database.MigrateAsync(OriginMigration, testContext.CancellationToken);
+        await context.Database.MigrateAsync(_originMigration, testContext.CancellationToken);
 
         // Recreate the check of the originally shipped migration, without changing rows.
         await context.Database.ExecuteSqlRawAsync("""
@@ -191,7 +191,7 @@ public sealed class SqlServerUnknownPreviewMigrationTests(TestContext testContex
         var fixture = await CreateFixture(options, "applied migration");
         await fixture.Store.PreparePreviewAsync(
             fixture.Character.Id.Value, fixture.OwnerId, fixture.Operation,
-            _ => Task.FromResult(Payload), testContext.CancellationToken);
+            _ => Task.FromResult(_payload), testContext.CancellationToken);
         var before = await ReadRow(options, fixture);
         await context.Database.MigrateAsync(testContext.CancellationToken);
         context.Database.HasPendingModelChanges().Should().BeFalse();
@@ -207,7 +207,7 @@ public sealed class SqlServerUnknownPreviewMigrationTests(TestContext testContex
         unknown.OperationOrigin.Should().Be(CharacterEditOperationOrigins.Unknown);
         unknown.ValidateLifecycle();
         var migrator = context.GetService<IMigrator>();
-        await migrator.MigrateAsync(OriginMigration, testContext.CancellationToken);
+        await migrator.MigrateAsync(_originMigration, testContext.CancellationToken);
         (await ReadRow(options, fixture)).Should().BeEquivalentTo(unknown);
         await migrator.MigrateAsync(null, testContext.CancellationToken);
         (await ReadRow(options, fixture)).Should().BeEquivalentTo(unknown);
@@ -229,16 +229,16 @@ public sealed class SqlServerUnknownPreviewMigrationTests(TestContext testContex
         var ruleset = new Ruleset();
         var registry = new CharacterRulesets([ruleset]);
         var owner = Guid.NewGuid();
-        var character = Character.Create(owner, name, new(ruleset, Content, ruleset.Initialize(Content)));
+        var character = Character.Create(owner, name, new(ruleset, _content, ruleset.Initialize(_content)));
         character.EnsureNavigation("concept");
         var factory = new PooledDbContextFactory<CharactersContext>(options);
         var resolver = new Mock<IPersistedCompositionContentValidatorResolver>().Object;
         await new CharacterBuildStore(factory, registry, resolver, NullLogger<CharacterBuildStore>.Instance)
             .CreateAsync(character, CancellationToken.None);
         var store = new CharacterEditStore(factory, registry, resolver, NullLogger<CharacterEditStore>.Instance);
-        var fingerprint = CharacterOperationFingerprint.Create(character.Id.Value, Kind, Content, 0,
+        var fingerprint = CharacterOperationFingerprint.Create(character.Id.Value, _kind, _content, 0,
             new { level = 2, method = "physical-roll", die = 5 });
-        return new(character, owner, new(Guid.NewGuid(), Kind, Content, 0, fingerprint), store);
+        return new(character, owner, new(Guid.NewGuid(), _kind, _content, 0, fingerprint), store);
     }
 
     private static async Task<CharacterEditOperationRecord> ReadRow(

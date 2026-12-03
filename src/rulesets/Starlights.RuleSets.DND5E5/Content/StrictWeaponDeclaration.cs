@@ -20,7 +20,9 @@ internal static class StrictWeaponDeclaration
     }
 
     internal static JsonElement Required(JsonElement raw, string name)
-        => raw.TryGetProperty(name, out var value) && value.ValueKind != JsonValueKind.Null ? value : throw Invalid();
+    {
+        return raw.TryGetProperty(name, out var value) && value.ValueKind != JsonValueKind.Null ? value : throw Invalid();
+    }
 
     internal static string Text(JsonElement raw, string name)
     {
@@ -42,5 +44,7 @@ internal static class StrictWeaponDeclaration
     }
 
     internal static InvalidOperationException Invalid()
-        => new("The D&D weapon or hand declaration is unsupported or invalid.");
+    {
+        return new("The D&D weapon or hand declaration is unsupported or invalid.");
+    }
 }

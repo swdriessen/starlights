@@ -160,10 +160,12 @@ public sealed class SemanticVersion : IComparable<SemanticVersion>
         return _prerelease.Length.CompareTo(other._prerelease.Length);
     }
 
-    private static bool ValidNumericCorePart(string value) =>
-        value.Length > 0
+    private static bool ValidNumericCorePart(string value)
+    {
+        return value.Length > 0
         && (value.Length == 1 || value[0] != '0')
         && value.All(IsAsciiDigit);
+    }
 
     private static bool ValidIdentifiers(string value, bool requireNonNumeric)
     {
@@ -190,10 +192,18 @@ public sealed class SemanticVersion : IComparable<SemanticVersion>
         return true;
     }
 
-    private static bool IsNumericIdentifier(string value) => value.All(IsAsciiDigit);
+    private static bool IsNumericIdentifier(string value)
+    {
+        return value.All(IsAsciiDigit);
+    }
 
-    private static bool IsAsciiIdentifierCharacter(char value) =>
-        IsAsciiDigit(value) || value is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or '-';
+    private static bool IsAsciiIdentifierCharacter(char value)
+    {
+        return IsAsciiDigit(value) || value is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or '-';
+    }
 
-    private static bool IsAsciiDigit(char value) => value is >= '0' and <= '9';
+    private static bool IsAsciiDigit(char value)
+    {
+        return value is >= '0' and <= '9';
+    }
 }

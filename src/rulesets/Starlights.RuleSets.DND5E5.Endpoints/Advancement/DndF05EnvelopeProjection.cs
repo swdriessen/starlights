@@ -118,8 +118,10 @@ internal static class DndF05EnvelopeProjection
     }
 
     private static ClassOriginValue? Origin(string selectionId)
-        => FighterChoiceIdentity.TryReadSelection(selectionId, out var origin) && origin is not null
-            ? new(origin.EntryId, origin.GrantPath, origin.DecisionId) : null;
+    {
+        return FighterChoiceIdentity.TryReadSelection(selectionId, out var origin) && origin is not null
+                ? new(origin.EntryId, origin.GrantPath, origin.DecisionId) : null;
+    }
 
     private sealed record NumericKey(string EntryId, string Path, string DecisionId, string FeatId, string ChildId);
     private sealed record NumericOccurrence(FighterAdvancementFacts.ClassChoice? Parent,
@@ -296,5 +298,7 @@ internal static class DndF05EnvelopeProjection
     }
 
     private static CharacterReasonResponse Reason(string code, string message, string kind, string id)
-        => new(code, message, new(kind, id, null), []);
+    {
+        return new(code, message, new(kind, id, null), []);
+    }
 }

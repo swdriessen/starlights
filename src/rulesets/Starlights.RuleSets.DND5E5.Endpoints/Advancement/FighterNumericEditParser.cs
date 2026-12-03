@@ -8,7 +8,7 @@ namespace Starlights.RuleSets.DND5E5.Endpoints.Advancement;
 /// </summary>
 public static class FighterNumericEditParser
 {
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    private static readonly JsonSerializerOptions _options = new(JsonSerializerDefaults.Web)
     {
         PropertyNameCaseInsensitive = false,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
@@ -27,7 +27,7 @@ public static class FighterNumericEditParser
         request = null;
         try
         {
-            var parsed = JsonSerializer.Deserialize<FighterAbilityIncreaseEditRequest>(json, Options);
+            var parsed = JsonSerializer.Deserialize<FighterAbilityIncreaseEditRequest>(json, _options);
             if (parsed is null || parsed.ExpectedContent is null || parsed.SelectionId is null
                 || parsed.FeatId is null || parsed.ChildDecisionId is null || parsed.Increases is null
                 || parsed.Increases.Any(increase => increase is null || increase.AbilityId is null))

@@ -21,22 +21,44 @@ internal sealed class FailureInjectingCharacterRuleset : ICharacterRuleset,
     public IReadOnlyList<CharacterCapabilityKey> RequiredValidatorKeys => _inner.RequiredValidatorKeys;
 
     public CharacterCapabilityKey? RequiredValidatorFor(CharacterContentBinding content)
-        => _inner.RequiredValidatorFor(content);
+    {
+        return _inner.RequiredValidatorFor(content);
+    }
 
     public ICharacterComposition Initialize(CharacterContentBinding content)
-        => _inner.Initialize(content);
+    {
+        return _inner.Initialize(content);
+    }
 
-    public void ThrowArgumentException() => Volatile.Write(ref _validationFailureKind, 1);
+    public void ThrowArgumentException()
+    {
+        Volatile.Write(ref _validationFailureKind, 1);
+    }
 
-    public void ThrowInvalidOperationException() => Volatile.Write(ref _validationFailureKind, 2);
+    public void ThrowInvalidOperationException()
+    {
+        Volatile.Write(ref _validationFailureKind, 2);
+    }
 
-    public void ThrowDecoderArgumentException() => Volatile.Write(ref _decoderFailureKind, 1);
+    public void ThrowDecoderArgumentException()
+    {
+        Volatile.Write(ref _decoderFailureKind, 1);
+    }
 
-    public void ThrowDecoderInvalidOperationException() => Volatile.Write(ref _decoderFailureKind, 2);
+    public void ThrowDecoderInvalidOperationException()
+    {
+        Volatile.Write(ref _decoderFailureKind, 2);
+    }
 
-    public void ReturnNullFromDecoder() => Volatile.Write(ref _decoderFailureKind, 3);
+    public void ReturnNullFromDecoder()
+    {
+        Volatile.Write(ref _decoderFailureKind, 3);
+    }
 
-    public void ReturnIncompatibleCompositionFromDecoder() => Volatile.Write(ref _decoderFailureKind, 4);
+    public void ReturnIncompatibleCompositionFromDecoder()
+    {
+        Volatile.Write(ref _decoderFailureKind, 4);
+    }
 
     public ICharacterComposition DeserializePersistedComposition(string json)
     {

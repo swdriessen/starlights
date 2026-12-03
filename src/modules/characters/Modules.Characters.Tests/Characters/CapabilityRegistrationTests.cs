@@ -2,8 +2,8 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using Starlights.Modules.Characters.Building;
 using Starlights.Application.Content;
+using Starlights.Modules.Characters.Building;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.DND5E5.Building;
@@ -504,7 +504,9 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
     }
 
     private static FighterAdvancementProperty ReadEmbeddedAdvancement()
-        => ReadEmbeddedPack().Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!;
+    {
+        return ReadEmbeddedPack().Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!;
+    }
 
     private static ContentPack ReadEmbeddedPack()
     {
@@ -548,12 +550,16 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
         public IPersistedCompositionContentValidator ResolveRequired(
             CharacterCapabilityKey key,
             Type expectedCompositionType)
-            => throw new CompositionContentValidatorConfigurationException(
-                "The injected test resolver does not serve the F05 capability.");
+        {
+            throw new CompositionContentValidatorConfigurationException(
+                        "The injected test resolver does not serve the F05 capability.");
+        }
     }
 
-    private static ICharacterCapabilityProvider FakeProvider(CharacterCapabilityKey key) =>
-        new FakeCapabilityProvider(key);
+    private static ICharacterCapabilityProvider FakeProvider(CharacterCapabilityKey key)
+    {
+        return new FakeCapabilityProvider(key);
+    }
 
     private sealed class FakeCapabilityProvider(CharacterCapabilityKey key) :
         ICharacterCapabilityProvider, ICharacterCompositionReconciler
@@ -570,6 +576,9 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
         public ICharacterComposition Reconcile(
             ICharacterComposition before,
             ICharacterComposition candidate,
-            CompositionEditContext context) => candidate;
+            CompositionEditContext context)
+        {
+            return candidate;
+        }
     }
 }

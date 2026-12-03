@@ -30,8 +30,10 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
     }
 
     private static BuildRules DndRules(ICharacterBuildRules rules)
-        => rules as BuildRules
-            ?? throw new UnsupportedCharacterBuildException("The selected build policy is not supported by this projection.");
+    {
+        return rules as BuildRules
+                ?? throw new UnsupportedCharacterBuildException("The selected build policy is not supported by this projection.");
+    }
 
     internal static (CharacterBuildResponse Response, BuildView View) ProjectSnapshot(
         CharacterEditState state, BuildRules rules)
@@ -176,12 +178,16 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
     }
 
     internal static bool HasUnresolvedAdvancement(BuildView view, BuildFacts facts, BuildRules rules)
-        => HasUnimplementedSuccessorCalculation(view, facts, rules)
-            || HasIncompleteFighterSuccessor(view, facts, rules)
-            || HasUnresolvedConstitution(view, facts);
+    {
+        return HasUnimplementedSuccessorCalculation(view, facts, rules)
+                || HasIncompleteFighterSuccessor(view, facts, rules)
+                || HasUnresolvedConstitution(view, facts);
+    }
 
     internal static bool CanRepresentRequiredSenses(BuildRules rules, BuildView view, BuildFacts facts)
-        => rules.FeatSenses(facts, view).Count == 0;
+    {
+        return rules.FeatSenses(facts, view).Count == 0;
+    }
 
     // The existing common attack shape can represent resolved typed attacks, but not
     // unresolved attacks or disadvantage. Use exactly the same projection for reads
@@ -239,38 +245,44 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
     }
 
     private static CharacterAttackResponse[] ProjectedAttacks(IReadOnlyList<DndWeaponAttack> attacks)
-        => attacks.Select(attack =>
-        {
-            var mastery = attack.Mastery.State == DndWeaponMasteryState.Resolved
-                ? attack.Mastery.Effect!.Value.ToString() : null;
-            return new CharacterAttackResponse(attack.Name, attack.ToHit!.Value, attack.Damage!, mastery);
-        }).ToArray();
+    {
+        return attacks.Select(attack =>
+            {
+                var mastery = attack.Mastery.State == DndWeaponMasteryState.Resolved
+                    ? attack.Mastery.Effect!.Value.ToString() : null;
+                return new CharacterAttackResponse(attack.Name, attack.ToHit!.Value, attack.Damage!, mastery);
+            }).ToArray();
+    }
 
     private static bool HasIncompleteFighterSuccessor(BuildView view, BuildFacts facts, BuildRules rules)
-        => rules.Content.PackId == "srd-5.2.1-f05"
-            && rules.Content.PackVersion == "1.3.0"
-            && rules.Content.CharacterElementId == "srd521:character:default"
-            && facts.Advancement is { } advancement
-            && advancement.Entries.Any(entry => entry.Active)
-            && (!view.BuildComplete || view.CompletionIssues.Count != 0
-                || view.Selections.SelectMany(selection => selection.AnswerStatuses)
-                    .Any(answer => answer.State != AnswerState.Active));
-
-    private static bool HasUnimplementedSuccessorCalculation(BuildView view, BuildFacts facts, BuildRules rules)
-        => rules.Content.PackId == "srd-5.2.1-f05"
-            && rules.Content.PackVersion is "1.2.0" or "1.3.0"
-            && facts.Advancement is { } advancement
-            && advancement.Entries.Any(entry => entry.Active && entry.ClassLevel > 1)
-            // Until the generic sheet can faithfully represent typed wield/attack results,
-            // only a complete, unarmed 1.3 snapshot can use its evaluated full sheet.
-            && !(rules.Content.PackId == "srd-5.2.1-f05"
+    {
+        return rules.Content.PackId == "srd-5.2.1-f05"
                 && rules.Content.PackVersion == "1.3.0"
                 && rules.Content.CharacterElementId == "srd521:character:default"
-                && facts.WeaponId is null
-                && view.BuildComplete && view.CompletionIssues.Count == 0
-                && view.ReadinessIssues.Count == 0
-                && view.Selections.SelectMany(selection => selection.AnswerStatuses)
-                    .All(answer => answer.State == AnswerState.Active));
+                && facts.Advancement is { } advancement
+                && advancement.Entries.Any(entry => entry.Active)
+                && (!view.BuildComplete || view.CompletionIssues.Count != 0
+                    || view.Selections.SelectMany(selection => selection.AnswerStatuses)
+                        .Any(answer => answer.State != AnswerState.Active));
+    }
+
+    private static bool HasUnimplementedSuccessorCalculation(BuildView view, BuildFacts facts, BuildRules rules)
+    {
+        return rules.Content.PackId == "srd-5.2.1-f05"
+                && rules.Content.PackVersion is "1.2.0" or "1.3.0"
+                && facts.Advancement is { } advancement
+                && advancement.Entries.Any(entry => entry.Active && entry.ClassLevel > 1)
+                // Until the generic sheet can faithfully represent typed wield/attack results,
+                // only a complete, unarmed 1.3 snapshot can use its evaluated full sheet.
+                && !(rules.Content.PackId == "srd-5.2.1-f05"
+                    && rules.Content.PackVersion == "1.3.0"
+                    && rules.Content.CharacterElementId == "srd521:character:default"
+                    && facts.WeaponId is null
+                    && view.BuildComplete && view.CompletionIssues.Count == 0
+                    && view.ReadinessIssues.Count == 0
+                    && view.Selections.SelectMany(selection => selection.AnswerStatuses)
+                        .All(answer => answer.State == AnswerState.Active));
+    }
 
     private static bool HasUnresolvedConstitution(BuildView view, BuildFacts facts)
     {
@@ -289,15 +301,21 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
     }
 
     private static CharacterReasonResponse Reason(EligibilityReason reason)
-        => new(reason.Code, reason.Message, new(reason.Subject.Kind, reason.Subject.Id, reason.Subject.OriginId),
-            reason.Dependencies.Select(dependency => new CharacterReasonSubjectResponse(
-                dependency.Kind, dependency.Id, dependency.OriginId)).ToArray());
+    {
+        return new(reason.Code, reason.Message, new(reason.Subject.Kind, reason.Subject.Id, reason.Subject.OriginId),
+                reason.Dependencies.Select(dependency => new CharacterReasonSubjectResponse(
+                    dependency.Kind, dependency.Id, dependency.OriginId)).ToArray());
+    }
 
     private static CharacterRecordedAnswerResponse Recorded(RecordedAnswer answer)
-        => new(answer.DecisionId, answer.AnswerId, answer.State.ToString().ToLowerInvariant(),
-            answer.Reasons.Select(Reason).ToArray());
+    {
+        return new(answer.DecisionId, answer.AnswerId, answer.State.ToString().ToLowerInvariant(),
+                answer.Reasons.Select(Reason).ToArray());
+    }
 
-    internal static CharacterSheetResponse Sheet(BuildView view, BuildFacts facts) => new(
+    internal static CharacterSheetResponse Sheet(BuildView view, BuildFacts facts)
+    {
+        return new(
         view.Statistics.Select(statistic => new CharacterStatisticResponse(statistic.Id, statistic.Name, statistic.Value, statistic.Sources)
         {
             Issues = statistic.CalculationIssues.Select(Reason).ToArray()
@@ -305,4 +323,5 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
         view.Attacks.Select(attack => new CharacterAttackResponse(attack.Name, attack.ToHit, attack.Damage, attack.Mastery)).ToArray(),
         view.Entries.Select(entry => new CharacterSheetEntryResponse(entry.Name, entry.Description, entry.Usage, entry.Id)).ToArray(),
         facts.Receipts.Sum(receipt => receipt.Gold));
+    }
 }

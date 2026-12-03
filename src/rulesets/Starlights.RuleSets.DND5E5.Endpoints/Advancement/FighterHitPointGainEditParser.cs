@@ -5,7 +5,7 @@ namespace Starlights.RuleSets.DND5E5.Endpoints.Advancement;
 
 internal static class FighterHitPointGainEditParser
 {
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    private static readonly JsonSerializerOptions _options = new(JsonSerializerDefaults.Web)
     {
         PropertyNameCaseInsensitive = false,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
@@ -20,7 +20,7 @@ internal static class FighterHitPointGainEditParser
         request = null;
         try
         {
-            request = JsonSerializer.Deserialize<T>(json, Options);
+            request = JsonSerializer.Deserialize<T>(json, _options);
             return request is not null;
         }
         catch (JsonException)

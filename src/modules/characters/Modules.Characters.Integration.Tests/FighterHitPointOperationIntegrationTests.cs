@@ -360,7 +360,7 @@ public sealed partial class FighterChoiceIntegrationTests
             new AssignCharacterAbilitiesRequest(state.Revision, Guid.NewGuid(),
                 new Dictionary<string, int>(StringComparer.Ordinal) { ["constitution"] = 14 }));
         state = await Action(owner, characterId, "choices",
-            new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), Selection, [Fighter]));
+            new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), _selection, [_fighter]));
         var entryId = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(
             (await ReadStored(characterId)).Composition)).Advancement!.Entries.Single().EntryId;
         var fixture = (CharacterId: characterId, State: state, EntryId: Guid.Parse(entryId),
@@ -874,7 +874,7 @@ public sealed partial class FighterChoiceIntegrationTests
             new AssignCharacterAbilitiesRequest(state.Revision, Guid.NewGuid(),
                 new Dictionary<string, int>(StringComparer.Ordinal) { ["constitution"] = 14 }));
         state = await Action(owner, characterId, "choices",
-            new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), Selection, [Fighter]));
+            new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), _selection, [_fighter]));
         var stored = await ReadStored(characterId);
         var entryId = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(stored.Composition))
             .Advancement!.Entries.Single().EntryId;

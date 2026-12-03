@@ -16,7 +16,7 @@ namespace Starlights.RuleSets.DND5E5.Endpoints.Advancement;
 /// <summary>Maps the DND-owned, read-only fixed Fighter advancement options.</summary>
 public static class AdvancementOptionsEndpoints
 {
-    private static readonly CharacterCapabilityKey F05Key = new(
+    private static readonly CharacterCapabilityKey _f05Key = new(
         "DND5E5", "srd-5.2.1-f05", "1.0.0", "srd521:character:default", "character-advancement", 1);
 
     /// <summary>Registers the options operation's query contract in OpenAPI.</summary>
@@ -121,14 +121,14 @@ public static class AdvancementOptionsEndpoints
         }
 
         CharacterAdvancementCapabilityProvider? provider = null;
-        if (build.RulesetId == F05Key.RulesetId
-            && build.Content.PackId == F05Key.PackId
+        if (build.RulesetId == _f05Key.RulesetId
+            && build.Content.PackId == _f05Key.PackId
             && build.Content.PackVersion is "1.0.0" or "1.1.0" or "1.2.0" or "1.3.0"
-            && build.Content.CharacterElementId == F05Key.CharacterElementId)
+            && build.Content.CharacterElementId == _f05Key.CharacterElementId)
         {
             // Resolve only the saved exact pin, never a requested replacement binding.
             var savedKey = new CharacterCapabilityKey(build.RulesetId, build.Content.PackId,
-                build.Content.PackVersion, build.Content.CharacterElementId, F05Key.CapabilityId, F05Key.ContractVersion);
+                build.Content.PackVersion, build.Content.CharacterElementId, _f05Key.CapabilityId, _f05Key.ContractVersion);
             var validator = resolver.ResolveRequired(savedKey, build.Composition.GetType());
             provider = validator as CharacterAdvancementCapabilityProvider
                 ?? throw new InvalidOperationException("The exact F05 capability does not expose its DND provider.");
@@ -168,14 +168,16 @@ public static class AdvancementOptionsEndpoints
             "Read advancement options for Character {CharacterId} at revision {Revision}", characterId, state.Revision);
         return Results.Ok(new AdvancementOptionsResponse(state.Revision,
             new(build.Content.PackId, build.Content.PackVersion, build.Content.CharacterElementId),
-            F05Key.CapabilityId, F05Key.ContractVersion, entryGuid, options.CurrentClassLevel,
+            _f05Key.CapabilityId, _f05Key.ContractVersion, entryGuid, options.CurrentClassLevel,
             options.TargetClassLevel, options.RestoredClassLevels, required));
     }
 
-    private static IResult Problem(int status, string code, string detail) =>
-        Results.Json(new CharacterConflictProblem($"urn:starlights:{code.Replace('.', ':')}",
+    private static IResult Problem(int status, string code, string detail)
+    {
+        return Results.Json(new CharacterConflictProblem($"urn:starlights:{code.Replace('.', ':')}",
             status == 400 ? "Invalid advancement options." : "Character advancement unavailable.",
             status, detail, code), statusCode: status, contentType: "application/problem+json");
+    }
 
     private sealed class OptionsMetadata;
 }

@@ -40,8 +40,10 @@ internal sealed class AccountAdministration(UserManager<ApplicationUser> users, 
     }
 
     private async Task<ApplicationUser> FindAsync(string username)
-        => await users.FindByNameAsync(username)
-            ?? throw new InvalidOperationException("The account does not exist.");
+    {
+        return await users.FindByNameAsync(username)
+                ?? throw new InvalidOperationException("The account does not exist.");
+    }
 
     private static void EnsureSucceeded(IdentityResult result)
     {

@@ -10,7 +10,10 @@ internal sealed class FileUploadLimitMiddleware(RequestDelegate next)
         if (HttpMethods.IsPost(context.Request.Method)
             && (context.Request.Path.Equals("/api/files") || context.Request.Path.Equals("/api/files/"))
             && context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+        {
             limit.MaxRequestBodySize = 8 * 1024 * 1024;
+        }
+
         return next(context);
     }
 }

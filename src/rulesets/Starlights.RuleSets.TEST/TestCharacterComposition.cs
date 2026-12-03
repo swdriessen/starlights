@@ -9,7 +9,10 @@ public sealed record TestCharacterComposition : ICharacterComposition
     public TestCharacterComposition(string marker)
     {
         if (marker != "initialized-by-test")
+        {
             throw new ArgumentException("The test marker is invalid.", nameof(marker));
+        }
+
         Marker = marker;
     }
 

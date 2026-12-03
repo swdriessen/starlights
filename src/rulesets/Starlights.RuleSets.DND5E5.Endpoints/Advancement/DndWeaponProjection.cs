@@ -66,11 +66,17 @@ internal static class DndWeaponProjection
             .Select(item => item.Path).ToList();
         foreach (var selection in view.Selections)
         {
-            if (!FighterChoiceIdentity.TryReadSelection(selection.Id, out var origin) || origin is null) continue;
+            if (!FighterChoiceIdentity.TryReadSelection(selection.Id, out var origin) || origin is null)
+            {
+                continue;
+            }
+
             if (selection.AnswerStatuses.Any(answer => answer.AnswerId == "srd521:fighting-style:archery"
                     && answer.State == AnswerState.Active))
+            {
                 archery.Add(FighterChoiceIdentity.Answer(origin.EntryId, origin.GrantPath, origin.DecisionId,
                     "srd521:fighting-style:archery"));
+            }
         }
         var heavyAbility = profile.Classification == "melee" ? "strength" : "dexterity";
         var heavySatisfied = !profile.Traits.Contains("heavy", StringComparer.Ordinal)
@@ -109,8 +115,13 @@ internal static class DndWeaponProjection
         return new(offers, intents, attacks);
     }
 
-    private static DndAttackMode Mode(string mode) => mode == "melee" ? DndAttackMode.Melee : DndAttackMode.Ranged;
+    private static DndAttackMode Mode(string mode)
+    {
+        return mode == "melee" ? DndAttackMode.Melee : DndAttackMode.Ranged;
+    }
 
     private static CharacterReasonResponse Reason(string code, string message, string id)
-        => new(code, message, new("owned-item", id, null), []);
+    {
+        return new(code, message, new("owned-item", id, null), []);
+    }
 }

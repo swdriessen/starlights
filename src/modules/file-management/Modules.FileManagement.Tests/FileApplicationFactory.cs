@@ -50,7 +50,10 @@ internal sealed class FileApplicationFactory(string databasePath) : WebApplicati
     {
         var client = CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         if (owner.HasValue)
+        {
             client.DefaultRequestHeaders.Add("Test-Owner", owner.Value.ToString());
+        }
+
         return client;
     }
 }

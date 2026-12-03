@@ -13,7 +13,9 @@ internal static class FighterWieldOffers
         IReadOnlyList<string> Reasons, IReadOnlyList<Choice>? Choices, IReadOnlyList<string>? AutomaticHandIds);
 
     internal static IReadOnlyList<Offer> Project(BuildRules rules, ICharacterComposition composition)
-        => Project(rules, composition, rules.View(composition));
+    {
+        return Project(rules, composition, rules.View(composition));
+    }
 
     internal static IReadOnlyList<Offer> Project(BuildRules rules, ICharacterComposition composition, BuildView view)
     {

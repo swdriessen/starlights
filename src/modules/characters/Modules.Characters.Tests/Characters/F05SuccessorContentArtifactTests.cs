@@ -13,24 +13,24 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 [TestClass]
 public sealed class F05SuccessorContentArtifactTests
 {
-    private const string OldDigest = "0739FCA0A30F7D2051252E102D0EEFE786D4A1E15920F5AA56E647CACC7F380D";
-    private const string SuccessorDigest = "F71B71F81E55BE47B72C326DC2AFC2176563427EF26507E91A5E1F91418FD1A4";
-    private const string ContentDirectory = "src/rulesets/Starlights.RuleSets.DND5E5/Content";
-    private const string SuccessorFile = "srd-5.2.1-f05-1.1.0.json";
+    private const string _oldDigest = "0739FCA0A30F7D2051252E102D0EEFE786D4A1E15920F5AA56E647CACC7F380D";
+    private const string _successorDigest = "F71B71F81E55BE47B72C326DC2AFC2176563427EF26507E91A5E1F91418FD1A4";
+    private const string _contentDirectory = "src/rulesets/Starlights.RuleSets.DND5E5/Content";
+    private const string _successorFile = "srd-5.2.1-f05-1.1.0.json";
 
     [TestMethod]
     public void StrictReaderAndInterpreterLoadTheSourceArtifactWithAllSeventeenTypedFeats()
     {
-        using var stream = File.OpenRead(ContentPath(SuccessorFile));
+        using var stream = File.OpenRead(ContentPath(_successorFile));
         var interpreter = new ContentPackInterpreter();
         var document = new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(stream);
         var pack = interpreter.Interpret(document);
 
         pack.PackId.Should().Be("srd-5.2.1-f05");
         pack.Version.Should().Be("1.1.0");
-        pack.RawPackSha256.Should().Be(SuccessorDigest);
-        Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(ContentPath(SuccessorFile))))
-            .Should().Be(SuccessorDigest);
+        pack.RawPackSha256.Should().Be(_successorDigest);
+        Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(ContentPath(_successorFile))))
+            .Should().Be(_successorDigest);
         pack.Elements.Values.Should().OnlyContain(element => element.SourceId == "source:srd-5.2.1");
 
         var feats = pack.Elements.Values.Where(element => element.Property<FeatDefinitionProperty>() is not null).ToArray();
@@ -250,14 +250,14 @@ public sealed class F05SuccessorContentArtifactTests
     public void SuccessorRetainsAllOldElementAndRuleIdsAndPublishedBytes()
     {
         var oldBytes = File.ReadAllBytes(ContentPath("srd-5.2.1-f05.json"));
-        Convert.ToHexString(SHA256.HashData(oldBytes)).Should().Be(OldDigest);
+        Convert.ToHexString(SHA256.HashData(oldBytes)).Should().Be(_oldDigest);
         using var oldStream = new MemoryStream(oldBytes);
         var interpreter = new ContentPackInterpreter();
         var oldDocument = new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(oldStream);
         var oldPack = interpreter.Interpret(oldDocument);
         oldPack.Elements["srd521:gaming-set:dice"].Property<ToolProficiencyProperty>().Should().BeNull();
         var oldRoot = JsonNode.Parse(oldBytes)!.AsObject();
-        var newRoot = JsonNode.Parse(File.ReadAllBytes(ContentPath(SuccessorFile)))!.AsObject();
+        var newRoot = JsonNode.Parse(File.ReadAllBytes(ContentPath(_successorFile)))!.AsObject();
         var newer = newRoot["elements"]!.AsArray().ToDictionary(
             element => element!["id"]!.GetValue<string>(), element => element!);
 
@@ -280,7 +280,7 @@ public sealed class F05SuccessorContentArtifactTests
 
     private static ContentPack ReadPack()
     {
-        using var stream = File.OpenRead(ContentPath(SuccessorFile));
+        using var stream = File.OpenRead(ContentPath(_successorFile));
         var interpreter = new ContentPackInterpreter();
         return interpreter.Interpret(new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(stream));
     }
@@ -290,7 +290,7 @@ public sealed class F05SuccessorContentArtifactTests
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null)
         {
-            var path = Path.Combine(directory.FullName, ContentDirectory, file);
+            var path = Path.Combine(directory.FullName, _contentDirectory, file);
             if (File.Exists(path))
             {
                 return path;

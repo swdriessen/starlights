@@ -10,7 +10,7 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 [TestClass]
 public sealed class FighterNumericWireTests
 {
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    private static readonly JsonSerializerOptions _options = new(JsonSerializerDefaults.Web)
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         AllowDuplicateProperties = false,
@@ -18,7 +18,7 @@ public sealed class FighterNumericWireTests
         NumberHandling = JsonNumberHandling.Strict
     };
 
-    private const string Request = """
+    private const string _request = """
         {"expectedRevision":12,
          "expectedContent":{"packId":"srd-5.2.1-f05","packVersion":"1.1.0","characterElementId":"srd521:character:default"},
          "operationId":"22222222-2222-4222-8222-222222222222",
@@ -30,10 +30,10 @@ public sealed class FighterNumericWireTests
     [TestMethod]
     public void NumericRequestRoundTripsWithRealAbilityIdAndIntegerAmount()
     {
-        var parsed = JsonSerializer.Deserialize<FighterAbilityIncreaseEditRequest>(Request, Options)!;
+        var parsed = JsonSerializer.Deserialize<FighterAbilityIncreaseEditRequest>(_request, _options)!;
         parsed.Increases.Should().ContainSingle()
             .Which.Should().Be(new FighterAbilityIncreaseRequest("srd521:ability:constitution", 2));
-        JsonSerializer.Deserialize<FighterAbilityIncreaseEditRequest>(JsonSerializer.Serialize(parsed, Options), Options)!
+        JsonSerializer.Deserialize<FighterAbilityIncreaseEditRequest>(JsonSerializer.Serialize(parsed, _options), _options)!
             .Should().BeEquivalentTo(parsed);
     }
 
@@ -42,16 +42,16 @@ public sealed class FighterNumericWireTests
     {
         string[] invalid =
         [
-            Request.Replace("\"selectionId\":\"opaque-selection\",", "", StringComparison.Ordinal),
-            Request.Replace("\"childDecisionId\":\"ability-increase\",", "", StringComparison.Ordinal),
-            Request.Replace(",\"amount\":2", "", StringComparison.Ordinal),
-            Request.Replace("\"amount\":2", "\"amount\":\"2\"", StringComparison.Ordinal),
-            Request.Replace("\"amount\":2", "\"amount\":2,\"amount\":2", StringComparison.Ordinal),
-            Request.Replace("\"amount\":2", "\"amount\":2,\"extra\":1", StringComparison.Ordinal)
+            _request.Replace("\"selectionId\":\"opaque-selection\",", "", StringComparison.Ordinal),
+            _request.Replace("\"childDecisionId\":\"ability-increase\",", "", StringComparison.Ordinal),
+            _request.Replace(",\"amount\":2", "", StringComparison.Ordinal),
+            _request.Replace("\"amount\":2", "\"amount\":\"2\"", StringComparison.Ordinal),
+            _request.Replace("\"amount\":2", "\"amount\":2,\"amount\":2", StringComparison.Ordinal),
+            _request.Replace("\"amount\":2", "\"amount\":2,\"extra\":1", StringComparison.Ordinal)
         ];
         foreach (var json in invalid)
         {
-            Action deserialize = () => JsonSerializer.Deserialize<FighterAbilityIncreaseEditRequest>(json, Options);
+            Action deserialize = () => JsonSerializer.Deserialize<FighterAbilityIncreaseEditRequest>(json, _options);
             deserialize.Should().Throw<JsonException>();
         }
     }
@@ -59,7 +59,7 @@ public sealed class FighterNumericWireTests
     [TestMethod]
     public void NumericCommandMappingPreservesChangedPayloadForReceiptComparison()
     {
-        var parsed = JsonSerializer.Deserialize<FighterAbilityIncreaseEditRequest>(Request, Options)! with
+        var parsed = JsonSerializer.Deserialize<FighterAbilityIncreaseEditRequest>(_request, _options)! with
         {
             Increases = [new("srd521:ability:constitution", 1), new("srd521:ability:constitution", 1)]
         };

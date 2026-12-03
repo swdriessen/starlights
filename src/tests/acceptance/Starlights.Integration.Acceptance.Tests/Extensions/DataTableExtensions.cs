@@ -127,7 +127,10 @@ internal static class DataTableExtensions
         IEnumerable<TActual> actuals,
         IReadOnlyDictionary<string, Action<TExpected, TActual>> assertions)
     {
-        if (actuals == null) throw new ArgumentNullException(nameof(actuals));
+        if (actuals == null)
+        {
+            throw new ArgumentNullException(nameof(actuals));
+        }
 
         var failures = new List<string>();
         var index = 0;

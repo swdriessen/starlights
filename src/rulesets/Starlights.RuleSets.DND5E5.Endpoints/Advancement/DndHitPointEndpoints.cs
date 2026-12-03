@@ -9,22 +9,22 @@ using Starlights.Modules.Characters.Domain;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
 using Starlights.Modules.Characters.Endpoints.Building;
+using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Endpoints.Building;
 using Starlights.RuleSets.DND5E5.Rules;
-using Starlights.RuleSets.Core.Content;
 
 namespace Starlights.RuleSets.DND5E5.Endpoints.Advancement;
 
 /// <summary>Maps authenticated DND HP gain edits, previews, confirmation, cancellation and corrections.</summary>
 internal static class DndHitPointEndpoints
 {
-    private const string LevelOperationKind = "dnd-advancement-level-edit";
-    private const string CorrectionOperationKind = "dnd-hp-gain-correction";
-    private const string LevelIntentKind = "level-edit";
-    private const string CorrectionIntentKind = "gain-correction";
+    private const string _levelOperationKind = "dnd-advancement-level-edit";
+    private const string _correctionOperationKind = "dnd-hp-gain-correction";
+    private const string _levelIntentKind = "level-edit";
+    private const string _correctionIntentKind = "gain-correction";
 
-    private static readonly JsonSerializerOptions PayloadJson = new(JsonSerializerDefaults.Web)
+    private static readonly JsonSerializerOptions _payloadJson = new(JsonSerializerDefaults.Web)
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         AllowDuplicateProperties = false,
@@ -116,7 +116,7 @@ internal static class DndHitPointEndpoints
         {
             _ = DndF05BuildEndpoints.Project(owned, catalog, policies, validators);
             var result = await edits.EditLogicalOperationAsync(
-                characterId, request, LevelOperationKind, request, command, cancellationToken);
+                characterId, request, _levelOperationKind, request, command, cancellationToken);
             if (result is null)
             {
                 return Results.NotFound();
@@ -125,7 +125,7 @@ internal static class DndHitPointEndpoints
             var operation = await edits.FindOperationAsync(
                 characterId, request.OperationId, cancellationToken);
             if (operation is not CharacterAcceptedOperationReceipt accepted
-                || accepted.OperationKind != LevelOperationKind)
+                || accepted.OperationKind != _levelOperationKind)
             {
                 return Conflict("character.operation-conflict",
                     "The operation identity is reserved for a different lifecycle.");
@@ -201,7 +201,7 @@ internal static class DndHitPointEndpoints
         try
         {
             _ = DndF05BuildEndpoints.Project(owned, catalog, policies, validators);
-            var operation = CreateOperation(characterId, request, LevelOperationKind, request);
+            var operation = CreateOperation(characterId, request, _levelOperationKind, request);
             var result = await edits.PreparePreviewAsync(
                 characterId,
                 operation,
@@ -214,7 +214,7 @@ internal static class DndHitPointEndpoints
 
             var payload = ReadPayload(result.Operation);
             if (payload is null || payload.OperationId != request.OperationId
-                || payload.OperationKind != LevelOperationKind || payload.IntentKind != LevelIntentKind
+                || payload.OperationKind != _levelOperationKind || payload.IntentKind != _levelIntentKind
                 || payload.ExpectedRevision != request.ExpectedRevision
                 || payload.ExpectedContent != request.ExpectedContent
                 || result.Operation is CharacterLegacyOperationReceipt)
@@ -276,7 +276,7 @@ internal static class DndHitPointEndpoints
         {
             _ = DndF05BuildEndpoints.Project(owned, catalog, policies, validators);
             var result = await edits.EditLogicalOperationAsync(
-                characterId, request, CorrectionOperationKind, request, command, cancellationToken);
+                characterId, request, _correctionOperationKind, request, command, cancellationToken);
             if (result is null)
             {
                 return Results.NotFound();
@@ -285,7 +285,7 @@ internal static class DndHitPointEndpoints
             var operation = await edits.FindOperationAsync(
                 characterId, request.OperationId, cancellationToken);
             if (operation is not CharacterAcceptedOperationReceipt accepted
-                || accepted.OperationKind != CorrectionOperationKind)
+                || accepted.OperationKind != _correctionOperationKind)
             {
                 return Conflict("character.operation-conflict",
                     "The operation identity is reserved for a different request or lifecycle.");
@@ -362,7 +362,7 @@ internal static class DndHitPointEndpoints
         try
         {
             _ = DndF05BuildEndpoints.Project(owned, catalog, policies, validators);
-            var operation = CreateOperation(characterId, request, CorrectionOperationKind, request);
+            var operation = CreateOperation(characterId, request, _correctionOperationKind, request);
             var result = await edits.PreparePreviewAsync(
                 characterId,
                 operation,
@@ -376,8 +376,8 @@ internal static class DndHitPointEndpoints
 
             var payload = ReadPayload(result.Operation);
             if (payload is null || payload.OperationId != request.OperationId
-                || payload.OperationKind != CorrectionOperationKind
-                || payload.IntentKind != CorrectionIntentKind
+                || payload.OperationKind != _correctionOperationKind
+                || payload.IntentKind != _correctionIntentKind
                 || payload.ExpectedRevision != request.ExpectedRevision
                 || payload.ExpectedContent != request.ExpectedContent
                 || payload.GainId != request.GainId
@@ -597,8 +597,8 @@ internal static class DndHitPointEndpoints
         }).ToArray();
 
         return new DndHitPointOperationPayload(
-            1, LevelOperationKind, request.OperationId, request.ExpectedRevision,
-            request.ExpectedContent, LevelIntentKind, request.EntryId, request.TargetClassLevel,
+            1, _levelOperationKind, request.OperationId, request.ExpectedRevision,
+            request.ExpectedContent, _levelIntentKind, request.EntryId, request.TargetClassLevel,
             null, Array.AsReadOnly(payloadGains));
     }
 
@@ -621,8 +621,8 @@ internal static class DndHitPointEndpoints
         }
 
         return new DndHitPointOperationPayload(
-            1, CorrectionOperationKind, request.OperationId, request.ExpectedRevision,
-            request.ExpectedContent, CorrectionIntentKind, null, null, request.GainId,
+            1, _correctionOperationKind, request.OperationId, request.ExpectedRevision,
+            request.ExpectedContent, _correctionIntentKind, null, null, request.GainId,
             [new DndHitPointOperationPayload.Gain(
                 gain.ClassLevel, WireMethod(request.Method), preview.RawInput, request.GainId)]);
     }
@@ -652,7 +652,7 @@ internal static class DndHitPointEndpoints
         character.EnsureNavigation(stage);
         switch (payload.IntentKind)
         {
-            case LevelIntentKind when payload.OperationKind == LevelOperationKind
+            case _levelIntentKind when payload.OperationKind == _levelOperationKind
                 && payload.EntryId is { } entryId && payload.TargetClassLevel is { } targetLevel:
                 var gains = payload.Gains.Select(gain => new FighterAdvancementLifecycle.HitPointGainIntent(
                     gain.ClassLevel, ParseMethod(gain.Method), gain.RawInput)).ToArray();
@@ -664,7 +664,7 @@ internal static class DndHitPointEndpoints
 
                 character.ApplyCompositionEdit(rules, levelEdit, levelCommand, provider);
                 break;
-            case CorrectionIntentKind when payload.OperationKind == CorrectionOperationKind
+            case _correctionIntentKind when payload.OperationKind == _correctionOperationKind
                 && payload.GainId is { } gainId && payload.Gains.Count == 1
                 && ParseMethod(payload.Gains[0].Method) == FighterAdvancementFacts.HitPointGainMethod.ApplicationRoll
                 && payload.Gains[0].RawInput is >= 1 and <= 10:
@@ -754,7 +754,7 @@ internal static class DndHitPointEndpoints
         }
 
         if (lifecycle != DndHitPointOperationState.PreviewReady
-            || payload.IntentKind != CorrectionIntentKind
+            || payload.IntentKind != _correctionIntentKind
             || intent.Method != "application-roll"
             || intent.RawInput is not { } rawInput
             || saved?.ConstitutionModifierAtGain is not { } constitutionModifier
@@ -771,21 +771,25 @@ internal static class DndHitPointEndpoints
         DndHitPointOperationPayload? payload,
         Guid operationId,
         FighterPreviewLifecycleRequest request)
-        => operation.OperationId == operationId
-            && payload is not null
-            && payload.OperationId == operationId
-            && payload.ExpectedRevision == request.ExpectedRevision
-            && payload.ExpectedContent == request.ExpectedContent
-            && payload.OperationKind == OperationKind(operation)
-            && operation is CharacterPreviewOperation or CharacterAcceptedOperationReceipt;
+    {
+        return operation.OperationId == operationId
+                && payload is not null
+                && payload.OperationId == operationId
+                && payload.ExpectedRevision == request.ExpectedRevision
+                && payload.ExpectedContent == request.ExpectedContent
+                && payload.OperationKind == OperationKind(operation)
+                && operation is CharacterPreviewOperation or CharacterAcceptedOperationReceipt;
+    }
 
     private static string OperationKind(CharacterOperationResult operation)
-        => operation switch
+    {
+        return operation switch
         {
             CharacterPreviewOperation preview => preview.OperationKind,
             CharacterAcceptedOperationReceipt accepted => accepted.OperationKind,
             _ => throw new CharacterOperationConflictException()
         };
+    }
 
     private static CharacterEditOperationRequest CreateOperation(
         Guid characterId,
@@ -813,7 +817,9 @@ internal static class DndHitPointEndpoints
         CharacterContentCatalog catalog,
         ICharacterBuildPolicyResolver policies,
         IPersistedCompositionContentValidatorResolver validators)
-        => ResolveProvider(state.Character, catalog, policies, validators);
+    {
+        return ResolveProvider(state.Character, catalog, policies, validators);
+    }
 
     private static CharacterAdvancementCapabilityProvider ResolveProvider(
         Character character,
@@ -855,18 +861,20 @@ internal static class DndHitPointEndpoints
     }
 
     private static DndHitPointOperationPayload? ReadPayload(CharacterOperationResult result)
-        => result switch
+    {
+        return result switch
         {
             CharacterPreviewOperation preview => DeserializePayload(preview.CapabilityPayload),
             CharacterAcceptedOperationReceipt { CapabilityPayload: { } payload } => DeserializePayload(payload),
             _ => null
         };
+    }
 
     private static DndHitPointOperationPayload DeserializePayload(string value)
     {
         try
         {
-            var payload = JsonSerializer.Deserialize<DndHitPointOperationPayload>(value, PayloadJson);
+            var payload = JsonSerializer.Deserialize<DndHitPointOperationPayload>(value, _payloadJson);
             if (payload is null || payload.Version != 1
                 || payload.OperationId == Guid.Empty
                 || payload.ExpectedRevision < 0 || payload.ExpectedRevision == long.MaxValue
@@ -887,7 +895,9 @@ internal static class DndHitPointEndpoints
     }
 
     private static string Serialize(DndHitPointOperationPayload payload)
-        => JsonSerializer.Serialize(payload, PayloadJson);
+    {
+        return JsonSerializer.Serialize(payload, _payloadJson);
+    }
 
     private static async Task<T?> ReadRequestAsync<T>(
         HttpContext context, CancellationToken cancellationToken) where T : class
@@ -904,34 +914,42 @@ internal static class DndHitPointEndpoints
     }
 
     private static string WireMethod(FighterHitPointGainMethod method)
-        => method switch
+    {
+        return method switch
         {
             FighterHitPointGainMethod.Fixed => "fixed",
             FighterHitPointGainMethod.ApplicationRoll => "application-roll",
             FighterHitPointGainMethod.PhysicalRoll => "physical-roll",
             _ => throw new ArgumentOutOfRangeException(nameof(method))
         };
+    }
 
     private static FighterAdvancementFacts.HitPointGainMethod ParseMethod(string method)
-        => method switch
+    {
+        return method switch
         {
             "fixed" => FighterAdvancementFacts.HitPointGainMethod.Fixed,
             "application-roll" => FighterAdvancementFacts.HitPointGainMethod.ApplicationRoll,
             "physical-roll" => FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll,
             _ => throw new CharacterOperationConflictException()
         };
+    }
 
     private static IResult Invalid(string code, string detail)
-        => Results.Json(new CharacterConflictProblem(
-            $"urn:starlights:{code.Replace('.', ':')}",
-            "Invalid DND Hit Point operation.", 400, detail, code),
-            statusCode: StatusCodes.Status400BadRequest,
-            contentType: "application/problem+json");
+    {
+        return Results.Json(new CharacterConflictProblem(
+                $"urn:starlights:{code.Replace('.', ':')}",
+                "Invalid DND Hit Point operation.", 400, detail, code),
+                statusCode: StatusCodes.Status400BadRequest,
+                contentType: "application/problem+json");
+    }
 
     private static IResult Conflict(string code, string detail)
-        => Results.Json(new CharacterConflictProblem(
-            $"urn:starlights:{code.Replace('.', ':')}",
-            "DND Hit Point operation conflict.", 409, detail, code),
-            statusCode: StatusCodes.Status409Conflict,
-            contentType: "application/problem+json");
+    {
+        return Results.Json(new CharacterConflictProblem(
+                $"urn:starlights:{code.Replace('.', ':')}",
+                "DND Hit Point operation conflict.", 409, detail, code),
+                statusCode: StatusCodes.Status409Conflict,
+                contentType: "application/problem+json");
+    }
 }

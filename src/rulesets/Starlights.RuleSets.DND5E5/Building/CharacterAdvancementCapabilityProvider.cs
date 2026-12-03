@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using Starlights.Modules.Characters.Domain.Building;
-using Starlights.RuleSets.DND5E5.Content;
 using Starlights.RuleSets.Core.Content;
+using Starlights.RuleSets.DND5E5.Content;
 
 namespace Starlights.RuleSets.DND5E5.Building;
 
@@ -725,9 +725,11 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
     }
 
     private bool IsSuccessorFacts(FighterAdvancementFacts? advancement)
-        => Key.PackVersion is "1.1.0" or "1.2.0" or "1.3.0"
-            && advancement is { Version: 2 or 3 or 4 }
-            && advancement.MatchesPinnedFactVersion(2);
+    {
+        return Key.PackVersion is "1.1.0" or "1.2.0" or "1.3.0"
+                && advancement is { Version: 2 or 3 or 4 }
+                && advancement.MatchesPinnedFactVersion(2);
+    }
 
     private static bool SameAbilityIncreases(
         IReadOnlyList<FighterAdvancementFacts.AbilityIncreaseDecision>? left,

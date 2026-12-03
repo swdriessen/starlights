@@ -40,21 +40,33 @@ public sealed class ContentElementIndex<T> : IReadOnlyDictionary<string, T>
     /// Determines whether the exact stable identity is indexed.
     /// </summary>
     /// <param name="key">The stable identity.</param>
-    public bool ContainsKey(string key) => _elements.ContainsKey(key);
+    public bool ContainsKey(string key)
+    {
+        return _elements.ContainsKey(key);
+    }
 
     /// <summary>
     /// Attempts exact lookup by stable identity.
     /// </summary>
     /// <param name="key">The stable identity.</param>
     /// <param name="value">The Element associated with the exact identity, when found.</param>
-    public bool TryGetValue(string key, out T value) => _elements.TryGetValue(key, out value!);
+    public bool TryGetValue(string key, out T value)
+    {
+        return _elements.TryGetValue(key, out value!);
+    }
 
     /// <summary>
     /// Gets an enumerator over indexed stable identities and Elements.
     /// </summary>
-    public IEnumerator<KeyValuePair<string, T>> GetEnumerator() => _elements.GetEnumerator();
+    public IEnumerator<KeyValuePair<string, T>> GetEnumerator()
+    {
+        return _elements.GetEnumerator();
+    }
 
-    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
+    }
 
     /// <summary>
     /// Builds an immutable snapshot of Elements indexed by ordinal stable identity.
@@ -69,12 +81,17 @@ public sealed class ContentElementIndex<T> : IReadOnlyDictionary<string, T>
         /// <param name="id">The stable identity.</param>
         /// <param name="element">The Element value.</param>
         /// <returns><see langword="true"/> if added; otherwise, <see langword="false"/>.</returns>
-        public bool TryAdd(string id, T element) => _elements.TryAdd(id, element);
+        public bool TryAdd(string id, T element)
+        {
+            return _elements.TryAdd(id, element);
+        }
 
         /// <summary>
         /// Creates an immutable snapshot of the Elements added so far.
         /// </summary>
-        public ContentElementIndex<T> Build() =>
-            new(new Dictionary<string, T>(_elements, StringComparer.Ordinal));
+        public ContentElementIndex<T> Build()
+        {
+            return new(new Dictionary<string, T>(_elements, StringComparer.Ordinal));
+        }
     }
 }

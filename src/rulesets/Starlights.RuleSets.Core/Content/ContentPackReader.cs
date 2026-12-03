@@ -15,8 +15,10 @@ public sealed class ContentPackReader(RulesetContentRegistry rulesets)
     /// </summary>
     /// <param name="json">The serialized content pack.</param>
     /// <returns>The common validated pack document.</returns>
-    public ContentPackDocument Read(string json) =>
-        Read(json, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json))));
+    public ContentPackDocument Read(string json)
+    {
+        return Read(json, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json))));
+    }
 
     /// <summary>
     /// Reads a pack stream while retaining the digest of its original bytes.
@@ -175,6 +177,8 @@ public sealed class ContentPackReader(RulesetContentRegistry rulesets)
         return value.GetString();
     }
 
-    private static InvalidOperationException Invalid() =>
-        new("The content pack has invalid common metadata or Element structure.");
+    private static InvalidOperationException Invalid()
+    {
+        return new("The content pack has invalid common metadata or Element structure.");
+    }
 }

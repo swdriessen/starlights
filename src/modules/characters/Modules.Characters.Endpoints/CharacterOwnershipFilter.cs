@@ -18,7 +18,9 @@ internal sealed class CharacterOwnershipFilter(ICharacterOwnership ownership, IC
                 return Results.NotFound();
             }
             if (await builds.IsInitializedAsync(characterId, context.HttpContext.RequestAborted))
+            {
                 return Results.Problem(statusCode: 409, title: "This operation is not supported for a Ruleset-based build.");
+            }
         }
         return await next(context);
     }

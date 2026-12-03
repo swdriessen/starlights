@@ -275,7 +275,9 @@ public sealed record FeatDefinitionProperty : IElementProperty
     }
 
     private static JsonElement Required(JsonElement raw, string name)
-        => raw.TryGetProperty(name, out var value) && value.ValueKind != JsonValueKind.Null ? value : throw Invalid();
+    {
+        return raw.TryGetProperty(name, out var value) && value.ValueKind != JsonValueKind.Null ? value : throw Invalid();
+    }
 
     private static IEnumerable<JsonElement> Array(JsonElement raw, string name)
     {
@@ -283,11 +285,16 @@ public sealed record FeatDefinitionProperty : IElementProperty
         return value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().ToArray() : throw Invalid();
     }
 
-    private static string Text(JsonElement raw, string name) => StringValue(Required(raw, name));
+    private static string Text(JsonElement raw, string name)
+    {
+        return StringValue(Required(raw, name));
+    }
 
     private static string StringValue(JsonElement raw)
-        => raw.ValueKind == JsonValueKind.String && raw.GetString() is { } value && !string.IsNullOrWhiteSpace(value)
-            ? value : throw Invalid();
+    {
+        return raw.ValueKind == JsonValueKind.String && raw.GetString() is { } value && !string.IsNullOrWhiteSpace(value)
+                ? value : throw Invalid();
+    }
 
     private static int Integer(JsonElement raw, string name)
     {
@@ -296,5 +303,7 @@ public sealed record FeatDefinitionProperty : IElementProperty
     }
 
     private static InvalidOperationException Invalid()
-        => new("The D&D feat declaration is unsupported or invalid.");
+    {
+        return new("The D&D feat declaration is unsupported or invalid.");
+    }
 }

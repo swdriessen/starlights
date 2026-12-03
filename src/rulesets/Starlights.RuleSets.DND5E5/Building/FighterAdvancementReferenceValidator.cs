@@ -7,9 +7,9 @@ namespace Starlights.RuleSets.DND5E5.Building;
 /// <summary>Validates persisted Fighter references against the exact immutable F05 declaration.</summary>
 internal sealed class FighterAdvancementReferenceValidator
 {
-    private const string FighterElementId = "srd521:class:fighter";
-    private const string F05PackId = "srd-5.2.1-f05";
-    private const string ExpectedF05RawPackSha256 =
+    private const string _fighterElementId = "srd521:class:fighter";
+    private const string _f05PackId = "srd-5.2.1-f05";
+    private const string _expectedF05RawPackSha256 =
         "0739FCA0A30F7D2051252E102D0EEFE786D4A1E15920F5AA56E647CACC7F380D";
 
     private readonly CharacterCapabilityKey _key;
@@ -23,17 +23,17 @@ internal sealed class FighterAdvancementReferenceValidator
         FighterAdvancementProperty advancement)
     {
         if (key.RulesetId != "DND5E5"
-            || key.PackId != F05PackId
+            || key.PackId != _f05PackId
             || key.PackVersion is not ("1.0.0" or "1.1.0" or "1.2.0" or "1.3.0")
             || key.CharacterElementId != "srd521:character:default"
             || key.CapabilityId != "character-advancement"
             || key.ContractVersion != 1
-            || (key.PackVersion == "1.0.0" && expectedRawPackSha256 != ExpectedF05RawPackSha256)
+            || (key.PackVersion == "1.0.0" && expectedRawPackSha256 != _expectedF05RawPackSha256)
             || !IsSha256(expectedRawPackSha256)
-            || pack.PackId != F05PackId
+            || pack.PackId != _f05PackId
             || pack.Version != key.PackVersion
             || !StringComparer.Ordinal.Equals(pack.RawPackSha256, expectedRawPackSha256)
-            || !pack.Elements.TryGetValue(FighterElementId, out var fighter)
+            || !pack.Elements.TryGetValue(_fighterElementId, out var fighter)
             || fighter.Type != "class"
             || fighter.Property<FighterAdvancementProperty>() is not { } parsed
             || !parsed.HasSameDeclarationAs(advancement))
@@ -62,7 +62,7 @@ internal sealed class FighterAdvancementReferenceValidator
         var entries = new Dictionary<string, FighterAdvancementFacts.ClassEntry>(StringComparer.Ordinal);
         foreach (var entry in facts.Entries)
         {
-            if (entry.ClassElementId != FighterElementId
+            if (entry.ClassElementId != _fighterElementId
                 || entry.GrantOccurrence != classOccurrence
                 || entry.Order != 0
                 || !_pack.Elements.TryGetValue(entry.ClassElementId, out var classElement)
@@ -93,8 +93,10 @@ internal sealed class FighterAdvancementReferenceValidator
     }
 
     internal static bool IsSha256(string? value)
-        => value is { Length: 64 } && value.All(character =>
-            character is >= '0' and <= '9' or >= 'A' and <= 'F');
+    {
+        return value is { Length: 64 } && value.All(character =>
+                character is >= '0' and <= '9' or >= 'A' and <= 'F');
+    }
 
     internal static bool IsChoiceReferenceSupported(
         ContentPack pack,
@@ -111,7 +113,7 @@ internal sealed class FighterAdvancementReferenceValidator
         }
 
         if (choice.GrantPath.Count == 2
-            && StringComparer.Ordinal.Equals(choice.GrantPath[0], FighterElementId)
+            && StringComparer.Ordinal.Equals(choice.GrantPath[0], _fighterElementId)
             && TryReadCanonicalLevel(choice.GrantPath[1], "class-level:", out var classLevel))
         {
             var declaration = advancement.ClassLevels.SingleOrDefault(level => level.Level == classLevel);
@@ -146,7 +148,7 @@ internal sealed class FighterAdvancementReferenceValidator
         }
 
         if (choice.GrantPath.Count != 3
-            || !StringComparer.Ordinal.Equals(choice.GrantPath[0], FighterElementId)
+            || !StringComparer.Ordinal.Equals(choice.GrantPath[0], _fighterElementId)
             || !TryReadCanonicalLevel(choice.GrantPath[2], "subclass-level:", out var subclassLevel))
         {
             return false;
@@ -181,10 +183,10 @@ internal sealed class FighterAdvancementReferenceValidator
     // The pinned root host, not a suffix or a display label, declares this decision.
     internal static ContentRule? RootMasteryRule(ContentPack pack, FighterAdvancementFacts.ClassChoice choice)
     {
-        if (pack.PackId != F05PackId || pack.Version is not ("1.1.0" or "1.2.0" or "1.3.0")
+        if (pack.PackId != _f05PackId || pack.Version is not ("1.1.0" or "1.2.0" or "1.3.0")
             || choice.DecisionId != "masteries"
-            || !choice.GrantPath.SequenceEqual(["srd521:character:default/class", FighterElementId], StringComparer.Ordinal)
-            || !pack.Elements.TryGetValue(FighterElementId, out var fighter))
+            || !choice.GrantPath.SequenceEqual(["srd521:character:default/class", _fighterElementId], StringComparer.Ordinal)
+            || !pack.Elements.TryGetValue(_fighterElementId, out var fighter))
         {
             return null;
         }
@@ -201,7 +203,7 @@ internal sealed class FighterAdvancementReferenceValidator
         FighterAdvancementFacts facts)
     {
         facts.ValidateStructure();
-        if (pack.PackId != F05PackId || pack.Version is not ("1.1.0" or "1.2.0" or "1.3.0")
+        if (pack.PackId != _f05PackId || pack.Version is not ("1.1.0" or "1.2.0" or "1.3.0")
             || facts.Version is not (2 or 3 or 4))
         {
             throw Invalid();
@@ -211,7 +213,7 @@ internal sealed class FighterAdvancementReferenceValidator
         {
             var parent = new FighterAdvancementFacts.ClassChoice(
                 decision.EntryId, decision.GrantPath, decision.DecisionId, [decision.FeatElementId]);
-            if (!facts.Entries.Any(entry => entry.EntryId == decision.EntryId && entry.ClassElementId == FighterElementId)
+            if (!facts.Entries.Any(entry => entry.EntryId == decision.EntryId && entry.ClassElementId == _fighterElementId)
                 || !IsChoiceReferenceSupported(pack, advancement, parent)
                 || !pack.Elements.TryGetValue(decision.FeatElementId, out var feat)
                 || feat.Property<FeatDefinitionProperty>()?.AbilityIncrease is not { } numeric
@@ -226,8 +228,10 @@ internal sealed class FighterAdvancementReferenceValidator
     }
 
     private static bool HasElement(ContentPack pack, string id, string type)
-        => pack.Elements.TryGetValue(id, out var element)
-            && StringComparer.Ordinal.Equals(element.Type, type);
+    {
+        return pack.Elements.TryGetValue(id, out var element)
+                && StringComparer.Ordinal.Equals(element.Type, type);
+    }
 
     private static bool TryReadCanonicalLevel(string value, string prefix, out int level)
     {
@@ -246,5 +250,7 @@ internal sealed class FighterAdvancementReferenceValidator
     }
 
     private static InvalidSavedBuildCompositionException Invalid()
-        => new("The saved D&D Fighter advancement references invalid pinned content.");
+    {
+        return new("The saved D&D Fighter advancement references invalid pinned content.");
+    }
 }

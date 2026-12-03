@@ -12,7 +12,7 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 [TestClass]
 public sealed class ContentDeclarationTests
 {
-    private const string SyntheticPack = """
+    private const string _syntheticPack = """
         {
           "format": "starlights-content/1",
           "id": "fixture-f04",
@@ -151,7 +151,7 @@ public sealed class ContentDeclarationTests
     [TestMethod]
     public void DndInterpreter_CompilesStrictSourcesRequirementsAndOfferedOptions()
     {
-        var (document, content) = Interpret(SyntheticPack);
+        var (document, content) = Interpret(_syntheticPack);
 
         document.Sources.Select(source => source.Id)
             .Should().Equal("source:one", "source:two");
@@ -184,7 +184,7 @@ public sealed class ContentDeclarationTests
     [TestMethod]
     public void DndInterpreter_AllowsCandidateRequirementsOnOtherElementTypes()
     {
-        var json = SyntheticPack.Replace("\"type\": \"candidate\"", "\"type\": \"origin\"", StringComparison.Ordinal);
+        var json = _syntheticPack.Replace("\"type\": \"candidate\"", "\"type\": \"origin\"", StringComparison.Ordinal);
 
         var (_, content) = Interpret(json);
 
@@ -198,11 +198,11 @@ public sealed class ContentDeclarationTests
     {
         var invalidPacks = new[]
         {
-            SyntheticPack.Replace("\"name\": \"Fixture Source One\"", "\"name\": \"Fixture Source One\", \"extra\": true", StringComparison.Ordinal),
-            SyntheticPack.Replace("\"id\": \"source:two\"", "\"id\": \"source:one\"", StringComparison.Ordinal),
-            SyntheticPack.Replace("\"source\": \"source:one\"", "\"source\": \"source:missing\"", StringComparison.Ordinal),
-            SyntheticPack.Replace("\"source\": \"source:one\",", "", StringComparison.Ordinal),
-            SyntheticPack.Replace("\"sources\": [", "\"sources\": null, \"unusedSources\": [", StringComparison.Ordinal)
+            _syntheticPack.Replace("\"name\": \"Fixture Source One\"", "\"name\": \"Fixture Source One\", \"extra\": true", StringComparison.Ordinal),
+            _syntheticPack.Replace("\"id\": \"source:two\"", "\"id\": \"source:one\"", StringComparison.Ordinal),
+            _syntheticPack.Replace("\"source\": \"source:one\"", "\"source\": \"source:missing\"", StringComparison.Ordinal),
+            _syntheticPack.Replace("\"source\": \"source:one\",", "", StringComparison.Ordinal),
+            _syntheticPack.Replace("\"sources\": [", "\"sources\": null, \"unusedSources\": [", StringComparison.Ordinal)
         };
         var reader = Reader();
 
@@ -212,7 +212,7 @@ public sealed class ContentDeclarationTests
             read.Should().Throw<InvalidOperationException>();
         }
 
-        var sourceWithoutPackDeclaration = SyntheticPack
+        var sourceWithoutPackDeclaration = _syntheticPack
             .Replace("\"sources\": [", "\"unusedSources\": [", StringComparison.Ordinal);
         var noSourcePack = () => reader.Read(sourceWithoutPackDeclaration);
         noSourcePack.Should().Throw<InvalidOperationException>()
@@ -224,15 +224,15 @@ public sealed class ContentDeclarationTests
     {
         var invalidDeclarations = new[]
         {
-            SyntheticPack.Replace("\"abilityInput\": \"a\"", "\"abilityInput\": \"missing\"", StringComparison.Ordinal),
-            SyntheticPack.Replace("\"statistic\": \"probe.points\", \"atLeast\": 1",
+            _syntheticPack.Replace("\"abilityInput\": \"a\"", "\"abilityInput\": \"missing\"", StringComparison.Ordinal),
+            _syntheticPack.Replace("\"statistic\": \"probe.points\", \"atLeast\": 1",
                 "\"statistic\": \"probe.unknown\", \"atLeast\": 1", StringComparison.Ordinal),
-            SyntheticPack.Replace("\"requirement\": { \"subject\": \"character\", \"abilityInput\": \"a\", \"atLeast\": 10 }",
+            _syntheticPack.Replace("\"requirement\": { \"subject\": \"character\", \"abilityInput\": \"a\", \"atLeast\": 10 }",
                 "\"requirement\": { \"all\": [] }", StringComparison.Ordinal),
-            SyntheticPack.Replace("\"defaultEnabled\": true", "\"defaultEnabled\": \"true\"", StringComparison.Ordinal),
-            SyntheticPack.Replace("\"target\": \"fixture:rule:extra\"", "\"target\": \"fixture:missing\"", StringComparison.Ordinal),
-            SyntheticPack.Replace("\"id\": \"extra\"", "\"id\": \"bad/offer\"", StringComparison.Ordinal),
-            SyntheticPack.Replace("\"offers\": [", "\"offers\": [{ \"id\": \"extra\", \"target\": \"fixture:rule:extra\" },", StringComparison.Ordinal)
+            _syntheticPack.Replace("\"defaultEnabled\": true", "\"defaultEnabled\": \"true\"", StringComparison.Ordinal),
+            _syntheticPack.Replace("\"target\": \"fixture:rule:extra\"", "\"target\": \"fixture:missing\"", StringComparison.Ordinal),
+            _syntheticPack.Replace("\"id\": \"extra\"", "\"id\": \"bad/offer\"", StringComparison.Ordinal),
+            _syntheticPack.Replace("\"offers\": [", "\"offers\": [{ \"id\": \"extra\", \"target\": \"fixture:rule:extra\" },", StringComparison.Ordinal)
         };
 
         foreach (var json in invalidDeclarations)
@@ -246,7 +246,7 @@ public sealed class ContentDeclarationTests
     [TestMethod]
     public void DndInterpreter_RejectsInvalidOptionPathSegmentsAndAdditionalDeclarations()
     {
-        var optionWithSelection = SyntheticPack.Replace("\r\n", "\n", StringComparison.Ordinal).Replace(
+        var optionWithSelection = _syntheticPack.Replace("\r\n", "\n", StringComparison.Ordinal).Replace(
             "\"optionDefault\": false,\n      \"rules\": []",
             "\"optionDefault\": false,\n      \"rules\": [{ \"id\": \"detail\", \"kind\": \"selection\", \"options\": { \"ids\": [ \"fixture:candidate:eligible\" ] } }]",
             StringComparison.Ordinal);
@@ -254,17 +254,17 @@ public sealed class ContentDeclarationTests
         valid.Should().NotThrow();
         var invalidDeclarations = new[]
         {
-            SyntheticPack.Replace("\"id\": \"fixture:character:root\"", "\"id\": \"fixture:character/root\"", StringComparison.Ordinal),
+            _syntheticPack.Replace("\"id\": \"fixture:character:root\"", "\"id\": \"fixture:character/root\"", StringComparison.Ordinal),
             optionWithSelection.Replace("\"id\": \"detail\"", "\"id\": \"bad/detail\"", StringComparison.Ordinal),
             optionWithSelection.Replace("fixture:candidate:eligible", "fixture:candidate/eligible", StringComparison.Ordinal),
-            SyntheticPack.Replace("\"name\": \"General\"", "\"name\": \"General\", \"extra\": true", StringComparison.Ordinal),
-            SyntheticPack.Replace("\"target\": \"fixture:rule:extra\"", "\"target\": \"fixture:candidate:eligible\"", StringComparison.Ordinal),
-            SyntheticPack.Replace("\"defaultEnabled\": true", "\"defaultEnabled\": true, \"requirement\": {}", StringComparison.Ordinal),
-            SyntheticPack.Replace("\"optionDefault\": false", "\"optionDefault\": null", StringComparison.Ordinal),
-            SyntheticPack.Replace("\"characterOptions\": [", "\"characterOptions\": [{ \"id\": \"general\", \"name\": \"Duplicate\", \"offers\": [] },", StringComparison.Ordinal),
-            SyntheticPack.Replace("\"id\": \"default-on\", \"target\": \"fixture:rule:default-on\"",
+            _syntheticPack.Replace("\"name\": \"General\"", "\"name\": \"General\", \"extra\": true", StringComparison.Ordinal),
+            _syntheticPack.Replace("\"target\": \"fixture:rule:extra\"", "\"target\": \"fixture:candidate:eligible\"", StringComparison.Ordinal),
+            _syntheticPack.Replace("\"defaultEnabled\": true", "\"defaultEnabled\": true, \"requirement\": {}", StringComparison.Ordinal),
+            _syntheticPack.Replace("\"optionDefault\": false", "\"optionDefault\": null", StringComparison.Ordinal),
+            _syntheticPack.Replace("\"characterOptions\": [", "\"characterOptions\": [{ \"id\": \"general\", \"name\": \"Duplicate\", \"offers\": [] },", StringComparison.Ordinal),
+            _syntheticPack.Replace("\"id\": \"default-on\", \"target\": \"fixture:rule:default-on\"",
                 "\"id\": \"default-on\", \"target\": \"fixture:rule:extra\"", StringComparison.Ordinal),
-            SyntheticPack.Replace("\"subject\": \"character\", \"abilityInput\": \"a\"", "\"subject\": \"other\", \"abilityInput\": \"a\"", StringComparison.Ordinal)
+            _syntheticPack.Replace("\"subject\": \"character\", \"abilityInput\": \"a\"", "\"subject\": \"other\", \"abilityInput\": \"a\"", StringComparison.Ordinal)
         };
 
         foreach (var json in invalidDeclarations)
@@ -328,7 +328,7 @@ public sealed class ContentDeclarationTests
     [TestMethod]
     public void BuildRules_RejectsSourceLessAuthoredPackButAcceptsDeclaredSources()
     {
-        var pack = JsonNode.Parse(SyntheticPack)!.AsObject();
+        var pack = JsonNode.Parse(_syntheticPack)!.AsObject();
         pack.Remove("sources");
         foreach (var element in pack["elements"]!.AsArray())
         {
@@ -341,7 +341,7 @@ public sealed class ContentDeclarationTests
         unsupported.Should().Throw<InvalidOperationException>()
             .WithMessage("*does not support Source-aware Character building*");
 
-        var (_, sourced) = Interpret(SyntheticPack);
+        var (_, sourced) = Interpret(_syntheticPack);
         var supported = () => new BuildRules(sourced, binding);
         supported.Should().NotThrow();
         sourced.Sources.Should().NotBeEmpty();
@@ -370,8 +370,10 @@ public sealed class ContentDeclarationTests
         return (document, interpreter.Interpret(document));
     }
 
-    private static ContentPackReader Reader() =>
-        new(new RulesetContentRegistry([new ContentPackInterpreter()]));
+    private static ContentPackReader Reader()
+    {
+        return new(new RulesetContentRegistry([new ContentPackInterpreter()]));
+    }
 
     private static byte[] ReadEmbeddedBytes()
     {

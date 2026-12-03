@@ -5,22 +5,22 @@ using Starlights.Modules.Characters.Domain.Characters;
 using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Content;
-using Starlights.RuleSets.DND5E5.Rules;
 using Starlights.RuleSets.DND5E5.Endpoints.Building;
+using Starlights.RuleSets.DND5E5.Rules;
 
 namespace Starlights.Modules.Characters.Tests.Characters;
 
 [TestClass]
 public sealed class FighterAdvancementLifecycleTests
 {
-    private static readonly CharacterContentBinding F05Binding = new(
+    private static readonly CharacterContentBinding _f05Binding = new(
         "srd-5.2.1-f05", "1.0.0", "srd521:character:default");
 
     [TestMethod]
     public void F05InitializationAddsV1Facts_WhileOldPinsRemainUnchanged()
     {
         var ruleset = new Ruleset();
-        var f05 = ruleset.Initialize(F05Binding).Should().BeOfType<CharacterComposition>().Subject;
+        var f05 = ruleset.Initialize(_f05Binding).Should().BeOfType<CharacterComposition>().Subject;
         f05.Facts.Should().NotBeNull();
         var f05Facts = f05.Facts!;
         f05Facts.Advancement.Should().NotBeNull();
@@ -61,8 +61,8 @@ public sealed class FighterAdvancementLifecycleTests
         successor.AbilityIncreases.Should().ContainSingle();
 
         var pack = ReadF05Pack();
-        var rules = new BuildRules(pack, F05Binding);
-        var composition = WithAdvancement(rules.Initialize(F05Binding), successor);
+        var rules = new BuildRules(pack, _f05Binding);
+        var composition = WithAdvancement(rules.Initialize(_f05Binding), successor);
         var provider = new CharacterAdvancementCapabilityProvider(
             new("DND5E5", "srd-5.2.1-f05", "1.0.0", "srd521:character:default", "character-advancement", 1),
             "0739FCA0A30F7D2051252E102D0EEFE786D4A1E15920F5AA56E647CACC7F380D",
@@ -342,13 +342,13 @@ public sealed class FighterAdvancementLifecycleTests
     public void CapabilityLevelEditRetainsPendingGainsAndRestoresTheirIdentities()
     {
         var pack = ReadF05Pack();
-        var rules = new BuildRules(pack, F05Binding);
+        var rules = new BuildRules(pack, _f05Binding);
         var provider = new CharacterAdvancementCapabilityProvider(
             new("DND5E5", "srd-5.2.1-f05", "1.0.0", "srd521:character:default", "character-advancement", 1),
             "0739FCA0A30F7D2051252E102D0EEFE786D4A1E15920F5AA56E647CACC7F380D",
             pack.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!, pack);
-        var unresolved = rules.ChangeAbilityGeneration(rules.Initialize(F05Binding), "physical-dice", false);
-        var character = Character.Create(Guid.NewGuid(), "Fighter", new CharacterBuild(rules, F05Binding, unresolved));
+        var unresolved = rules.ChangeAbilityGeneration(rules.Initialize(_f05Binding), "physical-dice", false);
+        var character = Character.Create(Guid.NewGuid(), "Fighter", new CharacterBuild(rules, _f05Binding, unresolved));
         character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
         var entry = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries[0].EntryId);
         var before = character.Build;
@@ -642,8 +642,8 @@ public sealed class FighterAdvancementLifecycleTests
     public void CapabilityReconciliation_ResolvesPendingGainOnlyOnAnExplicitRealConstitutionEdit()
     {
         var pack = ReadF05Pack();
-        var rules = new BuildRules(pack, F05Binding);
-        var physical = rules.ChangeAbilityGeneration(rules.Initialize(F05Binding), "physical-dice", false);
+        var rules = new BuildRules(pack, _f05Binding);
+        var physical = rules.ChangeAbilityGeneration(rules.Initialize(_f05Binding), "physical-dice", false);
         physical = rules.RecordChoice(physical, "srd521:character:default/class", ["srd521:class:fighter"]);
         var facts = BuildRules.Facts(physical);
         var lifecycle = CreateLifecycle(pack);
@@ -684,8 +684,8 @@ public sealed class FighterAdvancementLifecycleTests
     public void BuildRulesReconstructionPaths_PreserveUnrelatedAdvancementFacts()
     {
         var pack = ReadF05Pack();
-        var rules = new BuildRules(pack, F05Binding);
-        var initialized = rules.Initialize(F05Binding).Should().BeOfType<CharacterComposition>().Subject;
+        var rules = new BuildRules(pack, _f05Binding);
+        var initialized = rules.Initialize(_f05Binding).Should().BeOfType<CharacterComposition>().Subject;
         var lifecycle = CreateLifecycle(pack);
         var started = lifecycle.StartFighter(BuildRules.Facts(initialized).Advancement!,
             Guid.Parse("44444444-4444-4444-8444-444444444444"), "srd521:character:default/class", null);
@@ -734,11 +734,11 @@ public sealed class FighterAdvancementLifecycleTests
     public void CharacterReplaceBuild_UsesBuildPolicyValidationAndPreservesAdvancementFacts()
     {
         var pack = ReadF05Pack();
-        var rules = new BuildRules(pack, F05Binding);
-        var initialized = rules.Initialize(F05Binding);
+        var rules = new BuildRules(pack, _f05Binding);
+        var initialized = rules.Initialize(_f05Binding);
         var advancement = BuildRules.Facts(initialized).Advancement!;
         var character = Character.Create(
-            Guid.NewGuid(), "F05 validation", new(new Ruleset(), F05Binding, initialized));
+            Guid.NewGuid(), "F05 validation", new(new Ruleset(), _f05Binding, initialized));
 
         character.SetSourceRestrictions(rules, ["source:srd-5.2.1"]);
 
@@ -754,11 +754,15 @@ public sealed class FighterAdvancementLifecycleTests
     }
 
     private static FighterAdvancementLifecycle.FixedGainIntent Fixed(int level)
-        => new(level, FighterAdvancementFacts.HitPointGainMethod.Fixed);
+    {
+        return new(level, FighterAdvancementFacts.HitPointGainMethod.Fixed);
+    }
 
     private static FighterAdvancementFacts CurrentVersion(FighterAdvancementFacts facts)
-        => new(4, facts.Entries, facts.ClassChoices, facts.HitPointGains,
-            facts.AbilityIncreases ?? Array.Empty<FighterAdvancementFacts.AbilityIncreaseDecision>());
+    {
+        return new(4, facts.Entries, facts.ClassChoices, facts.HitPointGains,
+                facts.AbilityIncreases ?? Array.Empty<FighterAdvancementFacts.AbilityIncreaseDecision>());
+    }
 
     private static CharacterComposition WithAdvancement(
         ICharacterComposition composition,

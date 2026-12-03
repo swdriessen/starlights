@@ -11,5 +11,8 @@ internal sealed class CharacterCalculationRecovery(IServiceScopeFactory scopes) 
         using var scope = scopes.CreateScope();
         await scope.ServiceProvider.GetRequiredService<ICharacterEditStore>().FailInterruptedAsync(cancellationToken);
     }
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task StopAsync(CancellationToken cancellationToken)
+    {
+        return Task.CompletedTask;
+    }
 }

@@ -9,7 +9,7 @@ namespace Starlights.RuleSets.TEST;
 /// </summary>
 public sealed class TestContentPackInterpreter : IRulesetContentInterpreter<TestContentPack>
 {
-    private static readonly IReadOnlyDictionary<string, Func<JsonElement, string>> PropertyHandlers =
+    private static readonly IReadOnlyDictionary<string, Func<JsonElement, string>> _propertyHandlers =
         new Dictionary<string, Func<JsonElement, string>>(StringComparer.Ordinal)
         {
             ["test-marker"] = ParseMarker
@@ -53,7 +53,7 @@ public sealed class TestContentPackInterpreter : IRulesetContentInterpreter<Test
                 if (property.ValueKind != JsonValueKind.Object
                     || !property.TryGetProperty("kind", out var kindValue)
                     || kindValue.ValueKind != JsonValueKind.String
-                    || !PropertyHandlers.TryGetValue(kindValue.GetString()!, out var handler)
+                    || !_propertyHandlers.TryGetValue(kindValue.GetString()!, out var handler)
                     || !markers.TryAdd(element.Id, handler(property)))
                 {
                     throw Invalid();
@@ -78,6 +78,8 @@ public sealed class TestContentPackInterpreter : IRulesetContentInterpreter<Test
         return value.GetString()!;
     }
 
-    private static InvalidOperationException Invalid() =>
-        new("TEST content contains an unsupported or invalid declaration.");
+    private static InvalidOperationException Invalid()
+    {
+        return new("TEST content contains an unsupported or invalid declaration.");
+    }
 }

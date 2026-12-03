@@ -49,7 +49,10 @@ internal sealed class CharacterCapabilityStartupValidator(
         return Task.CompletedTask;
     }
 
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task StopAsync(CancellationToken cancellationToken)
+    {
+        return Task.CompletedTask;
+    }
 
     private void ValidateRequiredCapability(RequiredCapabilityDescriptor descriptor)
     {
@@ -104,5 +107,8 @@ internal sealed class CharacterCapabilityStartupValidator(
         }
     }
 
-    private static InvalidOperationException Invalid(string message) => new(message);
+    private static InvalidOperationException Invalid(string message)
+    {
+        return new(message);
+    }
 }

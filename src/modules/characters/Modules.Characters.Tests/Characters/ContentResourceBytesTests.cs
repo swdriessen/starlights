@@ -14,19 +14,19 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 [TestClass]
 public sealed class ContentResourceBytesTests
 {
-    private const string ResourceName = "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json";
-    private const string ReferenceHash = "D31736058749597DBFB94BD9D7EFFDC56D19E8E56BC002E1E7450A0AA934518C";
-    private const string F05ResourceName = "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05.json";
-    private const string F05Hash = "0739FCA0A30F7D2051252E102D0EEFE786D4A1E15920F5AA56E647CACC7F380D";
+    private const string _resourceName = "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json";
+    private const string _referenceHash = "D31736058749597DBFB94BD9D7EFFDC56D19E8E56BC002E1E7450A0AA934518C";
+    private const string _f05ResourceName = "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05.json";
+    private const string _f05Hash = "0739FCA0A30F7D2051252E102D0EEFE786D4A1E15920F5AA56E647CACC7F380D";
 
     [TestMethod]
     public void EmbeddedCatalog_PreservesTheReferenceResourceByteDigest()
     {
         var (catalog, interpreter) = CreateCatalog();
-        catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, ResourceName);
+        catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, _resourceName);
 
         var document = catalog.GetContentPackDocument(ReferenceBinding());
-        document.RawPackSha256.Should().Be(ReferenceHash);
+        document.RawPackSha256.Should().Be(_referenceHash);
         interpreter.Interpret(document).Elements.Values
             .Should().OnlyContain(element => element.SourceId == "source:srd-5.2.1");
     }
@@ -37,7 +37,7 @@ public sealed class ContentResourceBytesTests
         var document = LoadF05Document();
         document.Id.Should().Be("srd-5.2.1-f05");
         document.Version.Should().Be("1.0.0");
-        document.RawPackSha256.Should().Be(F05Hash);
+        document.RawPackSha256.Should().Be(_f05Hash);
         document.Sources.Should().ContainSingle(source =>
             source.Id == "source:srd-5.2.1" && source.Name == "SRD 5.2.1");
         document.Elements.Values.Should().OnlyContain(element =>
@@ -127,50 +127,60 @@ public sealed class ContentResourceBytesTests
     [TestMethod]
     public void EmbeddedCatalog_RejectsDifferentBytesEvenWhenDecodingProducesTheSameText()
     {
-        using var resource = typeof(Ruleset).Assembly.GetManifestResourceStream(ResourceName)!;
+        using var resource = typeof(Ruleset).Assembly.GetManifestResourceStream(_resourceName)!;
         using var buffer = new MemoryStream();
         resource.CopyTo(buffer);
         var changedBytes = new byte[] { 0xef, 0xbb, 0xbf }.Concat(buffer.ToArray()).ToArray();
         var assembly = new Mock<Assembly>();
-        assembly.Setup(value => value.GetManifestResourceStream(ResourceName))
+        assembly.Setup(value => value.GetManifestResourceStream(_resourceName))
             .Returns(() => new MemoryStream(changedBytes));
         var (catalog, interpreter) = CreateCatalog();
 
-        catalog.AddEmbeddedPack(assembly.Object, ResourceName);
+        catalog.AddEmbeddedPack(assembly.Object, _resourceName);
 
         var document = catalog.GetContentPackDocument(ReferenceBinding());
         document.RawPackSha256.Should().Be(Convert.ToHexString(SHA256.HashData(changedBytes)));
-        document.RawPackSha256.Should().NotBe(ReferenceHash);
+        document.RawPackSha256.Should().NotBe(_referenceHash);
         var interpret = () => interpreter.Interpret(document);
         interpret.Should().Throw<InvalidOperationException>()
             .WithMessage("*published reference content identity has conflicting bytes*");
     }
 
-    private static CharacterContentBinding ReferenceBinding() =>
-        new("srd-5.2.1", "0.2.0", "srd521:character:default");
+    private static CharacterContentBinding ReferenceBinding()
+    {
+        return new("srd-5.2.1", "0.2.0", "srd521:character:default");
+    }
 
-    private static CharacterContentBinding F05Binding() =>
-        new("srd-5.2.1-f05", "1.0.0", "srd521:character:default");
+    private static CharacterContentBinding F05Binding()
+    {
+        return new("srd-5.2.1-f05", "1.0.0", "srd521:character:default");
+    }
 
     private static ContentPackDocument LoadF05Document()
     {
         var (catalog, _) = CreateCatalog();
-        catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, F05ResourceName);
+        catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, _f05ResourceName);
         return catalog.GetContentPackDocument(F05Binding());
     }
 
-    private static JsonElement FighterElement(ContentPackDocument document) =>
-        document.Elements.Values
+    private static JsonElement FighterElement(ContentPackDocument document)
+    {
+        return document.Elements.Values
             .Single(element => element.Id == "srd521:class:fighter")
             .RawElement;
+    }
 
-    private static JsonElement FighterAdvancement(ContentPackDocument document) =>
-        FighterElement(document).GetProperty("properties").EnumerateArray()
+    private static JsonElement FighterAdvancement(ContentPackDocument document)
+    {
+        return FighterElement(document).GetProperty("properties").EnumerateArray()
             .Single(property => property.GetProperty("kind").GetString() == "fighter-advancement");
+    }
 
-    private static JsonElement Level(JsonElement advancement, int levelNumber) =>
-        advancement.GetProperty("classLevels").EnumerateArray()
+    private static JsonElement Level(JsonElement advancement, int levelNumber)
+    {
+        return advancement.GetProperty("classLevels").EnumerateArray()
             .Single(level => level.GetProperty("level").GetInt32() == levelNumber);
+    }
 
     private static (CharacterContentCatalog Catalog, ContentPackInterpreter Interpreter) CreateCatalog()
     {

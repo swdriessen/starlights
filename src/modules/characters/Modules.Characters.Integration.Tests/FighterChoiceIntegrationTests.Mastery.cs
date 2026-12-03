@@ -21,12 +21,14 @@ namespace Starlights.Modules.Characters.Integration.Tests;
 
 public sealed partial class FighterChoiceIntegrationTests
 {
-    private static bool MatchesMasterySelection(string selectionId, string suffix) =>
-        selectionId.EndsWith(suffix, StringComparison.Ordinal)
+    private static bool MatchesMasterySelection(string selectionId, string suffix)
+    {
+        return selectionId.EndsWith(suffix, StringComparison.Ordinal)
         || suffix == "/masteries" && FighterChoiceIdentity.TryReadSelection(selectionId, out var origin)
             && origin?.DecisionId == "masteries";
+    }
 
-    private static readonly string[] MasteryAnswers =
+    private static readonly string[] _masteryAnswers =
     [
         "srd521:mastery:greatsword", "srd521:mastery:flail", "srd521:mastery:spear",
         "srd521:mastery:javelin", "srd521:mastery:greatclub", "srd521:mastery:shortbow"
@@ -41,18 +43,18 @@ public sealed partial class FighterChoiceIntegrationTests
         await UseMasteryHost(version);
         using var owner = await SignIn("owner");
         var id = await CreateMasteryCharacter(owner, version);
-        var state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var stored = await ReadStored(id);
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(stored.Composition));
         var entry = facts.Advancement!.Entries.Single();
         string[] path = [entry.GrantOccurrence, entry.ClassElementId];
         var selectionId = FighterChoiceIdentity.Selection(Guid.Parse(entry.EntryId), path, "masteries");
         var mastery = state.Selections.Single(item => item.Id == selectionId);
-        mastery.OriginId.Should().Be($"{Selection}/{Fighter}");
+        mastery.OriginId.Should().Be($"{_selection}/{_fighter}");
         mastery.Count.Should().Be(3);
-        mastery.Options.Should().Contain(item => item.Id == MasteryAnswers[0] && item.Eligibility.State == "eligible");
+        mastery.Options.Should().Contain(item => item.Id == _masteryAnswers[0] && item.Eligibility.State == "eligible");
         var rules = MasteryRules(version);
-        var declared = rules.Element(Fighter).Rules.Single(rule => rule.Id == "masteries");
+        var declared = rules.Element(_fighter).Rules.Single(rule => rule.Id == "masteries");
         using var packStream = typeof(Ruleset).Assembly.GetManifestResourceStream(
             $"Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05-{version}.json")!;
         using var pack = await JsonDocument.ParseAsync(packStream, cancellationToken: testContext.CancellationToken);
@@ -61,7 +63,7 @@ public sealed partial class FighterChoiceIntegrationTests
             .Select(item => item.GetProperty("id").GetString()));
         mastery.Options.Should().OnlyContain(item => item.Eligibility.State == "eligible");
         declared.Count.Should().Be(mastery.Count);
-        var answers = new[] { MasteryAnswers[3], MasteryAnswers[1], MasteryAnswers[0] };
+        var answers = new[] { _masteryAnswers[3], _masteryAnswers[1], _masteryAnswers[0] };
         state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), selectionId, answers));
         stored = await ReadStored(id);
         facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(stored.Composition));
@@ -89,10 +91,10 @@ public sealed partial class FighterChoiceIntegrationTests
         await UseMasteryHost();
         using var owner = await SignIn("owner");
         var id = await CreateMasteryCharacter(owner, "1.3.0");
-        var state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var entry = BuildRules.Facts(new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition))
             .Advancement!.Entries.Single();
-        var selectionId = FighterChoiceIdentity.Selection(Guid.Parse(entry.EntryId), [entry.GrantOccurrence, Fighter], "masteries");
+        var selectionId = FighterChoiceIdentity.Selection(Guid.Parse(entry.EntryId), [entry.GrantOccurrence, _fighter], "masteries");
         var pin = new CharacterContentBinding("srd-5.2.1-f05", "1.3.0", "srd521:character:default");
         foreach (var (level, count) in new[] { (1, 3), (4, 4), (10, 5), (16, 6) })
         {
@@ -106,22 +108,25 @@ public sealed partial class FighterChoiceIntegrationTests
                 state = (await edit.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!.Build;
             }
             state.Selections.Single(item => item.Id == selectionId).Count.Should().Be(count);
-            state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), selectionId, MasteryAnswers.Take(count).ToArray()));
+            state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), selectionId, _masteryAnswers.Take(count).ToArray()));
             if (level == 4)
             {
-                var advancement = FighterChoiceIdentity.Selection(Guid.Parse(entry.EntryId), [Fighter, "class-level:4"], "advancement");
+                var advancement = FighterChoiceIdentity.Selection(Guid.Parse(entry.EntryId), [_fighter, "class-level:4"], "advancement");
                 state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(),
                     advancement, ["srd521:general-feat:ability-score-improvement"]));
             }
         }
         using (var lower = await Write(owner, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(state.Revision, pin, Guid.NewGuid(), Guid.Parse(entry.EntryId), 1, [])))
+        {
             lower.StatusCode.Should().Be(HttpStatusCode.OK, await lower.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         var lowered = await ReadMasteryEnvelope(owner, id);
         var selection = lowered.Build.Selections.Single(item => item.Id == selectionId);
         selection.Count.Should().Be(3);
         selection.ExcessCount.Should().Be(3);
-        selection.RecordedAnswers.Select(item => item.AnswerId).Should().Equal(MasteryAnswers);
+        selection.RecordedAnswers.Select(item => item.AnswerId).Should().Equal(_masteryAnswers);
         selection.RecordedAnswers.Should().OnlyContain(item => item.State == "invalid" && item.Reasons.Count > 0);
         var identities = lowered.ChoiceAnnotations.RetainedAnswers.Where(item => item.DecisionId == selectionId)
             .Select(item => item.AnswerOccurrenceId).ToArray();
@@ -130,13 +135,16 @@ public sealed partial class FighterChoiceIntegrationTests
         _factory = new(_directory);
         await _factory.InitializeAsync(testContext.CancellationToken);
         using var reopened = await SignIn("owner");
-        AssertMasteryAnnotations(await ReadMasteryEnvelope(reopened, id), selectionId, entry, MasteryAnswers, "invalid");
+        AssertMasteryAnnotations(await ReadMasteryEnvelope(reopened, id), selectionId, entry, _masteryAnswers, "invalid");
         (await ReadStored(id)).Should().Be(stored);
         using (var restore = await Write(reopened, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(lowered.Build.Revision, pin, Guid.NewGuid(), Guid.Parse(entry.EntryId), 16, [])))
+        {
             restore.StatusCode.Should().Be(HttpStatusCode.OK, await restore.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         var restored = await ReadMasteryEnvelope(reopened, id);
-        AssertMasteryAnnotations(restored, selectionId, entry, MasteryAnswers, "active");
+        AssertMasteryAnnotations(restored, selectionId, entry, _masteryAnswers, "active");
         restored.ChoiceAnnotations.RetainedAnswers.Where(item => item.DecisionId == selectionId)
             .Select(item => item.AnswerOccurrenceId).Should().Equal(identities);
     }
@@ -149,10 +157,10 @@ public sealed partial class FighterChoiceIntegrationTests
         await UseMasteryHost(version);
         using var owner = await SignIn("owner");
         var id = await CreateMasteryCharacter(owner, version);
-        var state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var entry = BuildRules.Facts(new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition))
             .Advancement!.Entries.Single();
-        var selectionId = FighterChoiceIdentity.Selection(Guid.Parse(entry.EntryId), [entry.GrantOccurrence, Fighter], "masteries");
+        var selectionId = FighterChoiceIdentity.Selection(Guid.Parse(entry.EntryId), [entry.GrantOccurrence, _fighter], "masteries");
         state = await Action(owner, id, "ability-generation",
             new ChangeCharacterAbilityGenerationRequest(state.Revision, Guid.NewGuid(), "physical-dice", ConfirmReplacement: true));
         state = await Action(owner, id, "ability-scores", new AssignCharacterAbilitiesRequest(state.Revision, Guid.NewGuid(),
@@ -162,7 +170,7 @@ public sealed partial class FighterChoiceIntegrationTests
             var selection = state.Selections.Single(item => item.Id.EndsWith(suffix, StringComparison.Ordinal));
             state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), selection.Id, [answer]));
         }
-        var equipment = state.Selections.Single(item => item.Id == $"{Selection}/{Fighter}/equipment");
+        var equipment = state.Selections.Single(item => item.Id == $"{_selection}/{_fighter}/equipment");
         var package = equipment.Options.Single(item => item.Id.EndsWith(":a", StringComparison.Ordinal));
         state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), equipment.Id, [package.Id]));
         state = await Action(owner, id, "equipment-claims", new ClaimCharacterEquipmentRequest(state.Revision, Guid.NewGuid(), equipment.Id));
@@ -171,12 +179,15 @@ public sealed partial class FighterChoiceIntegrationTests
         var pin = new CharacterContentBinding("srd-5.2.1-f05", version, "srd521:character:default");
         using (var wield = await Write(owner, $"/api/characters/{id}/advancement/wield",
                    new FighterWieldEditRequest(state.Revision, pin, Guid.NewGuid(), sword.Id, ["left", "right"])))
+        {
             wield.StatusCode.Should().Be(HttpStatusCode.OK, await wield.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         var absent = await ReadMasteryEnvelope(owner, id);
         absent.PartialResults.WeaponAttacks.Should().ContainSingle();
         absent.PartialResults.WeaponAttacks![0].Mastery.Should().BeEquivalentTo(
             new DndWeaponMasteryResult(DndWeaponMasteryState.Absent, null, [], []));
-        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(absent.Build.Revision, Guid.NewGuid(), selectionId, MasteryAnswers.Take(3).ToArray()));
+        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(absent.Build.Revision, Guid.NewGuid(), selectionId, _masteryAnswers.Take(3).ToArray()));
         var envelope = await ReadMasteryEnvelope(owner, id);
         var attack = envelope.PartialResults.WeaponAttacks!.Single();
         attack.OwnedItemId.Should().Be(sword.Id);
@@ -187,7 +198,7 @@ public sealed partial class FighterChoiceIntegrationTests
         attack.Mastery.Effect.Should().Be(DndWeaponMasteryKind.Graze);
         var source = attack.Mastery.Sources.Should().ContainSingle().Subject;
         source.SelectionId.Should().Be(selectionId);
-        source.AnswerId.Should().Be(MasteryAnswers[0]);
+        source.AnswerId.Should().Be(_masteryAnswers[0]);
         source.AnswerOccurrenceId.Should().Be(envelope.ChoiceAnnotations.RetainedAnswers
             .Single(item => item.DecisionId == selectionId && item.AnswerId == source.AnswerId).AnswerOccurrenceId);
         MasteryRules(version).Element(source.AnswerId).Property<Starlights.RuleSets.DND5E5.Content.WeaponMasteryProperty>()!
@@ -236,7 +247,7 @@ public sealed partial class FighterChoiceIntegrationTests
                 state.Revision, Guid.NewGuid(), selection.Id, answers));
         }
 
-        await Choose("/class", Fighter);
+        await Choose("/class", _fighter);
         await Choose("/species", "srd521:species:human");
         await Choose("/background", "srd521:background:soldier");
         await Choose("/size", "srd521:size:medium");
@@ -251,7 +262,7 @@ public sealed partial class FighterChoiceIntegrationTests
         await Choose("/gaming-set", "srd521:gaming-set:dice");
         await Choose("/versatile", "srd521:origin-feat:alert");
         await Choose("/fighting-style", "srd521:fighting-style:defense");
-        await Choose("/masteries", MasteryAnswers[0], MasteryAnswers[1], MasteryAnswers[2]);
+        await Choose("/masteries", _masteryAnswers[0], _masteryAnswers[1], _masteryAnswers[2]);
         await Choose("/languages", "srd521:language:dwarvish", "srd521:language:elvish");
         foreach (var selection in state.Selections.Where(item => item.Id.EndsWith("/equipment", StringComparison.Ordinal)).ToArray())
         {
@@ -286,7 +297,7 @@ public sealed partial class FighterChoiceIntegrationTests
         typedAttack.Mastery.Effect.Should().Be(DndWeaponMasteryKind.Graze);
         var source = typedAttack.Mastery.Sources.Should().ContainSingle().Subject;
         source.SelectionId.Should().Be(selectionId);
-        source.AnswerId.Should().Be(MasteryAnswers[0]);
+        source.AnswerId.Should().Be(_masteryAnswers[0]);
         source.AnswerOccurrenceId.Should().Be(envelope.ChoiceAnnotations.RetainedAnswers
             .Single(answer => answer.DecisionId == selectionId && answer.AnswerId == source.AnswerId).AnswerOccurrenceId);
 
@@ -301,31 +312,31 @@ public sealed partial class FighterChoiceIntegrationTests
         await UseMasteryHost();
         using var owner = await SignIn("owner");
         var id = await CreateMasteryCharacter(owner, "1.3.0");
-        var state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var stored = await ReadStored(id);
         var composition = (CharacterComposition)new Ruleset().DeserializePersistedComposition(stored.Composition);
         var facts = BuildRules.Facts(composition);
         var entry = facts.Advancement!.Entries.Single();
-        string[] path = [entry.GrantOccurrence, Fighter];
+        string[] path = [entry.GrantOccurrence, _fighter];
         var selectionId = FighterChoiceIdentity.Selection(Guid.Parse(entry.EntryId), path, "masteries");
         var badSelections = new[]
         {
-            $"{Selection}/{Fighter}/masteries", selectionId + "=", "dnd5e5-s1.invalid",
+            $"{_selection}/{_fighter}/masteries", selectionId + "=", "dnd5e5-s1.invalid",
             FighterChoiceIdentity.Selection(Guid.NewGuid(), path, "masteries"),
-            FighterChoiceIdentity.Selection(Guid.Parse(entry.EntryId), [Fighter, entry.GrantOccurrence], "masteries"),
+            FighterChoiceIdentity.Selection(Guid.Parse(entry.EntryId), [_fighter, entry.GrantOccurrence], "masteries"),
             FighterChoiceIdentity.Selection(Guid.Parse(entry.EntryId), path, "Masteries")
         };
         foreach (var invalid in badSelections)
         {
             using var response = await Write(owner, $"/api/characters/{id}/choices",
-                new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), invalid, [MasteryAnswers[0]]));
+                new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), invalid, [_masteryAnswers[0]]));
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             (await ReadStored(id)).Should().Be(stored);
         }
         foreach (var answers in new[]
         {
-            new[] { MasteryAnswers[0], MasteryAnswers[0] }, new[] { "other-pin:mastery:greatsword" },
-            new[] { Fighter }, MasteryAnswers.Take(4).ToArray()
+            new[] { _masteryAnswers[0], _masteryAnswers[0] }, new[] { "other-pin:mastery:greatsword" },
+            new[] { _fighter }, _masteryAnswers.Take(4).ToArray()
         })
         {
             using var response = await Write(owner, $"/api/characters/{id}/choices",
@@ -335,12 +346,12 @@ public sealed partial class FighterChoiceIntegrationTests
         }
         var validator = _factory.Services.GetRequiredService<IPersistedCompositionContentValidatorResolver>()
             .ResolveRequired(F05CharacterAdvancementContent.FighterSuccessorKey, typeof(CharacterComposition));
-        var choice = new FighterAdvancementFacts.ClassChoice(entry.EntryId, path, "masteries", [MasteryAnswers[0]]);
+        var choice = new FighterAdvancementFacts.ClassChoice(entry.EntryId, path, "masteries", [_masteryAnswers[0]]);
         foreach (var invalidChoices in new FighterAdvancementFacts.ClassChoice[][]
         {
-            [choice, choice], [choice with { Answers = [MasteryAnswers[0], MasteryAnswers[0]] }],
+            [choice, choice], [choice with { Answers = [_masteryAnswers[0], _masteryAnswers[0]] }],
             [choice with { EntryId = Guid.NewGuid().ToString("D") }],
-            [choice with { GrantPath = [Fighter, entry.GrantOccurrence] }],
+            [choice with { GrantPath = [_fighter, entry.GrantOccurrence] }],
             [choice with { Answers = ["other-pin:mastery:greatsword"] }]
         })
         {
@@ -348,10 +359,10 @@ public sealed partial class FighterChoiceIntegrationTests
             Action validate = () => validator.ValidatePersistedComposition(invalid);
             validate.Should().Throw<InvalidSavedBuildCompositionException>();
         }
-        foreach (var duplicateAuthority in new[] { $"{Selection}/{Fighter}/masteries", selectionId })
+        foreach (var duplicateAuthority in new[] { $"{_selection}/{_fighter}/masteries", selectionId })
         {
             var generic = facts.Choices.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
-            generic[duplicateAuthority] = [MasteryAnswers[0]];
+            generic[duplicateAuthority] = [_masteryAnswers[0]];
             var invalid = new CharacterComposition(composition.Build, new BuildFacts(generic, facts.Inputs, facts.Receipts,
                 facts.ArmorId, facts.WeaponId, facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds,
                 new FighterAdvancementFacts(facts.Advancement.Version, facts.Advancement.Entries, [choice],
@@ -359,9 +370,9 @@ public sealed partial class FighterChoiceIntegrationTests
             Action validate = () => MasteryRules("1.3.0").Validate(invalid);
             validate.Should().Throw<InvalidSavedBuildCompositionException>();
         }
-        FighterChoiceIdentity.Answer(Guid.Parse(entry.EntryId), path, "masteries", MasteryAnswers[0])
-            .Should().NotBe(FighterChoiceIdentity.Answer(Guid.NewGuid(), path, "masteries", MasteryAnswers[0]))
-            .And.NotBe(FighterChoiceIdentity.Answer(Guid.Parse(entry.EntryId), [Fighter, entry.GrantOccurrence], "masteries", MasteryAnswers[0]));
+        FighterChoiceIdentity.Answer(Guid.Parse(entry.EntryId), path, "masteries", _masteryAnswers[0])
+            .Should().NotBe(FighterChoiceIdentity.Answer(Guid.NewGuid(), path, "masteries", _masteryAnswers[0]))
+            .And.NotBe(FighterChoiceIdentity.Answer(Guid.Parse(entry.EntryId), [_fighter, entry.GrantOccurrence], "masteries", _masteryAnswers[0]));
     }
 
     [TestMethod]
@@ -423,23 +434,23 @@ public sealed partial class FighterChoiceIntegrationTests
         foreach (var answerState in new[] { AnswerState.Invalid, AnswerState.Dormant })
         {
             var invalidView = view with { RetainedAnswers = view.RetainedAnswers.Select(answer =>
-                answer.AnswerId == MasteryAnswers[0] ? answer with { State = answerState } : answer).ToArray() };
+                answer.AnswerId == _masteryAnswers[0] ? answer with { State = answerState } : answer).ToArray() };
             Project(facts, invalidView).State.Should().Be(DndWeaponMasteryState.Unavailable);
         }
-        Project(facts, view with { RetainedAnswers = [.. view.RetainedAnswers, view.RetainedAnswers.Single(answer => answer.AnswerId == MasteryAnswers[0])] })
+        Project(facts, view with { RetainedAnswers = [.. view.RetainedAnswers, view.RetainedAnswers.Single(answer => answer.AnswerId == _masteryAnswers[0])] })
             .State.Should().Be(DndWeaponMasteryState.Unavailable);
-        Project(facts, view with { RetainedAnswers = view.RetainedAnswers.Where(answer => answer.AnswerId != MasteryAnswers[0]).ToArray() })
+        Project(facts, view with { RetainedAnswers = view.RetainedAnswers.Where(answer => answer.AnswerId != _masteryAnswers[0]).ToArray() })
             .State.Should().Be(DndWeaponMasteryState.Unavailable);
         Project(facts, view, profile with { Mastery = "Sap" }).State.Should().Be(DndWeaponMasteryState.Unavailable);
         var root = facts.Advancement!.ClassChoices.Single();
         // Synthetic retained-over-capacity snapshots isolate result projection. The
         // authenticated capacity test above exercises the real pinned lower/restore path.
-        foreach (var answers in new[] { MasteryAnswers.Take(4).ToArray(), MasteryAnswers.Take(4).Reverse().ToArray() })
+        foreach (var answers in new[] { _masteryAnswers.Take(4).ToArray(), _masteryAnswers.Take(4).Reverse().ToArray() })
         {
             var excess = MasteryComposition(original, classChoices: [root with { Answers = answers }]);
             var excessView = rules.View(excess);
             excessView.RetainedAnswers.Where(answer => answer.DecisionId == view.RetainedAnswers
-                    .Single(item => item.AnswerId == MasteryAnswers[0]).DecisionId)
+                    .Single(item => item.AnswerId == _masteryAnswers[0]).DecisionId)
                 .Should().HaveCount(4).And.OnlyContain(answer => answer.State == AnswerState.Invalid && answer.Reasons.Count > 0);
             Project(BuildRules.Facts(excess), excessView).State.Should().Be(DndWeaponMasteryState.Unavailable);
         }
@@ -448,7 +459,7 @@ public sealed partial class FighterChoiceIntegrationTests
         var dormant = MasteryComposition(original, dormant: true);
         var dormantView = rules.View(dormant);
         dormantView.Selections.Should().NotContain(selection => selection.Id.EndsWith("/masteries", StringComparison.Ordinal));
-        dormantView.RetainedAnswers.Where(answer => answer.AnswerId == MasteryAnswers[0])
+        dormantView.RetainedAnswers.Where(answer => answer.AnswerId == _masteryAnswers[0])
             .Should().ContainSingle().Which.State.Should().Be(AnswerState.Dormant);
         Project(BuildRules.Facts(dormant), dormantView).State.Should().Be(DndWeaponMasteryState.Unavailable);
     }
@@ -468,12 +479,12 @@ public sealed partial class FighterChoiceIntegrationTests
         foreach (var answerState in new[] { AnswerState.Invalid, AnswerState.Dormant })
         {
             var invalid = view with { RetainedAnswers = view.RetainedAnswers.Select(answer =>
-                answer.AnswerId == MasteryAnswers[0] ? answer with { State = answerState } : answer).ToArray() };
+                answer.AnswerId == _masteryAnswers[0] ? answer with { State = answerState } : answer).ToArray() };
             Project(invalid).Should().ContainSingle().Which.Mastery.Should().BeNull();
         }
         var ambiguous = view with
         {
-            RetainedAnswers = [.. view.RetainedAnswers, view.RetainedAnswers.Single(answer => answer.AnswerId == MasteryAnswers[0])]
+            RetainedAnswers = [.. view.RetainedAnswers, view.RetainedAnswers.Single(answer => answer.AnswerId == _masteryAnswers[0])]
         };
         Project(ambiguous).Should().ContainSingle().Which.Mastery.Should().BeNull();
     }
@@ -501,8 +512,11 @@ public sealed partial class FighterChoiceIntegrationTests
         return (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
     }
 
-    private BuildRules MasteryRules(string version) => (BuildRules)_factory.Services.GetRequiredService<ICharacterBuildPolicyResolver>()
+    private BuildRules MasteryRules(string version)
+    {
+        return (BuildRules)_factory.Services.GetRequiredService<ICharacterBuildPolicyResolver>()
         .Required("DND5E5", new CharacterContentBinding("srd-5.2.1-f05", version, "srd521:character:default"));
+    }
 
     private async Task<DndF05BuildResponse> ReadMasteryEnvelope(HttpClient owner, Guid id)
     {
@@ -523,14 +537,14 @@ public sealed partial class FighterChoiceIntegrationTests
         var annotation = envelope.ChoiceAnnotations.Selections.Single(item => item.SelectionId == selectionId);
         annotation.OriginKind.Should().Be(DndChoiceAnnotations.OriginKind.Class);
         annotation.ClassOrigin!.EntryId.Should().Be(Guid.Parse(entry.EntryId));
-        annotation.ClassOrigin.GrantPath.Should().Equal(entry.GrantOccurrence, Fighter);
+        annotation.ClassOrigin.GrantPath.Should().Equal(entry.GrantOccurrence, _fighter);
         annotation.ClassOrigin.DecisionId.Should().Be("masteries");
         foreach (var answer in answers)
         {
             var retained = envelope.ChoiceAnnotations.RetainedAnswers.Single(item => item.DecisionId == selectionId && item.AnswerId == answer);
             retained.OriginKind.Should().Be(DndChoiceAnnotations.OriginKind.Class);
             retained.AnswerOccurrenceId.Should().Be(FighterChoiceIdentity.Answer(Guid.Parse(entry.EntryId),
-                [entry.GrantOccurrence, Fighter], "masteries", answer));
+                [entry.GrantOccurrence, _fighter], "masteries", answer));
         }
     }
 }

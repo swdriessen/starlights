@@ -9,9 +9,15 @@ public sealed record CharacterContentBinding
     public CharacterContentBinding(string packId, string packVersion, string characterElementId)
     {
         if (string.IsNullOrWhiteSpace(packId) || string.IsNullOrWhiteSpace(characterElementId))
+        {
             throw new ArgumentException("Content identities are required.");
+        }
+
         if (!SemanticVersion.TryParse(packVersion, out _))
+        {
             throw new ArgumentException("An exact semantic pack version is required.");
+        }
+
         PackId = packId;
         PackVersion = packVersion;
         CharacterElementId = characterElementId;

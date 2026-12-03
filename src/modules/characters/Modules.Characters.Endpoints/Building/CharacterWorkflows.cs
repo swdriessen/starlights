@@ -37,30 +37,48 @@ internal sealed class CharacterWorkflows(
     {
         using var activity = CharactersInstrumentation.StartActivity("Character.Create");
         if (request.Name?.Length > 100)
+        {
             throw new CharacterRequestException("Character name cannot exceed 100 characters.");
+        }
+
         var legacy = request.CharacterCreationOptionId.HasValue;
         if (legacy)
         {
             if (request.RulesetId is not null || request.PackId is not null
                 || request.PackVersion is not null || request.CharacterElementId is not null)
+            {
                 throw new CharacterRequestException("Legacy creation cannot be combined with a Ruleset selection.");
+            }
+
             return await CreateLegacyAsync(request);
         }
         if (string.IsNullOrWhiteSpace(request.RulesetId) || !rulesets.Contains(request.RulesetId))
+        {
             throw new CharacterRequestException("Select a supported Ruleset.");
+        }
+
         if (request.PortraitUrl is not null)
+        {
             throw new CharacterRequestException("Portrait assignment is not supported for this build.");
+        }
+
         var ruleset = rulesets.GetRequired(request.RulesetId);
         var options = catalog.Options.Where(option => option.RulesetId == ruleset.Id).ToArray();
         if (options.Length == 0)
+        {
             throw new InvalidOperationException("The selected Ruleset has no bundled Character content.");
+        }
+
         var explicitContent = request.PackId is not null || request.PackVersion is not null || request.CharacterElementId is not null;
         var option = explicitContent
             ? options.SingleOrDefault(candidate => candidate.Content.PackId == request.PackId
                 && candidate.Content.PackVersion == request.PackVersion && candidate.Content.CharacterElementId == request.CharacterElementId)
             : options.Length == 1 ? options[0] : null;
         if (option is null)
+        {
             throw new CharacterRequestException("Select an available exact Character content version.");
+        }
+
         logger.LogInformation("Initializing Character with Ruleset {RulesetId}", ruleset.Id);
         var composition = mechanics.Supports(option.Content)
             ? mechanics.Required(ruleset.Id, option.Content).Initialize(option.Content) : ruleset.Initialize(option.Content);
@@ -102,7 +120,10 @@ internal sealed class CharacterWorkflows(
     {
         using var activity = CharactersInstrumentation.StartActivity("Character.Reopen");
         if (!await ownership.IsOwnerAsync(characterId, OwnerId, cancellationToken))
+        {
             return null;
+        }
+
         var character = await builds.GetAsync(characterId, OwnerId, cancellationToken);
         if (character is null)
         {
@@ -112,7 +133,10 @@ internal sealed class CharacterWorkflows(
         }
         var build = character.Build ?? throw new InvalidOperationException("Saved Character initialization is missing.");
         if (!catalog.AvailableOptions.Any(option => option.RulesetId == build.RulesetId && option.Content == build.Content))
+        {
             throw new CharacterContentUnavailableException();
+        }
+
         if (!mechanics.Supports(build.Content))
         {
             return new()
@@ -141,22 +165,33 @@ internal sealed class CharacterWorkflows(
     private async Task<Guid> CreateLegacyAsync(CreateCharacterRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Name) || request.PortraitUrl?.Length > 2048)
+        {
             throw new CharacterRequestException("Legacy creation requires a name and a valid portrait URL length.");
+        }
+
         var root = await elements.GetCharacterCreationElement(request.CharacterCreationOptionId!.Value)
             ?? throw new CharacterRequestException("The legacy Character creation option does not exist.");
         var character = legacyCreation.Create(request.Name);
         if (request.PortraitUrl is not null)
+        {
             character.UpdateComponent<AppearanceComponent>((appearance, _) => appearance.PortraitUrl = request.PortraitUrl);
+        }
+
         persistence.GetRepository<ICharactersRepository>().Add(character);
         persistence.GetRepository<IRegistrationRepository>().Add(
             Registration.Create(character.Id, new ElementId(root.ElementId), root.Name, root.Type));
         if (await persistence.SaveChangesAsync() == 0)
+        {
             throw new InvalidOperationException("Legacy Character creation did not commit any state.");
+        }
+
         return character.Id;
     }
 
     private static CharacterContentResponse Content(CharacterContentBinding binding)
-        => new(binding.PackId, binding.PackVersion, binding.CharacterElementId);
+    {
+        return new(binding.PackId, binding.PackVersion, binding.CharacterElementId);
+    }
 
     private static CharacterDetailsDataModel LegacySummary(Character character)
     {
@@ -165,7 +200,10 @@ internal sealed class CharacterWorkflows(
         foreach (var item in classes.Classes)
         {
             build.Append(item.Name);
-            if (classes.IsMulticlass) build.Append($" ({item.Level}) /");
+            if (classes.IsMulticlass)
+            {
+                build.Append($" ({item.Level}) /");
+            }
         }
         return new()
         {

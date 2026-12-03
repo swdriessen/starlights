@@ -6,7 +6,7 @@ namespace Starlights.RuleSets.DND5E5.Endpoints.Advancement;
 /// <summary>Strictly reads DND wield edit wire shapes without deciding eligibility.</summary>
 public static class FighterWieldEditParser
 {
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    private static readonly JsonSerializerOptions _options = new(JsonSerializerDefaults.Web)
     {
         PropertyNameCaseInsensitive = false,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
@@ -22,7 +22,7 @@ public static class FighterWieldEditParser
         request = null;
         try
         {
-            var value = JsonSerializer.Deserialize<FighterWieldEditRequest>(json, Options);
+            var value = JsonSerializer.Deserialize<FighterWieldEditRequest>(json, _options);
             if (value is null || value.ExpectedContent is null || value.HandIds?.Any(hand => hand is null) == true)
             {
                 return false;
@@ -40,7 +40,7 @@ public static class FighterWieldEditParser
         request = null;
         try
         {
-            var value = JsonSerializer.Deserialize<FighterClearWieldEditRequest>(json, Options);
+            var value = JsonSerializer.Deserialize<FighterClearWieldEditRequest>(json, _options);
             if (value is null || value.ExpectedContent is null || value.OwnedItemId is null)
             {
                 return false;

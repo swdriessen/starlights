@@ -175,7 +175,9 @@ public static class DndF05BuildEndpoints
         }
 
     private static IResult InvalidAbilityIncrease()
-        => Problem(400, "character.invalid-ability-increase", "The Ability increase input is invalid.");
+    {
+        return Problem(400, "character.invalid-ability-increase", "The Ability increase input is invalid.");
+    }
 
     private static async Task<IResult> EditWieldAsync(Guid characterId, HttpContext context,
         ICharacterOwnedSnapshotReader snapshots, ICharacterCapabilityEditCoordinator edits,
@@ -183,12 +185,23 @@ public static class DndF05BuildEndpoints
         IPersistedCompositionContentValidatorResolver validators, CancellationToken cancellationToken)
     {
         context.Response.Headers.CacheControl = "no-store";
-        if (await snapshots.ReadAsync(characterId, cancellationToken) is null) return Results.NotFound();
-        if (!context.Request.HasJsonContentType()) return InvalidWield();
+        if (await snapshots.ReadAsync(characterId, cancellationToken) is null)
+        {
+            return Results.NotFound();
+        }
+
+        if (!context.Request.HasJsonContentType())
+        {
+            return InvalidWield();
+        }
+
         using var buffer = new MemoryStream();
         await context.Request.Body.CopyToAsync(buffer, cancellationToken);
         if (!FighterWieldEditParser.TryParse(buffer.ToArray(), out var request) || request is null)
+        {
             return InvalidWield();
+        }
+
         try
         {
             var result = await edits.EditAsync(characterId, request, request.Command(), cancellationToken);
@@ -209,12 +222,23 @@ public static class DndF05BuildEndpoints
         IPersistedCompositionContentValidatorResolver validators, CancellationToken cancellationToken)
     {
         context.Response.Headers.CacheControl = "no-store";
-        if (await snapshots.ReadAsync(characterId, cancellationToken) is null) return Results.NotFound();
-        if (!context.Request.HasJsonContentType()) return InvalidWield();
+        if (await snapshots.ReadAsync(characterId, cancellationToken) is null)
+        {
+            return Results.NotFound();
+        }
+
+        if (!context.Request.HasJsonContentType())
+        {
+            return InvalidWield();
+        }
+
         using var buffer = new MemoryStream();
         await context.Request.Body.CopyToAsync(buffer, cancellationToken);
         if (!FighterWieldEditParser.TryParseClear(buffer.ToArray(), out var request) || request is null)
+        {
             return InvalidWield();
+        }
+
         try
         {
             var result = await edits.EditAsync(characterId, request, request.Command(), cancellationToken);
@@ -230,7 +254,9 @@ public static class DndF05BuildEndpoints
     }
 
     private static IResult InvalidWield()
-        => Problem(400, "character.invalid-advancement", "The wield input is invalid.");
+    {
+        return Problem(400, "character.invalid-advancement", "The wield input is invalid.");
+    }
 
     internal static DndF05BuildResponse Project(CharacterEditState state, CharacterContentCatalog catalog,
         ICharacterBuildPolicyResolver policies, IPersistedCompositionContentValidatorResolver validators,
@@ -272,10 +298,14 @@ public static class DndF05BuildEndpoints
     }
 
     private static IResult InvalidAdvancement()
-        => Problem(400, "character.invalid-advancement", "The Fighter level input is invalid.");
+    {
+        return Problem(400, "character.invalid-advancement", "The Fighter level input is invalid.");
+    }
 
     private static IResult Problem(int status, string code, string detail)
-        => Results.Json(new CharacterConflictProblem($"urn:starlights:{code.Replace('.', ':')}",
-            status == 400 ? "Invalid advancement input." : "Character advancement unavailable.",
-            status, detail, code), statusCode: status, contentType: "application/problem+json");
+    {
+        return Results.Json(new CharacterConflictProblem($"urn:starlights:{code.Replace('.', ':')}",
+                status == 400 ? "Invalid advancement input." : "Character advancement unavailable.",
+                status, detail, code), statusCode: status, contentType: "application/problem+json");
+    }
 }

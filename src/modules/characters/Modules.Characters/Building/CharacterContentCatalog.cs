@@ -52,16 +52,20 @@ public sealed class CharacterContentCatalog
     public IReadOnlyList<CharacterCreationOption> AvailableOptions => _options.ToArray();
 
     /// <summary>Reads the exact pinned pack; callers never substitute a current version.</summary>
-    public JsonElement GetPack(CharacterContentBinding binding) =>
-        GetContentPackDocument(binding).RawPack.Clone();
+    public JsonElement GetPack(CharacterContentBinding binding)
+    {
+        return GetContentPackDocument(binding).RawPack.Clone();
+    }
 
     /// <summary>
     /// Reads the exact common document for Ruleset interpretation.
     /// </summary>
     /// <param name="binding">The exact Character content pin.</param>
     /// <returns>The shared validated document for that exact pack version.</returns>
-    public ContentPackDocument GetContentPackDocument(CharacterContentBinding binding) =>
-        _packs[(binding.PackId, binding.PackVersion)];
+    public ContentPackDocument GetContentPackDocument(CharacterContentBinding binding)
+    {
+        return _packs[(binding.PackId, binding.PackVersion)];
+    }
 
     /// <summary>Loads an embedded pack, surfacing missing content rather than inventing defaults.</summary>
     public void AddEmbeddedPack(Assembly assembly, string resourceName)
@@ -72,7 +76,10 @@ public sealed class CharacterContentCatalog
     }
 
     /// <summary>Validates pack identities and Character bindings while retaining unevaluated declarations.</summary>
-    public void AddPack(string json) => AddPack(_reader.Read(json));
+    public void AddPack(string json)
+    {
+        AddPack(_reader.Read(json));
+    }
 
     private void AddPack(ContentPackDocument pack)
     {
@@ -99,7 +106,10 @@ public sealed class CharacterContentCatalog
             additions.Add((element.RulesetId, element.Name, binding, definition));
         }
         if (additions.Count == 0 || additions.Any(option => _options.Any(existing => existing.Content == option.Content)))
+        {
             throw new InvalidOperationException("Bundled content has no Character Element or duplicates an existing binding.");
+        }
+
         _packs.Add((pack.Id, pack.Version), pack);
         _options.AddRange(additions.Select(option => new CharacterCreationOption(option.RulesetId, option.Name,
             pack.Name, option.Content, option.Definition.Clone())));
@@ -107,6 +117,8 @@ public sealed class CharacterContentCatalog
 
     /// <summary>Requires an existing exact binding, never a newer version.</summary>
     public CharacterCreationOption GetRequired(string rulesetId, CharacterContentBinding binding)
-        => _options.SingleOrDefault(option => option.RulesetId == rulesetId && option.Content == binding)
-            ?? throw new InvalidOperationException("The Character's pinned content is unavailable.");
+    {
+        return _options.SingleOrDefault(option => option.RulesetId == rulesetId && option.Content == binding)
+                ?? throw new InvalidOperationException("The Character's pinned content is unavailable.");
+    }
 }

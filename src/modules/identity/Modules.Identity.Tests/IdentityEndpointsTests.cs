@@ -24,7 +24,7 @@ namespace Starlights.Modules.Identity.Tests;
 [TestClass]
 public sealed class IdentityEndpointsTests(TestContext testContext)
 {
-    private const string Password = "Only-for-local-tests-42!";
+    private const string _password = "Only-for-local-tests-42!";
     private string _directory = null!;
     private IdentityApplicationFactory _factory = null!;
     private TestClock _clock = null!;
@@ -51,7 +51,7 @@ public sealed class IdentityEndpointsTests(TestContext testContext)
     {
         var id = await CreateAccount("first");
         using var browser = _factory.CreateBrowser();
-        using var signIn = await SignIn(browser, "first", Password);
+        using var signIn = await SignIn(browser, "first", _password);
         signIn.StatusCode.Should().Be(HttpStatusCode.NoContent);
         var sessionCookie = SessionCookie(signIn);
         signIn.Headers.GetValues("Set-Cookie")
@@ -78,11 +78,11 @@ public sealed class IdentityEndpointsTests(TestContext testContext)
         anonymous.Headers.Location.Should().BeNull();
         await CreateAccount("first");
         using var noToken = await browser.PostAsJsonAsync("/api/identity/sign-in",
-            new SignInRequest { Username = "first", Password = Password }, testContext.CancellationToken);
+            new SignInRequest { Username = "first", Password = _password }, testContext.CancellationToken);
         noToken.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         using var failedLogin = await SignIn(browser, "first", "Incorrect-password");
         failedLogin.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        using var login = await SignIn(browser, "first", Password);
+        using var login = await SignIn(browser, "first", _password);
         login.StatusCode.Should().Be(HttpStatusCode.NoContent);
         using var missingInitializationToken = await browser.PostAsync("/api/elements/initialize", null, testContext.CancellationToken);
         missingInitializationToken.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -102,8 +102,8 @@ public sealed class IdentityEndpointsTests(TestContext testContext)
         await CreateAccount("first");
         using var first = _factory.CreateBrowser();
         using var second = _factory.CreateBrowser();
-        using var firstLogin = await SignIn(first, "first", Password);
-        using var secondLogin = await SignIn(second, "first", Password);
+        using var firstLogin = await SignIn(first, "first", _password);
+        using var secondLogin = await SignIn(second, "first", _password);
         var cookie = SessionCookie(firstLogin);
         using var signOut = await Write(first, "/api/identity/sign-out");
         signOut.StatusCode.Should().Be(HttpStatusCode.NoContent);
@@ -120,21 +120,21 @@ public sealed class IdentityEndpointsTests(TestContext testContext)
         var id = await CreateAccount("first");
         using var first = _factory.CreateBrowser();
         using var second = _factory.CreateBrowser();
-        using var firstLogin = await SignIn(first, "first", Password);
-        using var secondLogin = await SignIn(second, "first", Password);
+        using var firstLogin = await SignIn(first, "first", _password);
+        using var secondLogin = await SignIn(second, "first", _password);
         using (var scope = _factory.Services.CreateScope())
         {
             await scope.ServiceProvider.GetRequiredService<IAccountAdministration>()
-                .ResetPasswordAsync("first", Password + "new", CancellationToken.None);
+                .ResetPasswordAsync("first", _password + "new", CancellationToken.None);
         }
         using var firstRejected = await first.GetAsync("/api/identity/session", testContext.CancellationToken);
         using var secondRejected = await second.GetAsync("/api/identity/session", testContext.CancellationToken);
         firstRejected.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         secondRejected.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         using var browser = _factory.CreateBrowser();
-        using var oldLogin = await SignIn(browser, "first", Password);
+        using var oldLogin = await SignIn(browser, "first", _password);
         oldLogin.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        using var newLogin = await SignIn(browser, "first", Password + "new");
+        using var newLogin = await SignIn(browser, "first", _password + "new");
         newLogin.StatusCode.Should().Be(HttpStatusCode.NoContent);
         var session = await browser.GetFromJsonAsync<SessionResponse>("/api/identity/session", testContext.CancellationToken);
         session!.UserId.Should().Be(id);
@@ -145,14 +145,14 @@ public sealed class IdentityEndpointsTests(TestContext testContext)
     {
         await CreateAccount("first");
         using var browser = _factory.CreateBrowser();
-        using var login = await SignIn(browser, "first", Password);
+        using var login = await SignIn(browser, "first", _password);
         var cookie = SessionCookie(login);
         using (var scope = _factory.Services.CreateScope())
         {
             var accounts = scope.ServiceProvider.GetRequiredService<IAccountAdministration>();
             await accounts.SetDisabledAsync("first", true, CancellationToken.None);
             using var disabledBrowser = _factory.CreateBrowser();
-            using var rejected = await SignIn(disabledBrowser, "first", Password);
+            using var rejected = await SignIn(disabledBrowser, "first", _password);
             rejected.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
             await accounts.SetDisabledAsync("first", false, CancellationToken.None);
         }
@@ -160,7 +160,7 @@ public sealed class IdentityEndpointsTests(TestContext testContext)
         using var oldSession = await replay.GetAsync("/api/identity/session", testContext.CancellationToken);
         oldSession.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         using var newBrowser = _factory.CreateBrowser();
-        using var newSession = await SignIn(newBrowser, "first", Password);
+        using var newSession = await SignIn(newBrowser, "first", _password);
         newSession.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
@@ -169,7 +169,7 @@ public sealed class IdentityEndpointsTests(TestContext testContext)
     {
         await CreateAccount("first");
         using var browser = _factory.CreateBrowser();
-        using var login = await SignIn(browser, "first", Password);
+        using var login = await SignIn(browser, "first", _password);
         _clock.Advance(TimeSpan.FromHours(8) + TimeSpan.FromSeconds(1));
         using var response = await browser.GetAsync("/api/identity/session", testContext.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -181,7 +181,7 @@ public sealed class IdentityEndpointsTests(TestContext testContext)
         await CreateAccount("first");
         using var scope = _factory.Services.CreateScope();
         var accounts = scope.ServiceProvider.GetRequiredService<IAccountAdministration>();
-        var duplicate = () => accounts.CreateAsync("FIRST", Password, CancellationToken.None);
+        var duplicate = () => accounts.CreateAsync("FIRST", _password, CancellationToken.None);
         await duplicate.Should().ThrowAsync<InvalidOperationException>();
         var weak = () => accounts.CreateAsync("second", "weak", CancellationToken.None);
         await weak.Should().ThrowAsync<InvalidOperationException>();
@@ -194,7 +194,7 @@ public sealed class IdentityEndpointsTests(TestContext testContext)
         code.Should().Be(1);
         await CreateAccount("first");
         using var browser = _factory.CreateBrowser();
-        using var login = await SignIn(browser, "first", Password);
+        using var login = await SignIn(browser, "first", _password);
         using var response = await Write(browser, "/api/identity/register");
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
@@ -208,8 +208,8 @@ public sealed class IdentityEndpointsTests(TestContext testContext)
         var other = await SeedCharacter(secondId, "Second private character");
         using var first = _factory.CreateBrowser();
         using var second = _factory.CreateBrowser();
-        using var firstLogin = await SignIn(first, "first", Password);
-        using var secondLogin = await SignIn(second, "second", Password);
+        using var firstLogin = await SignIn(first, "first", _password);
+        using var secondLogin = await SignIn(second, "second", _password);
 
         var list = await first.GetFromJsonAsync<JsonElement>("/api/characters", testContext.CancellationToken);
         list.GetProperty("characters").EnumerateArray().Select(character => character.GetProperty("name").GetString())
@@ -245,7 +245,7 @@ public sealed class IdentityEndpointsTests(TestContext testContext)
             await db.SaveChangesAsync(testContext.CancellationToken);
         }
         using var browser = _factory.CreateBrowser();
-        using var login = await SignIn(browser, "first", Password);
+        using var login = await SignIn(browser, "first", _password);
 
         using var response = await Write(browser,
             $"/api/characters/{own.Id.Value}/builder/selection-rules/{rule.Id.Value}/unregister",
@@ -287,11 +287,13 @@ public sealed class IdentityEndpointsTests(TestContext testContext)
     {
         using var scope = _factory.Services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<IAccountAdministration>()
-            .CreateAsync(username, Password, CancellationToken.None);
+            .CreateAsync(username, _password, CancellationToken.None);
     }
 
     private async Task<HttpResponseMessage> SignIn(HttpClient browser, string username, string password)
-        => await Write(browser, "/api/identity/sign-in", new SignInRequest { Username = username, Password = password });
+    {
+        return await Write(browser, "/api/identity/sign-in", new SignInRequest { Username = username, Password = password });
+    }
 
     private async Task<HttpResponseMessage> Write(HttpClient browser, string path, object? credentials = null, HttpMethod? method = null)
     {
@@ -307,9 +309,11 @@ public sealed class IdentityEndpointsTests(TestContext testContext)
     }
 
     private static string SessionCookie(HttpResponseMessage response)
-        => response.Headers.GetValues("Set-Cookie")
-            .Single(cookie => cookie.StartsWith("Starlights.Session=", StringComparison.Ordinal))
-            .Split(';')[0];
+    {
+        return response.Headers.GetValues("Set-Cookie")
+                .Single(cookie => cookie.StartsWith("Starlights.Session=", StringComparison.Ordinal))
+                .Split(';')[0];
+    }
 
     private HttpClient CookieBrowser(string cookie)
     {

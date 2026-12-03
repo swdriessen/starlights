@@ -14,8 +14,8 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 [TestClass]
 public sealed class BuildEvaluationTests
 {
-    private const string RootId = "fixture:character:root";
-    private static readonly CharacterContentBinding Binding = new("fixture-f04", "1.0.0", RootId);
+    private const string _rootId = "fixture:character:root";
+    private static readonly CharacterContentBinding _binding = new("fixture-f04", "1.0.0", _rootId);
     [TestMethod]
     public void CandidateEligibilityPreview_IsIndependentAndReportsUnmetAndUnresolvedReasons()
     {
@@ -23,7 +23,7 @@ public sealed class BuildEvaluationTests
         composition = Assign(rules, composition, ("a", 12));
         var originalFacts = BuildRules.Facts(composition);
         var before = rules.View(composition);
-        var browse = before.Selections.Single(selection => selection.Id == $"{RootId}/browse");
+        var browse = before.Selections.Single(selection => selection.Id == $"{_rootId}/browse");
 
         browse.CandidateResults.Select(candidate => candidate.Element.Name)
             .Should().Equal("Silverleaf", "Silverglass", "Copper", "Azure");
@@ -94,7 +94,7 @@ public sealed class BuildEvaluationTests
     {
         var (selfRules, selfComposition) = NewBuild(includeCycle: false, includeSelfQualifying: true);
         selfComposition = Assign(selfRules, selfComposition, ("a", 12));
-        var selfBrowse = selfRules.View(selfComposition).Selections.Single(selection => selection.Id == $"{RootId}/browse");
+        var selfBrowse = selfRules.View(selfComposition).Selections.Single(selection => selection.Id == $"{_rootId}/browse");
         selfBrowse.CandidateResults.Single(candidate => candidate.Element.Id == "fixture:candidate:self")
             .Eligibility.Reasons.Single().Code.Should().Be("requirement.unmet");
         var selfRejected = () => selfRules.RecordChoice(selfComposition, selfBrowse.Id, ["fixture:candidate:self"]);
@@ -102,7 +102,7 @@ public sealed class BuildEvaluationTests
 
         var (rules, composition) = NewBuild(includeCycle: false, additionalPreview: true, browseCount: 2);
         composition = Assign(rules, composition, ("a", 12));
-        var browseId = $"{RootId}/browse";
+        var browseId = $"{_rootId}/browse";
         rules.View(composition).Selections.Single(selection => selection.Id == browseId)
             .CandidateResults.Single(candidate => candidate.Element.Id == "fixture:candidate:silverglass")
             .Eligibility.State.Should().Be(EligibilityState.Unmet);
@@ -130,7 +130,7 @@ public sealed class BuildEvaluationTests
         composition = Assign(rules, composition, ("a", 12));
         composition = rules.SetSourceRestrictions(composition, ["source:one"]);
         var view = rules.View(composition);
-        var browse = view.Selections.Single(selection => selection.Id == $"{RootId}/browse");
+        var browse = view.Selections.Single(selection => selection.Id == $"{_rootId}/browse");
 
         browse.CandidateResults.Select(candidate => candidate.Element.Name).Should().Equal("Silverleaf", "Copper");
         view.Sources.Single(source => source.Id == "source:one").Selected.Should().BeTrue();
@@ -150,7 +150,7 @@ public sealed class BuildEvaluationTests
     [TestMethod]
     public void RehydratedOverCapacitySelection_SuppressesEveryAnswerEffectAndDescendantUntilResolved()
     {
-        var pack = JsonNode.Parse(SyntheticPack)!.AsObject();
+        var pack = JsonNode.Parse(_syntheticPack)!.AsObject();
         var elements = pack["elements"]!.AsArray();
         var silverleaf = elements.Single(element =>
             element?["id"]?.GetValue<string>() == "fixture:candidate:silverleaf")!.AsObject();
@@ -161,15 +161,15 @@ public sealed class BuildEvaluationTests
 
         var interpreter = new ContentPackInterpreter();
         var document = new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(pack.ToJsonString());
-        var rules = new BuildRules(interpreter.Interpret(document), Binding);
-        ICharacterComposition composition = rules.ChangeAbilityGeneration(rules.Initialize(Binding), "physical-dice", false);
+        var rules = new BuildRules(interpreter.Interpret(document), _binding);
+        ICharacterComposition composition = rules.ChangeAbilityGeneration(rules.Initialize(_binding), "physical-dice", false);
         composition = Assign(rules, composition, ("a", 12));
-        composition = RehydrateWithChoices(composition, $"{RootId}/browse",
+        composition = RehydrateWithChoices(composition, $"{_rootId}/browse",
             "fixture:candidate:silverleaf", "fixture:candidate:silverglass");
         rules.Validate(composition);
 
         var overCapacity = rules.View(composition);
-        var browse = overCapacity.Selections.Single(selection => selection.Id == $"{RootId}/browse");
+        var browse = overCapacity.Selections.Single(selection => selection.Id == $"{_rootId}/browse");
         browse.Answers.Should().Equal("fixture:candidate:silverleaf", "fixture:candidate:silverglass");
         browse.ExcessCount.Should().Be(1);
         browse.AnswerStatuses.Should().OnlyContain(answer => answer.State == AnswerState.Invalid
@@ -198,7 +198,7 @@ public sealed class BuildEvaluationTests
         var (rules, composition) = NewQualificationChain(chainLength);
         var initiallyValid = rules.View(composition);
         var initiallyActiveAnswers = initiallyValid.Selections
-            .Where(selection => selection.Id.StartsWith($"{RootId}/chain-", StringComparison.Ordinal))
+            .Where(selection => selection.Id.StartsWith($"{_rootId}/chain-", StringComparison.Ordinal))
             .SelectMany(selection => selection.AnswerStatuses).ToArray();
         initiallyActiveAnswers.Should().HaveCount(chainLength);
         initiallyActiveAnswers.Should().OnlyContain(answer => answer.State == AnswerState.Active);
@@ -210,7 +210,7 @@ public sealed class BuildEvaluationTests
         composition = Assign(rules, composition, ("a", 8));
         var revalidated = rules.View(composition);
         var chainAnswers = revalidated.Selections
-            .Where(selection => selection.Id.StartsWith($"{RootId}/chain-", StringComparison.Ordinal))
+            .Where(selection => selection.Id.StartsWith($"{_rootId}/chain-", StringComparison.Ordinal))
             .SelectMany(selection => selection.AnswerStatuses).ToArray();
         chainAnswers.Should().HaveCount(chainLength);
         chainAnswers.Should().OnlyContain(answer => answer.State == AnswerState.Invalid);
@@ -221,9 +221,9 @@ public sealed class BuildEvaluationTests
     [TestMethod]
     public void MutuallySupportingSavedAnswers_AreReportedAsUnresolvedAndApplyNoEffects()
     {
-        var pack = JsonNode.Parse(SyntheticPack)!.AsObject();
+        var pack = JsonNode.Parse(_syntheticPack)!.AsObject();
         var elements = pack["elements"]!.AsArray();
-        var root = elements.Single(element => element?["id"]?.GetValue<string>() == RootId)!.AsObject();
+        var root = elements.Single(element => element?["id"]?.GetValue<string>() == _rootId)!.AsObject();
         root["rules"]!.AsArray().Add(JsonNode.Parse(
             """{"id":"cycle-a","kind":"selection","options":{"ids":["fixture:cycle:a"]}}"""));
         root["rules"]!.AsArray().Add(JsonNode.Parse(
@@ -235,16 +235,16 @@ public sealed class BuildEvaluationTests
 
         var interpreter = new ContentPackInterpreter();
         var document = new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(pack.ToJsonString());
-        var rules = new BuildRules(interpreter.Interpret(document), Binding);
-        ICharacterComposition composition = rules.ChangeAbilityGeneration(rules.Initialize(Binding), "physical-dice", false);
+        var rules = new BuildRules(interpreter.Interpret(document), _binding);
+        ICharacterComposition composition = rules.ChangeAbilityGeneration(rules.Initialize(_binding), "physical-dice", false);
         composition = Assign(rules, composition, ("a", 12));
-        composition = RehydrateWithChoices(composition, $"{RootId}/cycle-a", "fixture:cycle:a");
-        composition = RehydrateWithChoices(composition, $"{RootId}/cycle-b", "fixture:cycle:b");
+        composition = RehydrateWithChoices(composition, $"{_rootId}/cycle-a", "fixture:cycle:a");
+        composition = RehydrateWithChoices(composition, $"{_rootId}/cycle-b", "fixture:cycle:b");
 
         var view = rules.View(composition);
         foreach (var decision in new[] { "cycle-a", "cycle-b" })
         {
-            view.Selections.Single(selection => selection.Id == $"{RootId}/{decision}")
+            view.Selections.Single(selection => selection.Id == $"{_rootId}/{decision}")
                 .AnswerStatuses.Should().ContainSingle(answer => answer.State == AnswerState.Invalid
                     && answer.Reasons.Single().Code == "requirement.cycle");
         }
@@ -305,9 +305,9 @@ public sealed class BuildEvaluationTests
         typeof(InvalidCharacterStateException).IsAssignableFrom(typeof(InvalidSavedBuildCompositionException))
             .Should().BeTrue();
 
-        var pack = JsonNode.Parse(SyntheticPack)!.AsObject();
+        var pack = JsonNode.Parse(_syntheticPack)!.AsObject();
         var elements = pack["elements"]!.AsArray();
-        var root = elements.Single(element => element?["id"]?.GetValue<string>() == RootId)!.AsObject();
+        var root = elements.Single(element => element?["id"]?.GetValue<string>() == _rootId)!.AsObject();
         root["rules"]!.AsArray().Add(JsonNode.Parse(
             """{"id":"depth-root","kind":"grant","target":"fixture:depth:0"}"""));
         const int chainLength = 32;
@@ -322,7 +322,7 @@ public sealed class BuildEvaluationTests
 
         var interpreter = new ContentPackInterpreter();
         var document = new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(pack.ToJsonString());
-        var deepRules = new BuildRules(interpreter.Interpret(document), Binding);
+        var deepRules = new BuildRules(interpreter.Interpret(document), _binding);
         var evaluate = () => deepRules.View(composition);
 
         evaluate.Should().Throw<InvalidOperationException>()
@@ -341,7 +341,7 @@ public sealed class BuildEvaluationTests
             """{"Build":{"Stage":"unsupported-stage"},"Facts":null}""");
         deserializeUnsupportedStage.Should().Throw<InvalidSavedBuildCompositionException>();
 
-        var initializationOnly = ruleset.Initialize(Binding);
+        var initializationOnly = ruleset.Initialize(_binding);
         ruleset.Validate(initializationOnly);
     }
 
@@ -369,7 +369,7 @@ public sealed class BuildEvaluationTests
         restoredNull.Facts!.OptionOverrides.Should().BeNull();
 
         // Structural reconstitution must leave pin-dependent Facts untouched.
-        var structurallyReconstituted = new CharacterBuild(new Ruleset(), Binding, restoredNull);
+        var structurallyReconstituted = new CharacterBuild(new Ruleset(), _binding, restoredNull);
         structurallyReconstituted.Composition.Should().BeSameAs(restoredNull);
 
         var validateAfterPinResolution = () => rules.Validate(restoredNull);
@@ -380,7 +380,7 @@ public sealed class BuildEvaluationTests
     public void MalformedNestedSavedFacts_AreClassifiedBeforeValidationOrEvaluation()
     {
         var (rules, composition) = NewBuild(includeCycle: false);
-        const string decisionId = $"{RootId}/browse";
+        const string decisionId = $"{_rootId}/browse";
         var malformedCases = new (string Name, Action<JsonObject> Corrupt)[]
         {
             ("null Source ID", facts => facts["SourceIds"] = new JsonArray((JsonNode?)null)),
@@ -427,7 +427,7 @@ public sealed class BuildEvaluationTests
     public void MalformedJsonMemberShapes_AreRejectedAsJsonErrorsForThePersistenceBoundary()
     {
         var (_, composition) = NewBuild(includeCycle: false);
-        const string decisionId = $"{RootId}/browse";
+        const string decisionId = $"{_rootId}/browse";
         var malformedCases = new (string Name, Action<JsonObject> Corrupt)[]
         {
             ("missing Choices map", facts => facts.Remove("Choices")),
@@ -477,7 +477,7 @@ public sealed class BuildEvaluationTests
     [TestMethod]
     public void NonReferenceSourceLessPack_IsReadableButCannotConstructAnF04Build()
     {
-        var sourceLess = JsonNode.Parse(SyntheticPack)!.AsObject();
+        var sourceLess = JsonNode.Parse(_syntheticPack)!.AsObject();
         sourceLess.Remove("sources");
         foreach (var element in sourceLess["elements"]!.AsArray())
         {
@@ -489,7 +489,7 @@ public sealed class BuildEvaluationTests
         content.Sources.Should().BeEmpty();
         content.Elements.Values.Should().OnlyContain(element => element.SourceId == null);
 
-        var build = () => new BuildRules(content, Binding);
+        var build = () => new BuildRules(content, _binding);
         build.Should().Throw<InvalidOperationException>()
             .WithMessage("*does not support Source-aware Character building*");
     }
@@ -499,7 +499,7 @@ public sealed class BuildEvaluationTests
     {
         var (rules, composition) = NewBuild(includeCycle: false);
         composition = AssignAll(rules, composition);
-        var originDecision = $"{RootId}/origin";
+        var originDecision = $"{_rootId}/origin";
         composition = rules.RecordChoice(composition, originDecision, ["fixture:origin:alpha"]);
         var alphaDecision = $"{originDecision}/fixture:origin:alpha/detail";
         composition = rules.RecordChoice(composition, alphaDecision, ["fixture:answer:alpha"]);
@@ -529,7 +529,7 @@ public sealed class BuildEvaluationTests
     {
         var (rules, composition) = NewBuild(includeCycle: false);
         composition = Assign(rules, composition, ("a", 12));
-        var browseId = $"{RootId}/browse";
+        var browseId = $"{_rootId}/browse";
         composition = rules.RecordChoice(composition, browseId, ["fixture:candidate:silverleaf"]);
         rules.View(composition).Statistics.Single(statistic => statistic.Id == "probe.points").Value.Should().Be(8);
 
@@ -559,7 +559,7 @@ public sealed class BuildEvaluationTests
         extra.EffectiveEnabled.Should().BeTrue();
         extra.DefaultSource.Should().Be("offer");
         extra.Override.Should().BeNull();
-        extra.OriginId.Should().Be($"{RootId}/option/extra");
+        extra.OriginId.Should().Be($"{_rootId}/option/extra");
         var defaultOn = defaults.Offers.Single(offer => offer.Id == "default-on");
         defaultOn.EffectiveEnabled.Should().BeTrue();
         defaultOn.DefaultSource.Should().Be("element");
@@ -573,7 +573,7 @@ public sealed class BuildEvaluationTests
         disabledOffer.EffectiveEnabled.Should().BeFalse();
         disabledOffer.Override.Should().BeFalse();
         disabledOffer.DefaultSource.Should().Be("override");
-        disabled.Selections.Should().NotContain(selection => selection.Id == $"{RootId}/option/extra/detail");
+        disabled.Selections.Should().NotContain(selection => selection.Id == $"{_rootId}/option/extra/detail");
 
         composition = rules.SetCharacterOptionOverride(composition, "extra", null);
         var clearedOffer = rules.View(composition).CharacterOptionGroups.Single().Offers.Single(offer => offer.Id == "extra");
@@ -589,10 +589,10 @@ public sealed class BuildEvaluationTests
     {
         var (rules, composition) = NewBuild(includeCycle: false);
         composition = AssignAll(rules, composition);
-        composition = rules.RecordChoice(composition, $"{RootId}/independent", ["fixture:switch:grant"]);
-        var optionDecision = $"{RootId}/option/extra/detail";
+        composition = rules.RecordChoice(composition, $"{_rootId}/independent", ["fixture:switch:grant"]);
+        var optionDecision = $"{_rootId}/option/extra/detail";
         composition = rules.RecordChoice(composition, optionDecision, ["fixture:answer:extra"]);
-        var independentDecision = $"{RootId}/independent/fixture:switch:grant/extra/detail";
+        var independentDecision = $"{_rootId}/independent/fixture:switch:grant/extra/detail";
         var enabled = rules.View(composition);
         enabled.Selections.Should().Contain(selection => selection.Id == independentDecision);
 
@@ -626,7 +626,7 @@ public sealed class BuildEvaluationTests
             .Should().Equal("concept.details", "origin.decisions", "class.decisions", "class.options",
                 "abilities.inputs", "equipment.decisions", "equipment.inventory", "review.summary");
         view.Stages.Single(stage => stage.Id == "origin").Sections.Single().DecisionIds
-            .Should().Contain($"{RootId}/browse").And.Contain($"{RootId}/origin");
+            .Should().Contain($"{_rootId}/browse").And.Contain($"{_rootId}/origin");
         view.Stages.Single(stage => stage.Id == "abilities").Sections.Single().AbilityIds
             .Should().Equal("a", "b", "c", "d", "e", "dexterity");
         view.BuildComplete.Should().BeTrue();
@@ -654,7 +654,7 @@ public sealed class BuildEvaluationTests
         view.SheetReady.Should().BeFalse();
         var requiredCalculation = view.Statistics.Single(statistic => statistic.Id == "probe.sheet-result");
         requiredCalculation.Value.Should().BeNull();
-        requiredCalculation.Sources.Should().ContainSingle().Which.Should().Be($"{RootId}/required-sheet-result");
+        requiredCalculation.Sources.Should().ContainSingle().Which.Should().Be($"{_rootId}/required-sheet-result");
         view.Statistics.Should().NotContain(statistic => statistic.Id == "probe.missing");
         var issue = requiredCalculation.CalculationIssues.Should().ContainSingle().Which;
         issue.Code.Should().Be("calculation.unresolved");
@@ -663,13 +663,13 @@ public sealed class BuildEvaluationTests
         issue.Dependencies.Should().ContainSingle()
             .Which.Should().Be(new DiagnosticSubject("statistic", "probe.missing", null));
         view.ReadinessIssues.Should().ContainSingle().Which.Should().Be(issue);
-        var unresolvedEntry = view.Entries.Single(entry => entry.Id == $"{RootId}/sheet/required-result");
+        var unresolvedEntry = view.Entries.Single(entry => entry.Id == $"{_rootId}/sheet/required-result");
         unresolvedEntry.Usage.Should().Be("Unavailable");
-        unresolvedEntry.Sources.Should().Equal(RootId);
+        unresolvedEntry.Sources.Should().Equal(_rootId);
         unresolvedEntry.CalculationIssues.Should().ContainSingle()
             .Which.Should().BeEquivalentTo(new EligibilityReason("calculation.unresolved",
                 "The reminder depends on an unresolved current calculation.",
-                new("entry", $"{RootId}/sheet/required-result", RootId), []));
+                new("entry", $"{_rootId}/sheet/required-result", _rootId), []));
         view.Stages.Single(stage => stage.Id == "review").State.Should().Be("unavailable");
     }
 
@@ -698,12 +698,12 @@ public sealed class BuildEvaluationTests
         bool includeSelfQualifying = false, bool additionalPreview = false, int browseCount = 1,
         bool includeRequiredUnresolvedSheetCalculation = false)
     {
-        var json = SyntheticPack;
+        var json = _syntheticPack;
         if (includeRequiredUnresolvedSheetCalculation)
         {
             var pack = JsonNode.Parse(json)!.AsObject();
             var elements = pack["elements"]!.AsArray();
-            var root = elements.Single(element => element?["id"]?.GetValue<string>() == RootId)!.AsObject();
+            var root = elements.Single(element => element?["id"]?.GetValue<string>() == _rootId)!.AsObject();
             root["rules"]!.AsArray().Add(JsonNode.Parse(
                 """{"id":"required-sheet-result","kind":"statistic","target":{"subject":"character","statistic":"probe.sheet-result"},"operation":"increase","value":"probe.missing + 1"}"""));
             root["sheet"] = JsonNode.Parse(
@@ -757,16 +757,16 @@ public sealed class BuildEvaluationTests
 
         var interpreter = new ContentPackInterpreter();
         var document = new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(json);
-        var rules = new BuildRules(interpreter.Interpret(document), Binding);
-        var composition = rules.ChangeAbilityGeneration(rules.Initialize(Binding), "physical-dice", false);
+        var rules = new BuildRules(interpreter.Interpret(document), _binding);
+        var composition = rules.ChangeAbilityGeneration(rules.Initialize(_binding), "physical-dice", false);
         return (rules, composition);
     }
 
     private static (BuildRules Rules, ICharacterComposition Composition) NewQualificationChain(int length)
     {
-        var pack = JsonNode.Parse(SyntheticPack)!.AsObject();
+        var pack = JsonNode.Parse(_syntheticPack)!.AsObject();
         var elements = pack["elements"]!.AsArray();
-        var root = elements.Single(element => element?["id"]?.GetValue<string>() == RootId)!.AsObject();
+        var root = elements.Single(element => element?["id"]?.GetValue<string>() == _rootId)!.AsObject();
         var rootRules = root["rules"]!.AsArray();
         for (var index = 0; index < length; index++)
         {
@@ -817,12 +817,12 @@ public sealed class BuildEvaluationTests
 
         var interpreter = new ContentPackInterpreter();
         var document = new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(pack.ToJsonString());
-        var rules = new BuildRules(interpreter.Interpret(document), Binding);
-        ICharacterComposition composition = rules.ChangeAbilityGeneration(rules.Initialize(Binding), "physical-dice", false);
+        var rules = new BuildRules(interpreter.Interpret(document), _binding);
+        ICharacterComposition composition = rules.ChangeAbilityGeneration(rules.Initialize(_binding), "physical-dice", false);
         composition = Assign(rules, composition, ("a", 12));
         for (var index = 0; index < length; index++)
         {
-            composition = rules.RecordChoice(composition, $"{RootId}/chain-{index}", [$"fixture:chain:answer:{index}"]);
+            composition = rules.RecordChoice(composition, $"{_rootId}/chain-{index}", [$"fixture:chain:answer:{index}"]);
         }
 
         return (rules, composition);
@@ -838,7 +838,9 @@ public sealed class BuildEvaluationTests
     }
 
     private static CharacterComposition DeserializeSavedComposition(string json)
-        => (CharacterComposition)new Ruleset().DeserializePersistedComposition(json);
+    {
+        return (CharacterComposition)new Ruleset().DeserializePersistedComposition(json);
+    }
 
     private static (ContentPackDocument Document, ContentPack Content) Interpret(string json)
     {
@@ -861,15 +863,15 @@ public sealed class BuildEvaluationTests
 
     private static ICharacterComposition CompleteSyntheticDecisions(BuildRules rules, ICharacterComposition composition)
     {
-        composition = rules.RecordChoice(composition, $"{RootId}/browse", ["fixture:candidate:silverleaf"]);
-        composition = rules.RecordChoice(composition, $"{RootId}/origin", ["fixture:origin:alpha"]);
-        composition = rules.RecordChoice(composition, $"{RootId}/origin/fixture:origin:alpha/detail", ["fixture:answer:alpha"]);
-        composition = rules.RecordChoice(composition, $"{RootId}/independent", ["fixture:switch:none"]);
-        composition = rules.RecordChoice(composition, $"{RootId}/option/extra/detail", ["fixture:answer:extra"]);
+        composition = rules.RecordChoice(composition, $"{_rootId}/browse", ["fixture:candidate:silverleaf"]);
+        composition = rules.RecordChoice(composition, $"{_rootId}/origin", ["fixture:origin:alpha"]);
+        composition = rules.RecordChoice(composition, $"{_rootId}/origin/fixture:origin:alpha/detail", ["fixture:answer:alpha"]);
+        composition = rules.RecordChoice(composition, $"{_rootId}/independent", ["fixture:switch:none"]);
+        composition = rules.RecordChoice(composition, $"{_rootId}/option/extra/detail", ["fixture:answer:extra"]);
         return composition;
     }
 
-    private const string SyntheticPack = """
+    private const string _syntheticPack = """
         {
           "format":"starlights-content/1",
           "id":"fixture-f04",

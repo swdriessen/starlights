@@ -41,7 +41,10 @@ internal static class AnimatedImageFixtures
         byte[] frameHeader = new byte[16];
         frameHeader[12] = 100;
         if (includeSecondFrame)
+        {
             WriteWebpChunk(chunks, "ANMF", [.. frameHeader, .. frame]);
+        }
+
         WriteWebpChunk(chunks, "ANMF", [.. frameHeader, .. frame]);
         using var output = new MemoryStream();
         output.Write("RIFF"u8);
@@ -58,7 +61,10 @@ internal static class AnimatedImageFixtures
     {
         using var output = new MemoryStream();
         using (var compression = new ZLibStream(output, CompressionLevel.SmallestSize, leaveOpen: true))
+        {
             compression.Write([0, red, green, blue, 255]);
+        }
+
         return output.ToArray();
     }
 
@@ -74,7 +80,9 @@ internal static class AnimatedImageFixtures
         {
             crc ^= value;
             for (var bit = 0; bit < 8; bit++)
+            {
                 crc = (crc >> 1) ^ ((crc & 1) != 0 ? 0xEDB88320u : 0u);
+            }
         }
         BinaryPrimitives.WriteUInt32BigEndian(number, ~crc);
         output.Write(number);
@@ -88,6 +96,8 @@ internal static class AnimatedImageFixtures
         output.Write(size);
         output.Write(data);
         if (data.Length % 2 != 0)
+        {
             output.WriteByte(0);
+        }
     }
 }

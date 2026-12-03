@@ -8,7 +8,7 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 [TestClass]
 public sealed class CapabilityCompositionEditTests
 {
-    private static readonly CharacterContentBinding Binding = new("test", "1.0.0", "root");
+    private static readonly CharacterContentBinding _binding = new("test", "1.0.0", "root");
 
     [TestMethod]
     public void AppliesAndReconcilesOneCandidateBeforeAssignment()
@@ -17,7 +17,7 @@ public sealed class CapabilityCompositionEditTests
         var candidate = Mock.Of<ICharacterComposition>();
         var completed = Mock.Of<ICharacterComposition>();
         var rules = Rules();
-        var character = Character.Create(Guid.NewGuid(), "test", new CharacterBuild(rules.Object, Binding, before));
+        var character = Character.Create(Guid.NewGuid(), "test", new CharacterBuild(rules.Object, _binding, before));
         var edit = Edit(candidate);
         var reconciler = Reconciler(completed);
 
@@ -36,7 +36,7 @@ public sealed class CapabilityCompositionEditTests
     {
         var before = Mock.Of<ICharacterComposition>();
         var rules = Rules();
-        var character = Character.Create(Guid.NewGuid(), "test", new CharacterBuild(rules.Object, Binding, before));
+        var character = Character.Create(Guid.NewGuid(), "test", new CharacterBuild(rules.Object, _binding, before));
         var originalBuild = character.Build;
         var edit = Edit(Mock.Of<ICharacterComposition>());
         var reconciler = Reconciler(Mock.Of<ICharacterComposition>());
@@ -44,7 +44,7 @@ public sealed class CapabilityCompositionEditTests
 
         Action wrongEdit = () => character.ApplyCompositionEdit(rules.Object, edit.Object, "command", reconciler.Object);
         wrongEdit.Should().Throw<InvalidOperationException>();
-        edit.SetupGet(value => value.Content).Returns(Binding);
+        edit.SetupGet(value => value.Content).Returns(_binding);
         reconciler.SetupGet(value => value.RulesetId).Returns("OTHER");
         Action wrongReconciler = () => character.ApplyCompositionEdit(rules.Object, edit.Object, "command", reconciler.Object);
         wrongReconciler.Should().Throw<InvalidOperationException>();
@@ -52,7 +52,7 @@ public sealed class CapabilityCompositionEditTests
         rules.SetupGet(value => value.Content).Returns(new CharacterContentBinding("test", "2.0.0", "root"));
         Action wrongRules = () => character.ApplyCompositionEdit(rules.Object, edit.Object, "command", reconciler.Object);
         wrongRules.Should().Throw<InvalidOperationException>();
-        rules.SetupGet(value => value.Content).Returns(Binding);
+        rules.SetupGet(value => value.Content).Returns(_binding);
         rules.SetupGet(value => value.Id).Returns("OTHER");
         Action wrongRulesetIdentity = () => character.ApplyCompositionEdit(rules.Object, edit.Object, "command", reconciler.Object);
         wrongRulesetIdentity.Should().Throw<InvalidOperationException>();
@@ -67,7 +67,7 @@ public sealed class CapabilityCompositionEditTests
         var candidate = Mock.Of<ICharacterComposition>();
         var completed = Mock.Of<ICharacterComposition>();
         var rules = Rules();
-        var character = Character.Create(Guid.NewGuid(), "test", new CharacterBuild(rules.Object, Binding, before));
+        var character = Character.Create(Guid.NewGuid(), "test", new CharacterBuild(rules.Object, _binding, before));
         var originalBuild = character.Build;
         var edit = Edit(candidate);
         var reconciler = Reconciler(completed);
@@ -93,7 +93,7 @@ public sealed class CapabilityCompositionEditTests
         var rules = new Mock<ICharacterBuildRules>();
         rules.SetupGet(value => value.Id).Returns("TEST");
         rules.SetupGet(value => value.RulesetId).Returns("TEST");
-        rules.SetupGet(value => value.Content).Returns(Binding);
+        rules.SetupGet(value => value.Content).Returns(_binding);
         return rules;
     }
 
@@ -101,7 +101,7 @@ public sealed class CapabilityCompositionEditTests
     {
         var edit = new Mock<ICharacterCompositionEdit<string>>();
         edit.SetupGet(value => value.RulesetId).Returns("TEST");
-        edit.SetupGet(value => value.Content).Returns(Binding);
+        edit.SetupGet(value => value.Content).Returns(_binding);
         edit.Setup(value => value.Apply(It.IsAny<ICharacterComposition>(), It.IsAny<string>())).Returns(candidate);
         return edit;
     }
@@ -110,7 +110,7 @@ public sealed class CapabilityCompositionEditTests
     {
         var reconciler = new Mock<ICharacterCompositionReconciler>();
         reconciler.SetupGet(value => value.RulesetId).Returns("TEST");
-        reconciler.SetupGet(value => value.Content).Returns(Binding);
+        reconciler.SetupGet(value => value.Content).Returns(_binding);
         reconciler.Setup(value => value.Reconcile(
             It.IsAny<ICharacterComposition>(), It.IsAny<ICharacterComposition>(), It.IsAny<CompositionEditContext>()))
             .Returns(completed);

@@ -79,22 +79,34 @@ public sealed class SelectionRuleComponent : ElementComponentBase
     /// <summary>
     /// Updates the short description.
     /// </summary>
-    public void UpdateShortDescription(string? description) => ShortDescription = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+    public void UpdateShortDescription(string? description)
+    {
+        ShortDescription = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+    }
 
     /// <summary>
     /// Updates the supports string.
     /// </summary>
-    public void UpdateSupports(string? supports) => Supports = string.IsNullOrWhiteSpace(supports) ? null : supports.Trim();
+    public void UpdateSupports(string? supports)
+    {
+        Supports = string.IsNullOrWhiteSpace(supports) ? null : supports.Trim();
+    }
 
     /// <summary>
     /// Updates the range supports string.
     /// </summary>
-    public void UpdateRangeSupports(string? supports) => RangeSupports = string.IsNullOrWhiteSpace(supports) ? null : supports.Trim();
+    public void UpdateRangeSupports(string? supports)
+    {
+        RangeSupports = string.IsNullOrWhiteSpace(supports) ? null : supports.Trim();
+    }
 
     /// <summary>
     /// Updates the additional requirements string.
     /// </summary>
-    public void UpdateRequirements(string? requirements) => Requirements = string.IsNullOrWhiteSpace(requirements) ? null : requirements.Trim();
+    public void UpdateRequirements(string? requirements)
+    {
+        Requirements = string.IsNullOrWhiteSpace(requirements) ? null : requirements.Trim();
+    }
 
     /// <summary>
     /// Updates the level requirement.
@@ -123,15 +135,24 @@ public sealed class SelectionRuleComponent : ElementComponentBase
     /// <summary>
     /// Marks the rule optional or required.
     /// </summary>
-    public void UpdateIsOptional(bool isOptional) => IsOptional = isOptional;
+    public void UpdateIsOptional(bool isOptional)
+    {
+        IsOptional = isOptional;
+    }
 
     /// <summary>
     /// Updates the element type.
     /// </summary>
-    public void UpdateElementType(string elementType) => ElementType = elementType.Trim();
+    public void UpdateElementType(string elementType)
+    {
+        ElementType = elementType.Trim();
+    }
 
     /// <summary>
     /// Updates the display name.
     /// </summary>
-    public void UpdateName(string name) => Name = name.Trim();
+    public void UpdateName(string name)
+    {
+        Name = name.Trim();
+    }
 }

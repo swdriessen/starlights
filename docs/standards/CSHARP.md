@@ -93,6 +93,8 @@ an unrequested refactor.
 - Treat `.editorconfig` as the source of truth for configured style preferences
   and severities. Use braces for applicable control-flow statements, including
   `if`, `else`, loops and `using` statements.
+- Exclude EF migration files and other generated files from style and naming
+  cleanup; do not edit them by hand to satisfy analyzer rules.
 - Resolve warnings introduced by the change and warnings in changed code before
   completion; report unrelated pre-existing warnings rather than fixing them
   incidentally. Use judgment for suggestions and silent preferences, favoring

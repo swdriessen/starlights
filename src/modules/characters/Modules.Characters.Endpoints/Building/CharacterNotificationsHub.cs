@@ -16,5 +16,8 @@ public sealed class CharacterNotificationsHub : Hub
         await Groups.AddToGroupAsync(Context.ConnectionId, OwnerGroup(owner));
         await base.OnConnectedAsync();
     }
-    internal static string OwnerGroup(Guid ownerId) => $"character-owner:{ownerId:N}";
+    internal static string OwnerGroup(Guid ownerId)
+    {
+        return $"character-owner:{ownerId:N}";
+    }
 }

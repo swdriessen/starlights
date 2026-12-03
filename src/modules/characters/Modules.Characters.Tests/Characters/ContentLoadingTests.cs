@@ -12,7 +12,7 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 [TestClass]
 public sealed class ContentLoadingTests
 {
-    private const string TestPack = """
+    private const string _testPack = """
         {
           "format": "starlights-content/1",
           "id": "test-initialization",
@@ -35,7 +35,7 @@ public sealed class ContentLoadingTests
         }
         """;
 
-    private const string AdditionalTestElement = """
+    private const string _additionalTestElement = """
         {
           "id": "test:feature:extra",
           "name": "Test Feature",
@@ -80,9 +80,9 @@ public sealed class ContentLoadingTests
     public void ContentReader_CanonicalizesRulesetInputAndKeepsElementIdentityOrdinal()
     {
         var registry = new RulesetContentRegistry([new TestContentPackInterpreter()]);
-        var second = AdditionalTestElement.Replace("\"id\": \"test:feature:extra\"",
+        var second = _additionalTestElement.Replace("\"id\": \"test:feature:extra\"",
             "\"id\": \"TEST:character:default\"", StringComparison.Ordinal);
-        var json = AddElement(TestPack.Replace("\"ruleset\": \"TEST\"", "\"ruleset\": \"test\"", StringComparison.Ordinal),
+        var json = AddElement(_testPack.Replace("\"ruleset\": \"TEST\"", "\"ruleset\": \"test\"", StringComparison.Ordinal),
             second);
 
         var document = new ContentPackReader(registry).Read(json);
@@ -101,10 +101,10 @@ public sealed class ContentLoadingTests
         var reader = new ContentPackReader(registry);
         var invalidPacks = new[]
         {
-            TestPack.Replace("\"format\": \"starlights-content/1\"", "\"format\": \"unknown/1\"", StringComparison.Ordinal),
-            TestPack.Replace("\"version\": \"1.0.0\"", "\"version\": \"01.0.0\"", StringComparison.Ordinal),
-            TestPack.Replace("\"licence\": \"MIT\",", "", StringComparison.Ordinal),
-            TestPack.Replace("\"type\": \"character\"", "\"type\": 4", StringComparison.Ordinal)
+            _testPack.Replace("\"format\": \"starlights-content/1\"", "\"format\": \"unknown/1\"", StringComparison.Ordinal),
+            _testPack.Replace("\"version\": \"1.0.0\"", "\"version\": \"01.0.0\"", StringComparison.Ordinal),
+            _testPack.Replace("\"licence\": \"MIT\",", "", StringComparison.Ordinal),
+            _testPack.Replace("\"type\": \"character\"", "\"type\": 4", StringComparison.Ordinal)
         };
 
         foreach (var json in invalidPacks)
@@ -113,7 +113,7 @@ public sealed class ContentLoadingTests
             read.Should().Throw<InvalidOperationException>();
         }
 
-        var duplicateProperty = TestPack.Replace("\"name\": \"Synthetic test content\"",
+        var duplicateProperty = _testPack.Replace("\"name\": \"Synthetic test content\"",
             "\"name\": \"Synthetic test content\", \"name\": \"Duplicate\"", StringComparison.Ordinal);
         var readDuplicateProperty = () => reader.Read(duplicateProperty);
         readDuplicateProperty.Should().Throw<System.Text.Json.JsonException>();
@@ -125,14 +125,14 @@ public sealed class ContentLoadingTests
         var bothRulesets = new RulesetContentRegistry(
             [new TestContentPackInterpreter(), new ContentPackInterpreter()]);
         var reader = new ContentPackReader(bothRulesets);
-        var duplicateId = AddElement(TestPack, AdditionalTestElement.Replace(
+        var duplicateId = AddElement(_testPack, _additionalTestElement.Replace(
             "\"id\": \"test:feature:extra\"", "\"id\": \"test:character:default\"", StringComparison.Ordinal));
         var readDuplicate = () => reader.Read(duplicateId);
         readDuplicate.Should().Throw<InvalidOperationException>()
             .WithMessage("*duplicate Element identities*");
 
-        var dndElement = AdditionalTestElement.Replace("\"ruleset\": \"TEST\"", "\"ruleset\": \"DND5E5\"", StringComparison.Ordinal);
-        var mixedOwners = AddElement(TestPack, dndElement);
+        var dndElement = _additionalTestElement.Replace("\"ruleset\": \"TEST\"", "\"ruleset\": \"DND5E5\"", StringComparison.Ordinal);
+        var mixedOwners = AddElement(_testPack, dndElement);
         var readMixed = () => reader.Read(mixedOwners);
         readMixed.Should().Throw<InvalidOperationException>()
             .WithMessage("*one registered Ruleset owner*");
@@ -152,8 +152,8 @@ public sealed class ContentLoadingTests
         };
         var catalog = new CharacterContentCatalog(new(contentRulesets), contentRulesets,
             characterRulesets, registrations, ContentTestServices.Create(testInterpreter, dndInterpreter));
-        var mixedPack = AddElement(TestPack,
-            AdditionalTestElement.Replace("\"ruleset\": \"TEST\"", "\"ruleset\": \"DND5E5\"", StringComparison.Ordinal));
+        var mixedPack = AddElement(_testPack,
+            _additionalTestElement.Replace("\"ruleset\": \"TEST\"", "\"ruleset\": \"DND5E5\"", StringComparison.Ordinal));
 
         var addPack = () => catalog.AddPack(mixedPack);
 
@@ -167,7 +167,7 @@ public sealed class ContentLoadingTests
     {
         var registry = new RulesetContentRegistry([new TestContentPackInterpreter()]);
         var reader = new ContentPackReader(registry);
-        var unregisteredOwner = TestPack.Replace("\"ruleset\": \"TEST\"", "\"ruleset\": \"DND5E5\"", StringComparison.Ordinal);
+        var unregisteredOwner = _testPack.Replace("\"ruleset\": \"TEST\"", "\"ruleset\": \"DND5E5\"", StringComparison.Ordinal);
 
         var read = () => reader.Read(unregisteredOwner);
 
@@ -200,7 +200,7 @@ public sealed class ContentLoadingTests
     {
         var interpreter = new TestContentPackInterpreter();
         var registry = new RulesetContentRegistry([interpreter]);
-        var document = new ContentPackReader(registry).Read(TestPack);
+        var document = new ContentPackReader(registry).Read(_testPack);
 
         var content = interpreter.Interpret(document);
 
@@ -220,9 +220,9 @@ public sealed class ContentLoadingTests
         var reader = new ContentPackReader(registry);
         var invalidPacks = new[]
         {
-            TestPack.Replace("\"kind\": \"test-marker\"", "\"kind\": \"unknown\"", StringComparison.Ordinal),
-            TestPack.Replace("\"value\": \"registered\"", "\"value\": 5", StringComparison.Ordinal),
-            TestPack.Replace("\"rules\": []", "\"rules\": [{\"id\":\"unsupported\"}]", StringComparison.Ordinal)
+            _testPack.Replace("\"kind\": \"test-marker\"", "\"kind\": \"unknown\"", StringComparison.Ordinal),
+            _testPack.Replace("\"value\": \"registered\"", "\"value\": 5", StringComparison.Ordinal),
+            _testPack.Replace("\"rules\": []", "\"rules\": [{\"id\":\"unsupported\"}]", StringComparison.Ordinal)
         };
 
         foreach (var json in invalidPacks)
@@ -239,7 +239,7 @@ public sealed class ContentLoadingTests
     {
         var testInterpreter = new TestContentPackInterpreter();
         var registry = new RulesetContentRegistry([testInterpreter]);
-        var document = new ContentPackReader(registry).Read(TestPack);
+        var document = new ContentPackReader(registry).Read(_testPack);
         var dndInterpreter = new ContentPackInterpreter();
 
         var interpret = () => dndInterpreter.Interpret(document);
@@ -253,9 +253,9 @@ public sealed class ContentLoadingTests
     {
         var catalogJsons = new[]
         {
-            TestPack.Replace("\"elements\": [", "\"extraRoot\": true, \"elements\": [", StringComparison.Ordinal),
-            TestPack.Replace("\"type\": \"character\"", "\"type\": \"character\", \"extraElement\": true", StringComparison.Ordinal),
-            TestPack.Replace("\"kind\": \"test-marker\", \"value\": \"registered\"",
+            _testPack.Replace("\"elements\": [", "\"extraRoot\": true, \"elements\": [", StringComparison.Ordinal),
+            _testPack.Replace("\"type\": \"character\"", "\"type\": \"character\", \"extraElement\": true", StringComparison.Ordinal),
+            _testPack.Replace("\"kind\": \"test-marker\", \"value\": \"registered\"",
                 "\"kind\": \"test-marker\", \"value\": \"registered\", \"extraDeclaration\": true", StringComparison.Ordinal)
         };
 
@@ -303,15 +303,15 @@ public sealed class ContentLoadingTests
     public void Catalog_SelectsSemVerPrecedenceAndUsesOrdinalBuildMetadataTieBreak()
     {
         var (catalog, _, _) = CreateTestCatalog();
-        catalog.AddPack(WithVersion(TestPack, "1.2.3-rc.2"));
-        catalog.AddPack(WithVersion(TestPack, "1.2.3-rc.10"));
-        catalog.AddPack(WithVersion(TestPack, "1.2.3"));
+        catalog.AddPack(WithVersion(_testPack, "1.2.3-rc.2"));
+        catalog.AddPack(WithVersion(_testPack, "1.2.3-rc.10"));
+        catalog.AddPack(WithVersion(_testPack, "1.2.3"));
         catalog.Options.Should().ContainSingle()
             .Which.Content.PackVersion.Should().Be("1.2.3");
 
         var tiedCatalog = CreateTestCatalog().Catalog;
-        tiedCatalog.AddPack(WithVersion(TestPack, "1.2.3+build-z"));
-        tiedCatalog.AddPack(WithVersion(TestPack, "1.2.3+build-a"));
+        tiedCatalog.AddPack(WithVersion(_testPack, "1.2.3+build-z"));
+        tiedCatalog.AddPack(WithVersion(_testPack, "1.2.3+build-a"));
         var selected = tiedCatalog.Options.Should().ContainSingle().Which.Content;
         selected.PackVersion.Should().Be("1.2.3+build-a");
         tiedCatalog.GetContentPackDocument(selected).Version.Should().Be("1.2.3+build-a");
@@ -423,9 +423,13 @@ public sealed class ContentLoadingTests
         return (catalog, contentRulesets, interpreter);
     }
 
-    private static string AddElement(string json, string element) =>
-        json.Replace("\"elements\": [", $"\"elements\": [{element},", StringComparison.Ordinal);
+    private static string AddElement(string json, string element)
+    {
+        return json.Replace("\"elements\": [", $"\"elements\": [{element},", StringComparison.Ordinal);
+    }
 
-    private static string WithVersion(string json, string version) =>
-        json.Replace("\"version\": \"1.0.0\"", $"\"version\": \"{version}\"", StringComparison.Ordinal);
+    private static string WithVersion(string json, string version)
+    {
+        return json.Replace("\"version\": \"1.0.0\"", $"\"version\": \"{version}\"", StringComparison.Ordinal);
+    }
 }

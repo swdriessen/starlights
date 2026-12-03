@@ -14,7 +14,11 @@ public static class DndWeaponJsonConfiguration
             var resolver = new DefaultJsonTypeInfoResolver();
             resolver.Modifiers.Add(type =>
             {
-                if (type.Type != typeof(DndPartialResults)) return;
+                if (type.Type != typeof(DndPartialResults))
+                {
+                    return;
+                }
+
                 foreach (var property in type.Properties.Where(property =>
                     property.Name is "weaponAttacks" or "handIntents" or "wieldOffers"))
                 {

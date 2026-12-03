@@ -10,13 +10,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Starlights.Modules.Characters.Building;
-using Starlights.Modules.Characters.Data.EntityFramework;
 using Starlights.Modules.Characters.Data;
+using Starlights.Modules.Characters.Data.EntityFramework;
 using Starlights.Modules.Characters.Data.EntityFramework.Building;
-using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Appearances;
-using Starlights.Modules.Characters.Domain.Classes;
+using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
+using Starlights.Modules.Characters.Domain.Classes;
 using Starlights.Modules.Characters.Domain.Progression;
 using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter;
@@ -34,7 +34,7 @@ namespace Starlights.Modules.Characters.Integration.Tests;
 [DoNotParallelize]
 public sealed class CharacterEndpointsTests(TestContext testContext)
 {
-    private const string Password = "Character-fixture-only-42!";
+    private const string _password = "Character-fixture-only-42!";
     private string _directory = null!;
     private CharacterApplicationFactory _factory = null!;
     private Guid _ownerId;
@@ -47,8 +47,8 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         await _factory.InitializeAsync(testContext.CancellationToken);
         using var scope = _factory.Services.CreateScope();
         var accounts = scope.ServiceProvider.GetRequiredService<IAccountAdministration>();
-        _ownerId = await accounts.CreateAsync("owner", Password, testContext.CancellationToken);
-        await accounts.CreateAsync("other", Password, testContext.CancellationToken);
+        _ownerId = await accounts.CreateAsync("owner", _password, testContext.CancellationToken);
+        await accounts.CreateAsync("other", _password, testContext.CancellationToken);
     }
 
     [TestCleanup]
@@ -90,7 +90,11 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     public async Task Names_HavePlaceholderAndAcceptTheMaximum(string? name, string expected)
     {
         using var browser = await SignIn("owner");
-        if (name == "boundary") name = expected = new string('x', 100);
+        if (name == "boundary")
+        {
+            name = expected = new string('x', 100);
+        }
+
         var id = await Create(browser, ReferenceContent(name));
         var details = await browser.GetFromJsonAsync<GetCharacterDetailsResponse>($"/api/characters/{id}", testContext.CancellationToken);
         details!.Character.Name.Should().Be(expected);
@@ -240,8 +244,14 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         await using (var context = await factory.CreateDbContextAsync(testContext.CancellationToken))
         {
             var state = await context.Set<CharacterBuildRecord>().SingleAsync(testContext.CancellationToken);
-            if (failure == "missing-state") context.Remove(state);
-            else if (failure == "missing-content") state.PackVersion = "9.9.9";
+            if (failure == "missing-state")
+            {
+                context.Remove(state);
+            }
+            else if (failure == "missing-content")
+            {
+                state.PackVersion = "9.9.9";
+            }
             else
             {
                 var root = await context.Set<Character>().SingleAsync(testContext.CancellationToken);
@@ -266,8 +276,14 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         persisted.Name.Should().Be("Private Character");
         persisted.RulesetId.Should().Be(failure == "missing-ruleset" ? "MISSING" : "DND5E5");
         var stored = await unchanged.Set<CharacterBuildRecord>().SingleOrDefaultAsync(testContext.CancellationToken);
-        if (failure == "missing-state") stored.Should().BeNull();
-        else stored!.PackVersion.Should().Be(failure == "missing-content" ? "9.9.9" : "0.2.0");
+        if (failure == "missing-state")
+        {
+            stored.Should().BeNull();
+        }
+        else
+        {
+            stored!.PackVersion.Should().Be(failure == "missing-content" ? "9.9.9" : "0.2.0");
+        }
     }
 
     [TestMethod]
@@ -276,7 +292,10 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         using var browser = await SignIn("owner");
         var created = new List<Guid>();
         for (var index = 0; index < 51; index++)
+        {
             created.Add(await Create(browser, ReferenceContent("Mira")));
+        }
+
         var first = await browser.GetFromJsonAsync<GetCharactersResponse>("/api/characters", testContext.CancellationToken);
         first!.Characters.Should().HaveCount(50);
         first.NextOffset.Should().Be(50);
@@ -461,13 +480,15 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         paths.TryGetProperty("/api/characters/rulesets", out _).Should().BeTrue();
         paths.TryGetProperty("/api/characters/{characterId}/classes", out _).Should().BeTrue();
         if (Environment.GetEnvironmentVariable("STARLIGHTS_OPENAPI_OUTPUT") is { Length: > 0 } output)
+        {
             await File.WriteAllTextAsync(output, json, testContext.CancellationToken);
+        }
     }
 
     private async Task<HttpClient> SignIn(string username)
     {
         var browser = _factory.Browser();
-        using var response = await Write(browser, "/api/identity/sign-in", new SignInRequest { Username = username, Password = Password });
+        using var response = await Write(browser, "/api/identity/sign-in", new SignInRequest { Username = username, Password = _password });
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         return browser;
     }
@@ -514,7 +535,10 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         state.EquipmentClaims.Where(claim => packages.Any(package => package.Id == claim.SelectionId))
             .Should().OnlyContain(claim => !claim.Claimed);
         foreach (var package in packages)
+        {
             state = await Action(browser, id, "equipment-claims", new ClaimCharacterEquipmentRequest(state.Revision, Guid.NewGuid(), package.Id));
+        }
+
         state.EquipmentClaims.Where(claim => packages.Any(package => package.Id == claim.SelectionId))
             .Should().OnlyContain(claim => claim.Claimed);
         var armor = state.OwnedItems.Single(item => item.CanWear);
@@ -528,7 +552,11 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
             ["proficiency-bonus"] = 2, ["hit-points"] = 12, ["speed"] = 30, ["armor-class"] = 17, ["initiative"] = 4,
             ["strength.save"] = 5, ["constitution.save"] = 4, ["athletics"] = 5, ["intimidation"] = 3, ["insight"] = 2,
             ["survival"] = 2, ["perception"] = 2, ["passive-perception"] = 12, ["second-wind-uses"] = 2
-        }) numbers[expected.Key].Should().Be(expected.Value, expected.Key);
+        })
+        {
+            numbers[expected.Key].Should().Be(expected.Value, expected.Key);
+        }
+
         state.Sheet.Statistics.Should().OnlyContain(statistic => statistic.Sources.Count > 0);
         state.Sheet.Attacks.Should().ContainSingle().Which.Should().Be(new CharacterAttackResponse("Greatsword", 5, "2d6+3 slashing", "Graze"));
         state.Sheet!.Gold.Should().Be(18);
@@ -765,7 +793,11 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         var results = await Task.WhenAll(Write(browser, $"/api/characters/{id}/name", new NameCharacterRequest(0, Guid.NewGuid(), "A")),
             Write(browser, $"/api/characters/{id}/name", new NameCharacterRequest(0, Guid.NewGuid(), "B")));
         try { results.Select(result => result.StatusCode).Should().BeEquivalentTo([HttpStatusCode.OK, HttpStatusCode.Conflict]); }
-        finally { foreach (var result in results) result.Dispose(); }
+        finally { foreach (var result in results)
+            {
+                result.Dispose();
+            }
+        }
         var state = await Build(browser, id);
         state.Revision.Should().Be(1);
         await using var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>().CreateDbContextAsync(testContext.CancellationToken);
@@ -840,7 +872,9 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     }
 
     private async Task<CharacterBuildResponse> Build(HttpClient browser, Guid id)
-        => (await browser.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build", testContext.CancellationToken))!;
+    {
+        return (await browser.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build", testContext.CancellationToken))!;
+    }
 
     [TestMethod]
     public async Task AbilityGeneration_PersistsDiceAcrossAssignmentsRetriesMethodSwitchesAndRestart()
@@ -903,7 +937,11 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         restored.Abilities.Should().OnlyContain(ability => !ability.IsFallback && ability.Issue == null);
         var stale = await Write(reopened, $"/api/characters/{id}/ability-generation",
             new ChangeCharacterAbilityGenerationRequest(4, Guid.NewGuid(), "physical-dice", ConfirmReplacement: true));
-        using (stale) stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        using (stale)
+        {
+            stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        }
+
         using var other = await SignIn("other");
         using var hidden = await Write(other, $"/api/characters/{id}/ability-generation",
             new ChangeCharacterAbilityGenerationRequest(6, Guid.NewGuid(), "physical-dice"));
@@ -995,7 +1033,11 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         foreach (var message in ownEvent.Split('\u001e', StringSplitOptions.RemoveEmptyEntries))
         {
             using var payload = JsonDocument.Parse(message);
-            if (!payload.RootElement.TryGetProperty("arguments", out var arguments)) continue;
+            if (!payload.RootElement.TryGetProperty("arguments", out var arguments))
+            {
+                continue;
+            }
+
             arguments[0].EnumerateObject().Select(property => property.Name).Should().BeEquivalentTo(["characterId", "revision", "status"]);
         }
         using var ownerClose = await Write(owner, ownerAddress, method: HttpMethod.Delete);
@@ -1010,7 +1052,8 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     }
 
     private static CreateCharacterRequest ReferenceContent(string? name = null, string rulesetId = "DND5E5")
-        => new()
+    {
+        return new()
         {
             Name = name,
             RulesetId = rulesetId,
@@ -1018,6 +1061,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
             PackVersion = "0.2.0",
             CharacterElementId = "srd521:character:default"
         };
+    }
 
     private static string LegacyRequestFingerprint(ICharacterEditRequest request)
     {
@@ -1049,7 +1093,11 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
             ?? throw new InvalidOperationException("Missing antiforgery response.");
         using var request = new HttpRequestMessage(method ?? HttpMethod.Post, path);
         request.Headers.Add(token.HeaderName, token.RequestToken);
-        if (body is not null) request.Content = JsonContent.Create(body);
+        if (body is not null)
+        {
+            request.Content = JsonContent.Create(body);
+        }
+
         return await browser.SendAsync(request, testContext.CancellationToken);
     }
 

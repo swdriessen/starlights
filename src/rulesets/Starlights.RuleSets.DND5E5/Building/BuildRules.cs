@@ -1,8 +1,8 @@
 using Starlights.Modules.Characters.Domain.Building;
+using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.DND5E5.Abilities;
 using Starlights.RuleSets.DND5E5.Content;
 using Starlights.RuleSets.DND5E5.Rules;
-using Starlights.RuleSets.Core.Content;
 
 namespace Starlights.RuleSets.DND5E5.Building;
 
@@ -430,7 +430,10 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     /// <summary>
     /// Evaluates accepted intent, independent candidate previews, retained answers and Ruleset-owned stages.
     /// </summary>
-    public BuildView View(ICharacterComposition composition) => ViewInternal(composition, includeClassChoices: true);
+    public BuildView View(ICharacterComposition composition)
+    {
+        return ViewInternal(composition, includeClassChoices: true);
+    }
 
     private BuildView ViewInternal(ICharacterComposition composition, bool includeClassChoices,
         bool includeClassFeatOccurrences = true)
@@ -1069,35 +1072,37 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     }
 
     private bool IsImplementedNumericFeat(ContentElement element)
-        => element.Id == "srd521:general-feat:ability-score-improvement"
-            && element.Rules.Count == 0
-            && element.Property<FeatDefinitionProperty>() is
-            {
-                Category: "general", Repeat.Kind: "repeatable",
-                Prerequisite.Kind: "character-level", AbilityIncrease.Maximum: 20,
-                Effects.Count: 0
-            }
-        || Content.PackId == "srd-5.2.1-f05" && Content.PackVersion == "1.3.0"
-            && element.Id == "srd521:general-feat:grappler" && element.Rules.Count == 0
-            && element.Property<FeatDefinitionProperty>() is
-            {
-                Category: "general", Repeat.Kind: "once", Prerequisite.Kind: "all",
-                AbilityIncrease: { Maximum: 20, Options: [{ Count: 1, Amount: 1 }] },
-                Effects.Count: 0
-            }
-        || Content.PackId == "srd-5.2.1-f05" && Content.PackVersion == "1.3.0"
-            && element.Id is ("srd521:epic-boon:combat-prowess" or "srd521:epic-boon:dimensional-travel"
-                or "srd521:epic-boon:fate" or "srd521:epic-boon:irresistible-offense"
-                or "srd521:epic-boon:night-spirit")
-            && element.Rules.Count == 0
-            && element.Property<FeatDefinitionProperty>() is
-            {
-                Category: "epic-boon", Repeat.Kind: "once",
-                Prerequisite: { Kind: "character-level", Minimum: 19 },
-                AbilityIncrease: { Maximum: 30, Options: [{ Count: 1, Amount: 1 }] },
-                Effects.Count: 0
-            }
-        || IsImplementedTruesight(element);
+    {
+        return element.Id == "srd521:general-feat:ability-score-improvement"
+                && element.Rules.Count == 0
+                && element.Property<FeatDefinitionProperty>() is
+                {
+                    Category: "general", Repeat.Kind: "repeatable",
+                    Prerequisite.Kind: "character-level", AbilityIncrease.Maximum: 20,
+                    Effects.Count: 0
+                }
+            || Content.PackId == "srd-5.2.1-f05" && Content.PackVersion == "1.3.0"
+                && element.Id == "srd521:general-feat:grappler" && element.Rules.Count == 0
+                && element.Property<FeatDefinitionProperty>() is
+                {
+                    Category: "general", Repeat.Kind: "once", Prerequisite.Kind: "all",
+                    AbilityIncrease: { Maximum: 20, Options: [{ Count: 1, Amount: 1 }] },
+                    Effects.Count: 0
+                }
+            || Content.PackId == "srd-5.2.1-f05" && Content.PackVersion == "1.3.0"
+                && element.Id is ("srd521:epic-boon:combat-prowess" or "srd521:epic-boon:dimensional-travel"
+                    or "srd521:epic-boon:fate" or "srd521:epic-boon:irresistible-offense"
+                    or "srd521:epic-boon:night-spirit")
+                && element.Rules.Count == 0
+                && element.Property<FeatDefinitionProperty>() is
+                {
+                    Category: "epic-boon", Repeat.Kind: "once",
+                    Prerequisite: { Kind: "character-level", Minimum: 19 },
+                    AbilityIncrease: { Maximum: 30, Options: [{ Count: 1, Amount: 1 }] },
+                    Effects.Count: 0
+                }
+            || IsImplementedTruesight(element);
+    }
 
     internal FighterAdvancementLifecycle.ClassChoiceProjection? QualifiedNumericFeatParent(
         ICharacterComposition composition, string selectionId, string featId)
@@ -1133,7 +1138,9 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     // support, promote a retained parent to contributing, or perform a write.
     internal FighterFeatQualification.Result? QualifyClassAdvancementCandidate(
         ICharacterComposition composition, string selectionId, string candidateId)
-        => QualifyClassAdvancementCandidate(composition, selectionId, candidateId, null);
+    {
+        return QualifyClassAdvancementCandidate(composition, selectionId, candidateId, null);
+    }
 
     private FighterFeatQualification.Result? QualifyClassAdvancementCandidate(
         ICharacterComposition composition, string selectionId, string candidateId,
@@ -2372,44 +2379,56 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     }
 
     private static bool IsProficiencyChoiceOccurrence(string path)
-        => path.StartsWith("dnd5e5-p1.", StringComparison.Ordinal);
+    {
+        return path.StartsWith("dnd5e5-p1.", StringComparison.Ordinal);
+    }
 
     private bool IsRepeatableTrainingFeat(ContentElement element)
-        => IsTrainingFeat(element) && element.Property<FeatDefinitionProperty>()!.Repeat.Kind == "repeatable";
+    {
+        return IsTrainingFeat(element) && element.Property<FeatDefinitionProperty>()!.Repeat.Kind == "repeatable";
+    }
 
     private bool IsTrainingFeat(ContentElement element)
-        => F05FactVersion == 2 && element.Rules.Count == 0
-            && element.Property<FeatDefinitionProperty>() is
-            {
-                Repeat.Kind: "once" or "repeatable", Prerequisite.Kind: "none", AbilityIncrease: null
-            } feat
-            && feat.Effects.Count > 0
-            && feat.Effects.All(effect => effect is FeatDefinitionProperty.ProficiencyChoice);
+    {
+        return F05FactVersion == 2 && element.Rules.Count == 0
+                && element.Property<FeatDefinitionProperty>() is
+                {
+                    Repeat.Kind: "once" or "repeatable", Prerequisite.Kind: "none", AbilityIncrease: null
+                } feat
+                && feat.Effects.Count > 0
+                && feat.Effects.All(effect => effect is FeatDefinitionProperty.ProficiencyChoice);
+    }
 
     private bool HasImplementedFeat(ContentElement element)
-        => element.Id is "srd521:origin-feat:alert" or "srd521:origin-feat:savage-attacker"
-            or "srd521:fighting-style:defense" or "srd521:fighting-style:great-weapon-fighting"
-            || IsTrainingFeat(element) || IsImplementedArchery(element);
+    {
+        return element.Id is "srd521:origin-feat:alert" or "srd521:origin-feat:savage-attacker"
+                or "srd521:fighting-style:defense" or "srd521:fighting-style:great-weapon-fighting"
+                || IsTrainingFeat(element) || IsImplementedArchery(element);
+    }
 
     private bool IsImplementedArchery(ContentElement element)
-        => Content.PackVersion is "1.2.0" or "1.3.0" && element.Id == "srd521:fighting-style:archery"
-            && element.Rules.Count == 0
-            && element.Property<FeatDefinitionProperty>() is
-            {
-                Category: "fighting-style", Repeat.Kind: "once", AbilityIncrease: null,
-                Prerequisite: { Kind: "feature", ElementId: "srd521:feature:fighting-style" },
-                Effects: [FeatDefinitionProperty.RangedWeaponAttackBonus { Id: "ranged-attack", Value: 2 }]
-            };
-
-    private bool IsImplementedClassFeat(ContentElement element)
-        => IsImplementedArchery(element) || IsClassFeatOccurrence(element)
-            || Content.PackVersion is "1.2.0" or "1.3.0"
-                && element.Id is ("srd521:origin-feat:savage-attacker" or "srd521:fighting-style:great-weapon-fighting")
+    {
+        return Content.PackVersion is "1.2.0" or "1.3.0" && element.Id == "srd521:fighting-style:archery"
                 && element.Rules.Count == 0
                 && element.Property<FeatDefinitionProperty>() is
                 {
-                    Repeat.Kind: "once", AbilityIncrease: null, Effects.Count: 0
+                    Category: "fighting-style", Repeat.Kind: "once", AbilityIncrease: null,
+                    Prerequisite: { Kind: "feature", ElementId: "srd521:feature:fighting-style" },
+                    Effects: [FeatDefinitionProperty.RangedWeaponAttackBonus { Id: "ranged-attack", Value: 2 }]
                 };
+    }
+
+    private bool IsImplementedClassFeat(ContentElement element)
+    {
+        return IsImplementedArchery(element) || IsClassFeatOccurrence(element)
+                || Content.PackVersion is "1.2.0" or "1.3.0"
+                    && element.Id is ("srd521:origin-feat:savage-attacker" or "srd521:fighting-style:great-weapon-fighting")
+                    && element.Rules.Count == 0
+                    && element.Property<FeatDefinitionProperty>() is
+                    {
+                        Repeat.Kind: "once", AbilityIncrease: null, Effects.Count: 0
+                    };
+    }
 
     private bool IsClassFeatOccurrence(ContentElement element)
     {
@@ -2644,9 +2663,11 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     }
 
     private bool IsSuccessorAdvancement(FighterAdvancementFacts? advancement)
-        => F05FactVersion == 2
-            && advancement is { Version: 2 or 3 or 4 }
-            && advancement.MatchesPinnedFactVersion(2);
+    {
+        return F05FactVersion == 2
+                && advancement is { Version: 2 or 3 or 4 }
+                && advancement.MatchesPinnedFactVersion(2);
+    }
 
     private FighterAdvancementLifecycle AdvancementLifecycle()
     {

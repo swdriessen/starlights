@@ -51,9 +51,11 @@ public sealed class FeatPrerequisiteEvaluatorTests
 
     private static FeatPrerequisiteEvaluator.State Evaluate(
         FeatDefinitionProperty.Requirement requirement, int? level, int? strength, int? dexterity)
-        => FeatPrerequisiteEvaluator.Evaluate(requirement, level,
-            new Dictionary<string, int?> { ["strength"] = strength, ["dexterity"] = dexterity },
-            new Dictionary<string, bool?>());
+    {
+        return FeatPrerequisiteEvaluator.Evaluate(requirement, level,
+                new Dictionary<string, int?> { ["strength"] = strength, ["dexterity"] = dexterity },
+                new Dictionary<string, bool?>());
+    }
 
     private static FeatDefinitionProperty.Requirement Parse(string prerequisite)
     {

@@ -14,7 +14,10 @@ internal static class CharacterBuildEndpoints
         {
             if (context.Request.Path.StartsWithSegments("/api/characters/notifications")
                 && context.RequestServices.GetRequiredService<ICurrentUser>().UserId is { } owner)
+            {
                 context.Items[CharacterNotificationsHub.OwnerKey] = owner;
+            }
+
             await next(context);
         });
         app.MapHub<CharacterNotificationsHub>("/api/characters/notifications",
@@ -70,5 +73,7 @@ internal static class CharacterBuildEndpoints
 
     private static async Task<Results<Ok<CharacterBuildResponse>, NotFound>> Edit(Guid characterId,
         ICharacterEditRequest request, ICharacterBuildWorkflows workflows, CancellationToken cancellationToken)
-        => await workflows.EditAsync(characterId, request, cancellationToken) is { } snapshot ? TypedResults.Ok(snapshot) : TypedResults.NotFound();
+    {
+        return await workflows.EditAsync(characterId, request, cancellationToken) is { } snapshot ? TypedResults.Ok(snapshot) : TypedResults.NotFound();
+    }
 }

@@ -27,7 +27,11 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
     {
         using var activity = CharactersInstrumentation.StartActivity("Character.Edit");
         var state = await snapshots.ReadAsync(characterId, cancellationToken);
-        if (state is null) return null;
+        if (state is null)
+        {
+            return null;
+        }
+
         var character = state.Character;
         var build = character.Build
             ?? throw new CharacterBuildUnsupportedException();
@@ -36,7 +40,10 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
             ?? throw new CharacterBuildUnsupportedException();
         character.EnsureNavigation(initialStage);
         if (request.ExpectedRevision < 0 || request.ExpectedRevision == long.MaxValue || request.OperationId == Guid.Empty)
+        {
             throw new CharacterRequestException("A valid expected revision and operation identity are required.");
+        }
+
         var operationKind = $"character-build-edit:{request.GetType().Name}";
         var fingerprint = CharacterOperationFingerprint.Create(
             characterId, operationKind, build.Content, request.ExpectedRevision, request);
@@ -55,7 +62,11 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
             return Snapshot((await store.ReadAsync(characterId, OwnerId, cancellationToken))!)
                 with { AcceptedRevision = AcceptedRevision(prior) };
         }
-        if (state.Revision != request.ExpectedRevision) throw new CharacterRevisionConflictException();
+        if (state.Revision != request.ExpectedRevision)
+        {
+            throw new CharacterRevisionConflictException();
+        }
+
         var resolvers = reconcilerResolvers.ToArray();
         if (resolvers.Length > 1)
         {
@@ -70,7 +81,10 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
                     character.RecordChoice(rules, choice.SelectionId, choice.Answers, reconciler); break;
                 case SaveCharacterNavigationRequest navigation when !string.IsNullOrWhiteSpace(navigation.LastStageId):
                     if (!projector.Summarize(rules, build.Composition).StageIds.Contains(navigation.LastStageId, StringComparer.Ordinal))
+                    {
                         throw new CharacterRequestException("The selected build stage is unavailable.");
+                    }
+
                     character.SetLastStage(navigation.LastStageId);
                     break;
                 case SaveCharacterDetailsRequest details:
@@ -86,11 +100,17 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
                     character.AssignAbilityScores(rules, abilities.Inputs, reconciler); break;
                 case ChangeCharacterAbilityGenerationRequest generation when !string.IsNullOrWhiteSpace(generation.Method):
                     if (rules is not ICharacterAbilityGenerationRules generationRules)
+                    {
                         throw new CharacterBuildUnsupportedException();
+                    }
+
                     if (projector.RequiresAbilityReplacementConfirmation(
                             rules, character.Build!.Composition, generation.Method, generation.Reroll)
                         && !generation.ConfirmReplacement)
+                    {
                         throw new CharacterRequestException("Confirm replacing the current ability assignments or rolled results.");
+                    }
+
                     character.ChangeAbilityGeneration(generationRules, generation.Method, generation.Reroll, reconciler); break;
                 case ClaimCharacterEquipmentRequest claim when !string.IsNullOrWhiteSpace(claim.SelectionId):
                     character.ClaimEquipment(rules, claim.SelectionId, reconciler); break;
@@ -125,13 +145,15 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
     public async Task<CharacterCapabilityEditResult?> EditAsync<TCommand>(
         Guid characterId, ICharacterCapabilityEditRequest request, TCommand command,
         CancellationToken cancellationToken)
-        => await EditCapabilityAsync(
-            characterId,
-            request,
-            $"character-capability-edit:{request.GetType().Name}",
-            request,
-            command,
-            cancellationToken);
+    {
+        return await EditCapabilityAsync(
+                characterId,
+                request,
+                $"character-capability-edit:{request.GetType().Name}",
+                request,
+                command,
+                cancellationToken);
+    }
 
     public async Task<CharacterCapabilityEditResult?> EditLogicalOperationAsync<TCommand>(
         Guid characterId,
@@ -140,8 +162,10 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
         object fingerprintIntent,
         TCommand command,
         CancellationToken cancellationToken)
-        => await EditCapabilityAsync(
-            characterId, request, operationKind, fingerprintIntent, command, cancellationToken);
+    {
+        return await EditCapabilityAsync(
+                characterId, request, operationKind, fingerprintIntent, command, cancellationToken);
+    }
 
     private async Task<CharacterCapabilityEditResult?> EditCapabilityAsync<TCommand>(
         Guid characterId,
@@ -247,7 +271,9 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
 
     public Task<CharacterOperationResult?> FindOperationAsync(
         Guid characterId, Guid operationId, CancellationToken cancellationToken)
-        => store.FindOperationAsync(characterId, OwnerId, operationId, cancellationToken);
+    {
+        return store.FindOperationAsync(characterId, OwnerId, operationId, cancellationToken);
+    }
 
     public async Task<CharacterCapabilityOperationResult?> PreparePreviewAsync(
         Guid characterId,
@@ -396,7 +422,8 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
         CharacterOperationResult result,
         CharacterEditOperationRequest operation,
         string legacyFingerprint)
-        => result switch
+    {
+        return result switch
         {
             CharacterLegacyOperationReceipt legacy => legacy.Fingerprint == legacyFingerprint,
             CharacterAcceptedOperationReceipt accepted =>
@@ -405,14 +432,17 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
                 && accepted.ExpectedRevision == operation.ExpectedRevision,
             _ => false
         };
+    }
 
     private static long AcceptedRevision(CharacterOperationResult result)
-        => result switch
+    {
+        return result switch
         {
             CharacterLegacyOperationReceipt legacy => legacy.AcceptedRevision,
             CharacterAcceptedOperationReceipt accepted => accepted.AcceptedRevision,
             _ => throw new CharacterRevisionConflictException()
         };
+    }
 
     private static string LegacyFingerprint(ICharacterEditRequest request)
     {

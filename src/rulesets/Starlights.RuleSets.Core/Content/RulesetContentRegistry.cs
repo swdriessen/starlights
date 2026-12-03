@@ -37,7 +37,10 @@ public sealed class RulesetContentRegistry
     /// Determines whether an identifier has an explicit registration.
     /// </summary>
     /// <param name="rulesetId">The Ruleset identifier to look up.</param>
-    public bool Contains(string rulesetId) => _registrations.ContainsKey(rulesetId);
+    public bool Contains(string rulesetId)
+    {
+        return _registrations.ContainsKey(rulesetId);
+    }
 
     /// <summary>
     /// Resolves the canonical registration for an identifier, matching input casing insensitively.
@@ -45,15 +48,20 @@ public sealed class RulesetContentRegistry
     /// <param name="rulesetId">The Ruleset identifier to resolve.</param>
     /// <returns>The canonical registration.</returns>
     /// <exception cref="InvalidOperationException">No registration exists for the identifier.</exception>
-    public IRulesetContentRegistration GetRequired(string rulesetId) =>
-        _registrations.TryGetValue(rulesetId, out var registration)
+    public IRulesetContentRegistration GetRequired(string rulesetId)
+    {
+        return _registrations.TryGetValue(rulesetId, out var registration)
             ? registration
             : throw new InvalidOperationException("The selected Ruleset content interpreter is unavailable.");
+    }
 
     /// <summary>
     /// Resolves the registered uppercase identifier for an input value.
     /// </summary>
     /// <param name="rulesetId">The Ruleset identifier to resolve.</param>
     /// <returns>The registered canonical identifier.</returns>
-    public string GetRequiredRulesetId(string rulesetId) => GetRequired(rulesetId).RulesetId;
+    public string GetRequiredRulesetId(string rulesetId)
+    {
+        return GetRequired(rulesetId).RulesetId;
+    }
 }

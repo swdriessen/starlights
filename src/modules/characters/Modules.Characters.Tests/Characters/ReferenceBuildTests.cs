@@ -14,14 +14,14 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 [TestClass]
 public sealed class ReferenceBuildTests
 {
-    private static readonly CharacterContentBinding Content = new("srd-5.2.1", "0.2.0", "srd521:character:default");
-    private static readonly CharacterContentBinding ProbeContent = new("test:reference-probe", "0.2.0", "srd521:character:default");
+    private static readonly CharacterContentBinding _content = new("srd-5.2.1", "0.2.0", "srd521:character:default");
+    private static readonly CharacterContentBinding _probeContent = new("test:reference-probe", "0.2.0", "srd521:character:default");
 
     [TestMethod]
     public void RejectedNamedOperations_LeaveTheAggregateUnchanged_AndFactsCannotBeMutated()
     {
         var rules = Rules();
-        var character = Character.Create(Guid.NewGuid(), "Original", new(rules, Content, rules.Initialize(Content)));
+        var character = Character.Create(Guid.NewGuid(), "Original", new(rules, _content, rules.Initialize(_content)));
         var original = character.Build;
         var invalid = () => character.RecordChoice(rules, "not-offered", ["srd521:class:fighter"]);
         invalid.Should().Throw<ArgumentException>();
@@ -42,9 +42,9 @@ public sealed class ReferenceBuildTests
     public void Calculation_ReadsAuthoredContent_NotReferenceConstants()
     {
         var json = Json().Replace("\"value\":30", "\"value\":35", StringComparison.Ordinal);
-        var rules = new BuildRules(LoadContentPack(Probe(json)), ProbeContent);
-        var character = Character.Create(Guid.NewGuid(), "Changed content", new(rules, ProbeContent, rules.Initialize(ProbeContent)));
-        character.RecordChoice(rules, Content.CharacterElementId + "/species", ["srd521:species:human"]);
+        var rules = new BuildRules(LoadContentPack(Probe(json)), _probeContent);
+        var character = Character.Create(Guid.NewGuid(), "Changed content", new(rules, _probeContent, rules.Initialize(_probeContent)));
+        character.RecordChoice(rules, _content.CharacterElementId + "/species", ["srd521:species:human"]);
         rules.View(character.Build!.Composition).Statistics.Single(statistic => statistic.Id == "speed").Value.Should().Be(35);
     }
 
@@ -61,8 +61,8 @@ public sealed class ReferenceBuildTests
     [TestMethod]
     public void CanonicalComposition_PreservesSerializedShapeAndReadsOriginalPayload()
     {
-        var rules = new BuildRules(LoadContentPack(Json()), Content);
-        var composition = rules.Initialize(Content).Should().BeOfType<CharacterComposition>().Subject;
+        var rules = new BuildRules(LoadContentPack(Json()), _content);
+        var composition = rules.Initialize(_content).Should().BeOfType<CharacterComposition>().Subject;
         var serialized = JsonSerializer.Serialize(composition);
         using var serializedJson = JsonDocument.Parse(serialized);
         serializedJson.RootElement.TryGetProperty("Build", out var build).Should().BeTrue();
@@ -182,9 +182,9 @@ public sealed class ReferenceBuildTests
     {
         var pack = LoadContentPack(Json());
         var wrongVersion = () => new BuildRules(pack,
-            new CharacterContentBinding(Content.PackId, "0.1.0", Content.CharacterElementId));
+            new CharacterContentBinding(_content.PackId, "0.1.0", _content.CharacterElementId));
         var nonCharacterRoot = () => new BuildRules(pack,
-            new CharacterContentBinding(Content.PackId, Content.PackVersion, "srd521:species:human"));
+            new CharacterContentBinding(_content.PackId, _content.PackVersion, "srd521:species:human"));
 
         wrongVersion.Should().Throw<InvalidOperationException>()
             .WithMessage("*does not match the exact Character content pin*");
@@ -196,11 +196,11 @@ public sealed class ReferenceBuildTests
     public void LaterGrant_RetainsButDoesNotApplyANowIneligibleSelectionAnswer()
     {
         var rules = Rules();
-        var character = Character.Create(Guid.NewGuid(), "Retained intent", new(rules, Content, rules.Initialize(Content)));
-        character.RecordChoice(rules, Content.CharacterElementId + "/species", ["srd521:species:human"]);
-        var featSelection = Content.CharacterElementId + "/species/srd521:species:human/versatile";
+        var character = Character.Create(Guid.NewGuid(), "Retained intent", new(rules, _content, rules.Initialize(_content)));
+        character.RecordChoice(rules, _content.CharacterElementId + "/species", ["srd521:species:human"]);
+        var featSelection = _content.CharacterElementId + "/species/srd521:species:human/versatile";
         character.RecordChoice(rules, featSelection, ["srd521:origin-feat:savage-attacker"]);
-        character.RecordChoice(rules, Content.CharacterElementId + "/background", ["srd521:background:soldier"]);
+        character.RecordChoice(rules, _content.CharacterElementId + "/background", ["srd521:background:soldier"]);
         var view = rules.View(character.Build!.Composition);
         var retained = view.Selections.Single(selection => selection.Id == featSelection);
         retained.Answers.Should().Equal("srd521:origin-feat:savage-attacker");
@@ -211,14 +211,14 @@ public sealed class ReferenceBuildTests
 
     private static BuildRules Rules()
     {
-        return new(LoadContentPack(Json()), Content);
+        return new(LoadContentPack(Json()), _content);
     }
 
     [TestMethod]
     public void AbilityGeneration_InitializesAssignmentsOnlyAtCreationOrMethodReplacement()
     {
         var rules = Rules();
-        var character = Character.Create(Guid.NewGuid(), "Initial assignments", new(rules, Content, rules.Initialize(Content)));
+        var character = Character.Create(Guid.NewGuid(), "Initial assignments", new(rules, _content, rules.Initialize(_content)));
         var initial = rules.View(character.Build!.Composition);
         initial.Abilities.Select(ability => ability.Id).Should().Equal("strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma");
         initial.Abilities.Select(ability => ability.Input).Should().Equal(15, 14, 13, 12, 10, 8);
@@ -252,7 +252,7 @@ public sealed class ReferenceBuildTests
     public void PointBuy_UsesSrdCostsAndModifiers(int input, int cost, int modifier)
     {
         var rules = Rules();
-        var character = Character.Create(Guid.NewGuid(), "Point buy", new(rules, Content, rules.Initialize(Content)));
+        var character = Character.Create(Guid.NewGuid(), "Point buy", new(rules, _content, rules.Initialize(_content)));
         character.ChangeAbilityGeneration(rules, "point-buy", false);
         character.AssignAbilityScores(rules, new Dictionary<string, int> { ["strength"] = input });
         var view = rules.View(character.Build!.Composition);
@@ -268,7 +268,7 @@ public sealed class ReferenceBuildTests
             new([2, 3, 4, 5]), new([2, 2, 2, 2]), new([3, 3, 3, 3])];
         var facts = new BuildFacts(new Dictionary<string, IReadOnlyList<string>>(), new Dictionary<string, int>(), [],
             null, null, new("application-rolls", rolls));
-        var character = Character.Create(Guid.NewGuid(), "Rolls", new(rules, Content, new CharacterComposition(new("awaiting-choices"), facts)));
+        var character = Character.Create(Guid.NewGuid(), "Rolls", new(rules, _content, new CharacterComposition(new("awaiting-choices"), facts)));
         character.AssignAbilityScores(rules, new Dictionary<string, int> { ["strength"] = 18, ["dexterity"] = 18, ["constitution"] = 3,
             ["intelligence"] = 12, ["wisdom"] = 6, ["charisma"] = 9 });
         rules.View(character.Build!.Composition).Abilities.Select(ability => ability.Modifier).Should().Equal(4, 4, -4, 1, -2, -1);
@@ -296,7 +296,7 @@ public sealed class ReferenceBuildTests
     public void AbilityFallback_IdentifiesAbsentDefaultsZeroAndInvalidRecordedInputs()
     {
         var json = Json().Replace("\"prefix\":\"strength\"", "\"prefix\":\"strength\",\"defaultInput\":8", StringComparison.Ordinal);
-        var rules = new BuildRules(LoadContentPack(Probe(json)), ProbeContent);
+        var rules = new BuildRules(LoadContentPack(Probe(json)), _probeContent);
         var empty = BuildFacts.Empty;
         var viewFacts = new BuildFacts(empty.Choices, empty.Inputs, empty.Receipts, empty.ArmorId, empty.WeaponId,
             sourceIds: ["source:test"]);
@@ -324,18 +324,18 @@ public sealed class ReferenceBuildTests
     public void AbilityMaximum_LimitsEffectiveScoreAndConsumersWithoutChangingInputOrIncreases()
     {
         var rules = Rules();
-        var character = Character.Create(Guid.NewGuid(), "Limits", new(rules, Content, rules.Initialize(Content)));
+        var character = Character.Create(Guid.NewGuid(), "Limits", new(rules, _content, rules.Initialize(_content)));
         character.ChangeAbilityGeneration(rules, "physical-dice", false);
         character.AssignAbilityScores(rules, new Dictionary<string, int> { ["strength"] = 18, ["constitution"] = 18 });
-        character.RecordChoice(rules, Content.CharacterElementId + "/background", ["srd521:background:soldier"]);
-        character.RecordChoice(rules, Content.CharacterElementId + "/background/srd521:background:soldier/ability-increases", ["srd521:soldier-increases:str-con"]);
+        character.RecordChoice(rules, _content.CharacterElementId + "/background", ["srd521:background:soldier"]);
+        character.RecordChoice(rules, _content.CharacterElementId + "/background/srd521:background:soldier/ability-increases", ["srd521:soldier-increases:str-con"]);
         var strength = rules.View(character.Build!.Composition).Abilities.Single(ability => ability.Id == "strength");
         strength.Input.Should().Be(18);
         strength.OrdinaryScore.Should().Be(20);
         strength.Score.Should().Be(20);
         strength.Modifier.Should().Be(5);
         var limitedJson = Json().Replace("\"prefix\":\"strength\"", "\"prefix\":\"strength\",\"maximum\":19", StringComparison.Ordinal);
-        var limitedRules = new BuildRules(LoadContentPack(Probe(limitedJson)), ProbeContent);
+        var limitedRules = new BuildRules(LoadContentPack(Probe(limitedJson)), _probeContent);
         var probeComposition = limitedRules.SetSourceRestrictions(character.Build.Composition, ["source:test"]);
         var limitedView = limitedRules.View(probeComposition);
         var limited = limitedView.Abilities.Single(ability => ability.Id == "strength");
@@ -352,7 +352,7 @@ public sealed class ReferenceBuildTests
     public void UnansweredSelections_DoNotInventProficiencyOrMakeResolvedInputsUnavailable()
     {
         var rules = Rules();
-        var character = Character.Create(Guid.NewGuid(), "Incomplete", new(rules, Content, rules.Initialize(Content)));
+        var character = Character.Create(Guid.NewGuid(), "Incomplete", new(rules, _content, rules.Initialize(_content)));
         character.AssignAbilityScores(rules, new Dictionary<string,int>
         { ["strength"] = 15, ["dexterity"] = 14, ["constitution"] = 13, ["intelligence"] = 8, ["wisdom"] = 10, ["charisma"] = 12 });
         var view = rules.View(character.Build!.Composition);

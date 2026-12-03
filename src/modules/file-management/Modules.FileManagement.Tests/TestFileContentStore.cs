@@ -16,7 +16,9 @@ internal sealed class TestFileContentStore : IFileContentStore
     }
 
     public Task<Stream> OpenReadAsync(Guid id, CancellationToken cancellationToken)
-        => Task.FromResult<Stream>(new MemoryStream(_files[id], writable: false));
+    {
+        return Task.FromResult<Stream>(new MemoryStream(_files[id], writable: false));
+    }
 
     public Task DeleteAsync(Guid id, CancellationToken cancellationToken)
     {

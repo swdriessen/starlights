@@ -9,8 +9,8 @@ namespace Aspire.Hosting;
 
 internal static class DemoAccountCommandExtensions
 {
-    private const string SuccessMarker = "DEMO_ACCOUNT_COMMAND_SUCCEEDED";
-    private const string ResultMarker = "DEMO_ACCOUNT_COMMAND_RESULT_END";
+    private const string _successMarker = "DEMO_ACCOUNT_COMMAND_SUCCEEDED";
+    private const string _resultMarker = "DEMO_ACCOUNT_COMMAND_RESULT_END";
 
     internal static async Task<int> RunTerminalAsync()
     {
@@ -32,9 +32,9 @@ internal static class DemoAccountCommandExtensions
 
         if (process.ExitCode == 0)
         {
-            Console.WriteLine(SuccessMarker);
+            Console.WriteLine(_successMarker);
         }
-        Console.WriteLine(ResultMarker);
+        Console.WriteLine(_resultMarker);
         // Keep the terminal alive until the dashboard command observes the result.
         Console.ReadKey(intercept: true);
         return process.ExitCode;
@@ -80,9 +80,9 @@ internal static class DemoAccountCommandExtensions
                 await terminal.WaitForTextAsync("Confirm password: ", TimeSpan.FromSeconds(30), token);
                 await terminal.SendTextAsync(password, token);
                 await terminal.SendKeyAsync(AspireTerminalKey.Enter, token);
-                await terminal.WaitForTextAsync(ResultMarker, TimeSpan.FromSeconds(60), token);
+                await terminal.WaitForTextAsync(_resultMarker, TimeSpan.FromSeconds(60), token);
                 var screen = terminal.GetScreenText();
-                if (screen.Contains(SuccessMarker, StringComparison.Ordinal))
+                if (screen.Contains(_successMarker, StringComparison.Ordinal))
                 {
                     return CommandResults.Success("Demo account created.");
                 }

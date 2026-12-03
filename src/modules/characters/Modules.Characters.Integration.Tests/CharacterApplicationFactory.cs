@@ -12,8 +12,8 @@ using Starlights.Modules.Characters.Building;
 using Starlights.Modules.Characters.Data.EntityFramework;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Integration.Tests.Fixtures;
-using Starlights.Modules.Identity.Data;
 using Starlights.Modules.FileManagement.Data;
+using Starlights.Modules.Identity.Data;
 using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.TEST;
 
@@ -96,7 +96,10 @@ internal sealed class CharacterApplicationFactory(string directory, bool testRul
                     var legacyTestPack = source.Replace("\"version\": \"1.0.0\"", "\"version\": \"0.1.0\"",
                         StringComparison.Ordinal);
                     if (legacyTestPack == source)
+                    {
                         throw new InvalidOperationException("The TEST fixture content version was not updated.");
+                    }
+
                     catalog.AddPack(legacyTestPack);
                     return catalog;
                 });
@@ -146,8 +149,10 @@ internal sealed class CharacterApplicationFactory(string directory, bool testRul
         public IPersistedCompositionContentValidator ResolveRequired(
             CharacterCapabilityKey key,
             Type expectedCompositionType)
-            => throw new CompositionContentValidatorConfigurationException(
-                "The policy-free TEST integration host has no production persisted-content providers.");
+        {
+            throw new CompositionContentValidatorConfigurationException(
+                        "The policy-free TEST integration host has no production persisted-content providers.");
+        }
     }
 
     private static string CreateDeepEvaluationPack(string source)
@@ -225,8 +230,12 @@ internal sealed class CharacterApplicationFactory(string directory, bool testRul
         await files.Database.EnsureCreatedAsync(cancellationToken);
     }
 
-    public HttpClient Browser() => CreateClient(new WebApplicationFactoryClientOptions
+    public HttpClient Browser()
     {
-        BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false
-    });
+        return CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false
+        });
+    }
 }

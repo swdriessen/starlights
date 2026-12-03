@@ -13,7 +13,9 @@ public sealed record CharacterNavigation(
 
     /// <summary>Creates a new navigation state at the first Ruleset-provided stage.</summary>
     public static CharacterNavigation Initial(string firstStageId)
-        => new CharacterNavigation(CurrentVersion, firstStageId, new CharacterDetails(null, null, null, null)).Validate();
+    {
+        return new CharacterNavigation(CurrentVersion, firstStageId, new CharacterDetails(null, null, null, null)).Validate();
+    }
 
     /// <summary>Rejects malformed persisted or proposed navigation state.</summary>
     public CharacterNavigation Validate()

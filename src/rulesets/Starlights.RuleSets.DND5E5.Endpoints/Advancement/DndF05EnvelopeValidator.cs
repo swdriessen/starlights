@@ -4,8 +4,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.Modules.Characters.Domain.Building;
+using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Content;
 using static Starlights.RuleSets.DND5E5.Endpoints.Advancement.DndNumericDecisionResponse;
@@ -324,7 +324,9 @@ internal static class DndF05EnvelopeValidator
     }
 
     private static bool SameProjection<T>(IReadOnlyList<T>? actual, IReadOnlyList<T> expected)
-        => actual is not null && JsonSerializer.Serialize(actual) == JsonSerializer.Serialize(expected);
+    {
+        return actual is not null && JsonSerializer.Serialize(actual) == JsonSerializer.Serialize(expected);
+    }
 
     private static void ValidateWeapons(DndF05BuildResponse envelope)
     {
@@ -429,7 +431,7 @@ internal static class DndF05EnvelopeValidator
         }
     }
 
-    private static readonly ConcurrentDictionary<Type, (PropertyInfo Property, NullabilityInfo Nullability)[]> GraphProperties = new();
+    private static readonly ConcurrentDictionary<Type, (PropertyInfo Property, NullabilityInfo Nullability)[]> _graphProperties = new();
 
     // Validate the actual non-null contract before any member dereference. Nullability
     // metadata distinguishes required nullable values from malformed required references.
@@ -454,7 +456,7 @@ internal static class DndF05EnvelopeValidator
             }
             return;
         }
-        foreach (var (property, info) in GraphProperties.GetOrAdd(type, static current =>
+        foreach (var (property, info) in _graphProperties.GetOrAdd(type, static current =>
         {
             var context = new NullabilityInfoContext();
             return current.GetProperties(BindingFlags.Instance | BindingFlags.Public)
@@ -709,13 +711,20 @@ internal static class DndF05EnvelopeValidator
     }
 
     private static bool SameOrigin(ClassOriginValue? left, ClassOriginValue right)
-        => left is not null && left.EntryId == right.EntryId && left.DecisionId == right.DecisionId
-            && left.GrantPath.SequenceEqual(right.GrantPath, StringComparer.Ordinal);
+    {
+        return left is not null && left.EntryId == right.EntryId && left.DecisionId == right.DecisionId
+                && left.GrantPath.SequenceEqual(right.GrantPath, StringComparer.Ordinal);
+    }
 
     private static void ValidateSupport(ImplementationSupportValue support)
-        => Require(Enum.IsDefined(support.State) && (support.State == SupportState.Supported) == (support.Reasons.Count == 0));
+    {
+        Require(Enum.IsDefined(support.State) && (support.State == SupportState.Supported) == (support.Reasons.Count == 0));
+    }
 
-    private static bool Unique<T>(IEnumerable<T> values) => values.Distinct().Count() == values.Count();
+    private static bool Unique<T>(IEnumerable<T> values)
+    {
+        return values.Distinct().Count() == values.Count();
+    }
 
     private static void Require([DoesNotReturnIf(false)] bool condition)
     {

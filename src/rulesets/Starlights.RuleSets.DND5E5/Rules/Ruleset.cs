@@ -11,22 +11,22 @@ namespace Starlights.RuleSets.DND5E5.Rules;
 public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositionValidator,
     IRequiredCompositionContentValidation, IPersistedCharacterCompositionDecoder
 {
-    private static readonly JsonSerializerOptions PersistedCompositionOptions = CreatePersistedCompositionOptions();
-    private static readonly CharacterCapabilityKey F05AdvancementValidatorKey = new(
+    private static readonly JsonSerializerOptions _persistedCompositionOptions = CreatePersistedCompositionOptions();
+    private static readonly CharacterCapabilityKey _f05AdvancementValidatorKey = new(
         "DND5E5", "srd-5.2.1-f05", "1.0.0", "srd521:character:default",
         "character-advancement", 1);
-    private static readonly CharacterCapabilityKey F05SuccessorAdvancementValidatorKey = new(
+    private static readonly CharacterCapabilityKey _f05SuccessorAdvancementValidatorKey = new(
         "DND5E5", "srd-5.2.1-f05", "1.1.0", "srd521:character:default",
         "character-advancement", 1);
-    private static readonly CharacterCapabilityKey F05WeaponAdvancementValidatorKey = new(
+    private static readonly CharacterCapabilityKey _f05WeaponAdvancementValidatorKey = new(
         "DND5E5", "srd-5.2.1-f05", "1.2.0", "srd521:character:default",
         "character-advancement", 1);
-    private static readonly CharacterCapabilityKey F05FighterSuccessorValidatorKey = new(
+    private static readonly CharacterCapabilityKey _f05FighterSuccessorValidatorKey = new(
         "DND5E5", "srd-5.2.1-f05", "1.3.0", "srd521:character:default",
         "character-advancement", 1);
-    private static readonly IReadOnlyList<CharacterCapabilityKey> RequiredCompositionValidators =
-        Array.AsReadOnly(new[] { F05AdvancementValidatorKey, F05SuccessorAdvancementValidatorKey,
-            F05WeaponAdvancementValidatorKey, F05FighterSuccessorValidatorKey });
+    private static readonly IReadOnlyList<CharacterCapabilityKey> _requiredCompositionValidators =
+        Array.AsReadOnly(new[] { _f05AdvancementValidatorKey, _f05SuccessorAdvancementValidatorKey,
+            _f05WeaponAdvancementValidatorKey, _f05FighterSuccessorValidatorKey });
 
     /// <inheritdoc />
     public string Id => "DND5E5";
@@ -35,18 +35,20 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
     public Type CompositionType => typeof(CharacterComposition);
 
     /// <inheritdoc />
-    public IReadOnlyList<CharacterCapabilityKey> RequiredValidatorKeys => RequiredCompositionValidators;
+    public IReadOnlyList<CharacterCapabilityKey> RequiredValidatorKeys => _requiredCompositionValidators;
 
     /// <inheritdoc />
     public CharacterCapabilityKey? RequiredValidatorFor(CharacterContentBinding content)
-        => IsF05Binding(content) ? F05AdvancementValidatorKey
-            : IsF05SuccessorBinding(content) ? content.PackVersion switch
-            {
-                "1.1.0" => F05SuccessorAdvancementValidatorKey,
-                "1.2.0" => F05WeaponAdvancementValidatorKey,
-                "1.3.0" => F05FighterSuccessorValidatorKey,
-                _ => null
-            } : null;
+    {
+        return IsF05Binding(content) ? _f05AdvancementValidatorKey
+                : IsF05SuccessorBinding(content) ? content.PackVersion switch
+                {
+                    "1.1.0" => _f05SuccessorAdvancementValidatorKey,
+                    "1.2.0" => _f05WeaponAdvancementValidatorKey,
+                    "1.3.0" => _f05FighterSuccessorValidatorKey,
+                    _ => null
+                } : null;
+    }
 
     /// <inheritdoc />
     public ICharacterComposition Initialize(CharacterContentBinding content)
@@ -120,7 +122,7 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
     /// <inheritdoc />
     public ICharacterComposition DeserializePersistedComposition(string json)
     {
-        var composition = JsonSerializer.Deserialize<CharacterComposition>(json, PersistedCompositionOptions);
+        var composition = JsonSerializer.Deserialize<CharacterComposition>(json, _persistedCompositionOptions);
         return composition ?? throw new JsonException("Saved Character composition is invalid.");
     }
 
@@ -140,17 +142,23 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
     }
 
     private static bool IsF05Binding(CharacterContentBinding content)
-        => content.PackId == "srd-5.2.1-f05"
-            && content.PackVersion == "1.0.0"
-            && content.CharacterElementId == "srd521:character:default";
+    {
+        return content.PackId == "srd-5.2.1-f05"
+                && content.PackVersion == "1.0.0"
+                && content.CharacterElementId == "srd521:character:default";
+    }
 
     private static bool IsF05SuccessorBinding(CharacterContentBinding content)
-        => content.PackId == "srd-5.2.1-f05"
-            && content.PackVersion is "1.1.0" or "1.2.0" or "1.3.0"
-            && content.CharacterElementId == "srd521:character:default";
+    {
+        return content.PackId == "srd-5.2.1-f05"
+                && content.PackVersion is "1.1.0" or "1.2.0" or "1.3.0"
+                && content.CharacterElementId == "srd521:character:default";
+    }
 
     private static bool IsEstablishedLegacyBinding(CharacterContentBinding content)
-        => content.PackId == "srd-5.2.1"
-            && content.PackVersion is "0.1.0" or "0.2.0"
-            && content.CharacterElementId == "srd521:character:default";
+    {
+        return content.PackId == "srd-5.2.1"
+                && content.PackVersion is "0.1.0" or "0.2.0"
+                && content.CharacterElementId == "srd521:character:default";
+    }
 }

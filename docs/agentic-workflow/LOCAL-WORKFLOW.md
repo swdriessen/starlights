@@ -68,13 +68,14 @@ operations: removing a reference does not itself reclaim worktree disk space.
 
 ### Green base and checkout ownership
 
-Before creating an implementation worktree or assigning feature implementation,
+Except for the [small-change exception](#gates-and-local-delivery), before
+creating an implementation worktree or assigning feature implementation,
 verify the exact base snapshot builds and focused checks pass for the planned
 change and its material risks. Include applicable frontend build and lint.
 Record the check selection and its basis, snapshot, commands, results and
 environment. Reserve the full .NET suite for independent final acceptance
-under [verification gates](#gates-and-local-delivery). Reuse valid
-evidence for the same snapshot and applicable environment; otherwise run the
+under [verification gates](#gates-and-local-delivery). Reuse valid evidence
+for the same snapshot and applicable environment; otherwise run the
 checks. A failure, skipped required check or unavailable environment blocks
 feature implementation, not just its acceptance. Diagnose and repair a red
 base as a separate assignment in an existing checkout, then verify it green
@@ -101,8 +102,9 @@ When local commits are authorized, commit frequently at cohesive, working
 increments after focused checks. Make each commit independently understandable
 for human review and a useful recovery point; do not commit unrelated changes
 or knowingly broken increments. Before requesting implementation review, the
-implementer builds and runs focused tests for changed behavior and material
-risks, plus applicable frontend build and lint on the completed snapshot,
+implementer performs the applicable build and focused checks for changed
+behavior and material risks, including frontend build and lint where required,
+subject to the [small-change exception](#gates-and-local-delivery),
 resolves failures, and commits the
 completed assigned changes when authorized. Report the snapshot, commands,
 results and remaining checkout state. If any required check fails, is skipped
@@ -279,9 +281,28 @@ For integration-test design, implementation and QA, apply
 harness improvements in the prerequisites before assigning dependent journeys;
 review shared-driver reuse and event/state verification at handoff.
 
+For a complete request limited to documentation-only or small, demonstrably
+behavior-preserving syntax changes, use the following exception to the
+baseline and final full-suite requirements below:
+
+- For documentation-only changes, follow the
+  [documentation validation procedure](../../.agents/skills/starlights-documentation-writer/SKILL.md#safe-migration-and-validation);
+  application builds and tests are not required for prose or XML documentation
+  comments unless an executable example changes and needs verification.
+- For syntax-only code changes, such as converting an expression-bodied method
+  to an equivalent block body, build the affected project after the edit.
+  A baseline build, baseline tests and a final full-suite run are not required.
+  Run focused tests when the change presents a material behavioral risk.
+
+This exception applies only when the entire request leaves executable behavior,
+signatures, configuration and test behavior unchanged. It does not waive an
+explicitly required check, independent review or applicable architecture gate.
+Report the checks performed and any required checks not performed.
+
 For code work, run focused checks at green-base, during implementation and at
-handoff. Select checks from changed behavior, dependencies and material risks;
-record their basis and reuse valid evidence for matching snapshots and
+handoff, except as stated above. Select checks from changed behavior,
+dependencies and material risks; record their basis and reuse valid evidence
+for matching snapshots and
 environments. Restoring ignored scenarios alone does not require a rerun;
 report skips separately from passes. The full .NET suite runs only at
 independent final acceptance, not at intermediate story or handoff gates.
@@ -299,7 +320,8 @@ acceptance.
 Run one final independent integrated review and QA on the stable combined
 feature or complete-request snapshot: the reviewer owns the final build and
 full .NET suite, applicable frontend build/lint, and affected acceptance
-browser journeys.
+browser journeys, subject to the small-change exception above. Reuse matching
+build evidence where the verification resource policy permits it.
 Avoid separate QA runs for every slice when they would only repeat implementer
 checks. If an approved prerequisite gate requires independent story QA before
 dependent work, run that gate's required focused checks and record its verdict.
@@ -318,9 +340,10 @@ preflight blockers before starting QA; retry a blocked attempt only after the
 missing condition changes.
 After a repair, the owner reruns affected and invalidated handoff checks before
 handing back to QA. The independent reviewer verifies the repaired snapshot,
-reuses still-valid evidence, and repeats final QA and the full suite when the
-repair invalidates their results. A failed, incomplete or invalidated final
-suite cannot establish acceptance; rerun it at the final gate after repairs.
+reuses still-valid evidence, and repeats required final QA and the full suite
+when the repair invalidates their results, subject to the small-change exception
+above. A failed, incomplete or invalidated required final suite cannot establish
+acceptance; rerun it at the final gate after repairs.
 Report failed,
 skipped and unavailable required checks explicitly. Direct code work follows
 the same repository verification requirements.

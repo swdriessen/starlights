@@ -6,7 +6,7 @@ namespace Starlights.RuleSets.DND5E5.Endpoints.Advancement;
 // Wire validation only: semantic level and gain checks must follow receipt lookup.
 internal static class FighterLevelEditParser
 {
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    private static readonly JsonSerializerOptions _options = new(JsonSerializerDefaults.Web)
     {
         PropertyNameCaseInsensitive = false,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
@@ -21,7 +21,7 @@ internal static class FighterLevelEditParser
         request = null;
         try
         {
-            var parsed = JsonSerializer.Deserialize<FighterAdvancementEditRequest>(json, Options);
+            var parsed = JsonSerializer.Deserialize<FighterAdvancementEditRequest>(json, _options);
             if (parsed is null || parsed.ExpectedContent is null || parsed.NewGains is null
                 || parsed.NewGains.Any(gain => gain is null))
             {

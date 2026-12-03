@@ -125,7 +125,10 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext)
         };
         var request = Request(bytes);
         if (scenario == "invalid-base64")
+        {
             request = request with { ContentBase64 = "not-valid-base64" };
+        }
+
         using var browser = _factory.Browser(_owner);
         using var response = await Write(browser, HttpMethod.Post, "/api/files", request);
         response.StatusCode.Should().Be(scenario == "oversized" ? HttpStatusCode.RequestEntityTooLarge : HttpStatusCode.BadRequest);
@@ -218,8 +221,11 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext)
         {
             var context = scope.ServiceProvider.GetRequiredService<FileManagementContext>();
             for (var index = 0; index < 52; index++)
+            {
                 context.Files.Add(new StoredFile(Guid.NewGuid(), index == 51 ? Guid.NewGuid() : _owner,
                     $"file-{index}.png", "image/png", 100, DateTimeOffset.UtcNow.AddSeconds(-index)));
+            }
+
             await context.SaveChangesAsync(testContext.CancellationToken);
         }
         using var browser = _factory.Browser(_owner);
@@ -248,11 +254,21 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext)
         using var request = new HttpRequestMessage(method, path);
         request.Headers.Add(token.GetProperty("headerName").GetString()!, token.GetProperty("requestToken").GetString());
         if (body is not null)
+        {
             request.Content = JsonContent.Create(body);
+        }
+
         return await browser.SendAsync(request, testContext.CancellationToken);
     }
 
-    private static UploadFileRequest Request(byte[] bytes) => new() { FileName = "portrait.png", ContentBase64 = Convert.ToBase64String(bytes) };
+    private static UploadFileRequest Request(byte[] bytes)
+    {
+        return new()
+        {
+            FileName = "portrait.png",
+            ContentBase64 = Convert.ToBase64String(bytes)
+        };
+    }
 
     private static byte[] Image(SKEncodedImageFormat format = SKEncodedImageFormat.Png, int width = 2, int height = 2)
     {

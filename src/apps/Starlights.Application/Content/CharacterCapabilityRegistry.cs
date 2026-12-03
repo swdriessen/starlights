@@ -80,13 +80,17 @@ internal sealed class CharacterCapabilityRegistry : IPersistedCompositionContent
 
     public IReadOnlyCollection<CharacterCapabilityKey> Keys => _providers.Keys.ToArray();
 
-    public bool TryResolve(CharacterCapabilityKey key, out ICharacterCapabilityProvider? provider) =>
-        _providers.TryGetValue(key, out provider);
+    public bool TryResolve(CharacterCapabilityKey key, out ICharacterCapabilityProvider? provider)
+    {
+        return _providers.TryGetValue(key, out provider);
+    }
 
-    public ICharacterCapabilityProvider GetRequired(CharacterCapabilityKey key) =>
-        _providers.TryGetValue(key, out var provider)
+    public ICharacterCapabilityProvider GetRequired(CharacterCapabilityKey key)
+    {
+        return _providers.TryGetValue(key, out var provider)
             ? provider
             : throw Invalid("The required capability provider is unavailable.");
+    }
 
     public ICharacterCompositionReconciler? Resolve(string rulesetId, CharacterContentBinding content, Type compositionType)
     {
@@ -126,5 +130,8 @@ internal sealed class CharacterCapabilityRegistry : IPersistedCompositionContent
         return validator;
     }
 
-    private static InvalidOperationException Invalid(string message) => new(message);
+    private static InvalidOperationException Invalid(string message)
+    {
+        return new(message);
+    }
 }

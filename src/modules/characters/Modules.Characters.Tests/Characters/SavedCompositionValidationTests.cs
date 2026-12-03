@@ -426,7 +426,9 @@ public sealed class SavedCompositionValidationTests
     }
 
     private static CharacterComposition DeserializeSavedComposition(string json)
-        => (CharacterComposition)new Ruleset().DeserializePersistedComposition(json);
+    {
+        return (CharacterComposition)new Ruleset().DeserializePersistedComposition(json);
+    }
 
     private static string UppercasePropertyNames(string json, params string[] names)
     {

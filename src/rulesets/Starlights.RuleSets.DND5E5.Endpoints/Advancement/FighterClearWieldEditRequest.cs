@@ -18,5 +18,8 @@ public sealed record FighterClearWieldEditRequest(
     long ICharacterEditRequest.ExpectedRevision => ExpectedRevision is >= 0 and < long.MaxValue ? ExpectedRevision
         : throw new ArgumentException("A valid expected revision is required.", "request");
 
-    internal FighterClearWieldIntentCommand Command() => new(OwnedItemId);
+    internal FighterClearWieldIntentCommand Command()
+    {
+        return new(OwnedItemId);
+    }
 }

@@ -31,7 +31,10 @@ internal sealed class CharacterOwnershipInterceptor(ICurrentUser currentUser) : 
             var ownerId = currentUser.UserId
                 ?? throw new InvalidOperationException("Creating a Character requires an authenticated owner.");
             if (entry.Entity.RulesetId is not null && entry.Entity.OwnerId != ownerId)
+            {
                 throw new InvalidOperationException("Character ownership does not match the authenticated owner.");
+            }
+
             entry.Property(character => character.OwnerId).CurrentValue = ownerId;
         }
     }

@@ -7,12 +7,12 @@ namespace Starlights.RuleSets.Core.Content;
 /// </summary>
 public sealed class ContentPackDocument
 {
-    private static readonly HashSet<string> RootFields = new(StringComparer.Ordinal)
+    private static readonly HashSet<string> _rootFields = new(StringComparer.Ordinal)
     {
         "format", "id", "version", "name", "licence", "attribution", "sources", "elements"
     };
 
-    private static readonly HashSet<string> ElementFields = new(StringComparer.Ordinal)
+    private static readonly HashSet<string> _elementFields = new(StringComparer.Ordinal)
     {
         "id", "name", "type", "ruleset", "description", "rules", "ability", "properties", "sheet",
         "source", "requirement", "characterOptions", "optionDefault"
@@ -103,9 +103,9 @@ public sealed class ContentPackDocument
     /// <exception cref="InvalidOperationException">The pack contains an unknown envelope field.</exception>
     public void ValidateInterpretationEnvelope()
     {
-        if (RawPack.EnumerateObject().Any(property => !RootFields.Contains(property.Name))
+        if (RawPack.EnumerateObject().Any(property => !_rootFields.Contains(property.Name))
             || Elements.Values.Any(element =>
-                element.RawElement.EnumerateObject().Any(property => !ElementFields.Contains(property.Name))))
+                element.RawElement.EnumerateObject().Any(property => !_elementFields.Contains(property.Name))))
         {
             throw new InvalidOperationException("The content pack contains an unsupported common envelope field.");
         }

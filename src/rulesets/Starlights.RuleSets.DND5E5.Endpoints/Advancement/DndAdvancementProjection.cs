@@ -65,5 +65,7 @@ internal static class DndAdvancementProjection
     }
 
     private static CharacterReasonResponse Issue(string code, string message, string gainId)
-        => new(code, message, new("gain", gainId, null), []);
+    {
+        return new(code, message, new("gain", gainId, null), []);
+    }
 }

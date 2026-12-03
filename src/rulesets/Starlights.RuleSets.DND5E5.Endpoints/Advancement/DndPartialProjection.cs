@@ -162,17 +162,23 @@ internal static class DndPartialProjection
     }
 
     internal static IReadOnlyList<DndPartialResults.FeatSense> ProjectFeatSenses(BuildRules rules, BuildFacts facts, BuildView view)
-        => rules.FeatSenses(facts, view).Select(sense =>
-            new DndPartialResults.FeatSense(sense.EffectId, SenseKind.Truesight,
-                sense.RangeFeet.HasValue ? ResultState.Resolved : ResultState.Unresolved,
-                sense.RangeFeet, [sense.Source], sense.Issues.Select(Reason).ToArray())).ToArray();
+    {
+        return rules.FeatSenses(facts, view).Select(sense =>
+                new DndPartialResults.FeatSense(sense.EffectId, SenseKind.Truesight,
+                    sense.RangeFeet.HasValue ? ResultState.Resolved : ResultState.Unresolved,
+                    sense.RangeFeet, [sense.Source], sense.Issues.Select(Reason).ToArray())).ToArray();
+    }
 
     private static CharacterReasonResponse Reason(EligibilityReason reason)
-        => new(reason.Code, reason.Message, new(reason.Subject.Kind, reason.Subject.Id, reason.Subject.OriginId),
-            reason.Dependencies.Select(dependency => new CharacterReasonSubjectResponse(
-                dependency.Kind, dependency.Id, dependency.OriginId)).ToArray());
+    {
+        return new(reason.Code, reason.Message, new(reason.Subject.Kind, reason.Subject.Id, reason.Subject.OriginId),
+                reason.Dependencies.Select(dependency => new CharacterReasonSubjectResponse(
+                    dependency.Kind, dependency.Id, dependency.OriginId)).ToArray());
+    }
 
     private static CharacterReasonResponse Issue(string code, string message, string kind, string id,
         IReadOnlyList<CharacterReasonSubjectResponse>? dependencies = null)
-        => new(code, message, new(kind, id, null), dependencies ?? []);
+    {
+        return new(code, message, new(kind, id, null), dependencies ?? []);
+    }
 }

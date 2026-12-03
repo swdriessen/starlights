@@ -18,5 +18,7 @@ internal sealed class IdentitySignInManager(
     : SignInManager<ApplicationUser>(users, accessor, claims, options, logger, schemes, confirmation)
 {
     public override async Task<bool> CanSignInAsync(ApplicationUser user)
-        => !user.IsDisabled && await base.CanSignInAsync(user);
+    {
+        return !user.IsDisabled && await base.CanSignInAsync(user);
+    }
 }

@@ -48,6 +48,8 @@ public static class FileManagementModule
         var container = scope.ServiceProvider.GetRequiredService<BlobContainerClient>();
         await container.CreateIfNotExistsAsync(PublicAccessType.None, cancellationToken: cancellationToken);
         if ((await container.GetPropertiesAsync(cancellationToken: cancellationToken)).Value.PublicAccess != PublicAccessType.None)
+        {
             throw new InvalidOperationException("The file container must not allow public access.");
+        }
     }
 }

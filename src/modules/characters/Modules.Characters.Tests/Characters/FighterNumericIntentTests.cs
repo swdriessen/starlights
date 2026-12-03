@@ -9,7 +9,7 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 [TestClass]
 public sealed class FighterNumericIntentTests
 {
-    private const string EntryId = "11111111-1111-4111-8111-111111111111";
+    private const string _entryId = "11111111-1111-4111-8111-111111111111";
 
     [TestMethod]
     public void VersionTwoCopiesAndRoundTripsTypedIntentWithoutAcceptingTheHistoricalPin()
@@ -21,7 +21,7 @@ public sealed class FighterNumericIntentTests
             new("srd521:ability:constitution", 1)
         };
         var decision = new FighterAdvancementFacts.AbilityIncreaseDecision(
-            EntryId, path, "advancement", "new:asi", "ability-increase", increases);
+            _entryId, path, "advancement", "new:asi", "ability-increase", increases);
         var facts = MakeFacts(2, [decision]);
         facts.ValidateStructure();
         path.Clear();
@@ -102,22 +102,28 @@ public sealed class FighterNumericIntentTests
 
     private static FighterAdvancementFacts.AbilityIncreaseDecision Decision(
         IReadOnlyList<FighterAdvancementFacts.AbilityIncrease> increases)
-        => new(EntryId, ["srd521:class:fighter", "class-level:4"], "advancement",
-            "new:asi", "ability-increase", increases);
+    {
+        return new(_entryId, ["srd521:class:fighter", "class-level:4"], "advancement",
+                "new:asi", "ability-increase", increases);
+    }
 
     private static FighterAdvancementFacts MakeFacts(
         int version, IReadOnlyList<FighterAdvancementFacts.AbilityIncreaseDecision>? increases)
-        => new(version,
-            [new(EntryId, "srd521:class:fighter", "srd521:character:default/class", 0, 1, true)],
-            [],
-            [new("22222222-2222-4222-8222-222222222222", EntryId, 1,
+    {
+        return new(version,
+                [new(_entryId, "srd521:class:fighter", "srd521:character:default/class", 0, 1, true)],
+                [],
+                [new("22222222-2222-4222-8222-222222222222", _entryId, 1,
                 FighterAdvancementFacts.HitPointGainRole.PrimaryStarting,
                 FighterAdvancementFacts.HitPointGainMethod.Starting, 10,
                 FighterAdvancementFacts.HitPointGainState.Pending, null, null)],
-            increases);
+                increases);
+    }
 
     private static CharacterComposition Composition(FighterAdvancementFacts advancement)
-        => new(new("awaiting-choices"), new BuildFacts(
-            new Dictionary<string, IReadOnlyList<string>>(), new Dictionary<string, int>(),
-            [], null, null, advancement: advancement));
+    {
+        return new(new("awaiting-choices"), new BuildFacts(
+                new Dictionary<string, IReadOnlyList<string>>(), new Dictionary<string, int>(),
+                [], null, null, advancement: advancement));
+    }
 }

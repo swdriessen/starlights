@@ -10,7 +10,7 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 [TestClass]
 public sealed class NumericDecisionResponseWireTests
 {
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    private static readonly JsonSerializerOptions _options = new(JsonSerializerDefaults.Web)
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         AllowDuplicateProperties = false,
@@ -33,7 +33,7 @@ public sealed class NumericDecisionResponseWireTests
             null, new(SupportState.Unsupported, reasons), new(AvailabilityState.Unavailable, reasons),
             [new("example:ability", "Example")], [new(1, 2)], 20,
             DecisionState.Inactive, reasons, new([new("example:ability", 2, null, null, "opaque-answer")]));
-        var json = JsonSerializer.Serialize(decision, Options);
+        var json = JsonSerializer.Serialize(decision, _options);
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
         root.GetProperty("parentRelationship").GetString().Should().Be("replaced");
@@ -44,15 +44,15 @@ public sealed class NumericDecisionResponseWireTests
         var increase = root.GetProperty("intent").GetProperty("increases")[0];
         increase.GetProperty("applied").ValueKind.Should().Be(JsonValueKind.Null);
         increase.GetProperty("suppressed").ValueKind.Should().Be(JsonValueKind.Null);
-        JsonSerializer.Deserialize<DndNumericDecisionResponse>(json, Options).Should().BeEquivalentTo(decision);
+        JsonSerializer.Deserialize<DndNumericDecisionResponse>(json, _options).Should().BeEquivalentTo(decision);
         Action absentNullable = () => JsonSerializer.Deserialize<DndNumericDecisionResponse>(
-            json.Replace("\"parentEligibility\":null,", "", StringComparison.Ordinal), Options);
+            json.Replace("\"parentEligibility\":null,", "", StringComparison.Ordinal), _options);
         absentNullable.Should().Throw<JsonException>();
         Action numericEnum = () => JsonSerializer.Deserialize<DndNumericDecisionResponse>(
-            json.Replace("\"state\":\"unsupported\"", "\"state\":1", StringComparison.Ordinal), Options);
+            json.Replace("\"state\":\"unsupported\"", "\"state\":1", StringComparison.Ordinal), _options);
         numericEnum.Should().Throw<JsonException>();
         Action unknownEnum = () => JsonSerializer.Deserialize<DndNumericDecisionResponse>(
-            json.Replace("\"state\":\"inactive\"", "\"state\":\"unknown\"", StringComparison.Ordinal), Options);
+            json.Replace("\"state\":\"inactive\"", "\"state\":\"unknown\"", StringComparison.Ordinal), _options);
         unknownEnum.Should().Throw<JsonException>();
     }
 }

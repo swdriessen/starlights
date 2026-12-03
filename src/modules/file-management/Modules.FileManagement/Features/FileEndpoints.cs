@@ -22,7 +22,10 @@ internal static class FileEndpoints
             IPrivateFiles files, CancellationToken cancellationToken, int offset = 0) =>
         {
             if (offset < 0 || offset > int.MaxValue - 50)
+            {
                 return TypedResults.Problem(statusCode: 400, title: "The file offset is outside the supported range.");
+            }
+
             return TypedResults.Ok(await files.ListAsync(offset, cancellationToken));
         }).WithName("ListPrivateFiles").WithSummary("List a page of the authenticated owner's files.").Produces(401);
 
@@ -36,7 +39,10 @@ internal static class FileEndpoints
         {
             var file = await files.OpenReadAsync(fileId, cancellationToken);
             if (file is null)
+            {
                 return TypedResults.NotFound();
+            }
+
             context.Response.Headers.XContentTypeOptions = "nosniff";
             return TypedResults.File(file.Stream, file.ContentType);
         }).WithName("ReadPrivateFile").WithSummary("Read original file bytes through owner-authorized access.")

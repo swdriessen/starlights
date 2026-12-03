@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -14,12 +15,11 @@ using Starlights.Modules.Characters.Data.EntityFramework.Building;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
 using Starlights.Modules.Characters.Integration.Tests.Fixtures;
+using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.DND5E5.Abilities;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Content;
 using Starlights.RuleSets.DND5E5.Rules;
-using Starlights.RuleSets.Core.Content;
-using System.Text.Json.Nodes;
 using Starlights.RuleSets.TEST;
 
 [assembly: DoNotParallelize]
@@ -98,9 +98,14 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             loaded.Build!.Content.Should().Be(content);
             loaded.Build.RulesetId.Should().Be(module.Id);
             if (module.Id == "TEST")
+            {
                 loaded.Build.Composition.Should().BeOfType<TestCharacterComposition>().Which.Marker.Should().Be("initialized-by-test");
+            }
             else
+            {
                 loaded.Build.Composition.Should().BeOfType<CharacterComposition>().Which.Build.Stage.Should().Be("awaiting-choices");
+            }
+
             (await store.GetAsync(created.Id, Guid.NewGuid(), CancellationToken.None)).Should().BeNull();
         }
         (await store.ListAsync(Guid.NewGuid(), 0, CancellationToken.None)).Should().BeEmpty();
@@ -230,14 +235,18 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
     private CharacterBuildStore Store(
         CharacterRulesets registry,
         IPersistedCompositionContentValidatorResolver? contentValidatorResolver = null)
-        => new(new PooledDbContextFactory<CharactersContext>(_options), registry,
-            contentValidatorResolver ?? _productionResolver, NullLogger<CharacterBuildStore>.Instance);
+    {
+        return new(new PooledDbContextFactory<CharactersContext>(_options), registry,
+                contentValidatorResolver ?? _productionResolver, NullLogger<CharacterBuildStore>.Instance);
+    }
 
     private CharacterEditStore EditStore(
         CharacterRulesets registry,
         IPersistedCompositionContentValidatorResolver? contentValidatorResolver = null)
-        => new(new PooledDbContextFactory<CharactersContext>(_options), registry,
-            contentValidatorResolver ?? _productionResolver, NullLogger<CharacterEditStore>.Instance);
+    {
+        return new(new PooledDbContextFactory<CharactersContext>(_options), registry,
+                contentValidatorResolver ?? _productionResolver, NullLogger<CharacterEditStore>.Instance);
+    }
 
     private static (
         Character Character,
@@ -1790,7 +1799,8 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         var original = await ReadPersistedCompositionAsync(character.Id);
 
         foreach (var fault in Enum.GetValues<ResolverFault>())
-        foreach (var useEditStore in new[] { false, true })
+        {
+            foreach (var useEditStore in new[] { false, true })
         {
             var resolver = new FaultInjectingPersistedCompositionContentValidatorResolver(
                 _productionResolver, fault);
@@ -1798,6 +1808,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             await read.Should().ThrowAsync<CompositionContentValidatorConfigurationException>();
             resolver.ResolutionCount.Should().Be(1);
             await AssertCompositionUnchangedAsync(character, original);
+        }
         }
     }
 
@@ -1883,7 +1894,8 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
                 Guid.NewGuid(), "Legacy extension probe", new(ruleset, binding, objectFactsComposition));
             await Store(registry).CreateAsync(character, testContext.CancellationToken);
             foreach (var (name, json, expectedFailure) in cases)
-            foreach (var useEditStore in new[] { false, true })
+            {
+                foreach (var useEditStore in new[] { false, true })
             {
                 await SetPersistedComposition(character.Id, json);
                 var resolver = CreateF05Resolver();
@@ -1928,6 +1940,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
                     row => row.CharacterId == character.Id, testContext.CancellationToken);
                 record.Composition.Should().Be(json, $"{binding.PackVersion}: {name}");
                 record.Revision.Should().Be(0, $"{binding.PackVersion}: {name}");
+            }
             }
         }
     }
@@ -2277,7 +2290,9 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
     }
 
     private CountingPersistedCompositionContentValidatorResolver CreateF05Resolver()
-        => new(_productionResolver);
+    {
+        return new(_productionResolver);
+    }
 
     private static ServiceProvider CreateCapabilityServices(
         ICharacterCapabilityProvider providerOverride, CharacterCapabilityRegistry registered)
@@ -2463,8 +2478,10 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
     }
 
     private static FighterAdvancementFacts CurrentVersion(FighterAdvancementFacts facts)
-        => new(4, facts.Entries, facts.ClassChoices, facts.HitPointGains,
-            facts.AbilityIncreases ?? Array.Empty<FighterAdvancementFacts.AbilityIncreaseDecision>());
+    {
+        return new(4, facts.Entries, facts.ClassChoices, facts.HitPointGains,
+                facts.AbilityIncreases ?? Array.Empty<FighterAdvancementFacts.AbilityIncreaseDecision>());
+    }
 
     internal sealed class FailingInsertInterceptor : DbCommandInterceptor
     {

@@ -8,23 +8,23 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Starlights.Modules.Characters.Data;
+using Starlights.Application.Content;
 using Starlights.Modules.Characters.Building;
+using Starlights.Modules.Characters.Data;
 using Starlights.Modules.Characters.Data.EntityFramework;
 using Starlights.Modules.Characters.Data.EntityFramework.Building;
-using Starlights.Modules.Characters.Domain.Characters;
 using Starlights.Modules.Characters.Domain.Building;
+using Starlights.Modules.Characters.Domain.Characters;
 using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter;
 using Starlights.Modules.Identity.Accounts;
 using Starlights.Modules.Identity.Features.Antiforgery;
 using Starlights.Modules.Identity.Features.SignIn;
+using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Endpoints.Advancement;
 using Starlights.RuleSets.DND5E5.Endpoints.Building;
 using Starlights.RuleSets.DND5E5.Rules;
-using Starlights.RuleSets.Core.Content;
-using Starlights.Application.Content;
 
 namespace Starlights.Modules.Characters.Integration.Tests;
 
@@ -32,9 +32,9 @@ namespace Starlights.Modules.Characters.Integration.Tests;
 [DoNotParallelize]
 public sealed partial class FighterChoiceIntegrationTests(TestContext testContext)
 {
-    private const string Password = "Character-fixture-only-42!";
-    private const string Selection = "srd521:character:default/class";
-    private const string Fighter = "srd521:class:fighter";
+    private const string _password = "Character-fixture-only-42!";
+    private const string _selection = "srd521:character:default/class";
+    private const string _fighter = "srd521:class:fighter";
     private string _directory = null!;
     private CharacterApplicationFactory _factory = null!;
 
@@ -47,8 +47,8 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         await _factory.InitializeAsync(testContext.CancellationToken);
         using var scope = _factory.Services.CreateScope();
         var accounts = scope.ServiceProvider.GetRequiredService<IAccountAdministration>();
-        await accounts.CreateAsync("owner", Password, testContext.CancellationToken);
-        await accounts.CreateAsync("other", Password, testContext.CancellationToken);
+        await accounts.CreateAsync("owner", _password, testContext.CancellationToken);
+        await accounts.CreateAsync("other", _password, testContext.CancellationToken);
     }
 
     [TestCleanup]
@@ -74,7 +74,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         });
         create.StatusCode.Should().Be(HttpStatusCode.Created, await create.Content.ReadAsStringAsync(testContext.CancellationToken));
         var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var saved = await ReadStored(id);
         var entry = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition))
             .Advancement!.Entries.Single().EntryId;
@@ -92,7 +92,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         envelopeJson.RootElement.GetProperty("partialResults").TryGetProperty("featSenses", out var senses)
             .Should().Be(version == "1.3.0");
         if (version == "1.3.0")
+        {
             senses.GetArrayLength().Should().Be(0);
+        }
+
         (await ReadStored(id)).Should().Be(saved);
     }
 
@@ -114,15 +117,18 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             new ChangeCharacterAbilityGenerationRequest(0, Guid.NewGuid(), "physical-dice", ConfirmReplacement: true));
         await Action(owner, id, "ability-scores", new AssignCharacterAbilitiesRequest(1, Guid.NewGuid(),
             new Dictionary<string, int> { ["constitution"] = 14 }));
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(2, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(2, Guid.NewGuid(), _selection, [_fighter]));
         var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition))
             .Advancement!.Entries.Single().EntryId);
         var pin = new CharacterContentBinding("srd-5.2.1-f05", "1.3.0", "srd521:character:default");
         using (var level = await Write(owner, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(3, pin, Guid.NewGuid(), entry, 4,
                        Enumerable.Range(2, 3).Select(value => new FighterFixedGainRequest(value, FixedGainMethod.Fixed)).ToArray())))
+        {
             level.StatusCode.Should().Be(HttpStatusCode.OK, await level.Content.ReadAsStringAsync(testContext.CancellationToken));
-        var selection = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:4"], "advancement");
+        }
+
+        var selection = FighterChoiceIdentity.Selection(entry, [_fighter, "class-level:4"], "advancement");
         const string feat = "srd521:general-feat:ability-score-improvement";
         await Action(owner, id, "choices", new RecordCharacterChoiceRequest(4, Guid.NewGuid(), selection, [feat]));
         var edit = new FighterAbilityIncreaseEditRequest(5, pin, Guid.NewGuid(), selection, feat, "ability-increase",
@@ -138,7 +144,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
         var saved = await ReadStored(id);
         using (var replay = await Write(owner, $"/api/characters/{id}/advancement/ability-increases", edit))
+        {
             replay.StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
         (await ReadStored(id)).Should().Be(saved);
         await _factory.DisposeAsync();
         _factory = new(_directory);
@@ -341,7 +350,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             new ChangeCharacterAbilityGenerationRequest(0, Guid.NewGuid(), "physical-dice", ConfirmReplacement: true));
         await Action(owner, id, "ability-scores", new AssignCharacterAbilitiesRequest(1, Guid.NewGuid(),
             new() { ["strength"] = 17, ["dexterity"] = 12, ["constitution"] = 14 }));
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(2, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(2, Guid.NewGuid(), _selection, [_fighter]));
         var state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(3, Guid.NewGuid(),
             "srd521:character:default/background", ["srd521:background:soldier"]));
         var increase = state.Selections.Single(item => item.Id.EndsWith("/ability-increases", StringComparison.Ordinal));
@@ -353,16 +362,22 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         using (var level = await Write(owner, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(state.Revision, pin, Guid.NewGuid(), entry, 19,
                        Enumerable.Range(2, 18).Select(value => new FighterFixedGainRequest(value, FixedGainMethod.Fixed)).ToArray())))
+        {
             level.StatusCode.Should().Be(HttpStatusCode.OK, await level.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         var saved = await ReadStored(id);
-        var asiSelection = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:4"], "advancement");
+        var asiSelection = FighterChoiceIdentity.Selection(entry, [_fighter, "class-level:4"], "advancement");
         const string asi = "srd521:general-feat:ability-score-improvement";
         state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(saved.Revision, Guid.NewGuid(), asiSelection, [asi]));
         using (var edit = await Write(owner, $"/api/characters/{id}/advancement/ability-increases",
                    new FighterAbilityIncreaseEditRequest(state.Revision, pin, Guid.NewGuid(), asiSelection, asi,
                        "ability-increase", [new("srd521:ability:strength", 2)])))
+        {
             edit.StatusCode.Should().Be(HttpStatusCode.OK, await edit.Content.ReadAsStringAsync(testContext.CancellationToken));
-        var boonSelection = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:19"], "advancement");
+        }
+
+        var boonSelection = FighterChoiceIdentity.Selection(entry, [_fighter, "class-level:19"], "advancement");
         foreach (var boon in new[] { "combat-prowess", "dimensional-travel", "fate", "irresistible-offense", "night-spirit" })
         {
             saved = await ReadStored(id);
@@ -383,7 +398,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
                 .GetProperty("intent").GetProperty("increases")[0];
             asiIntent.GetProperty("applied").GetInt32().Should().Be(1);
             asiIntent.GetProperty("suppressed").GetInt32().Should().Be(1);
-            var source = FighterChoiceIdentity.Answer(entry, [Fighter, "class-level:19"], "advancement", feat);
+            var source = FighterChoiceIdentity.Answer(entry, [_fighter, "class-level:19"], "advancement", feat);
             root.GetProperty("partialResults").GetProperty("entries").EnumerateArray()
                 .Should().Contain(item => item.GetProperty("sources").EnumerateArray().Any(value => value.GetString() == source));
         }
@@ -402,7 +417,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var reduced = await ReadStored(id);
         using (var restore = await Write(owner, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(reduced.Revision, pin, Guid.NewGuid(), entry, 19, [])))
+        {
             restore.StatusCode.Should().Be(HttpStatusCode.OK, await restore.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         saved = await ReadStored(id);
         await _factory.DisposeAsync();
         _factory = new(_directory);
@@ -434,15 +452,18 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             new ChangeCharacterAbilityGenerationRequest(0, Guid.NewGuid(), "physical-dice", ConfirmReplacement: true));
         await Action(owner, id, "ability-scores", new AssignCharacterAbilitiesRequest(1, Guid.NewGuid(),
             new() { ["constitution"] = 14, ["wisdom"] = 15 }));
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(2, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(2, Guid.NewGuid(), _selection, [_fighter]));
         var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition))
             .Advancement!.Entries.Single().EntryId);
         var pin = new CharacterContentBinding("srd-5.2.1-f05", "1.3.0", "srd521:character:default");
         using (var level = await Write(owner, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(3, pin, Guid.NewGuid(), entry, 19,
                        Enumerable.Range(2, 18).Select(value => new FighterFixedGainRequest(value, FixedGainMethod.Fixed)).ToArray())))
+        {
             level.StatusCode.Should().Be(HttpStatusCode.OK, await level.Content.ReadAsStringAsync(testContext.CancellationToken));
-        var selection = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:6"], "advancement");
+        }
+
+        var selection = FighterChoiceIdentity.Selection(entry, [_fighter, "class-level:6"], "advancement");
         using var read = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
         read.StatusCode.Should().Be(HttpStatusCode.OK);
         using var json = JsonDocument.Parse(await read.Content.ReadAsStringAsync(testContext.CancellationToken));
@@ -479,7 +500,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
         var chosen = await Action(owner, id, "choices",
             new RecordCharacterChoiceRequest(before.Revision, Guid.NewGuid(), selection, [feat]));
-        var source = FighterChoiceIdentity.Answer(entry, [Fighter, "class-level:6"], "advancement", feat);
+        var source = FighterChoiceIdentity.Answer(entry, [_fighter, "class-level:6"], "advancement", feat);
         async Task<DndF05BuildResponse> Current()
         {
             using var response = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
@@ -531,12 +552,18 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         using (var invalid = await Write(owner, $"/api/characters/{id}/advancement/ability-increases",
                    new FighterAbilityIncreaseEditRequest(chosen.Revision, pin, Guid.NewGuid(), selection, feat,
                        "ability-increase", [new("srd521:ability:wisdom", 2)])))
+        {
             invalid.StatusCode.Should().NotBe(HttpStatusCode.OK);
+        }
+
         (await Current()).PartialResults.FeatSenses.Should().ContainSingle(item => item.RangeFeet == 60);
         using (var edit = await Write(owner, $"/api/characters/{id}/advancement/ability-increases",
                    new FighterAbilityIncreaseEditRequest(chosen.Revision, pin, Guid.NewGuid(), selection, feat,
                        "ability-increase", [new("srd521:ability:wisdom", 1)])))
+        {
             edit.StatusCode.Should().Be(HttpStatusCode.OK, await edit.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         var valid = await Current();
         valid.NumericDecisions.Single(item => item.FeatId == feat).State.Should().Be(DndNumericDecisionResponse.DecisionState.Valid);
         valid.PartialResults.FeatSenses.Should().ContainSingle(item => item.RangeFeet == 60 && item.Sources.Single() == source);
@@ -586,21 +613,30 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
         using (var lower = await Write(owner, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(saved.Revision, pin, Guid.NewGuid(), entry, 18, [])))
+        {
             lower.StatusCode.Should().Be(HttpStatusCode.OK, await lower.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         var unmet = await Current();
         unmet.PartialResults.FeatSenses.Should().BeEmpty();
         unmet.NumericDecisions.Single(item => item.FeatId == feat).State.Should().Be(DndNumericDecisionResponse.DecisionState.Invalid);
         var reduced = await ReadStored(id);
         using (var lowerAgain = await Write(owner, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(reduced.Revision, pin, Guid.NewGuid(), entry, 5, [])))
+        {
             lowerAgain.StatusCode.Should().Be(HttpStatusCode.OK, await lowerAgain.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         var dormant = await Current();
         dormant.PartialResults.FeatSenses.Should().BeEmpty();
         dormant.NumericDecisions.Single(item => item.FeatId == feat).State.Should().Be(DndNumericDecisionResponse.DecisionState.Inactive);
         reduced = await ReadStored(id);
         using (var restore = await Write(owner, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(reduced.Revision, pin, Guid.NewGuid(), entry, 19, [])))
+        {
             restore.StatusCode.Should().Be(HttpStatusCode.OK, await restore.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         (await Current()).PartialResults.FeatSenses.Should().ContainSingle(item => item.RangeFeet == 60 && item.Sources.Single() == source);
         var restored = await ReadStored(id);
         var original = (CharacterComposition)new Ruleset().DeserializePersistedComposition(restored.Composition);
@@ -622,11 +658,11 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
         // These are deliberately seeded retained histories, not accepted edits.
         await SeedChoices(advancement.ClassChoices.Concat([
-            new(entry.ToString("D"), [Fighter, "class-level:8"], "advancement", [feat])
+            new(entry.ToString("D"), [_fighter, "class-level:8"], "advancement", [feat])
         ]).ToArray());
         (await Current()).PartialResults.FeatSenses.Should().BeEmpty();
         await SeedChoices(advancement.ClassChoices.Select(choice =>
-            choice.DecisionId == "advancement" && choice.GrantPath.SequenceEqual([Fighter, "class-level:6"])
+            choice.DecisionId == "advancement" && choice.GrantPath.SequenceEqual([_fighter, "class-level:6"])
                 ? choice with { Answers = [feat, "srd521:general-feat:ability-score-improvement"] } : choice).ToArray());
         (await Current()).PartialResults.FeatSenses.Should().BeEmpty();
         await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
@@ -665,15 +701,18 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             new ChangeCharacterAbilityGenerationRequest(0, Guid.NewGuid(), "physical-dice", ConfirmReplacement: true));
         await Action(owner, id, "ability-scores", new AssignCharacterAbilitiesRequest(1, Guid.NewGuid(),
             new() { ["strength"] = 13, ["dexterity"] = 12, ["constitution"] = 14 }));
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(2, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(2, Guid.NewGuid(), _selection, [_fighter]));
         var pin = new CharacterContentBinding("srd-5.2.1-f05", "1.3.0", "srd521:character:default");
         var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition))
             .Advancement!.Entries.Single().EntryId);
         using (var level = await Write(owner, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(3, pin, Guid.NewGuid(), entry, 4,
                        Enumerable.Range(2, 3).Select(value => new FighterFixedGainRequest(value, FixedGainMethod.Fixed)).ToArray())))
+        {
             level.StatusCode.Should().Be(HttpStatusCode.OK, await level.Content.ReadAsStringAsync(testContext.CancellationToken));
-        var selection = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:4"], "advancement");
+        }
+
+        var selection = FighterChoiceIdentity.Selection(entry, [_fighter, "class-level:4"], "advancement");
         const string feat = "srd521:general-feat:grappler";
         await Action(owner, id, "choices", new RecordCharacterChoiceRequest(4, Guid.NewGuid(), selection, [feat]));
         var edit = new FighterAbilityIncreaseEditRequest(5, pin, Guid.NewGuid(), selection, feat, "ability-increase",
@@ -688,7 +727,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             json.RootElement.GetProperty("numericDecisions")[0].GetProperty("state").GetString().Should().Be("valid");
             json.RootElement.GetProperty("build").GetProperty("abilities").EnumerateArray()
                 .Single(item => item.GetProperty("id").GetString() == "strength").GetProperty("score").GetInt32().Should().Be(14);
-            var source = FighterChoiceIdentity.Answer(entry, [Fighter, "class-level:4"], "advancement", feat);
+            var source = FighterChoiceIdentity.Answer(entry, [_fighter, "class-level:4"], "advancement", feat);
             json.RootElement.GetProperty("partialResults").GetProperty("entries").EnumerateArray()
                 .Count(item => item.GetProperty("sources").EnumerateArray().Any(value => value.GetString() == source)).Should().Be(3);
         }
@@ -696,7 +735,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         using (var invalid = await Write(owner, $"/api/characters/{id}/advancement/ability-increases",
                    edit with { ExpectedRevision = saved.Revision, OperationId = Guid.NewGuid(),
                        Increases = [new("srd521:ability:constitution", 1)] }))
+        {
             invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
+
         (await ReadStored(id)).Should().Be(saved);
         var changed = await Action(owner, id, "ability-scores", new AssignCharacterAbilitiesRequest(saved.Revision, Guid.NewGuid(),
             new() { ["strength"] = 12, ["dexterity"] = 12, ["constitution"] = 14 }));
@@ -710,7 +752,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             child.Availability.State.Should().Be(DndNumericDecisionResponse.AvailabilityState.Unavailable);
             child.ParentRelationship.Should().Be(DndNumericDecisionResponse.ParentRelationshipState.Selected);
             child.ParentEligibility!.State.Should().Be(DndNumericDecisionResponse.QualificationState.Unmet);
-            child.AnswerOccurrenceId.Should().Be(FighterChoiceIdentity.Answer(entry, [Fighter, "class-level:4"], "advancement", feat));
+            child.AnswerOccurrenceId.Should().Be(FighterChoiceIdentity.Answer(entry, [_fighter, "class-level:4"], "advancement", feat));
             var retained = child.Intent!.Increases.Should().ContainSingle().Subject;
             retained.AbilityId.Should().Be("srd521:ability:strength");
             retained.Amount.Should().Be(1);
@@ -741,7 +783,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
         using (var lower = await Write(owner, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(changed.Revision, pin, Guid.NewGuid(), entry, 1, [])))
+        {
             lower.StatusCode.Should().Be(HttpStatusCode.OK, await lower.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         var lowered = await ReadStored(id);
         using (var dormantRead = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
         {
@@ -786,7 +831,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
                 state.Revision, Guid.NewGuid(), selection.Id, answers));
         }
-        await Choose("/class", Fighter);
+        await Choose("/class", _fighter);
         await Choose("/species", "srd521:species:human");
         await Choose("/background", "srd521:background:soldier");
         await Choose("/size", "srd521:size:medium");
@@ -816,15 +861,18 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         using (var level = await Write(owner, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(saved.Revision, pin, Guid.NewGuid(), entry, 4,
                        Enumerable.Range(2, 3).Select(value => new FighterFixedGainRequest(value, FixedGainMethod.Fixed)).ToArray())))
+        {
             level.StatusCode.Should().Be(HttpStatusCode.OK, await level.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         state = (await owner.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build", testContext.CancellationToken))!;
         state.SheetReady.Should().BeFalse();
         await Choose("/masteries", "srd521:mastery:greatclub", "srd521:mastery:flail",
             "srd521:mastery:spear", "srd521:mastery:javelin");
-        var subclass = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:3"], "subclass");
+        var subclass = FighterChoiceIdentity.Selection(entry, [_fighter, "class-level:3"], "subclass");
         state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
             state.Revision, Guid.NewGuid(), subclass, ["srd521:subclass:champion"]));
-        var selectionId = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:4"], "advancement");
+        var selectionId = FighterChoiceIdentity.Selection(entry, [_fighter, "class-level:4"], "advancement");
         const string feat = "srd521:general-feat:ability-score-improvement";
         state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
             state.Revision, Guid.NewGuid(), selectionId, [feat]));
@@ -870,12 +918,15 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         using (var level = await Write(owner, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(saved.Revision, pin, Guid.NewGuid(), entry, 20,
                        Enumerable.Range(5, 16).Select(value => new FighterFixedGainRequest(value, FixedGainMethod.Fixed)).ToArray())))
+        {
             level.StatusCode.Should().Be(HttpStatusCode.OK, await level.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         state = (await owner.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build", testContext.CancellationToken))!;
         await Choose("/masteries", "srd521:mastery:greatclub", "srd521:mastery:flail", "srd521:mastery:spear",
             "srd521:mastery:greatsword", "srd521:mastery:javelin", "srd521:mastery:shortbow");
         var style = FighterChoiceIdentity.Selection(entry,
-            [Fighter, "srd521:subclass:champion", "subclass-level:7"], "fighting-style");
+            [_fighter, "srd521:subclass:champion", "subclass-level:7"], "fighting-style");
         state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
             state.Revision, Guid.NewGuid(), style, ["srd521:fighting-style:archery"]));
         foreach (var (level, ability) in new[]
@@ -884,7 +935,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             (14, "wisdom"), (16, "charisma"), (19, "dexterity")
         })
         {
-            var parent = FighterChoiceIdentity.Selection(entry, [Fighter, $"class-level:{level}"], "advancement");
+            var parent = FighterChoiceIdentity.Selection(entry, [_fighter, $"class-level:{level}"], "advancement");
             state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
                 state.Revision, Guid.NewGuid(), parent, [feat]));
             using var numeric = await Write(owner, $"/api/characters/{id}/advancement/ability-increases",
@@ -942,14 +993,17 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var complete = await ReadStored(id);
         complete.Sheet.Should().NotBeNull();
         using (var cached = JsonDocument.Parse(complete.Sheet!))
+        {
             cached.RootElement.GetProperty("Attacks")[0].GetProperty("Damage").GetString().Should().Be("1d6+4 piercing");
+        }
+
         var common = (await owner.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build",
             testContext.CancellationToken))!;
         common.SheetReady.Should().BeTrue();
         common.Sheet!.Attacks.Single().ToHit.Should().Be(12);
         // Start from the genuinely complete armed sheet, not merely an incomplete
         // level-19 fixture. A stale pre-Boon cache cannot promote the new result.
-        var epicSelection = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:19"], "advancement");
+        var epicSelection = FighterChoiceIdentity.Selection(entry, [_fighter, "class-level:19"], "advancement");
         const string truesight = "srd521:epic-boon:truesight";
         state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
             complete.Revision, Guid.NewGuid(), epicSelection, [truesight]));
@@ -1035,7 +1089,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             var before = await ReadStored(id);
             using (var step = await Write(reopened, $"/api/characters/{id}/advancement",
                        new FighterAdvancementEditRequest(before.Revision, pin, Guid.NewGuid(), entry, level, [])))
+            {
                 step.StatusCode.Should().Be(HttpStatusCode.OK, await step.Content.ReadAsStringAsync(testContext.CancellationToken));
+            }
+
             var current = (await reopened.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build",
                 testContext.CancellationToken))!;
             var mastery = current.Selections.Single(item => MatchesMasterySelection(item.Id, "/masteries"));
@@ -1052,7 +1109,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var atOne = await ReadStored(id);
         using (var restoreTwenty = await Write(reopened, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(atOne.Revision, pin, Guid.NewGuid(), entry, 20, [])))
+        {
             restoreTwenty.StatusCode.Should().Be(HttpStatusCode.OK, await restoreTwenty.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         var afterTwenty = (await reopened.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build",
             testContext.CancellationToken))!;
         var restoredMastery = afterTwenty.Selections.Single(item => MatchesMasterySelection(item.Id, "/masteries"));
@@ -1104,7 +1164,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
                 state.Revision, Guid.NewGuid(), selection.Id, answers));
         }
-        await Choose("/class", Fighter);
+        await Choose("/class", _fighter);
         await Choose("/species", "srd521:species:human");
         await Choose("/background", "srd521:background:soldier");
         await Choose("/size", "srd521:size:medium");
@@ -1117,9 +1177,14 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         await Choose("/versatile", "srd521:origin-feat:alert");
         await Choose("/fighting-style", "srd521:fighting-style:defense");
         if (version == "1.3.0")
+        {
             await Choose("/masteries", "srd521:mastery:flail", "srd521:mastery:mace", "srd521:mastery:greatclub");
+        }
         else
+        {
             await Choose("/masteries", "srd521:mastery:greatsword", "srd521:mastery:flail", "srd521:mastery:javelin");
+        }
+
         await Choose("/languages", "srd521:language:dwarvish", "srd521:language:elvish");
         var selections = state.Selections.Where(item => item.Id.EndsWith("/equipment", StringComparison.Ordinal)).ToArray();
         selections.Should().HaveCount(2);
@@ -1157,8 +1222,15 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
                 using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(testContext.CancellationToken));
                 var attacks = json.RootElement.GetProperty("build").GetProperty("sheet").GetProperty("attacks");
                 var mastery = attacks[0].GetProperty("mastery");
-                if (expectedMastery is null) mastery.ValueKind.Should().Be(JsonValueKind.Null);
-                else mastery.GetString().Should().Be(expectedMastery);
+                if (expectedMastery is null)
+                {
+                    mastery.ValueKind.Should().Be(JsonValueKind.Null);
+                }
+                else
+                {
+                    mastery.GetString().Should().Be(expectedMastery);
+                }
+
                 state = (await owner.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build",
                     testContext.CancellationToken))!;
             }
@@ -1194,7 +1266,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
         using (var bypass = await Write(owner, $"/api/characters/{id}/equipment",
                    new EquipCharacterRequest(state.Revision, Guid.NewGuid(), armor.Id, sword.Id)))
+        {
             bypass.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        }
+
         (await ReadStored(id)).Should().Be(beforeRejections);
         var wield = new FighterWieldEditRequest(state.Revision, pin, Guid.NewGuid(), sword.Id, null);
         using (var response = await Write(owner, $"/api/characters/{id}/advancement/wield", wield))
@@ -1295,10 +1370,16 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
         using (var other = await SignIn("other"))
         using (var denied = await Write(other, $"/api/characters/{id}/advancement/wield", new { invalid = true }))
+        {
             denied.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+
         using (var duplicate = await Write(owner, $"/api/characters/{id}/advancement/wield",
                    wield with { ExpectedRevision = afterWield.Revision, OperationId = Guid.NewGuid(), HandIds = ["left", "left"] }))
+        {
             duplicate.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
+
         (await ReadStored(id)).Should().Be(afterWield);
 
         var fighterEntry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(afterWield.Composition))
@@ -1306,9 +1387,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         using (var level = await Write(owner, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(afterWield.Revision, pin, Guid.NewGuid(), fighterEntry, 4,
                        [new(2, FixedGainMethod.Fixed), new(3, FixedGainMethod.Fixed), new(4, FixedGainMethod.Fixed)])))
+        {
             level.StatusCode.Should().Be(HttpStatusCode.OK, await level.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         var levelRevision = (await ReadStored(id)).Revision;
-        var classSelection = FighterChoiceIdentity.Selection(fighterEntry, [Fighter, "class-level:4"], "advancement");
+        var classSelection = FighterChoiceIdentity.Selection(fighterEntry, [_fighter, "class-level:4"], "advancement");
         state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
             levelRevision, Guid.NewGuid(), classSelection, ["srd521:fighting-style:archery"]));
         var bow = state.OwnedItems.Single(item => item.Name == "Shortbow");
@@ -1331,10 +1415,13 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         using (var levelSeven = await Write(owner, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(state.Revision, pin, Guid.NewGuid(), fighterEntry, 7,
                        [new(5, FixedGainMethod.Fixed), new(6, FixedGainMethod.Fixed), new(7, FixedGainMethod.Fixed)])))
+        {
             levelSeven.StatusCode.Should().Be(HttpStatusCode.OK, await levelSeven.Content.ReadAsStringAsync(testContext.CancellationToken));
-        var classThree = FighterChoiceIdentity.Selection(fighterEntry, [Fighter, "class-level:3"], "subclass");
+        }
+
+        var classThree = FighterChoiceIdentity.Selection(fighterEntry, [_fighter, "class-level:3"], "subclass");
         var styleSeven = FighterChoiceIdentity.Selection(fighterEntry,
-            [Fighter, "srd521:subclass:champion", "subclass-level:7"], "fighting-style");
+            [_fighter, "srd521:subclass:champion", "subclass-level:7"], "fighting-style");
         var seventh = await ReadStored(id);
         state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
             seventh.Revision, Guid.NewGuid(), classThree, ["srd521:subclass:champion"]));
@@ -1349,14 +1436,17 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             var feat = attack.GetProperty("contributions").EnumerateArray()
                 .Single(item => item.GetProperty("kind").GetString() == "feat");
             feat.GetProperty("source").GetString().Should().Be(FighterChoiceIdentity.Answer(fighterEntry,
-                [Fighter, "srd521:subclass:champion", "subclass-level:7"], "fighting-style",
+                [_fighter, "srd521:subclass:champion", "subclass-level:7"], "fighting-style",
                 "srd521:fighting-style:archery"));
             feat.GetProperty("value").GetInt32().Should().Be(2);
         }
         var afterStyle = await ReadStored(id);
         using (var lower = await Write(owner, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(afterStyle.Revision, pin, Guid.NewGuid(), fighterEntry, 4, [])))
+        {
             lower.StatusCode.Should().Be(HttpStatusCode.OK, await lower.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         var lowered = await ReadStored(id);
         state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
             lowered.Revision, Guid.NewGuid(), classSelection, ["srd521:fighting-style:archery"]));
@@ -1401,7 +1491,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         saved = await ReadStored(id);
         using (var backToJavelin = await Write(owner, $"/api/characters/{id}/advancement/wield",
                    new FighterWieldEditRequest(saved.Revision, pin, Guid.NewGuid(), javelin.Id, ["left"])))
+        {
             backToJavelin.StatusCode.Should().Be(HttpStatusCode.OK, await backToJavelin.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         saved = await ReadStored(id);
         var savedFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition));
         savedFacts.Receipts.Sum(receipt => receipt.Gold).Should().Be(18);
@@ -1422,7 +1515,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var afterClear = await ReadStored(id);
         using (var restore = await Write(owner, $"/api/characters/{id}/advancement/wield",
                    new FighterWieldEditRequest(afterClear.Revision, pin, Guid.NewGuid(), javelin.Id, ["left"])))
+        {
             restore.StatusCode.Should().Be(HttpStatusCode.OK, await restore.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         saved = await ReadStored(id);
         foreach (var status in new[] { "pending", "failed" })
         {
@@ -1440,7 +1536,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             var partial = json.RootElement.GetProperty("partialResults");
             partial.GetProperty("calculationStatus").GetString().Should().Be(status);
             foreach (var name in new[] { "weaponAttacks", "handIntents", "wieldOffers" })
+            {
                 partial.GetProperty(name).ValueKind.Should().Be(JsonValueKind.Null);
+            }
+
             var envelope = (await response.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!;
             ValidateEnvelope(envelope, valid: true);
             ValidateEnvelope(envelope with { PartialResults = envelope.PartialResults with { WieldOffers = [] } }, valid: false);
@@ -1470,7 +1569,11 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         _gate = new AcceptanceGate(false);
         _factory = new(_directory, configure: services =>
         {
-            if (version == "1.2.0") AddWeaponFixture(services);
+            if (version == "1.2.0")
+            {
+                AddWeaponFixture(services);
+            }
+
             services.RemoveAll<ICharacterEditStore>();
             services.AddScoped<ICharacterEditStore>(provider =>
                 new GatedStore(ActivatorUtilities.CreateInstance<CharacterEditStore>(provider), _gate));
@@ -1565,7 +1668,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             new ChangeCharacterAbilityGenerationRequest(0, Guid.NewGuid(), "physical-dice", ConfirmReplacement: true));
         await Action(owner, id, "ability-scores", new AssignCharacterAbilitiesRequest(1, Guid.NewGuid(),
             new Dictionary<string, int> { ["constitution"] = 14 }));
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(2, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(2, Guid.NewGuid(), _selection, [_fighter]));
         var pin = new CharacterContentBinding("srd-5.2.1-f05", version, "srd521:character:default");
         var saved = await ReadStored(id);
         var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition))
@@ -1628,7 +1731,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             advancement.GetProperty("gains").GetArrayLength().Should().Be(level);
             foreach (var opportunity in new[] { 4, 6, 8, 12, 14, 16, 19 })
             {
-                var opportunityId = FighterChoiceIdentity.Selection(entry, [Fighter, $"class-level:{opportunity}"], "advancement");
+                var opportunityId = FighterChoiceIdentity.Selection(entry, [_fighter, $"class-level:{opportunity}"], "advancement");
                 var present = json.RootElement.GetProperty("build").GetProperty("selections").EnumerateArray()
                     .Any(selection => selection.GetProperty("id").GetString() == opportunityId);
                 present.Should().Be(level >= opportunity, $"level {level} and opportunity {opportunity}");
@@ -1729,7 +1832,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             saved = await ReadStored(id);
             if (level == 3)
             {
-                var selection = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:3"], "subclass");
+                var selection = FighterChoiceIdentity.Selection(entry, [_fighter, "class-level:3"], "subclass");
                 json.RootElement.GetProperty("build").GetProperty("selections").EnumerateArray()
                     .Single(item => item.GetProperty("id").GetString() == selection)
                     .GetProperty("options").EnumerateArray().Select(option => option.GetProperty("id").GetString())
@@ -1750,7 +1853,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             if (level == 7)
             {
                 var selection = FighterChoiceIdentity.Selection(entry,
-                    [Fighter, "srd521:subclass:champion", "subclass-level:7"], "fighting-style");
+                    [_fighter, "srd521:subclass:champion", "subclass-level:7"], "fighting-style");
                 var chosen = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
                     saved.Revision, Guid.NewGuid(), selection, ["srd521:fighting-style:archery"]));
                 chosen.Selections.Single(item => item.Id == selection).RecordedAnswers
@@ -1848,7 +1951,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         });
         create.StatusCode.Should().Be(HttpStatusCode.Created);
         var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
-        var state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var selection = state.Selections.Single(item => item.Id.EndsWith("/fighting-style", StringComparison.Ordinal)).Id;
         const string feat = "srd521:fighting-style:two-weapon-fighting";
         using (var read = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
@@ -1893,7 +1996,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         });
         create.StatusCode.Should().Be(HttpStatusCode.Created);
         var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
-        var state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var species = state.Selections.Single(item => item.Id.EndsWith("/species", StringComparison.Ordinal)).Id;
         state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(),
             species, ["srd521:species:human"]));
@@ -1914,16 +2017,22 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var pin = new CharacterContentBinding("srd-5.2.1-f05", "1.3.0", "srd521:character:default");
         using (var wield = await Write(owner, $"/api/characters/{id}/advancement/wield",
                    new FighterWieldEditRequest(state.Revision, pin, Guid.NewGuid(), sword.Id, null)))
+        {
             wield.StatusCode.Should().Be(HttpStatusCode.OK, await wield.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         var saved = await ReadStored(id);
         var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition))
             .Advancement!.Entries.Single().EntryId);
         using (var level = await Write(owner, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(saved.Revision, pin, Guid.NewGuid(), entry, 4,
                        Enumerable.Range(2, 3).Select(value => new FighterFixedGainRequest(value, FixedGainMethod.Fixed)).ToArray())))
+        {
             level.StatusCode.Should().Be(HttpStatusCode.OK, await level.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         saved = await ReadStored(id);
-        var selection = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:4"], "advancement");
+        var selection = FighterChoiceIdentity.Selection(entry, [_fighter, "class-level:4"], "advancement");
         const string feat = "srd521:fighting-style:two-weapon-fighting";
         using (var read = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
         {
@@ -1939,12 +2048,18 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
         var request = new RecordCharacterChoiceRequest(saved.Revision, Guid.NewGuid(), selection, [feat]);
         using (var choose = await Write(owner, $"/api/characters/{id}/choices", request))
+        {
             choose.StatusCode.Should().Be(HttpStatusCode.Conflict, await choose.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         (await ReadStored(id)).Should().Be(saved);
         const string supportedFeat = "srd521:fighting-style:archery";
         request = request with { OperationId = Guid.NewGuid(), Answers = [supportedFeat] };
         using (var choose = await Write(owner, $"/api/characters/{id}/choices", request))
+        {
             choose.StatusCode.Should().Be(HttpStatusCode.OK, await choose.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         saved = await ReadStored(id);
 
         async Task AssertCurrent(HttpClient client)
@@ -1974,10 +2089,16 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
 
         await AssertCurrent(owner);
         using (var replay = await Write(owner, $"/api/characters/{id}/choices", request))
+        {
             replay.StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
         using (var other = await SignIn("other"))
         using (var denied = await other.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
+        {
             denied.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+
         (await ReadStored(id)).Should().Be(saved);
         await _factory.DisposeAsync();
         _factory = new(_directory);
@@ -2000,7 +2121,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         saved = await ReadStored(id);
         using (var restore = await Write(reopened, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(saved.Revision, pin, Guid.NewGuid(), entry, 4, [])))
+        {
             restore.StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
         saved = await ReadStored(id);
         await AssertCurrent(reopened);
     }
@@ -2021,7 +2145,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         });
         create.StatusCode.Should().Be(HttpStatusCode.Created);
         var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var pin = new CharacterContentBinding("srd-5.2.1-f05", version, "srd521:character:default");
         var saved = await ReadStored(id);
         var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition))
@@ -2029,12 +2153,15 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         using (var level = await Write(owner, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(saved.Revision, pin, Guid.NewGuid(), entry, 7,
                        Enumerable.Range(2, 6).Select(value => new FighterFixedGainRequest(value, FixedGainMethod.Fixed)).ToArray())))
+        {
             level.StatusCode.Should().Be(HttpStatusCode.OK, await level.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         saved = await ReadStored(id);
-        var subclass = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:3"], "subclass");
-        var fourth = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:4"], "advancement");
+        var subclass = FighterChoiceIdentity.Selection(entry, [_fighter, "class-level:3"], "subclass");
+        var fourth = FighterChoiceIdentity.Selection(entry, [_fighter, "class-level:4"], "advancement");
         var style = FighterChoiceIdentity.Selection(entry,
-            [Fighter, "srd521:subclass:champion", "subclass-level:7"], "fighting-style");
+            [_fighter, "srd521:subclass:champion", "subclass-level:7"], "fighting-style");
         var selected = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
             saved.Revision, Guid.NewGuid(), subclass, ["srd521:subclass:champion"]));
         selected = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
@@ -2055,7 +2182,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             savage.GetProperty("state").GetString().Should().Be("resolved");
             savage.GetProperty("description").GetString().Should().Contain("Once per turn");
             savage.GetProperty("sources")[0].GetString().Should().Be(
-                FighterChoiceIdentity.Answer(entry, [Fighter, "class-level:4"], "advancement", "srd521:origin-feat:savage-attacker"));
+                FighterChoiceIdentity.Answer(entry, [_fighter, "class-level:4"], "advancement", "srd521:origin-feat:savage-attacker"));
             var greatWeapon = entries.Single(value => value.GetProperty("name").GetString() == "Great Weapon Fighting");
             greatWeapon.GetProperty("state").GetString().Should().Be("resolved");
             greatWeapon.GetProperty("description").GetString().Should().Contain("two hands");
@@ -2100,7 +2227,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             new ChangeCharacterAbilityGenerationRequest(0, Guid.NewGuid(), "physical-dice", ConfirmReplacement: true));
         state = await Action(owner, id, "ability-scores", new AssignCharacterAbilitiesRequest(state.Revision, Guid.NewGuid(),
             new Dictionary<string, int> { ["dexterity"] = 12 }));
-        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), Selection, [Fighter]));
+        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), _selection, [_fighter]));
         var pin = new CharacterContentBinding("srd-5.2.1-f05", version, "srd521:character:default");
         var saved = await ReadStored(id);
         var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition))
@@ -2119,13 +2246,13 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             (8, "srd521:origin-feat:skilled"), (12, "srd521:origin-feat:skilled")
         })
         {
-            var selection = FighterChoiceIdentity.Selection(entry, [Fighter, $"class-level:{level}"], "advancement");
+            var selection = FighterChoiceIdentity.Selection(entry, [_fighter, $"class-level:{level}"], "advancement");
             state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(revision, Guid.NewGuid(), selection, [feat]));
             state.Selections.Single(item => item.Id == selection).RecordedAnswers.Single().State.Should().Be("active");
             revision = state.Revision;
         }
-        var eighthSource = FighterChoiceIdentity.Answer(entry, [Fighter, "class-level:8"], "advancement", "srd521:origin-feat:skilled");
-        var twelfthSource = FighterChoiceIdentity.Answer(entry, [Fighter, "class-level:12"], "advancement", "srd521:origin-feat:skilled");
+        var eighthSource = FighterChoiceIdentity.Answer(entry, [_fighter, "class-level:8"], "advancement", "srd521:origin-feat:skilled");
+        var twelfthSource = FighterChoiceIdentity.Answer(entry, [_fighter, "class-level:12"], "advancement", "srd521:origin-feat:skilled");
         var firstChild = state.Selections.Single(item => item.OriginId == eighthSource).Id;
         var secondChild = state.Selections.Single(item => item.OriginId == twelfthSource).Id;
         firstChild.Should().NotBe(secondChild);
@@ -2133,7 +2260,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             ["srd521:skill:athletics", "srd521:skill:perception", "srd521:gaming-set:dice"]));
         state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), secondChild,
             ["srd521:skill:athletics", "srd521:skill:survival", "srd521:gaming-set:dice"]));
-        var equipment = $"{Selection}/{Fighter}/equipment";
+        var equipment = $"{_selection}/{_fighter}/equipment";
         state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), equipment,
             ["srd521:fighter-package:a"]));
         state = await Action(owner, id, "equipment-claims",
@@ -2142,10 +2269,16 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         state = await Action(owner, id, "equipment", new EquipCharacterRequest(state.Revision, Guid.NewGuid(), armor.Id, null));
         saved = await ReadStored(id);
         using (var denied = await other.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
+        {
             denied.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+
         using (var stale = await Write(owner, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(saved.Revision - 1, pin, Guid.NewGuid(), entry, 6, [])))
+        {
             stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        }
+
         (await ReadStored(id)).Should().Be(saved);
         await _factory.DisposeAsync();
         _factory = new(_directory, configure: version == "1.2.0" ? AddWeaponFixture : null);
@@ -2208,7 +2341,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         });
         create.StatusCode.Should().Be(HttpStatusCode.Created);
         var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition))
             .Advancement!.Entries.Single().EntryId);
         var pin = new CharacterContentBinding("srd-5.2.1-f05", "1.3.0", "srd521:character:default");
@@ -2223,7 +2356,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
         var lowerRequest = new FighterAdvancementEditRequest(2, pin, Guid.NewGuid(), entry, 1, []);
         using (var lower = await Write(owner, $"/api/characters/{id}/advancement", lowerRequest))
+        {
             lower.StatusCode.Should().Be(HttpStatusCode.OK, await lower.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         var saved = await ReadStored(id);
         saved.Revision.Should().Be(3);
 
@@ -2245,7 +2381,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             root.GetProperty("partialResults").GetProperty("calculationStatus").GetString().Should().Be("ready");
             foreach (var section in new[] { "advancement", "partialResults", "choiceAnnotations",
                          "numericDecisions", "historicalClassChoices" })
+            {
                 root.GetProperty(section).GetRawText().Should().Be(currentJson.RootElement.GetProperty(section).GetRawText(), section);
+            }
+
             (await ReadStored(id)).Should().Be(saved);
         }
 
@@ -2274,9 +2413,15 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             root.GetProperty("partialResults").GetProperty("statistics").ValueKind.Should().Be(JsonValueKind.Null);
             root.GetProperty("partialResults").GetProperty("entries").ValueKind.Should().Be(JsonValueKind.Null);
             foreach (var field in new[] { "weaponAttacks", "handIntents", "wieldOffers" })
+            {
                 root.GetProperty("partialResults").GetProperty(field).ValueKind.Should().Be(JsonValueKind.Null);
+            }
+
             foreach (var gain in root.GetProperty("advancement").GetProperty("gains").EnumerateArray())
+            {
                 gain.GetProperty("currentContribution").ValueKind.Should().Be(JsonValueKind.Null);
+            }
+
             (await ReadStored(id)).Should().Be(before);
         }
         await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
@@ -2381,7 +2526,9 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             json.RootElement.GetProperty("numericDecisions").GetArrayLength().Should().Be(0);
             json.RootElement.GetProperty("historicalClassChoices").GetArrayLength().Should().Be(0);
             foreach (var name in new[] { "weaponAttacks", "handIntents", "wieldOffers" })
+            {
                 json.RootElement.GetProperty("partialResults").TryGetProperty(name, out _).Should().BeFalse();
+            }
         }
 
         using (var historical = await owner.GetAsync($"/api/characters/{oldId}/advancement/build", testContext.CancellationToken))
@@ -2393,7 +2540,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             json.RootElement.GetProperty("historicalClassChoices").GetArrayLength().Should().Be(0);
         }
 
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var saved = await ReadStored(id);
         var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition))
             .Advancement!.Entries.Single().EntryId);
@@ -2512,7 +2659,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         using (var owner = await SignIn("owner"))
         {
             var id = await CreateSuccessor(owner);
-            await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+            await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
             var saved = await ReadStored(id);
             var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition))
                 .Advancement!.Entries.Single().EntryId);
@@ -2548,15 +2695,18 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     {
         using var owner = await SignIn("owner");
         var id = await CreateSuccessor(owner);
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition))
             .Advancement!.Entries.Single().EntryId);
         var pin = new CharacterContentBinding("srd-5.2.1-f05", "1.1.0", "srd521:character:default");
         using (var response = await Write(owner, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(1, pin, Guid.NewGuid(), entry, 4,
                        Enumerable.Range(2, 3).Select(level => new FighterFixedGainRequest(level, FixedGainMethod.Fixed)).ToArray())))
+        {
             response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(testContext.CancellationToken));
-        var selection = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:4"], "advancement");
+        }
+
+        var selection = FighterChoiceIdentity.Selection(entry, [_fighter, "class-level:4"], "advancement");
         const string feat = "srd521:general-feat:ability-score-improvement";
         await Action(owner, id, "choices", new RecordCharacterChoiceRequest(2, Guid.NewGuid(), selection, [feat]));
         await UseGatedStore();
@@ -2588,7 +2738,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         using var owner = await SignIn("owner");
         using var other = await SignIn("other");
         var id = await Create(owner);
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var stored = await ReadStored(id);
         var oldPin = new CharacterContentBinding("srd-5.2.1-f05", "1.0.0", "srd521:character:default");
         var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(stored.Composition))
@@ -2596,17 +2746,20 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         using (var level = await Write(owner, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(1, oldPin, Guid.NewGuid(), entry, 4,
                        [new(2, FixedGainMethod.Fixed), new(3, FixedGainMethod.Fixed), new(4, FixedGainMethod.Fixed)])))
+        {
             level.StatusCode.Should().Be(HttpStatusCode.OK, await level.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         stored = await ReadStored(id);
         var original = (CharacterComposition)new Ruleset().DeserializePersistedComposition(stored.Composition);
         var facts = BuildRules.Facts(original);
         var old = facts.Advancement!;
         var synthetic = new FighterAdvancementFacts(1, old.Entries,
-            [new(entry.ToString("D"), [Fighter, "class-level:3"], "subclass",
+            [new(entry.ToString("D"), [_fighter, "class-level:3"], "subclass",
                 ["srd521:subclass:champion"]),
-             new(entry.ToString("D"), [Fighter, "class-level:4"], "advancement",
+             new(entry.ToString("D"), [_fighter, "class-level:4"], "advancement",
                 ["srd521:origin-feat:alert", "srd521:origin-feat:savage-attacker"]),
-             new(entry.ToString("D"), [Fighter, "class-level:6"], "advancement",
+             new(entry.ToString("D"), [_fighter, "class-level:6"], "advancement",
                 ["srd521:origin-feat:alert"])], old.HitPointGains);
         var composition = new CharacterComposition(original.Build,
             new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
@@ -2637,17 +2790,17 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             choices[1].GetProperty("answers").EnumerateArray().Select(answer => answer.GetProperty("answerName").GetString())
                 .Should().Equal("Alert", "Savage Attacker");
             choices[1].GetProperty("selectionId").GetString().Should().Be(
-                FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:4"], "advancement"));
+                FighterChoiceIdentity.Selection(entry, [_fighter, "class-level:4"], "advancement"));
             choices[1].GetProperty("classOrigin").GetProperty("entryId").GetGuid().Should().Be(entry);
             choices[1].GetProperty("classOrigin").GetProperty("grantPath").EnumerateArray()
-                .Select(value => value.GetString()).Should().Equal(Fighter, "class-level:4");
+                .Select(value => value.GetString()).Should().Equal(_fighter, "class-level:4");
             choices[1].GetProperty("classOrigin").GetProperty("decisionId").GetString().Should().Be("advancement");
             choices.EnumerateArray().Should().OnlyContain(choice => choice.GetProperty("reasons").GetArrayLength() > 0);
             root.GetProperty("build").GetProperty("retainedAnswers").EnumerateArray()
                 .Should().NotContain(answer => answer.GetProperty("decisionId").GetString()
                     == choices[1].GetProperty("selectionId").GetString());
             choices[1].GetProperty("answers")[0].GetProperty("answerOccurrenceId").GetString().Should().Be(
-                FighterChoiceIdentity.Answer(entry, [Fighter, "class-level:4"], "advancement", "srd521:origin-feat:alert"));
+                FighterChoiceIdentity.Answer(entry, [_fighter, "class-level:4"], "advancement", "srd521:origin-feat:alert"));
             choices[1].GetProperty("answers")[0].GetProperty("answerOccurrenceId").GetString().Should().NotBe(
                 choices[2].GetProperty("answers")[0].GetProperty("answerOccurrenceId").GetString());
             root.GetProperty("build").GetProperty("sheet").ValueKind.Should().Be(JsonValueKind.Null);
@@ -2662,7 +2815,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             ValidateEnvelope(envelope with { HistoricalClassChoices = historical }, valid: false);
         }
         using (var response = await other.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
+        {
             response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+
         using (var response = await Write(owner, $"/api/characters/{id}/advancement/ability-increases",
                    new FighterAbilityIncreaseEditRequest(2, oldPin, Guid.NewGuid(), "selection", "feat", "child",
                        [new("srd521:ability:strength", 2)])))
@@ -2690,7 +2846,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             choices.EnumerateArray().Select(choice => choice.GetProperty("state").GetString())
                 .Should().Equal("unresolved", "invalid", "dormant");
             choices[1].GetProperty("selectionId").GetString().Should().Be(
-                FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:4"], "advancement"));
+                FighterChoiceIdentity.Selection(entry, [_fighter, "class-level:4"], "advancement"));
         }
         var afterRestore = await ReadStored(id);
         var afterFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(afterRestore.Composition)).Advancement!;
@@ -2754,7 +2910,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(testContext.CancellationToken));
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(testContext.CancellationToken));
             json.RootElement.GetProperty("historicalClassChoices")[1].GetProperty("selectionId").GetString()
-                .Should().Be(FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:4"], "advancement"));
+                .Should().Be(FighterChoiceIdentity.Selection(entry, [_fighter, "class-level:4"], "advancement"));
             json.RootElement.GetProperty("build").GetProperty("content").GetProperty("packVersion").GetString().Should().Be("1.0.0");
         }
         (await ReadStored(id)).Should().Be(saved);
@@ -2776,7 +2932,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         await _factory.InitializeAsync(testContext.CancellationToken);
         using var owner = await SignIn("owner");
         var id = await CreateSuccessor(owner);
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var before = counter.Reads;
         gate.Arm();
         var pending = owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
@@ -2799,14 +2955,14 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     {
         using var owner = await SignIn("owner");
         var id = await Create(owner);
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var stored = await ReadStored(id);
         var original = (CharacterComposition)new Ruleset().DeserializePersistedComposition(stored.Composition);
         var facts = BuildRules.Facts(original);
         var old = facts.Advancement!;
         var entry = Guid.Parse(old.Entries.Single().EntryId);
         var historical = new FighterAdvancementFacts.ClassChoice(entry.ToString("D"),
-            [Fighter, "class-level:3"], "subclass", ["srd521:subclass:champion"]);
+            [_fighter, "class-level:3"], "subclass", ["srd521:subclass:champion"]);
         var selectionId = FighterChoiceIdentity.Selection(entry, historical.GrantPath, historical.DecisionId);
         var variants = new[]
         {
@@ -2846,14 +3002,14 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     {
         using var owner = await SignIn("owner");
         var id = await Create(owner);
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var stored = await ReadStored(id);
         var original = (CharacterComposition)new Ruleset().DeserializePersistedComposition(stored.Composition);
         var facts = BuildRules.Facts(original);
         var old = facts.Advancement!;
         var entry = Guid.Parse(old.Entries.Single().EntryId);
         var historical = new FighterAdvancementFacts(1, old.Entries,
-            [new(entry.ToString("D"), [Fighter, "class-level:3"], "subclass",
+            [new(entry.ToString("D"), [_fighter, "class-level:3"], "subclass",
                 ["srd521:subclass:champion"])], old.HitPointGains);
         var composition = new CharacterComposition(original.Build,
             new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
@@ -2899,7 +3055,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     {
         using var owner = await SignIn("owner");
         var id = await CreateSuccessor(owner);
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var initial = await ReadStored(id);
         var initialComposition = (CharacterComposition)new Ruleset().DeserializePersistedComposition(initial.Composition);
         var entry = Guid.Parse(BuildRules.Facts(initialComposition).Advancement!.Entries.Single().EntryId);
@@ -2907,14 +3063,16 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var level = new FighterAdvancementEditRequest(1, pin, Guid.NewGuid(), entry, 4,
             Enumerable.Range(2, 3).Select(value => new FighterFixedGainRequest(value, FixedGainMethod.Fixed)).ToArray());
         using (var response = await Write(owner, $"/api/characters/{id}/advancement", level))
+        {
             response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
 
         // Seed retained intent to exercise historical and over-capacity state transitions.
         var stored = await ReadStored(id);
         var original = (CharacterComposition)new Ruleset().DeserializePersistedComposition(stored.Composition);
         var facts = BuildRules.Facts(original);
         var advancement = facts.Advancement!;
-        string[] path = [Fighter, "class-level:4"];
+        string[] path = [_fighter, "class-level:4"];
         const string asi = "srd521:general-feat:ability-score-improvement";
         var synthetic = new FighterAdvancementFacts(2, advancement.Entries,
             [new(entry.ToString("D"), path, "advancement", [asi])], advancement.HitPointGains,
@@ -3020,11 +3178,17 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         await AssertItem("valid", "available");
         var lower = level with { ExpectedRevision = 2, OperationId = Guid.NewGuid(), TargetClassLevel = 3, NewGains = [] };
         using (var response = await Write(owner, $"/api/characters/{id}/advancement", lower))
+        {
             response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         await AssertItem("inactive", "unavailable");
         using (var response = await Write(owner, $"/api/characters/{id}/advancement",
                    lower with { ExpectedRevision = 3, OperationId = Guid.NewGuid(), TargetClassLevel = 4 }))
+        {
             response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         await AssertItem("valid", "available");
     }
 
@@ -3037,7 +3201,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             new ChangeCharacterAbilityGenerationRequest(0, Guid.NewGuid(), "physical-dice", ConfirmReplacement: true));
         await Action(owner, id, "ability-scores", new AssignCharacterAbilitiesRequest(1, Guid.NewGuid(),
             new Dictionary<string, int> { ["constitution"] = 14 }));
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(2, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(2, Guid.NewGuid(), _selection, [_fighter]));
         var before = await ReadStored(id);
         var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(before.Composition))
             .Advancement!.Entries.Single().EntryId);
@@ -3090,15 +3254,18 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             new ChangeCharacterAbilityGenerationRequest(0, Guid.NewGuid(), "physical-dice", ConfirmReplacement: true));
         await Action(owner, id, "ability-scores", new AssignCharacterAbilitiesRequest(1, Guid.NewGuid(),
             new Dictionary<string, int> { ["constitution"] = 14 }));
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(2, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(2, Guid.NewGuid(), _selection, [_fighter]));
         var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition))
             .Advancement!.Entries.Single().EntryId);
         var pin = new CharacterContentBinding("srd-5.2.1-f05", "1.1.0", "srd521:character:default");
         var level = new FighterAdvancementEditRequest(3, pin, Guid.NewGuid(), entry, 4,
             Enumerable.Range(2, 3).Select(value => new FighterFixedGainRequest(value, FixedGainMethod.Fixed)).ToArray());
         using (var response = await Write(owner, $"/api/characters/{id}/advancement", level))
+        {
             response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(testContext.CancellationToken));
-        var selection = FighterChoiceIdentity.Selection(entry, [Fighter, "class-level:4"], "advancement");
+        }
+
+        var selection = FighterChoiceIdentity.Selection(entry, [_fighter, "class-level:4"], "advancement");
         const string feat = "srd521:general-feat:ability-score-improvement";
         await Action(owner, id, "choices", new RecordCharacterChoiceRequest(4, Guid.NewGuid(), selection, [feat]));
         using (var response = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
@@ -3137,7 +3304,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
                 ? "character.operation-id-reuse" : "character.stale-revision");
         }
         using (var response = await Write(other, $"/api/characters/{id}/advancement/ability-increases", edit))
+        {
             response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+
         using (var response = await Write(owner, $"/api/characters/{id}/advancement/ability-increases", edit))
         {
             response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(testContext.CancellationToken));
@@ -3181,7 +3351,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         (await ReadStored(id)).Should().Be(saved);
         var lower = level with { ExpectedRevision = 6, OperationId = Guid.NewGuid(), TargetClassLevel = 3, NewGains = [] };
         using (var response = await Write(owner, $"/api/characters/{id}/advancement", lower))
+        {
             response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         using (var response = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
         {
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(testContext.CancellationToken));
@@ -3191,10 +3364,16 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
         using (var response = await Write(owner, $"/api/characters/{id}/advancement/ability-increases",
                    edit with { ExpectedRevision = 7, OperationId = Guid.NewGuid() }))
+        {
             response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        }
+
         using (var response = await Write(owner, $"/api/characters/{id}/advancement",
                    lower with { ExpectedRevision = 7, OperationId = Guid.NewGuid(), TargetClassLevel = 4 }))
+        {
             response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
         using (var response = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
         {
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(testContext.CancellationToken));
@@ -3224,7 +3403,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             json.RootElement.GetProperty("partialResults").GetProperty("calculationRevision").GetInt64().Should().Be(0);
             json.RootElement.GetProperty("partialResults").GetProperty("calculationStatus").GetString().Should().Be("ready");
         }
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         foreach (var status in new[] { "pending", "failed", "ready" })
         {
             await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
@@ -3374,7 +3553,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         {
             var responses = paths.GetProperty(path).GetProperty(method).GetProperty("responses");
             foreach (var status in new[] { "200", "401", "404", "409" })
+            {
                 responses.TryGetProperty(status, out _).Should().BeTrue(status);
+            }
+
             responses.GetProperty("200").GetProperty("content").GetProperty("application/json")
                 .GetProperty("schema").GetProperty("$ref").GetString()
                 .Should().Be("#/components/schemas/DndF05BuildResponse");
@@ -3388,7 +3570,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             "reasons", "choices", "automaticHandIds");
         var partialProperties = schemas.GetProperty("DndPartialResults").GetProperty("properties");
         foreach (var name in new[] { "weaponAttacks", "handIntents", "wieldOffers" })
+        {
             partialProperties.GetProperty(name).GetRawText().Should().Contain("\"null\"");
+        }
+
         AssertRequired(schemas.GetProperty("FighterAbilityIncreaseEditRequest"), "expectedRevision",
             "expectedContent", "operationId", "selectionId", "featId", "childDecisionId", "increases");
         AssertRequired(schemas.GetProperty("DndF05BuildResponse"),
@@ -3555,7 +3740,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var initial = await ReadStored(id);
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(initial.Composition));
         facts.Advancement!.Version.Should().Be(4);
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var successor = await ReadStored(id);
         BuildRules.Facts(new Ruleset().DeserializePersistedComposition(successor.Composition))
             .Advancement!.Version.Should().Be(4);
@@ -3601,7 +3786,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     {
         using var owner = await SignIn("owner");
         var id = await CreateSuccessor(owner);
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var initial = await ReadStored(id);
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(initial.Composition));
         var entryId = Guid.Parse(facts.Advancement!.Entries.Single().EntryId);
@@ -3678,7 +3863,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var id = await Create(owner);
         await Action(owner, id, "ability-generation",
             new ChangeCharacterAbilityGenerationRequest(0, Guid.NewGuid(), "physical-dice", ConfirmReplacement: true));
-        var request = new RecordCharacterChoiceRequest(1, Guid.NewGuid(), Selection, [Fighter]);
+        var request = new RecordCharacterChoiceRequest(1, Guid.NewGuid(), _selection, [_fighter]);
         var before = await ReadStored(id);
         var beforeReceipts = await ReadReceipts(id);
         var accepted = await Action(owner, id, "choices", request);
@@ -3696,7 +3881,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var originalReceipt = (await ReadReceipts(id)).Single(receipt => receipt.OperationId == request.OperationId);
         before.Revision.Should().Be(1);
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(stored.Composition));
-        facts.Choices[Selection].Should().Equal(Fighter);
+        facts.Choices[_selection].Should().Equal(_fighter);
         var entry = facts.Advancement!.Entries.Should().ContainSingle().Subject;
         var gain = facts.Advancement.HitPointGains.Should().ContainSingle().Subject;
         entry.ClassLevel.Should().Be(1);
@@ -3772,7 +3957,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             new AssignCharacterAbilitiesRequest(1, Guid.NewGuid(), new() { ["constitution"] = 14 }));
         var before = await ReadStored(id);
         var beforeReceipts = await ReadReceipts(id);
-        var request = new RecordCharacterChoiceRequest(2, Guid.NewGuid(), Selection, [Fighter]);
+        var request = new RecordCharacterChoiceRequest(2, Guid.NewGuid(), _selection, [_fighter]);
         var result = await Action(owner, id, "choices", request);
         result.AcceptedRevision.Should().Be(3);
         result.Revision.Should().Be(3);
@@ -3783,7 +3968,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         stored.ReceiptCount.Should().Be(3);
         await AssertAcceptedReceipt(id, request, beforeReceipts, stored);
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(stored.Composition));
-        facts.Choices[Selection].Should().Equal(Fighter);
+        facts.Choices[_selection].Should().Equal(_fighter);
         var entry = facts.Advancement!.Entries.Should().ContainSingle().Subject;
         var gain = facts.Advancement!.HitPointGains.Should().ContainSingle().Subject;
         gain.EntryId.Should().Be(entry.EntryId);
@@ -3808,7 +3993,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         await _factory.InitializeAsync(testContext.CancellationToken);
         using var owner = await SignIn("owner");
         var id = await CreateForPin(owner, version);
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var before = counter.Reads;
         using var response = await owner.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -3823,7 +4008,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     {
         using var owner = await SignIn("owner");
         var id = await Create(owner);
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var initial = await ReadStored(id);
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(initial.Composition));
         var entryId = Guid.Parse(facts.Advancement!.Entries.Single().EntryId);
@@ -3945,7 +4130,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         await _factory.InitializeAsync(testContext.CancellationToken);
         using var owner = await SignIn("owner");
         var id = await CreateForPin(owner, version);
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var initial = await ReadStored(id);
         var entryId = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(initial.Composition))
             .Advancement!.Entries.Single().EntryId);
@@ -3984,7 +4169,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     {
         using var owner = await SignIn("owner");
         var id = await Create(owner);
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var initial = await ReadStored(id);
         var entryId = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(initial.Composition))
             .Advancement!.Entries.Single().EntryId);
@@ -4060,11 +4245,14 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         facts.HitPointGains.Should().HaveCount(facts.Entries.Single().ClassLevel);
     }
 
-    private static DefaultHttpContext OwnedContext(Guid ownerId) => new()
+    private static DefaultHttpContext OwnedContext(Guid ownerId)
     {
-        User = new ClaimsPrincipal(new ClaimsIdentity(
+        return new()
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity(
             [new Claim(ClaimTypes.NameIdentifier, ownerId.ToString("D"))], "SyntheticCapabilityTest"))
-    };
+        };
+    }
 
     private sealed record SyntheticLevelRequest(
         long ExpectedRevision, Guid OperationId, CharacterContentBinding ExpectedContent,
@@ -4091,22 +4279,34 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var id = await CreateForPin(owner, version);
         var before = await ReadStored(id);
         var beforeReceipts = await ReadReceipts(id);
-        var valid = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]);
+        var valid = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]);
         using (var hidden = await Write(other, $"/api/characters/{id}/choices", valid))
+        {
             hidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+
         (await ReadStored(id)).Should().Be(before);
         (await ReadReceipts(id)).Should().BeEquivalentTo(beforeReceipts);
         using (var anonymous = _factory.Browser())
         using (var unauthenticated = await anonymous.PostAsJsonAsync($"/api/characters/{id}/choices", valid, testContext.CancellationToken))
+        {
             unauthenticated.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        }
+
         (await ReadStored(id)).Should().Be(before);
         (await ReadReceipts(id)).Should().BeEquivalentTo(beforeReceipts);
         using (var invalid = await Write(owner, $"/api/characters/{id}/choices", valid with { Answers = ["not-an-option"] }))
+        {
             invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
+
         (await ReadStored(id)).Should().Be(before);
         (await ReadReceipts(id)).Should().BeEquivalentTo(beforeReceipts);
         using (var stale = await Write(owner, $"/api/characters/{id}/choices", valid with { ExpectedRevision = 1 }))
+        {
             stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        }
+
         (await ReadStored(id)).Should().Be(before);
         (await ReadReceipts(id)).Should().BeEquivalentTo(beforeReceipts);
 
@@ -4118,13 +4318,19 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         await AssertAcceptedReceipt(id, valid, beforeReceipts, accepted);
         var acceptedReceipts = await ReadReceipts(id);
         using (var changed = await Write(owner, $"/api/characters/{id}/choices", valid with { Answers = [] }))
+        {
             changed.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        }
+
         (await ReadStored(id)).Should().Be(accepted);
         (await ReadReceipts(id)).Should().BeEquivalentTo(acceptedReceipts);
-        var removeRequest = new RecordCharacterChoiceRequest(1, Guid.NewGuid(), Selection, []);
+        var removeRequest = new RecordCharacterChoiceRequest(1, Guid.NewGuid(), _selection, []);
         using (var remove = await Write(owner, $"/api/characters/{id}/choices",
             removeRequest))
+        {
             remove.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
+
         (await ReadStored(id)).Should().Be(accepted);
         (await ReadReceipts(id)).Should().BeEquivalentTo(acceptedReceipts);
         acceptedReceipts.Should().NotContain(receipt => receipt.OperationId == removeRequest.OperationId);
@@ -4140,7 +4346,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var id = await CreateForPin(owner, version);
         var before = await ReadStored(id);
         var beforeReceipts = await ReadReceipts(id);
-        var request = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]);
+        var request = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]);
         var sends = Task.WhenAll(
             Write(owner, $"/api/characters/{id}/choices", request),
             Write(owner, $"/api/characters/{id}/choices", request));
@@ -4186,7 +4392,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var id = await CreateForPin(owner, version);
         var before = await ReadStored(id);
         var beforeReceipts = await ReadReceipts(id);
-        var first = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]);
+        var first = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]);
         var second = first with { OperationId = Guid.NewGuid() };
         var sends = Task.WhenAll(
             Write(owner, $"/api/characters/{id}/choices", first),
@@ -4211,7 +4417,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
         finally
         {
-            foreach (var response in responses) response.Dispose();
+            foreach (var response in responses)
+            {
+                response.Dispose();
+            }
         }
 
         var stored = await ReadStored(id);
@@ -4219,7 +4428,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         before.Revision.Should().Be(0);
         stored.ReceiptCount.Should().Be(1);
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(stored.Composition));
-        facts.Choices[Selection].Should().Equal(Fighter);
+        facts.Choices[_selection].Should().Equal(_fighter);
         facts.Advancement!.Entries.Should().ContainSingle();
         facts.Advancement.HitPointGains.Should().ContainSingle();
         facts.Receipts.Should().BeEmpty();
@@ -4237,7 +4446,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var id = await CreateForPin(owner, version);
         var before = await ReadStored(id);
         var beforeReceipts = await ReadReceipts(id);
-        var request = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]);
+        var request = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]);
         using var response = await Write(owner, $"/api/characters/{id}/choices",
             request);
         response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
@@ -4260,7 +4469,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var id = await CreateForPin(owner, version);
         var before = await ReadStored(id);
         var beforeReceipts = await ReadReceipts(id);
-        var request = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]);
+        var request = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]);
 
         failure.FailNextInsert = true;
         using var response = await Write(owner, $"/api/characters/{id}/choices", request);
@@ -4272,7 +4481,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         (await ReadReceipts(id)).Should().BeEquivalentTo(beforeReceipts);
         beforeReceipts.Should().NotContain(receipt => receipt.OperationId == request.OperationId);
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(after.Composition));
-        facts.Choices.Should().NotContainKey(Selection);
+        facts.Choices.Should().NotContainKey(_selection);
         facts.Advancement!.Entries.Should().BeEmpty();
         facts.Advancement.HitPointGains.Should().BeEmpty();
 
@@ -4300,7 +4509,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var id = await CreateForPin(owner, version);
         var before = await ReadStored(id);
         var beforeReceipts = await ReadReceipts(id);
-        var request = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]);
+        var request = new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]);
         var response = await Action(owner, id, "choices", request);
         response.Status.Should().Be("failed");
         response.AcceptedRevision.Should().Be(1);
@@ -4313,7 +4522,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         stored.ReceiptCount.Should().Be(1);
         await AssertAcceptedReceipt(id, request, beforeReceipts, stored, failed: true);
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(stored.Composition));
-        facts.Choices[Selection].Should().Equal(Fighter);
+        facts.Choices[_selection].Should().Equal(_fighter);
         facts.Advancement!.Entries.Should().ContainSingle();
         facts.Advancement.HitPointGains.Should().ContainSingle();
         var replay = await Action(owner, id, "choices", request);
@@ -4357,7 +4566,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         await AssertAcceptedReceipt(id, claim, beforeClaimReceipts, before);
         var beforeReceipts = await ReadReceipts(id);
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(before.Composition));
-        facts.Choices.Should().NotContainKey(Selection);
+        facts.Choices.Should().NotContainKey(_selection);
         facts.Advancement!.Entries.Should().BeEmpty();
         facts.Advancement.HitPointGains.Should().BeEmpty();
         var originalPackage = facts.Receipts.Should().ContainSingle().Subject;
@@ -4367,7 +4576,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         originalPackage.Items.Select(item => item.Id).Should().OnlyHaveUniqueItems();
         var originalClaimReceipt = beforeReceipts.Single(receipt => receipt.OperationId == claim.OperationId);
 
-        var choice = new RecordCharacterChoiceRequest(before.Revision, Guid.NewGuid(), Selection, [Fighter]);
+        var choice = new RecordCharacterChoiceRequest(before.Revision, Guid.NewGuid(), _selection, [_fighter]);
         var accepted = await Action(owner, id, "choices", choice);
         accepted.AcceptedRevision.Should().Be(before.Revision + 1);
         accepted.Revision.Should().Be(before.Revision + 1);
@@ -4377,7 +4586,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var savedReceipts = await ReadReceipts(id);
         savedReceipts.Single(receipt => receipt.OperationId == claim.OperationId).Should().Be(originalClaimReceipt);
         var savedFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition));
-        savedFacts.Choices[Selection].Should().Equal(Fighter);
+        savedFacts.Choices[_selection].Should().Equal(_fighter);
         var entry = savedFacts.Advancement!.Entries.Should().ContainSingle().Subject;
         var gain = savedFacts.Advancement.HitPointGains.Should().ContainSingle().Subject;
         gain.EntryId.Should().Be(entry.EntryId);
@@ -4409,7 +4618,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         await _factory.InitializeAsync(testContext.CancellationToken);
         using var owner = await SignIn("owner");
         var id = await CreateSuccessor(owner);
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var initial = await ReadStored(id);
         var entryId = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(initial.Composition))
             .Advancement!.Entries.Single().EntryId);
@@ -4487,13 +4696,13 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         });
         create.StatusCode.Should().Be(HttpStatusCode.Created);
         var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
-        var result = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        var result = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         result.AcceptedRevision.Should().Be(1);
         result.Content.PackId.Should().Be("srd-5.2.1");
         result.Content.PackVersion.Should().Be("0.2.0");
         var stored = await ReadStored(id);
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(stored.Composition));
-        facts.Choices[Selection].Should().Equal(Fighter);
+        facts.Choices[_selection].Should().Equal(_fighter);
         facts.Advancement.Should().BeNull();
         stored.ReceiptCount.Should().Be(1);
         await _factory.DisposeAsync();
@@ -4523,7 +4732,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         using var other = await SignIn("other");
         using var anonymous = _factory.Browser();
         var id = await CreateForPin(owner, version);
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var before = await ReadStored(id);
         var entry = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(before.Composition))
             .Advancement!.Entries.Single();
@@ -4558,9 +4767,15 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
 
         using (var response = await anonymous.GetAsync(path, testContext.CancellationToken))
+        {
             response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        }
+
         using (var response = await other.GetAsync($"/api/characters/{id}/advancement/options", testContext.CancellationToken))
+        {
             response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+
         await AssertOptionsProblem(owner, PathFor(entry.EntryId, 20, 0), HttpStatusCode.Conflict, "character.stale-revision");
         await AssertOptionsProblem(owner, path.Replace($"expectedPackVersion={version}", "expectedPackVersion=0.2.0"),
             HttpStatusCode.Conflict, "character.content-changed");
@@ -4584,7 +4799,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     {
         using var owner = await SignIn("owner");
         var id = await Create(owner);
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         await using var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken);
         var record = await context.Set<CharacterBuildRecord>().SingleAsync(row => row.CharacterId == new CharacterId(id),
@@ -4635,7 +4850,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             .Where(item => item.GetProperty("in").GetString() == "query").ToArray();
         parameters.Should().HaveCount(6);
         foreach (var parameter in parameters)
+        {
             parameter.GetProperty("required").GetBoolean().Should().BeTrue();
+        }
+
         parameters.Single(item => item.GetProperty("name").GetString() == "entryId")
             .GetProperty("schema").GetProperty("format").GetString().Should().Be("uuid");
         parameters.Single(item => item.GetProperty("name").GetString() == "expectedRevision")
@@ -4646,7 +4864,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             .GetProperty("schema").GetProperty("maximum").GetInt32().Should().Be(20);
         var responses = operation.GetProperty("responses");
         foreach (var status in new[] { "200", "400", "401", "404", "409" })
+        {
             responses.TryGetProperty(status, out _).Should().BeTrue(status);
+        }
+
         responses.GetProperty("200").GetProperty("content").GetProperty("application/json")
             .GetProperty("schema").GetProperty("$ref").GetString()
             .Should().Be("#/components/schemas/AdvancementOptionsResponse");
@@ -4695,7 +4916,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         (await ReadStored(oldId)).Should().Be(oldBefore);
 
         var id = await Create(owner);
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var original = await ReadStored(id);
         var entry = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(original.Composition))
             .Advancement!.Entries.Single();
@@ -4716,7 +4937,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
 
         var composition = (CharacterComposition)new Ruleset().DeserializePersistedComposition(original.Composition);
         var facts = BuildRules.Facts(composition);
-        var choices = facts.Choices.Where(pair => pair.Key != Selection)
+        var choices = facts.Choices.Where(pair => pair.Key != _selection)
             .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
         var conflicting = new BuildFacts(choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
             facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, facts.Advancement);
@@ -4775,7 +4996,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         await _factory.InitializeAsync(testContext.CancellationToken);
         using var owner = await SignIn("owner");
         var id = await CreateForPin(owner, version);
-        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), Selection, [Fighter]));
+        await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var before = await ReadStored(id);
         var entry = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(before.Composition))
             .Advancement!.Entries.Single();
@@ -4797,12 +5018,16 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             HttpStatusCode.Conflict, "character.stale-revision");
     }
 
-    private static void AssertRequired(JsonElement schema, params string[] names) =>
+    private static void AssertRequired(JsonElement schema, params string[] names)
+    {
         schema.GetProperty("required").EnumerateArray().Select(value => value.GetString()).Should().BeEquivalentTo(names);
+    }
 
-    private static string OptionsPath(Guid id, string entryId, int target, long revision) =>
-        $"/api/characters/{id}/advancement/options?entryId={entryId}&targetClassLevel={target}&expectedRevision={revision}"
+    private static string OptionsPath(Guid id, string entryId, int target, long revision)
+    {
+        return $"/api/characters/{id}/advancement/options?entryId={entryId}&targetClassLevel={target}&expectedRevision={revision}"
         + "&expectedPackId=srd-5.2.1-f05&expectedPackVersion=1.0.0&expectedCharacterElementId=srd521%3Acharacter%3Adefault";
+    }
 
     private async Task AssertOptionsProblem(HttpClient client, string path, HttpStatusCode status, string code)
     {
@@ -4819,7 +5044,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     {
         private int _remaining;
 
-        public void FailSecondValidation() => Interlocked.Exchange(ref _remaining, 2);
+        public void FailSecondValidation()
+        {
+            Interlocked.Exchange(ref _remaining, 2);
+        }
 
         public void Check()
         {
@@ -4833,10 +5061,15 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     private sealed class GuardedPolicyResolver(ICharacterBuildPolicyResolver inner, PolicyValidationGuard guard)
         : ICharacterBuildPolicyResolver
     {
-        public bool Supports(CharacterContentBinding content) => inner.Supports(content);
+        public bool Supports(CharacterContentBinding content)
+        {
+            return inner.Supports(content);
+        }
 
         public ICharacterBuildRules Required(string rulesetId, CharacterContentBinding content)
-            => inner.Required(rulesetId, content);
+        {
+            return inner.Required(rulesetId, content);
+        }
 
         public ICharacterBuildRules ValidatePinnedState(string rulesetId, CharacterContentBinding content,
             ICharacterComposition composition)
@@ -4850,7 +5083,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     {
         private int _reads;
         public int Reads => Volatile.Read(ref _reads);
-        public void Increment() => Interlocked.Increment(ref _reads);
+        public void Increment()
+        {
+            Interlocked.Increment(ref _reads);
+        }
     }
 
     private sealed class CountingStore(ICharacterEditStore inner, ReadCounter counter) : ICharacterEditStore
@@ -4862,29 +5098,44 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
 
         public Task<CharacterOperationResult?> FindOperationAsync(Guid characterId, Guid ownerId, Guid operationId, CancellationToken cancellationToken)
-            => inner.FindOperationAsync(characterId, ownerId, operationId, cancellationToken);
+        {
+            return inner.FindOperationAsync(characterId, ownerId, operationId, cancellationToken);
+        }
 
         public Task<bool> AcceptAsync(Character character, CharacterEditOperationRequest operation,
             CancellationToken cancellationToken, string? capabilityPayload = null)
-            => inner.AcceptAsync(character, operation, cancellationToken, capabilityPayload);
+        {
+            return inner.AcceptAsync(character, operation, cancellationToken, capabilityPayload);
+        }
 
         public Task<CharacterOperationResult> PreparePreviewAsync(Guid characterId, Guid ownerId, CharacterEditOperationRequest operation,
             Func<CancellationToken, Task<string>> generatePayload, CancellationToken cancellationToken)
-            => inner.PreparePreviewAsync(characterId, ownerId, operation, generatePayload, cancellationToken);
+        {
+            return inner.PreparePreviewAsync(characterId, ownerId, operation, generatePayload, cancellationToken);
+        }
 
         public Task<CharacterOperationResult> ConfirmPreviewAsync(Character character, Guid ownerId,
             CharacterEditOperationRequest operation, Func<Character, string, CancellationToken, Task<Character>> applyPreparedOperation,
             CancellationToken cancellationToken)
-            => inner.ConfirmPreviewAsync(character, ownerId, operation, applyPreparedOperation, cancellationToken);
+        {
+            return inner.ConfirmPreviewAsync(character, ownerId, operation, applyPreparedOperation, cancellationToken);
+        }
 
         public Task<CharacterOperationResult> CancelPreviewAsync(Guid characterId, Guid ownerId,
             CharacterEditOperationRequest operation, CancellationToken cancellationToken)
-            => inner.CancelPreviewAsync(characterId, ownerId, operation, cancellationToken);
+        {
+            return inner.CancelPreviewAsync(characterId, ownerId, operation, cancellationToken);
+        }
 
         public Task CompleteAsync(Guid characterId, long revision, Guid operationId, string? sheet, string? failure, CancellationToken cancellationToken)
-            => inner.CompleteAsync(characterId, revision, operationId, sheet, failure, cancellationToken);
+        {
+            return inner.CompleteAsync(characterId, revision, operationId, sheet, failure, cancellationToken);
+        }
 
-        public Task FailInterruptedAsync(CancellationToken cancellationToken) => inner.FailInterruptedAsync(cancellationToken);
+        public Task FailInterruptedAsync(CancellationToken cancellationToken)
+        {
+            return inner.FailInterruptedAsync(cancellationToken);
+        }
     }
 
     private sealed class SnapshotGate
@@ -4892,8 +5143,15 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         private int _armed;
         public TaskCompletionSource Captured { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public void Arm() => Interlocked.Exchange(ref _armed, 1);
-        public bool Take() => Interlocked.Exchange(ref _armed, 0) == 1;
+        public void Arm()
+        {
+            Interlocked.Exchange(ref _armed, 1);
+        }
+
+        public bool Take()
+        {
+            return Interlocked.Exchange(ref _armed, 0) == 1;
+        }
     }
 
     private sealed class SnapshotGatedStore(ICharacterEditStore inner, SnapshotGate gate) : ICharacterEditStore
@@ -4911,29 +5169,44 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
 
         public Task<CharacterOperationResult?> FindOperationAsync(Guid characterId, Guid ownerId, Guid operationId, CancellationToken cancellationToken)
-            => inner.FindOperationAsync(characterId, ownerId, operationId, cancellationToken);
+        {
+            return inner.FindOperationAsync(characterId, ownerId, operationId, cancellationToken);
+        }
 
         public Task<bool> AcceptAsync(Character character, CharacterEditOperationRequest operation,
             CancellationToken cancellationToken, string? capabilityPayload = null)
-            => inner.AcceptAsync(character, operation, cancellationToken, capabilityPayload);
+        {
+            return inner.AcceptAsync(character, operation, cancellationToken, capabilityPayload);
+        }
 
         public Task<CharacterOperationResult> PreparePreviewAsync(Guid characterId, Guid ownerId, CharacterEditOperationRequest operation,
             Func<CancellationToken, Task<string>> generatePayload, CancellationToken cancellationToken)
-            => inner.PreparePreviewAsync(characterId, ownerId, operation, generatePayload, cancellationToken);
+        {
+            return inner.PreparePreviewAsync(characterId, ownerId, operation, generatePayload, cancellationToken);
+        }
 
         public Task<CharacterOperationResult> ConfirmPreviewAsync(Character character, Guid ownerId,
             CharacterEditOperationRequest operation, Func<Character, string, CancellationToken, Task<Character>> applyPreparedOperation,
             CancellationToken cancellationToken)
-            => inner.ConfirmPreviewAsync(character, ownerId, operation, applyPreparedOperation, cancellationToken);
+        {
+            return inner.ConfirmPreviewAsync(character, ownerId, operation, applyPreparedOperation, cancellationToken);
+        }
 
         public Task<CharacterOperationResult> CancelPreviewAsync(Guid characterId, Guid ownerId,
             CharacterEditOperationRequest operation, CancellationToken cancellationToken)
-            => inner.CancelPreviewAsync(characterId, ownerId, operation, cancellationToken);
+        {
+            return inner.CancelPreviewAsync(characterId, ownerId, operation, cancellationToken);
+        }
 
         public Task CompleteAsync(Guid characterId, long revision, Guid operationId, string? sheet, string? failure, CancellationToken cancellationToken)
-            => inner.CompleteAsync(characterId, revision, operationId, sheet, failure, cancellationToken);
+        {
+            return inner.CompleteAsync(characterId, revision, operationId, sheet, failure, cancellationToken);
+        }
 
-        public Task FailInterruptedAsync(CancellationToken cancellationToken) => inner.FailInterruptedAsync(cancellationToken);
+        public Task FailInterruptedAsync(CancellationToken cancellationToken)
+        {
+            return inner.FailInterruptedAsync(cancellationToken);
+        }
     }
 
     private async Task UseGatedStore(bool fail = false)
@@ -4958,9 +5231,17 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
 
         public async Task WaitAsync(Character character, CancellationToken cancellationToken)
         {
-            if (fail) throw new InvalidOperationException("Injected failure before acceptance.");
+            if (fail)
+            {
+                throw new InvalidOperationException("Injected failure before acceptance.");
+            }
+
             CandidateEntries.Add(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
-            if (Interlocked.Increment(ref _arrivals) == 2) BothCandidates.TrySetResult();
+            if (Interlocked.Increment(ref _arrivals) == 2)
+            {
+                BothCandidates.TrySetResult();
+            }
+
             await Release.Task.WaitAsync(TimeSpan.FromSeconds(20), cancellationToken);
         }
     }
@@ -4968,10 +5249,14 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     private sealed class GatedStore(ICharacterEditStore inner, AcceptanceGate gate) : ICharacterEditStore
     {
         public Task<CharacterEditState?> ReadAsync(Guid characterId, Guid ownerId, CancellationToken cancellationToken)
-            => inner.ReadAsync(characterId, ownerId, cancellationToken);
+        {
+            return inner.ReadAsync(characterId, ownerId, cancellationToken);
+        }
 
         public Task<CharacterOperationResult?> FindOperationAsync(Guid characterId, Guid ownerId, Guid operationId, CancellationToken cancellationToken)
-            => inner.FindOperationAsync(characterId, ownerId, operationId, cancellationToken);
+        {
+            return inner.FindOperationAsync(characterId, ownerId, operationId, cancellationToken);
+        }
 
         public async Task<bool> AcceptAsync(Character character, CharacterEditOperationRequest operation,
             CancellationToken cancellationToken, string? capabilityPayload = null)
@@ -4982,20 +5267,32 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
 
         public Task<CharacterOperationResult> PreparePreviewAsync(Guid characterId, Guid ownerId, CharacterEditOperationRequest operation,
             Func<CancellationToken, Task<string>> generatePayload, CancellationToken cancellationToken)
-            => inner.PreparePreviewAsync(characterId, ownerId, operation, generatePayload, cancellationToken);
+        {
+            return inner.PreparePreviewAsync(characterId, ownerId, operation, generatePayload, cancellationToken);
+        }
 
         public Task<CharacterOperationResult> ConfirmPreviewAsync(Character character, Guid ownerId,
             CharacterEditOperationRequest operation, Func<Character, string, CancellationToken, Task<Character>> applyPreparedOperation,
             CancellationToken cancellationToken)
-            => inner.ConfirmPreviewAsync(character, ownerId, operation, applyPreparedOperation, cancellationToken);
+        {
+            return inner.ConfirmPreviewAsync(character, ownerId, operation, applyPreparedOperation, cancellationToken);
+        }
 
         public Task<CharacterOperationResult> CancelPreviewAsync(Guid characterId, Guid ownerId,
             CharacterEditOperationRequest operation, CancellationToken cancellationToken)
-            => inner.CancelPreviewAsync(characterId, ownerId, operation, cancellationToken);
-        public Task CompleteAsync(Guid characterId, long revision, Guid operationId, string? sheet, string? failure, CancellationToken cancellationToken)
-            => inner.CompleteAsync(characterId, revision, operationId, sheet, failure, cancellationToken);
+        {
+            return inner.CancelPreviewAsync(characterId, ownerId, operation, cancellationToken);
+        }
 
-        public Task FailInterruptedAsync(CancellationToken cancellationToken) => inner.FailInterruptedAsync(cancellationToken);
+        public Task CompleteAsync(Guid characterId, long revision, Guid operationId, string? sheet, string? failure, CancellationToken cancellationToken)
+        {
+            return inner.CompleteAsync(characterId, revision, operationId, sheet, failure, cancellationToken);
+        }
+
+        public Task FailInterruptedAsync(CancellationToken cancellationToken)
+        {
+            return inner.FailInterruptedAsync(cancellationToken);
+        }
     }
 
     private static void AddOriginalFixture(IServiceCollection services)
@@ -5062,7 +5359,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     {
         var browser = _factory.Browser();
         using var response = await Write(browser, "/api/identity/sign-in",
-            new SignInRequest { Username = username, Password = Password });
+            new SignInRequest { Username = username, Password = _password });
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         return browser;
     }
@@ -5098,8 +5395,11 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         await predecessor.InitializeAsync(testContext.CancellationToken);
         using var predecessorBrowser = predecessor.Browser();
         using (var signIn = await Write(predecessorBrowser, "/api/identity/sign-in",
-                   new SignInRequest { Username = "owner", Password = Password }))
+                   new SignInRequest { Username = "owner", Password = _password }))
+        {
             signIn.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        }
+
         var catalog = predecessor.Services.GetRequiredService<CharacterContentCatalog>();
         catalog.Options.Should().ContainSingle(option => option.Content.PackId == "srd-5.2.1-f05"
             && option.Content.PackVersion == "1.0.0");

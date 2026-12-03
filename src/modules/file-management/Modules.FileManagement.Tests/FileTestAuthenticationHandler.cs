@@ -12,7 +12,10 @@ internal sealed class FileTestAuthenticationHandler(IOptionsMonitor<Authenticati
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         if (!Guid.TryParse(Request.Headers["Test-Owner"], out var owner))
+        {
             return Task.FromResult(AuthenticateResult.NoResult());
+        }
+
         var principal = new ClaimsPrincipal(new ClaimsIdentity([
             new Claim(ClaimTypes.NameIdentifier, owner.ToString()),
             new Claim(ClaimTypes.Name, "File test account")], Scheme.Name));

@@ -13,7 +13,9 @@ public sealed class CharacterRulesets
             if (string.IsNullOrWhiteSpace(ruleset.Id) || ruleset.Id != ruleset.Id.ToUpperInvariant()
                 || !typeof(ICharacterComposition).IsAssignableFrom(ruleset.CompositionType)
                 || !_rulesets.TryAdd(ruleset.Id, ruleset))
+            {
                 throw new InvalidOperationException("Ruleset registration is invalid or ambiguous.");
+            }
 
             if (ruleset is not IPersistedCharacterCompositionDecoder)
             {
@@ -30,10 +32,15 @@ public sealed class CharacterRulesets
         .Order(StringComparer.Ordinal).ToArray();
 
     /// <summary>Finds a supported selection; no implicit default or fallback is applied.</summary>
-    public bool Contains(string id) => _rulesets.ContainsKey(id);
+    public bool Contains(string id)
+    {
+        return _rulesets.ContainsKey(id);
+    }
 
     /// <summary>Resolves a required implementation or surfaces missing configuration.</summary>
     public ICharacterRuleset GetRequired(string id)
-        => _rulesets.TryGetValue(id, out var ruleset) ? ruleset
-            : throw new InvalidOperationException("The selected Ruleset implementation is unavailable.");
+    {
+        return _rulesets.TryGetValue(id, out var ruleset) ? ruleset
+                : throw new InvalidOperationException("The selected Ruleset implementation is unavailable.");
+    }
 }

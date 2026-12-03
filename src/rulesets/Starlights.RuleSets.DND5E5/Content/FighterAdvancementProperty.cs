@@ -7,8 +7,8 @@ namespace Starlights.RuleSets.DND5E5.Content;
 /// </summary>
 public sealed record FighterAdvancementProperty : IElementProperty
 {
-    private static readonly int[] AbilityScoreImprovementLevels = [4, 6, 8, 12, 14, 16];
-    private static readonly int[] ChampionLevels = [3, 7, 10, 15, 18];
+    private static readonly int[] _abilityScoreImprovementLevels = [4, 6, 8, 12, 14, 16];
+    private static readonly int[] _championLevels = [3, 7, 10, 15, 18];
 
     internal FighterAdvancementProperty(
         int hitPointDie,
@@ -320,15 +320,15 @@ public sealed record FighterAdvancementProperty : IElementProperty
         var champion = subclasses[0];
         if (champion.Id != "srd521:subclass:champion"
             || champion.Level != 3
-            || champion.Levels.Count != ChampionLevels.Length)
+            || champion.Levels.Count != _championLevels.Length)
         {
             throw Invalid();
         }
 
-        for (var index = 0; index < ChampionLevels.Length; index++)
+        for (var index = 0; index < _championLevels.Length; index++)
         {
             var level = champion.Levels[index];
-            var expectedLevel = ChampionLevels[index];
+            var expectedLevel = _championLevels[index];
             var expectedGrants = expectedLevel switch
             {
                 3 => new[] { "srd521:feature:improved-critical", "srd521:feature:remarkable-athlete" },
@@ -347,18 +347,21 @@ public sealed record FighterAdvancementProperty : IElementProperty
         }
     }
 
-    private static string[] ExpectedFighterGrants(int level) => level switch
+    private static string[] ExpectedFighterGrants(int level)
     {
-        2 => ["srd521:feature:action-surge", "srd521:feature:tactical-mind"],
-        5 => ["srd521:feature:extra-attack", "srd521:feature:tactical-shift"],
-        9 => ["srd521:feature:tactical-master", "srd521:feature:indomitable"],
-        13 => ["srd521:feature:studied-attacks", "srd521:feature:indomitable"],
-        _ => []
-    };
+        return level switch
+        {
+            2 => ["srd521:feature:action-surge", "srd521:feature:tactical-mind"],
+            5 => ["srd521:feature:extra-attack", "srd521:feature:tactical-shift"],
+            9 => ["srd521:feature:tactical-master", "srd521:feature:indomitable"],
+            13 => ["srd521:feature:studied-attacks", "srd521:feature:indomitable"],
+            _ => []
+        };
+    }
 
     private static AdvancementChoiceDeclaration? ExpectedAdvancementChoice(int level)
     {
-        if (AbilityScoreImprovementLevels.Contains(level))
+        if (_abilityScoreImprovementLevels.Contains(level))
         {
             return new("asi-or-feat", "any", "must-be-met-unless-explicitly-waived",
                 "once-unless-feat-declares-repeatable", true, null,
@@ -374,8 +377,9 @@ public sealed record FighterAdvancementProperty : IElementProperty
 
     private static bool ClassLevelDeclarationsMatch(
         FighterClassLevelDeclaration left,
-        FighterClassLevelDeclaration right) =>
-        left.Level == right.Level
+        FighterClassLevelDeclaration right)
+    {
+        return left.Level == right.Level
         && left.Grants.SequenceEqual(right.Grants, StringComparer.Ordinal)
         && left.SubclassChoice == right.SubclassChoice
         && left.AdvancementChoice == right.AdvancementChoice
@@ -385,22 +389,29 @@ public sealed record FighterAdvancementProperty : IElementProperty
         && left.ActionSurgeUses == right.ActionSurgeUses
         && left.ExtraAttackCount == right.ExtraAttackCount
         && left.IndomitableUses == right.IndomitableUses;
+    }
 
     private static bool SubclassDeclarationsMatch(
         SubclassAdvancementDeclaration left,
-        SubclassAdvancementDeclaration right) =>
-        left.Id == right.Id
+        SubclassAdvancementDeclaration right)
+    {
+        return left.Id == right.Id
         && left.Level == right.Level
         && left.Levels.Count == right.Levels.Count
         && left.Levels.Zip(right.Levels, SubclassLevelDeclarationsMatch).All(matches => matches);
+    }
 
-    private static bool SubclassLevelDeclarationsMatch(SubclassLevelDeclaration left, SubclassLevelDeclaration right) =>
-        left.Level == right.Level
+    private static bool SubclassLevelDeclarationsMatch(SubclassLevelDeclaration left, SubclassLevelDeclaration right)
+    {
+        return left.Level == right.Level
         && left.Grants.SequenceEqual(right.Grants, StringComparer.Ordinal)
         && left.Choice == right.Choice;
+    }
 
-    private static IReadOnlyList<T> Snapshot<T>(IEnumerable<T> values) =>
-        Array.AsReadOnly(values.ToArray());
+    private static IReadOnlyList<T> Snapshot<T>(IEnumerable<T> values)
+    {
+        return Array.AsReadOnly(values.ToArray());
+    }
 
     private static JsonElement[] ReadArray(JsonElement raw, string field)
     {
@@ -437,8 +448,10 @@ public sealed record FighterAdvancementProperty : IElementProperty
         return values;
     }
 
-    private static JsonElement Required(JsonElement raw, string field) =>
-        raw.TryGetProperty(field, out var value) ? value : throw Invalid();
+    private static JsonElement Required(JsonElement raw, string field)
+    {
+        return raw.TryGetProperty(field, out var value) ? value : throw Invalid();
+    }
 
     private static int Integer(JsonElement raw, string field)
     {
@@ -448,8 +461,10 @@ public sealed record FighterAdvancementProperty : IElementProperty
             : throw Invalid();
     }
 
-    private static int? OptionalInteger(JsonElement raw, string field) =>
-        raw.TryGetProperty(field, out _) ? Integer(raw, field) : null;
+    private static int? OptionalInteger(JsonElement raw, string field)
+    {
+        return raw.TryGetProperty(field, out _) ? Integer(raw, field) : null;
+    }
 
     private static bool Boolean(JsonElement raw, string field, bool required = true)
     {
@@ -468,8 +483,10 @@ public sealed record FighterAdvancementProperty : IElementProperty
             : throw Invalid();
     }
 
-    private static bool? OptionalBoolean(JsonElement raw, string field) =>
-        raw.TryGetProperty(field, out _) ? Boolean(raw, field) : null;
+    private static bool? OptionalBoolean(JsonElement raw, string field)
+    {
+        return raw.TryGetProperty(field, out _) ? Boolean(raw, field) : null;
+    }
 
     private static string Text(JsonElement raw, string field)
     {
@@ -500,6 +517,8 @@ public sealed record FighterAdvancementProperty : IElementProperty
         }
     }
 
-    private static InvalidOperationException Invalid() =>
-        new("The D&D mechanics content contains an unsupported or invalid declaration.");
+    private static InvalidOperationException Invalid()
+    {
+        return new("The D&D mechanics content contains an unsupported or invalid declaration.");
+    }
 }

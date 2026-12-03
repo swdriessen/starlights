@@ -49,5 +49,7 @@ internal static class DndCurrentSnapshotGuard
     }
 
     private static CharacterCapabilityEditConflictException Unavailable()
-        => new("character.calculation-unavailable");
+    {
+        return new("character.calculation-unavailable");
+    }
 }

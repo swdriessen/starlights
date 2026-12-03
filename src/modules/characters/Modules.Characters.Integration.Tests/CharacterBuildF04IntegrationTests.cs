@@ -1,6 +1,6 @@
-using System.Security.Claims;
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AwesomeAssertions;
@@ -8,9 +8,9 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Starlights.Modules.Characters.Data;
-using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Data.EntityFramework;
 using Starlights.Modules.Characters.Data.EntityFramework.Building;
+using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
 using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter;
@@ -26,10 +26,10 @@ namespace Starlights.Modules.Characters.Integration.Tests;
 [DoNotParallelize]
 public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
 {
-    private const string Password = "Character-fixture-only-42!";
-    private const string FixturePackId = "fixture-f04";
-    private const string FixtureVersion = "1.0.0";
-    private const string CharacterElementId = "fixture:character:root";
+    private const string _password = "Character-fixture-only-42!";
+    private const string _fixturePackId = "fixture-f04";
+    private const string _fixtureVersion = "1.0.0";
+    private const string _characterElementId = "fixture:character:root";
     private string _directory = null!;
     private CharacterApplicationFactory _factory = null!;
 
@@ -57,7 +57,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
         var id = await CreateFixture(owner);
         var initial = await Build(owner, id);
 
-        initial.Content.Should().Be(new CharacterBuildContentResponse(FixturePackId, FixtureVersion, CharacterElementId));
+        initial.Content.Should().Be(new CharacterBuildContentResponse(_fixturePackId, _fixtureVersion, _characterElementId));
         initial.Stages.Select(stage => stage.Id).Should().Equal("concept", "origin", "class", "abilities", "equipment", "review");
         initial = await Action(owner, id, "ability-scores", new AssignCharacterAbilitiesRequest(
             initial.Revision, Guid.NewGuid(), new() { ["a"] = 12 }));
@@ -104,13 +104,13 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
         beforeRestart.NavigationJson.Should().Contain("\"version\":1").And.Contain("\"lastStageId\":\"review\"");
         beforeRestart.Revision.Should().Be(11);
         beforeRestart.OperationCount.Should().Be(11);
-        beforeRestart.PackId.Should().Be(FixturePackId);
-        beforeRestart.PackVersion.Should().Be(FixtureVersion);
+        beforeRestart.PackId.Should().Be(_fixturePackId);
+        beforeRestart.PackVersion.Should().Be(_fixtureVersion);
 
         await Restart(withFixture: true);
         using var reopened = await SignIn(_factory, "owner");
         var restored = await Build(reopened, id);
-        restored.Content.Should().Be(new CharacterBuildContentResponse(FixturePackId, FixtureVersion, CharacterElementId));
+        restored.Content.Should().Be(new CharacterBuildContentResponse(_fixturePackId, _fixtureVersion, _characterElementId));
         restored.Navigation.Should().Be(unchanged.Navigation);
         restored.Sources.Should().BeEquivalentTo(unchanged.Sources);
         restored.CharacterOptionGroups.Should().BeEquivalentTo(unchanged.CharacterOptionGroups);
@@ -1002,14 +1002,16 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     }
 
     private async Task<Guid> CreateFixture(HttpClient owner)
-        => await Create(owner, new()
+    {
+        return await Create(owner, new()
         {
             Name = "Synthetic",
             RulesetId = "DND5E5",
-            PackId = FixturePackId,
-            PackVersion = FixtureVersion,
-            CharacterElementId = CharacterElementId
+            PackId = _fixturePackId,
+            PackVersion = _fixtureVersion,
+            CharacterElementId = _characterElementId
         });
+    }
 
     private async Task<Guid> Create(HttpClient browser, CreateCharacterRequest request)
     {
@@ -1039,7 +1041,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     {
         var browser = factory.Browser();
         using var response = await Write(browser, "/api/identity/sign-in",
-            new SignInRequest { Username = username, Password = Password });
+            new SignInRequest { Username = username, Password = _password });
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         return browser;
     }
@@ -1287,12 +1289,16 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     }
 
     private static void AssertRequiredSchemaProperties(JsonElement schema, params string[] required)
-        => schema.GetProperty("required").EnumerateArray().Select(value => value.GetString())
-            .Should().Contain(required);
+    {
+        schema.GetProperty("required").EnumerateArray().Select(value => value.GetString())
+                .Should().Contain(required);
+    }
 
     private static void AssertArrayProperty(JsonElement schema, string property)
-        => schema.GetProperty("properties").GetProperty(property).GetProperty("type").GetString()
-            .Should().Be("array");
+    {
+        schema.GetProperty("properties").GetProperty(property).GetProperty("type").GetString()
+                .Should().Be("array");
+    }
 
     private async Task Restart(bool withFixture)
     {
@@ -1305,7 +1311,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     {
         using var scope = factory.Services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<IAccountAdministration>()
-            .CreateAsync(username, Password, testContext.CancellationToken);
+            .CreateAsync(username, _password, testContext.CancellationToken);
     }
 
     private async Task SetSourceState(Guid id, string sourceState)

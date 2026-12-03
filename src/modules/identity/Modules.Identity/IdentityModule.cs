@@ -92,10 +92,15 @@ public static class IdentityModule
 
     /// <summary>Protects API requests, including retained legacy routes, with authentication and antiforgery.</summary>
     public static void UseIdentityApiProtection(this WebApplication app)
-        => app.UseMiddleware<ApiAccessMiddleware>();
+    {
+        app.UseMiddleware<ApiAccessMiddleware>();
+    }
 
     /// <summary>Maps the Minimal API sign-in, session, sign-out and antiforgery features.</summary>
-    public static void MapIdentity(this WebApplication app) => app.MapIdentityEndpoints();
+    public static void MapIdentity(this WebApplication app)
+    {
+        app.MapIdentityEndpoints();
+    }
 
     /// <summary>Applies only the Identity module's migrations; startup failures propagate to the caller.</summary>
     public static async Task MigrateIdentityAsync(this IServiceProvider services, CancellationToken cancellationToken = default)

@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
-using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
+using Starlights.Modules.Characters.Endpoints.Building;
 
 namespace Starlights.Modules.Characters.Endpoints.Middleware;
 
@@ -67,7 +67,10 @@ internal sealed class CharacterRequestExceptionHandler(ILogger<CharacterRequestE
             return true;
         }
         if (exception is not CharacterRequestException invalid)
+        {
             return false;
+        }
+
         logger.LogWarning("Rejected Character request: {Reason}", invalid.Message);
         await Results.Problem(statusCode: 400, title: "Invalid Character request.", detail: invalid.Message)
             .ExecuteAsync(context);
@@ -75,6 +78,8 @@ internal sealed class CharacterRequestExceptionHandler(ILogger<CharacterRequestE
     }
 
     private static Task Conflict(HttpContext context, CharacterConflictProblem problem)
-        => Results.Json(problem, statusCode: StatusCodes.Status409Conflict,
-            contentType: "application/problem+json").ExecuteAsync(context);
+    {
+        return Results.Json(problem, statusCode: StatusCodes.Status409Conflict,
+                contentType: "application/problem+json").ExecuteAsync(context);
+    }
 }

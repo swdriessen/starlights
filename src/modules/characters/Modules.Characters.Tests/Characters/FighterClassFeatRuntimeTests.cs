@@ -12,10 +12,10 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 [TestClass]
 public sealed class FighterClassFeatRuntimeTests
 {
-    private const string Fighter = "srd521:class:fighter";
-    private const string Alert = "srd521:origin-feat:alert";
-    private const string Defense = "srd521:fighting-style:defense";
-    private const string Skilled = "srd521:origin-feat:skilled";
+    private const string _fighter = "srd521:class:fighter";
+    private const string _alert = "srd521:origin-feat:alert";
+    private const string _defense = "srd521:fighting-style:defense";
+    private const string _skilled = "srd521:origin-feat:skilled";
 
     [TestMethod]
     public void QualifiedAlertAndDefenseContributeOnlyWhileActiveAndArmorIsWorn()
@@ -25,17 +25,17 @@ public sealed class FighterClassFeatRuntimeTests
         character.AssignAbilityScores(rules, new Dictionary<string, int> { ["dexterity"] = 12 }, provider);
         var fourth = Selection(entry, 4);
         var sixth = Selection(entry, 6);
-        character.RecordChoice(rules, fourth, [Alert], provider);
-        character.RecordChoice(rules, sixth, [Defense], provider);
+        character.RecordChoice(rules, fourth, [_alert], provider);
+        character.RecordChoice(rules, sixth, [_defense], provider);
         var unarmored = rules.View(character.Build!.Composition);
         unarmored.Statistics.Single(stat => stat.Id == "initiative").Value.Should().Be(4);
         unarmored.Statistics.Single(stat => stat.Id == "armor-class").Value.Should().Be(11);
         unarmored.Entries.Should().ContainSingle(item => item.Name == "Alert");
         unarmored.Entries.Should().ContainSingle(item => item.Name == "Defense");
-        var alertSource = FighterChoiceIdentity.Answer(entry, [Fighter, "class-level:4"], "advancement", Alert);
+        var alertSource = FighterChoiceIdentity.Answer(entry, [_fighter, "class-level:4"], "advancement", _alert);
         unarmored.Statistics.Single(stat => stat.Id == "initiative").Sources.Should().Contain($"{alertSource}/initiative");
 
-        var equipment = $"srd521:character:default/class/{Fighter}/equipment";
+        var equipment = $"srd521:character:default/class/{_fighter}/equipment";
         character.RecordChoice(rules, equipment, ["srd521:fighter-package:a"], provider);
         character.ClaimEquipment(rules, equipment, provider);
         var armor = BuildRules.Facts(character.Build.Composition).Receipts.SelectMany(receipt => receipt.Items)
@@ -43,7 +43,7 @@ public sealed class FighterClassFeatRuntimeTests
         character.Equip(rules, armor.Id, null, provider);
         var armored = rules.View(character.Build.Composition);
         armored.Statistics.Single(stat => stat.Id == "armor-class").Value.Should().Be(17);
-        var defenseSource = FighterChoiceIdentity.Answer(entry, [Fighter, "class-level:6"], "advancement", Defense);
+        var defenseSource = FighterChoiceIdentity.Answer(entry, [_fighter, "class-level:6"], "advancement", _defense);
         armored.Statistics.Single(stat => stat.Id == "armor-class").Sources.Should().Contain($"{defenseSource}/armor");
         character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry, 3, []), provider);
         var lowered = rules.View(character.Build.Composition);
@@ -72,11 +72,11 @@ public sealed class FighterClassFeatRuntimeTests
         var (rules, provider, character, entry) = Fixture();
         var fourth = Selection(entry, 4);
         var sixth = Selection(entry, 6);
-        character.RecordChoice(rules, fourth, [Skilled], provider);
-        character.RecordChoice(rules, sixth, [Skilled], provider);
+        character.RecordChoice(rules, fourth, [_skilled], provider);
+        character.RecordChoice(rules, sixth, [_skilled], provider);
         var view = rules.View(character.Build!.Composition);
-        var firstSource = FighterChoiceIdentity.Answer(entry, [Fighter, "class-level:4"], "advancement", Skilled);
-        var secondSource = FighterChoiceIdentity.Answer(entry, [Fighter, "class-level:6"], "advancement", Skilled);
+        var firstSource = FighterChoiceIdentity.Answer(entry, [_fighter, "class-level:4"], "advancement", _skilled);
+        var secondSource = FighterChoiceIdentity.Answer(entry, [_fighter, "class-level:6"], "advancement", _skilled);
         var first = view.Selections.Single(selection => selection.OriginId == firstSource);
         var second = view.Selections.Single(selection => selection.OriginId == secondSource);
         first.Id.Should().NotBe(second.Id);
@@ -111,7 +111,7 @@ public sealed class FighterClassFeatRuntimeTests
         var facts = BuildRules.Facts(original);
         var advancement = facts.Advancement!;
         var excessChoices = advancement.ClassChoices.Select(choice => choice.GrantPath[1] == "class-level:4"
-            ? choice with { Answers = [Skilled, Alert] } : choice).ToArray();
+            ? choice with { Answers = [_skilled, _alert] } : choice).ToArray();
         var excess = new FighterAdvancementFacts(2, advancement.Entries, excessChoices,
             advancement.HitPointGains, advancement.AbilityIncreases);
         var invalid = new CharacterComposition(original.Build,
@@ -122,12 +122,12 @@ public sealed class FighterClassFeatRuntimeTests
         suppressed.RetainedAnswers.Where(answer => answer.DecisionId == first.Id)
             .Should().HaveCount(3).And.OnlyContain(answer => answer.State == AnswerState.Dormant);
         suppressed.ToolProficiencies.Single(item => item.ElementId == "srd521:gaming-set:dice").Sources.Should().ContainSingle();
-        character.RecordChoice(rules, fourth, [Alert], provider);
+        character.RecordChoice(rules, fourth, [_alert], provider);
         var replaced = rules.View(character.Build.Composition);
         replaced.RetainedAnswers.Where(answer => answer.DecisionId == first.Id)
             .Should().HaveCount(3).And.OnlyContain(answer => answer.State == AnswerState.Dormant);
         replaced.ToolProficiencies.Single(item => item.ElementId == "srd521:gaming-set:dice").Sources.Should().ContainSingle();
-        character.RecordChoice(rules, fourth, [Skilled], provider);
+        character.RecordChoice(rules, fourth, [_skilled], provider);
         rules.View(character.Build.Composition).Selections.Single(item => item.Id == first.Id).AnswerStatuses
             .Should().OnlyContain(answer => answer.State == AnswerState.Active);
     }
@@ -141,7 +141,7 @@ public sealed class FighterClassFeatRuntimeTests
         const string root = "srd521:character:default";
         const string human = "srd521:species:human";
         character.RecordChoice(rules, $"{root}/species", [human], provider);
-        character.RecordChoice(rules, $"{root}/species/{human}/versatile", [Alert], provider);
+        character.RecordChoice(rules, $"{root}/species/{human}/versatile", [_alert], provider);
         var original = (CharacterComposition)character.Build!.Composition;
         var facts = BuildRules.Facts(original);
         var advancement = facts.Advancement!;
@@ -154,21 +154,23 @@ public sealed class FighterClassFeatRuntimeTests
                     facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, changed));
         }
         var fourth = new FighterAdvancementFacts.ClassChoice(entry.ToString("D"),
-            [Fighter, "class-level:4"], "advancement", [Alert]);
+            [_fighter, "class-level:4"], "advancement", [_alert]);
         var duplicate = rules.View(WithParents(fourth));
         duplicate.RetainedAnswers.Single(answer => answer.DecisionId == Selection(entry, 4))
             .State.Should().Be(AnswerState.Invalid);
         duplicate.Entries.Should().NotContain(item => item.Name == "Alert");
         duplicate.Statistics.Single(stat => stat.Id == "initiative").Value.Should().Be(1);
-        var excess = rules.View(WithParents(fourth with { Answers = [Alert, Skilled] }));
+        var excess = rules.View(WithParents(fourth with { Answers = [_alert, _skilled] }));
         excess.Statistics.Single(stat => stat.Id == "initiative").Value.Should().Be(4);
         excess.Entries.Should().ContainSingle(item => item.Name == "Alert");
-        var skilledSource = FighterChoiceIdentity.Answer(entry, [Fighter, "class-level:4"], "advancement", Skilled);
+        var skilledSource = FighterChoiceIdentity.Answer(entry, [_fighter, "class-level:4"], "advancement", _skilled);
         excess.Selections.Should().NotContain(item => item.OriginId == skilledSource);
     }
 
     private static string Selection(Guid entry, int level)
-        => FighterChoiceIdentity.Selection(entry, [Fighter, $"class-level:{level}"], "advancement");
+    {
+        return FighterChoiceIdentity.Selection(entry, [_fighter, $"class-level:{level}"], "advancement");
+    }
 
     private static (BuildRules Rules, CharacterAdvancementCapabilityProvider Provider, Character Character, Guid Entry) Fixture()
     {
@@ -180,11 +182,11 @@ public sealed class FighterClassFeatRuntimeTests
         var key = new CharacterCapabilityKey("DND5E5", binding.PackId, binding.PackVersion,
             binding.CharacterElementId, "character-advancement", 1);
         var provider = new CharacterAdvancementCapabilityProvider(key, pack.RawPackSha256,
-            pack.Elements[Fighter].Property<FighterAdvancementProperty>()!, pack);
+            pack.Elements[_fighter].Property<FighterAdvancementProperty>()!, pack);
         var rules = new BuildRules(pack, binding);
         var character = Character.Create(Guid.NewGuid(), "Fighter",
             new CharacterBuild(rules, binding, rules.Initialize(binding)));
-        character.RecordChoice(rules, "srd521:character:default/class", [Fighter], provider);
+        character.RecordChoice(rules, "srd521:character:default/class", [_fighter], provider);
         var entry = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
         character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry, 7,
             Enumerable.Range(2, 6).Select(level => new FighterAdvancementLifecycle.FixedGainIntent(

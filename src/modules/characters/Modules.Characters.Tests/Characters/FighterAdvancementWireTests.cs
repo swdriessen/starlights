@@ -11,14 +11,14 @@ namespace Starlights.Modules.Characters.Tests.Characters;
 [TestClass]
 public sealed class FighterAdvancementWireTests
 {
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    private static readonly JsonSerializerOptions _options = new(JsonSerializerDefaults.Web)
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         AllowDuplicateProperties = false,
         RespectRequiredConstructorParameters = true
     };
 
-    private const string Request = """
+    private const string _request = """
         {"expectedRevision":12,
          "expectedContent":{"packId":"srd-5.2.1-f05","packVersion":"1.1.0","characterElementId":"srd521:character:default"},
          "operationId":"22222222-2222-4222-8222-222222222222",
@@ -30,13 +30,13 @@ public sealed class FighterAdvancementWireTests
     [TestMethod]
     public void LevelEdit_RoundTripsRequiredPinAndExplicitFixedMethods()
     {
-        var parsed = JsonSerializer.Deserialize<FighterAdvancementEditRequest>(Request, Options)!;
+        var parsed = JsonSerializer.Deserialize<FighterAdvancementEditRequest>(_request, _options)!;
         parsed.ExpectedRevision.Should().Be(12);
         parsed.ExpectedContent.PackVersion.Should().Be("1.1.0");
         parsed.NewGains.Select(gain => (gain.ClassLevel, gain.Method)).Should().Equal(
             (4, FixedGainMethod.Fixed), (5, FixedGainMethod.Fixed));
-        var serialized = JsonSerializer.Serialize(parsed, Options);
-        JsonSerializer.Deserialize<FighterAdvancementEditRequest>(serialized, Options)!
+        var serialized = JsonSerializer.Serialize(parsed, _options);
+        JsonSerializer.Deserialize<FighterAdvancementEditRequest>(serialized, _options)!
             .Should().BeEquivalentTo(parsed);
     }
 
@@ -45,19 +45,19 @@ public sealed class FighterAdvancementWireTests
     {
         string[] invalid =
         [
-            Request.Replace("\"expectedRevision\":12,", "", StringComparison.Ordinal),
-            Request.Replace("\"targetClassLevel\":5,", "", StringComparison.Ordinal),
-            Request.Replace("\"newGains\":", "\"unexpected\":1,\"newGains\":", StringComparison.Ordinal),
-            Request.Replace("\"expectedRevision\":12,", "\"expectedRevision\":12,\"expectedRevision\":12,", StringComparison.Ordinal),
-            Request.Replace("\"method\":\"fixed\"", "\"method\":0", StringComparison.Ordinal),
-            Request.Replace("\"method\":\"fixed\"", "\"method\":\"starting\"", StringComparison.Ordinal),
-            Request.Replace("\"method\":\"fixed\"", "\"method\":\"Fixed\"", StringComparison.Ordinal),
-            Request.Replace("\"method\":\"fixed\"", "\"method\":null", StringComparison.Ordinal),
-            Request.Replace(",\"method\":\"fixed\"", "", StringComparison.Ordinal)
+            _request.Replace("\"expectedRevision\":12,", "", StringComparison.Ordinal),
+            _request.Replace("\"targetClassLevel\":5,", "", StringComparison.Ordinal),
+            _request.Replace("\"newGains\":", "\"unexpected\":1,\"newGains\":", StringComparison.Ordinal),
+            _request.Replace("\"expectedRevision\":12,", "\"expectedRevision\":12,\"expectedRevision\":12,", StringComparison.Ordinal),
+            _request.Replace("\"method\":\"fixed\"", "\"method\":0", StringComparison.Ordinal),
+            _request.Replace("\"method\":\"fixed\"", "\"method\":\"starting\"", StringComparison.Ordinal),
+            _request.Replace("\"method\":\"fixed\"", "\"method\":\"Fixed\"", StringComparison.Ordinal),
+            _request.Replace("\"method\":\"fixed\"", "\"method\":null", StringComparison.Ordinal),
+            _request.Replace(",\"method\":\"fixed\"", "", StringComparison.Ordinal)
         ];
         foreach (var json in invalid)
         {
-            Action deserialize = () => JsonSerializer.Deserialize<FighterAdvancementEditRequest>(json, Options);
+            Action deserialize = () => JsonSerializer.Deserialize<FighterAdvancementEditRequest>(json, _options);
             deserialize.Should().Throw<JsonException>();
         }
     }
@@ -65,7 +65,7 @@ public sealed class FighterAdvancementWireTests
     [TestMethod]
     public void CommandMappingLeavesSemanticConflictsForReceiptFirstCoordination()
     {
-        var parsed = JsonSerializer.Deserialize<FighterAdvancementEditRequest>(Request, Options)! with
+        var parsed = JsonSerializer.Deserialize<FighterAdvancementEditRequest>(_request, _options)! with
         {
             EntryId = Guid.Empty,
             TargetClassLevel = 21,
@@ -87,23 +87,23 @@ public sealed class FighterAdvancementWireTests
         string[] invalid =
         [
             "null", "[]", "{",
-            Request.Replace("\"expectedRevision\":12", "\"expectedRevision\":\"12\"", StringComparison.Ordinal),
-            Request.Replace("\"expectedRevision\":12", "\"expectedRevision\":12.0", StringComparison.Ordinal),
-            Request.Replace("\"expectedRevision\":12", "\"ExpectedRevision\":12", StringComparison.Ordinal),
-            Request.Replace("\"expectedRevision\":12", "\"expectedRevision\":12,\"expectedRevision\":12", StringComparison.Ordinal),
-            Request.Replace("\"expectedContent\":{", "\"expectedContent\":null,\"other\":{", StringComparison.Ordinal),
-            Request.Replace("\"packId\":\"srd-5.2.1-f05\"", "\"packId\":null", StringComparison.Ordinal),
-            Request.Replace("\"packVersion\":\"1.1.0\"", "\"packVersion\":\"latest\"", StringComparison.Ordinal),
-            Request.Replace("\"packId\":\"srd-5.2.1-f05\"", "\"packId\":\"srd-5.2.1-f05\",\"extra\":1", StringComparison.Ordinal),
-            Request.Replace("\"targetClassLevel\":5", "\"targetClassLevel\":\"5\"", StringComparison.Ordinal),
-            Request.Replace("\"entryId\":\"11111111-1111-4111-8111-111111111111\"", "\"entryId\":null", StringComparison.Ordinal),
-            Request.Replace("\"newGains\":[", "\"newGains\":[null,", StringComparison.Ordinal),
-            Request.Replace("\"newGains\":[", "\"newGains\":null,\"other\":[", StringComparison.Ordinal),
-            Request.Replace("\"classLevel\":4", "\"classLevel\":4.0", StringComparison.Ordinal),
-            Request.Replace("\"classLevel\":4", "\"classLevel\":2147483648", StringComparison.Ordinal),
-            Request.Replace("\"method\":\"fixed\"", "\"method\":\"Fixed\"", StringComparison.Ordinal),
-            Request.Replace("\"method\":\"fixed\"", "\"method\":\"starting\"", StringComparison.Ordinal),
-            Request.Replace("\"method\":\"fixed\"", "\"method\":0", StringComparison.Ordinal)
+            _request.Replace("\"expectedRevision\":12", "\"expectedRevision\":\"12\"", StringComparison.Ordinal),
+            _request.Replace("\"expectedRevision\":12", "\"expectedRevision\":12.0", StringComparison.Ordinal),
+            _request.Replace("\"expectedRevision\":12", "\"ExpectedRevision\":12", StringComparison.Ordinal),
+            _request.Replace("\"expectedRevision\":12", "\"expectedRevision\":12,\"expectedRevision\":12", StringComparison.Ordinal),
+            _request.Replace("\"expectedContent\":{", "\"expectedContent\":null,\"other\":{", StringComparison.Ordinal),
+            _request.Replace("\"packId\":\"srd-5.2.1-f05\"", "\"packId\":null", StringComparison.Ordinal),
+            _request.Replace("\"packVersion\":\"1.1.0\"", "\"packVersion\":\"latest\"", StringComparison.Ordinal),
+            _request.Replace("\"packId\":\"srd-5.2.1-f05\"", "\"packId\":\"srd-5.2.1-f05\",\"extra\":1", StringComparison.Ordinal),
+            _request.Replace("\"targetClassLevel\":5", "\"targetClassLevel\":\"5\"", StringComparison.Ordinal),
+            _request.Replace("\"entryId\":\"11111111-1111-4111-8111-111111111111\"", "\"entryId\":null", StringComparison.Ordinal),
+            _request.Replace("\"newGains\":[", "\"newGains\":[null,", StringComparison.Ordinal),
+            _request.Replace("\"newGains\":[", "\"newGains\":null,\"other\":[", StringComparison.Ordinal),
+            _request.Replace("\"classLevel\":4", "\"classLevel\":4.0", StringComparison.Ordinal),
+            _request.Replace("\"classLevel\":4", "\"classLevel\":2147483648", StringComparison.Ordinal),
+            _request.Replace("\"method\":\"fixed\"", "\"method\":\"Fixed\"", StringComparison.Ordinal),
+            _request.Replace("\"method\":\"fixed\"", "\"method\":\"starting\"", StringComparison.Ordinal),
+            _request.Replace("\"method\":\"fixed\"", "\"method\":0", StringComparison.Ordinal)
         ];
         foreach (var json in invalid)
         {
@@ -111,7 +111,7 @@ public sealed class FighterAdvancementWireTests
             parsed.Should().BeNull();
         }
 
-        var semanticInvalid = Request.Replace("\"expectedRevision\":12", "\"expectedRevision\":-1", StringComparison.Ordinal)
+        var semanticInvalid = _request.Replace("\"expectedRevision\":12", "\"expectedRevision\":-1", StringComparison.Ordinal)
             .Replace("\"targetClassLevel\":5", "\"targetClassLevel\":21", StringComparison.Ordinal)
             .Replace("\"classLevel\":5", "\"classLevel\":4", StringComparison.Ordinal);
         FighterLevelEditParser.TryParse(Encoding.UTF8.GetBytes(semanticInvalid), out var request).Should().BeTrue();

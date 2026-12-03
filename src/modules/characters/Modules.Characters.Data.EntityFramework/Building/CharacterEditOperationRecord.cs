@@ -102,7 +102,9 @@ internal sealed class CharacterEditOperationRecord
     }
 
     private static InvalidCharacterStateException InvalidLifecycle()
-        => new("Saved Character operation lifecycle metadata is invalid.");
+    {
+        return new("Saved Character operation lifecycle metadata is invalid.");
+    }
 }
 
 internal static class CharacterEditOperationOrigins

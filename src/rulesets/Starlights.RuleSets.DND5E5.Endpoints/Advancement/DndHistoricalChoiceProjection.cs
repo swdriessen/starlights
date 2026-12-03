@@ -92,5 +92,7 @@ internal static class DndHistoricalChoiceProjection
     }
 
     private static CharacterReasonResponse Reason(string code, string message, string selectionId)
-        => new(code, message, new("selection", selectionId, null), []);
+    {
+        return new(code, message, new("selection", selectionId, null), []);
+    }
 }

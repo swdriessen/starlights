@@ -104,9 +104,11 @@ public sealed record FighterAdvancementFacts
 
     /// <summary>Returns whether this facts payload is valid for the exact pinned predecessor mapping.</summary>
     internal bool MatchesPinnedFactVersion(int expectedVersion)
-        => Version == expectedVersion
-            || Version == 4
-                && (SourceVersion is 3 or 4 || SourceVersion == expectedVersion);
+    {
+        return Version == expectedVersion
+                || Version == 4
+                    && (SourceVersion is 3 or 4 || SourceVersion == expectedVersion);
+    }
 
     /// <summary>
     /// Validates schema and cross-record invariants that do not require the pinned content pack.
@@ -414,5 +416,7 @@ public sealed record FighterAdvancementFacts
     }
 
     private static InvalidSavedBuildCompositionException Invalid()
-        => new("The saved D&D Fighter advancement facts are invalid.");
+    {
+        return new("The saved D&D Fighter advancement facts are invalid.");
+    }
 }

@@ -1,7 +1,7 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
 using Starlights.Modules.Identity.Accounts;
 using Starlights.Modules.Identity.Data;
 
@@ -16,13 +16,23 @@ public sealed class CharacterBrowserFixtureTests(TestContext testContext)
     public async Task RunIsolatedBrowserFixture()
     {
         var directoryInput = Environment.GetEnvironmentVariable("STARLIGHTS_BROWSER_FIXTURE_DIRECTORY");
-        if (string.IsNullOrWhiteSpace(directoryInput)) Assert.Inconclusive("Browser fixture is opt-in.");
+        if (string.IsNullOrWhiteSpace(directoryInput))
+        {
+            Assert.Inconclusive("Browser fixture is opt-in.");
+        }
+
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(Path.Combine(root.FullName, "global.json")))
+        {
             root = root.Parent ?? throw new InvalidOperationException("The repository root is unavailable.");
+        }
+
         var directory = Path.GetFullPath(directoryInput, root.FullName);
         if (!directory.StartsWith(root.FullName + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
             throw new InvalidOperationException("The fixture directory must be a descendant of the repository working directory.");
+        }
+
         Directory.CreateDirectory(directory);
         File.Delete(Path.Combine(directory, "ready"));
         File.Delete(Path.Combine(directory, "stop"));
@@ -45,7 +55,9 @@ public sealed class CharacterBrowserFixtureTests(TestContext testContext)
         await File.WriteAllTextAsync(Path.Combine(directory, "openapi.json"), json, testContext.CancellationToken);
         await File.WriteAllTextAsync(Path.Combine(directory, "ready"), $"http://localhost:{port}", testContext.CancellationToken);
         while (!File.Exists(Path.Combine(directory, "stop")))
+        {
             await Task.Delay(250, testContext.CancellationToken);
+        }
     }
 
     [TestMethod]

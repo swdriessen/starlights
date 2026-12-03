@@ -8,15 +8,17 @@ namespace Starlights.RuleSets.DND5E5.Building;
 /// </summary>
 public static class FighterChoiceIdentity
 {
-    private const string SelectionPrefix = "dnd5e5-s1.";
-    private const string AnswerPrefix = "dnd5e5-a1.";
-    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
+    private const string _selectionPrefix = "dnd5e5-s1.";
+    private const string _answerPrefix = "dnd5e5-a1.";
+    private static readonly UTF8Encoding _strictUtf8 = new(false, true);
 
     /// <summary>
     /// Encodes the entry, ordered grant path and local decision into an opaque Selection identity.
     /// </summary>
     public static string Selection(Guid entryId, IReadOnlyList<string> grantPath, string decisionId)
-        => Encode(SelectionPrefix, entryId, grantPath, decisionId, null);
+    {
+        return Encode(_selectionPrefix, entryId, grantPath, decisionId, null);
+    }
 
     /// <summary>
     /// Encodes a specific answer occurrence without conflating the same answer at another Selection.
@@ -24,7 +26,7 @@ public static class FighterChoiceIdentity
     public static string Answer(Guid entryId, IReadOnlyList<string> grantPath, string decisionId, string answerId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(answerId);
-        return Encode(AnswerPrefix, entryId, grantPath, decisionId, answerId);
+        return Encode(_answerPrefix, entryId, grantPath, decisionId, answerId);
     }
 
     /// <summary>
@@ -33,12 +35,12 @@ public static class FighterChoiceIdentity
     public static bool TryReadSelection(string? value, out SelectionOrigin? origin)
     {
         origin = null;
-        if (value is null || !value.StartsWith(SelectionPrefix, StringComparison.Ordinal))
+        if (value is null || !value.StartsWith(_selectionPrefix, StringComparison.Ordinal))
         {
             return false;
         }
 
-        var encoded = value[SelectionPrefix.Length..];
+        var encoded = value[_selectionPrefix.Length..];
         if (encoded.Length == 0 || encoded.Length % 4 == 1
             || encoded.Any(character => !(character is >= 'A' and <= 'Z'
                 or >= 'a' and <= 'z' or >= '0' and <= '9' or '-' or '_')))
@@ -122,7 +124,7 @@ public static class FighterChoiceIdentity
 
     private static void WriteField(Stream stream, string value)
     {
-        var bytes = StrictUtf8.GetBytes(value);
+        var bytes = _strictUtf8.GetBytes(value);
         WriteInt(stream, bytes.Length);
         stream.Write(bytes);
     }
@@ -155,11 +157,13 @@ public static class FighterChoiceIdentity
             return false;
         }
 
-        value = StrictUtf8.GetString(bytes, offset, length);
+        value = _strictUtf8.GetString(bytes, offset, length);
         offset += length;
         return !string.IsNullOrWhiteSpace(value);
     }
 
     private static string Base64Url(byte[] bytes)
-        => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    {
+        return Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    }
 }

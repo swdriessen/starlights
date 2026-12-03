@@ -9,19 +9,19 @@ namespace Starlights.RuleSets.DND5E5.Content;
 /// </summary>
 public sealed class ContentPack
 {
-    private const string ReferencePackId = "srd-5.2.1";
-    private const string ReferencePackVersion = "0.2.0";
-    private const string ReferencePackSha256 = "D31736058749597DBFB94BD9D7EFFDC56D19E8E56BC002E1E7450A0AA934518C";
-    private const string ReferenceSourceId = "source:srd-5.2.1";
-    private const string ReferenceSourceName = "SRD 5.2.1";
-    private const string F05PackId = "srd-5.2.1-f05";
-    private const string F05FighterElementId = "srd521:class:fighter";
+    private const string _referencePackId = "srd-5.2.1";
+    private const string _referencePackVersion = "0.2.0";
+    private const string _referencePackSha256 = "D31736058749597DBFB94BD9D7EFFDC56D19E8E56BC002E1E7450A0AA934518C";
+    private const string _referenceSourceId = "source:srd-5.2.1";
+    private const string _referenceSourceName = "SRD 5.2.1";
+    private const string _f05PackId = "srd-5.2.1-f05";
+    private const string _f05FighterElementId = "srd521:class:fighter";
 
-    private static readonly IReadOnlyDictionary<string, Func<JsonElement, IElementProperty>> ElementDeclarationHandlers =
+    private static readonly IReadOnlyDictionary<string, Func<JsonElement, IElementProperty>> _elementDeclarationHandlers =
         RegisterHandlers(
             ("ability", ParseAbility));
 
-    private static readonly IReadOnlyDictionary<string, Func<JsonElement, IElementProperty>> PropertyHandlers =
+    private static readonly IReadOnlyDictionary<string, Func<JsonElement, IElementProperty>> _propertyHandlers =
         RegisterHandlers(
             ("armor", ParseArmor),
             ("weapon", ParseWeapon),
@@ -35,13 +35,13 @@ public sealed class ContentPack
             ("feat-definition", FeatDefinitionProperty.Parse),
             ("fighter-advancement", FighterAdvancementProperty.Parse));
 
-    private static readonly IReadOnlyDictionary<string, Func<JsonElement, ContentRule>> RuleHandlers =
+    private static readonly IReadOnlyDictionary<string, Func<JsonElement, ContentRule>> _ruleHandlers =
         RegisterHandlers(
             ("grant", ParseGrantRule),
             ("selection", ParseSelectionRule),
             ("statistic", ParseStatisticRule));
 
-    private static readonly IReadOnlyDictionary<string, Func<JsonElement, SheetValue>> SheetValueHandlers =
+    private static readonly IReadOnlyDictionary<string, Func<JsonElement, SheetValue>> _sheetValueHandlers =
         RegisterHandlers(
             ("text", ParseTextValue),
             ("element-name", ParseElementNameValue));
@@ -58,12 +58,12 @@ public sealed class ContentPack
         }
 
         document.ValidateInterpretationEnvelope();
-        var isReferencePackIdentity = document.Id == ReferencePackId && document.Version == ReferencePackVersion;
+        var isReferencePackIdentity = document.Id == _referencePackId && document.Version == _referencePackVersion;
         // Interpretation alone does not register a binding or establish its trusted digest.
-        var isF05PackIdentity = document.Id == F05PackId && document.Version is "1.0.0" or "1.1.0" or "1.2.0" or "1.3.0";
-        var isF05SuccessorIdentity = document.Id == F05PackId && document.Version is "1.1.0" or "1.2.0" or "1.3.0";
-        var isF05WeaponSuccessor = document.Id == F05PackId && document.Version is "1.2.0" or "1.3.0";
-        if (isReferencePackIdentity && document.RawPackSha256 != ReferencePackSha256)
+        var isF05PackIdentity = document.Id == _f05PackId && document.Version is "1.0.0" or "1.1.0" or "1.2.0" or "1.3.0";
+        var isF05SuccessorIdentity = document.Id == _f05PackId && document.Version is "1.1.0" or "1.2.0" or "1.3.0";
+        var isF05WeaponSuccessor = document.Id == _f05PackId && document.Version is "1.2.0" or "1.3.0";
+        if (isReferencePackIdentity && document.RawPackSha256 != _referencePackSha256)
         {
             throw new InvalidOperationException("The published reference content identity has conflicting bytes.");
         }
@@ -74,7 +74,7 @@ public sealed class ContentPack
         var sources = document.Sources.ToDictionary(source => source.Id, StringComparer.Ordinal);
         if (isReferencePackIdentity)
         {
-            sources.Add(ReferenceSourceId, new(ReferenceSourceId, ReferenceSourceName));
+            sources.Add(_referenceSourceId, new(_referenceSourceId, _referenceSourceName));
         }
 
         var elementIndexBuilder = new ContentElementIndex<ContentElement>.Builder();
@@ -103,7 +103,7 @@ public sealed class ContentPack
                 : null;
 
             var properties = new List<IElementProperty>();
-            foreach (var declaration in ElementDeclarationHandlers)
+            foreach (var declaration in _elementDeclarationHandlers)
             {
                 if (raw.TryGetProperty(declaration.Key, out var value))
                 {
@@ -121,7 +121,7 @@ public sealed class ContentPack
                 {
                     var property = ParseProperty(part);
                     if (property is FighterAdvancementProperty
-                        && (!isF05PackIdentity || commonElement.Id != F05FighterElementId
+                        && (!isF05PackIdentity || commonElement.Id != _f05FighterElementId
                             || commonElement.Type != "class"))
                     {
                         throw Invalid();
@@ -199,7 +199,7 @@ public sealed class ContentPack
                         if (binding.ValueKind == JsonValueKind.Object)
                         {
                             var kind = Text(binding, "kind");
-                            if (!SheetValueHandlers.TryGetValue(kind, out var handler))
+                            if (!_sheetValueHandlers.TryGetValue(kind, out var handler))
                             {
                                 throw Invalid();
                             }
@@ -226,7 +226,7 @@ public sealed class ContentPack
                     entries.Add(new(Optional(entry, "name") ?? Text(raw, "name"), Optional(entry, "description"), Optional(entry, "usage"), Text(entry, "id")));
                 }
             }
-            var sourceId = commonElement.SourceId ?? (isReferencePackIdentity ? ReferenceSourceId : null);
+            var sourceId = commonElement.SourceId ?? (isReferencePackIdentity ? _referenceSourceId : null);
             var element = new ContentElement(commonElement.Id, commonElement.Name, commonElement.Type,
                 commonElement.Description, sourceId, Array.AsReadOnly(rules), properties.AsReadOnly(),
                 entries.AsReadOnly(), new System.Collections.ObjectModel.ReadOnlyDictionary<string, SheetValue>(values),
@@ -245,7 +245,7 @@ public sealed class ContentPack
         }
         var elements = elementIndexBuilder.Build();
         if (isF05PackIdentity
-            && (!elements.TryGetValue(F05FighterElementId, out var fighter)
+            && (!elements.TryGetValue(_f05FighterElementId, out var fighter)
                 || fighter.Type != "class"
                 || fighter.Properties.OfType<FighterAdvancementProperty>().Count() != 1
                 || elements.Values.SelectMany(element => element.Properties)
@@ -497,7 +497,7 @@ public sealed class ContentPack
             ("spear", "Sap"), ("shortbow", "Vex"), ("greatclub", "Push"),
             ("mace", "Sap"), ("greataxe", "Cleave"), ("maul", "Topple")
         };
-        var fighter = elements[F05FighterElementId];
+        var fighter = elements[_f05FighterElementId];
         var selection = fighter.Rules.SingleOrDefault(rule => rule.Id == "masteries" && rule.Kind == "selection");
         if (selection is null)
         {
@@ -507,10 +507,10 @@ public sealed class ContentPack
         {
             var itemId = $"srd521:item:{name}";
             if (!elements.TryGetValue(itemId, out var item) || item.Type != "item"
-                || item.SourceId != ReferenceSourceId
+                || item.SourceId != _referenceSourceId
                 || item.Property<WeaponProfileProperty>() is not { } profile || profile.Mastery != masteryName
                 || !elements.TryGetValue($"srd521:mastery:{name}", out var mastery)
-                || mastery.Type != "mastery" || mastery.SourceId != ReferenceSourceId
+                || mastery.Type != "mastery" || mastery.SourceId != _referenceSourceId
                 || mastery.Property<WeaponMasteryProperty>()?.WeaponId != itemId
                 || !Matches(selection, mastery))
             {
@@ -594,7 +594,7 @@ public sealed class ContentPack
     private static ContentRule ParseRule(JsonElement raw)
     {
         var kind = Text(raw, "kind");
-        if (!RuleHandlers.TryGetValue(kind, out var handler))
+        if (!_ruleHandlers.TryGetValue(kind, out var handler))
         {
             throw Invalid();
         }
@@ -805,7 +805,7 @@ public sealed class ContentPack
     private static IElementProperty ParseProperty(JsonElement raw)
     {
         var kind = Text(raw, "kind");
-        if (!PropertyHandlers.TryGetValue(kind, out var handler))
+        if (!_propertyHandlers.TryGetValue(kind, out var handler))
         {
             throw Invalid();
         }

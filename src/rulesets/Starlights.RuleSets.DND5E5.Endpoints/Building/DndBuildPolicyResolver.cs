@@ -10,9 +10,9 @@ namespace Starlights.RuleSets.DND5E5.Endpoints.Building;
 
 internal sealed class DndBuildPolicyResolver : ICharacterBuildPolicyResolver
 {
-    private const string ReferencePackId = "srd-5.2.1";
-    private const string ReferencePackVersion = "0.2.0";
-    private const string ReferencePackSha256 = "D31736058749597DBFB94BD9D7EFFDC56D19E8E56BC002E1E7450A0AA934518C";
+    private const string _referencePackId = "srd-5.2.1";
+    private const string _referencePackVersion = "0.2.0";
+    private const string _referencePackSha256 = "D31736058749597DBFB94BD9D7EFFDC56D19E8E56BC002E1E7450A0AA934518C";
 
     private readonly Dictionary<CharacterContentBinding, BuildRules> _rules = [];
     private readonly CharacterContentCatalog _catalog;
@@ -37,8 +37,8 @@ internal sealed class DndBuildPolicyResolver : ICharacterBuildPolicyResolver
         {
             var document = catalog.GetContentPackDocument(option.Content);
             var hasSupportedSourceMetadata = document.Sources.Count > 0
-                || document.Id == ReferencePackId && document.Version == ReferencePackVersion
-                    && document.RawPackSha256 == ReferencePackSha256;
+                || document.Id == _referencePackId && document.Version == _referencePackVersion
+                    && document.RawPackSha256 == _referencePackSha256;
             if (!hasSupportedSourceMetadata)
             {
                 continue;
@@ -49,7 +49,10 @@ internal sealed class DndBuildPolicyResolver : ICharacterBuildPolicyResolver
         }
     }
 
-    public bool Supports(CharacterContentBinding content) => _rules.ContainsKey(content);
+    public bool Supports(CharacterContentBinding content)
+    {
+        return _rules.ContainsKey(content);
+    }
 
     public ICharacterBuildRules Required(string rulesetId, CharacterContentBinding content)
     {
