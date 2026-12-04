@@ -32,7 +32,7 @@ await using var notifications = await host
 
 await submitAndAssertEdit();
 
-var received = await notifications.EnsureObservationAsync<CharacterChangedNotification>(
+var received = await notifications.WaitForEventsAsync<CharacterChangedNotification>(
     item => item.CharacterId == characterId
         && item.Revision == expectedRevision
         && item.Status == CharacterChangeStatus.Ready,
@@ -60,7 +60,7 @@ await using var creations = await host
     .GetDriver<CharacterNotificationsDriver>()
     .ListenAsync<CharacterCreatedNotification>(owner);
 
-var received = await creations.EnsureObservationAsync(
+var received = await creations.WaitForEventsAsync(
     item => item.CharacterId == characterId,
     cancellationToken: host.CancellationToken);
 ```
@@ -82,7 +82,7 @@ await using var creations = await host
 var characterId = await host.GetDriver<CharacterCreationDriver>()
     .Create(owner, request);
 
-await creations.EnsureObservationAsync<CharacterCreatedNotification>(
+await creations.WaitForEventsAsync<CharacterCreatedNotification>(
     item => item.CharacterId == characterId,
     cancellationToken: host.CancellationToken);
 ```
@@ -111,7 +111,7 @@ contract. See the [creation behavior](../specifications/BEHAVIOR.md#f011-create-
 
 ## Observation semantics
 
-- `EnsureObservationAsync` waits for **at least** `count` matching events and
+- `WaitForEventsAsync` waits for **at least** `count` matching events and
   returns the first `count` matches in capture order. It does not assert an
   exact total or deduplicate repeated messages.
 - Predicates can match Character identity, exact revision, status or their

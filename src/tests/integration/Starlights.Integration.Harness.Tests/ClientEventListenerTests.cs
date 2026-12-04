@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Hosting;
@@ -8,9 +7,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Starlights.Integration.Authentication;
 using Starlights.Integration.Drivers.Characters.Notifications;
 using Starlights.Integration.Drivers.Identity;
-using Starlights.Integration.Authentication;
 using Starlights.Integration.Eventing;
 using Starlights.Integration.Extensions;
 using Starlights.Modules.Characters.Data.EntityFramework;
@@ -42,6 +41,7 @@ public sealed class ClientEventListenerTests(TestContext testContext)
             await scope.ServiceProvider.GetRequiredService<IdentityContext>()
                 .Database.EnsureCreatedAsync(_host.CancellationToken);
         }
+
         _identity = _host.GetDriver<IdentityDriver>();
         _writes = _host.Services.GetRequiredService<BrowserRequestHandler>();
         _driver = _host.GetDriver<CharacterNotificationsDriver>();
@@ -57,6 +57,7 @@ public sealed class ClientEventListenerTests(TestContext testContext)
         {
             await _host.DisposeAsync();
         }
+
         if (_environment is not null)
         {
             await _environment.DisposeAsync();
@@ -90,12 +91,9 @@ public sealed class ClientEventListenerTests(TestContext testContext)
         Assert.IsNotNull(marker);
 
         // Later own-group events bound each connection's observation of earlier cross-owner sends.
-        await ownEvents.EnsureObservationAsync(item => item.CharacterId == created.Id,
-            cancellationToken: testContext.CancellationToken);
-        await otherEvents.EnsureObservationAsync(item => item.CharacterId == marker.Id,
-            cancellationToken: testContext.CancellationToken);
-        var payloads = await wire.EnsureObservationAsync(item => item["characterId"].GetGuid() == created.Id,
-            cancellationToken: testContext.CancellationToken);
+        await ownEvents.WaitForEventsAsync(item => item.CharacterId == created.Id);
+        await otherEvents.WaitForEventsAsync(item => item.CharacterId == marker.Id);
+        var payloads = await wire.WaitForEventsAsync(item => item["characterId"].GetGuid() == created.Id);
 
         ownEvents.Received.Select(item => item.CharacterId).Should().Equal(created.Id);
         otherEvents.Received.Select(item => item.CharacterId).Should().Equal(otherFirst.Id, marker.Id);
@@ -174,11 +172,10 @@ public sealed class ClientEventListenerTests(TestContext testContext)
         await using var listener = await _driver.ListenAsync<CharacterChangedNotification>(_owner);
         var firstId = Guid.NewGuid();
         var secondId = Guid.NewGuid();
-        var first = listener.EnsureObservationAsync(
+        var first = listener.WaitForEventsAsync(
             item => item.CharacterId == firstId && item.Revision == 1 && item.Status == CharacterChangeStatus.Ready,
-            count: 2, cancellationToken: testContext.CancellationToken);
-        var second = listener.EnsureObservationAsync(item => item.CharacterId == secondId,
-            cancellationToken: testContext.CancellationToken);
+            count: 2);
+        var second = listener.WaitForEventsAsync(item => item.CharacterId == secondId);
 
         // act
         await Send(firstId, 1, "pending");
@@ -188,9 +185,9 @@ public sealed class ClientEventListenerTests(TestContext testContext)
         await Send(firstId, 1, "ready");
         var firstEvents = await first;
         var secondEvents = await second;
-        var replay = await listener.EnsureObservationAsync(
+        var replay = await listener.WaitForEventsAsync(
             item => item.CharacterId == firstId && item.Revision == 1 && item.Status == CharacterChangeStatus.Ready,
-            count: 2, cancellationToken: testContext.CancellationToken);
+            count: 2);
 
         // assert
         firstEvents.Should().HaveCount(2).And.OnlyContain(item => item.CharacterId == firstId && item.Revision == 1);
@@ -200,7 +197,7 @@ public sealed class ClientEventListenerTests(TestContext testContext)
         listener.ClearInvocations();
         listener.Received.Should().BeEmpty();
         await Send(firstId, 3, "ready");
-        var next = await listener.EnsureObservationAsync(cancellationToken: testContext.CancellationToken);
+        var next = await listener.WaitForEventsAsync();
         next.Should().ContainSingle().Which.Revision.Should().Be(3);
     }
 
@@ -221,8 +218,8 @@ public sealed class ClientEventListenerTests(TestContext testContext)
         await notifications.ChangedAsync(otherId, secondCharacter, 1, "pending");
         await notifications.ChangedAsync(_ownerId, firstCharacter, 1, "ready");
         await notifications.ChangedAsync(otherId, secondCharacter, 1, "ready");
-        var ownEvents = await ownerListener.EnsureObservationAsync(count: 2, cancellationToken: testContext.CancellationToken);
-        var otherEvents = await otherListener.EnsureObservationAsync(count: 2, cancellationToken: testContext.CancellationToken);
+        var ownEvents = await ownerListener.WaitForEventsAsync(count: 2);
+        var otherEvents = await otherListener.WaitForEventsAsync(count: 2);
 
         // assert
         ownEvents.Should().OnlyContain(item => item.CharacterId == firstCharacter);
@@ -238,15 +235,14 @@ public sealed class ClientEventListenerTests(TestContext testContext)
         await using var listener = await _driver.ListenAsync<CharacterChangedNotification>(_owner);
         var characterId = Guid.NewGuid();
         await Send(characterId, 1, "pending");
-        await listener.EnsureObservationAsync(cancellationToken: testContext.CancellationToken);
+        await listener.WaitForEventsAsync();
 
         // act
         var timeout = await Assert.ThrowsExactlyAsync<TimeoutException>(() =>
-            listener.EnsureObservationAsync(item => item.CharacterId == characterId, count: 2,
-                timeout: TimeSpan.FromMilliseconds(100), cancellationToken: testContext.CancellationToken));
+            listener.WaitForEventsAsync(item => item.CharacterId == characterId, count: 2,
+                timeout: TimeSpan.FromMilliseconds(100)));
         using var cancellation = new CancellationTokenSource();
-        var pending = listener.EnsureObservationAsync(item => item.Status == CharacterChangeStatus.Ready,
-            cancellationToken: cancellation.Token);
+        var pending = listener.WaitForEventsAsync(item => item.Status == CharacterChangeStatus.Ready);
         var clear = Assert.ThrowsExactly<InvalidOperationException>(listener.ClearInvocations);
         cancellation.Cancel();
 
@@ -263,7 +259,7 @@ public sealed class ClientEventListenerTests(TestContext testContext)
     {
         // arrange
         await using var listener = await _driver.ListenAsync(_owner);
-        var pending = listener.EnsureObservationAsync<CharacterChangedNotification>(cancellationToken: testContext.CancellationToken);
+        var pending = listener.WaitForEventsAsync<CharacterChangedNotification>();
 
         // act
         await listener.DisposeAsync();
@@ -340,13 +336,13 @@ public sealed class ClientEventListenerTests(TestContext testContext)
         foreach (var json in payloads)
         {
             await using var listener = await _driver.ListenAsync<CharacterChangedNotification>(_owner);
-            var pending = listener.EnsureObservationAsync(cancellationToken: testContext.CancellationToken);
+            var pending = listener.WaitForEventsAsync();
 
             // act
             await hub.Clients.All.SendAsync("CharacterChanged", JsonSerializer.Deserialize<JsonElement>(json), _host.CancellationToken);
             var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => pending);
             var subsequent = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
-                listener.EnsureObservationAsync(cancellationToken: testContext.CancellationToken));
+                listener.WaitForEventsAsync());
 
             // assert
             exception.InnerException.Should().NotBeNull();
@@ -360,8 +356,7 @@ public sealed class ClientEventListenerTests(TestContext testContext)
     {
         // arrange
         await using var listener = await _driver.ListenAsync(_owner);
-        var pending = listener.EnsureObservationAsync<CharacterChangedNotification>(item => item.Status == CharacterChangeStatus.Ready,
-            cancellationToken: testContext.CancellationToken);
+        var pending = listener.WaitForEventsAsync<CharacterChangedNotification>(item => item.Status == CharacterChangeStatus.Ready);
 
         // act
         _host.Services.GetRequiredService<ListenerTransportProbe>().DisconnectListeners();
@@ -379,7 +374,7 @@ public sealed class ClientEventListenerTests(TestContext testContext)
         // arrange
         await using var listener = await _driver.ListenAsync(_owner);
         var id = Guid.NewGuid();
-        var pending = listener.EnsureObservationAsync<CharacterChangedNotification>(_ => false, cancellationToken: testContext.CancellationToken);
+        var pending = listener.WaitForEventsAsync<CharacterChangedNotification>(_ => false);
         var notifications = _host.Services.GetRequiredService<ICharacterBuildNotifications>();
 
         // act
@@ -394,6 +389,7 @@ public sealed class ClientEventListenerTests(TestContext testContext)
                 await Send(id, revision, "pending");
             }
         }
+
         var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => pending);
 
         // assert
@@ -417,9 +413,9 @@ public sealed class ClientEventListenerTests(TestContext testContext)
         // act - capture before the first typed wait
         await notifications.CreatedAsync(_ownerId, firstId);
         await Send(firstId, 1, "pending");
-        await listener.EnsureObservationAsync<CharacterChangedNotification>(cancellationToken: testContext.CancellationToken);
-        var historical = await listener.EnsureObservationAsync<CharacterCreatedNotification>(
-            item => item.CharacterId == firstId, cancellationToken: testContext.CancellationToken);
+        await listener.WaitForEventsAsync<CharacterChangedNotification>();
+        var historical = await listener.WaitForEventsAsync<CharacterCreatedNotification>(
+            item => item.CharacterId == firstId);
         var snapshot = listener.Received;
 
         // assert
@@ -429,11 +425,11 @@ public sealed class ClientEventListenerTests(TestContext testContext)
             item => item.Should().BeOfType<CharacterChangedNotification>());
 
         // arrange - independent waits share one observation window
-        var changes = listener.EnsureObservationAsync<CharacterChangedNotification>(
+        var changes = listener.WaitForEventsAsync<CharacterChangedNotification>(
             item => item.CharacterId == firstId && item.Status == CharacterChangeStatus.Ready,
-            count: 2, cancellationToken: testContext.CancellationToken);
-        var creations = listener.EnsureObservationAsync<CharacterCreatedNotification>(
-            item => item.CharacterId == secondId, count: 2, cancellationToken: testContext.CancellationToken);
+            count: 2);
+        var creations = listener.WaitForEventsAsync<CharacterCreatedNotification>(
+            item => item.CharacterId == secondId, count: 2);
         Assert.ThrowsExactly<InvalidOperationException>(listener.ClearInvocations);
 
         // act
@@ -444,8 +440,8 @@ public sealed class ClientEventListenerTests(TestContext testContext)
         await Send(firstId, 1, "ready");
         var changed = await changes;
         var created = await creations;
-        var replay = await listener.EnsureObservationAsync<CharacterCreatedNotification>(
-            item => item.CharacterId == secondId, count: 2, cancellationToken: testContext.CancellationToken);
+        var replay = await listener.WaitForEventsAsync<CharacterCreatedNotification>(
+            item => item.CharacterId == secondId, count: 2);
 
         // assert
         changed.Should().HaveCount(2).And.OnlyContain(item => item.CharacterId == firstId);
@@ -464,8 +460,8 @@ public sealed class ClientEventListenerTests(TestContext testContext)
     {
         // arrange
         await using var listener = await _driver.ListenAsync(_owner);
-        var created = listener.EnsureObservationAsync<CharacterCreatedNotification>(cancellationToken: testContext.CancellationToken);
-        var changed = listener.EnsureObservationAsync<CharacterChangedNotification>(cancellationToken: testContext.CancellationToken);
+        var created = listener.WaitForEventsAsync<CharacterCreatedNotification>();
+        var changed = listener.WaitForEventsAsync<CharacterChangedNotification>();
         var hub = _host.Services.GetRequiredService<IHubContext<CharacterNotificationsHub>>();
 
         // act
@@ -475,7 +471,7 @@ public sealed class ClientEventListenerTests(TestContext testContext)
         await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => created);
         await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => changed);
         await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
-            listener.EnsureObservationAsync<CharacterChangedNotification>(cancellationToken: testContext.CancellationToken));
+            listener.WaitForEventsAsync<CharacterChangedNotification>());
         listener.Received.Should().BeEmpty();
     }
 

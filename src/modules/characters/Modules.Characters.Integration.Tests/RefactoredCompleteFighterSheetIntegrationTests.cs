@@ -36,7 +36,7 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
     private IntegrationTestEnvironment _environment = null!;
     private IntegrationHostBuilder _builder = null!;
     private IntegrationHost _host = null!;
-    private HttpClient _owner = null!;
+    private HttpClient _userClient = null!;
 
     [TestInitialize]
     public async Task Initialize()
@@ -54,6 +54,8 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
             .WithTestEnvironment(_environment)
             .WithRealAuthentication()
             .WithConsoleActivityProcessor()
+            .WithConsoleMetricExporter()
+            .WithAspireDashboard()
             .ConfigureServices(services =>
             {
                 services.AddSingleton(testContext);
@@ -76,13 +78,6 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
                     options.UseSqlite(GetConnectionString(provider, "files.db")));
             });
 
-        _builder.WithAspireDashboard();
-
-        if (testContext.TestName == nameof(REFACTORED_CompleteFighterSheetRequiresDecisionsAndTracksArmedLevelRestoration))
-        {
-            _builder.WithConsoleMetricExporter();
-        }
-
         // initialize databases and build host
         using (new TimingScope(testContext, "Setup.Databases"))
         {
@@ -97,13 +92,13 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         var identity = _host.GetDriver<IdentityDriver>();
         using (new TimingScope(testContext, "Setup.Accounts"))
         {
-            await identity.CreateAccount();
+            await identity.CreateAccount("owner");
             await identity.CreateAccount("other");
         }
 
         using (new TimingScope(testContext, "Setup.SignIn"))
         {
-            _owner = await identity.SignIn();
+            _userClient = await identity.SignIn();
         }
     }
 
@@ -111,7 +106,7 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
     public async Task Cleanup()
     {
         using var timing = new TimingScope(testContext, "Cleanup.Total");
-        _owner?.Dispose();
+        _userClient?.Dispose();
 
         if (_host is not null)
         {
@@ -141,11 +136,11 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
     public async Task Demo1CreateNewCharacter()
     {
         var notifications = _host.GetDriver<CharacterNotificationsDriver>();
-        await using var events = await notifications.ListenAsync(_owner);
+        await using var events = await notifications.ListenAsync(_userClient);
 
         // arrange
-        var characters = _host.GetDriver<CharacterCreationDriver>();
         var creation = _host.GetDriver<SharedCharacterCreationDriver>();
+        var characters = _host.GetDriver<CharacterCreationDriver>();
         var request = new CreateCharacterRequest
         {
             RulesetId = "DND5E5",
@@ -156,14 +151,11 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         };
 
         // act
-        var characterId = await creation.Create(_owner, request);
+        var characterId = await creation.Create(_userClient, request);
+        await events.WaitForEventsAsync<CharacterCreatedNotification>(item => item.CharacterId == characterId);
 
-        // assert
-        var observations = await events.EnsureObservationAsync<CharacterCreatedNotification>(
-            item => item.CharacterId == characterId, cancellationToken: testContext.CancellationToken);
-        observations.Should().ContainSingle().Which.CharacterId.Should().Be(characterId);
-
-        var saved = await characters.GetBuild(_owner, characterId);
+        // assert        
+        var saved = await characters.GetBuild(_userClient, characterId);
         Assert.IsNotNull(saved);
         saved.CharacterId.Should().Be(characterId);
     }
@@ -184,7 +176,7 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         ActivitySource.AddActivityListener(listener);
         var characters = _host.GetDriver<CharacterCreationDriver>();
         var ruleset = _host.GetDriver<RulesetDriver>();
-        using var create = await characters.Create(_owner, new CreateCharacterRequest
+        using var create = await characters.Create(_userClient, new CreateCharacterRequest
         {
             RulesetId = "DND5E5",
             PackId = "srd-5.2.1-f05",
@@ -194,11 +186,11 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         });
         create.StatusCode.Should().Be(HttpStatusCode.Created, await create.Content.ReadAsStringAsync(testContext.CancellationToken));
         var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
-        var state = (await characters.GetBuild(_owner, id))!;
+        var state = (await characters.GetBuild(_userClient, id))!;
 
         // act
-        await ruleset.RegisterClass(_owner, id, state, _fighter);
-        using var read = await ruleset.GetBuild(_owner, id);
+        await ruleset.RegisterClass(_userClient, id, state, _fighter);
+        using var read = await ruleset.GetBuild(_userClient, id);
 
         // assert
         read.StatusCode.Should().Be(HttpStatusCode.OK, await read.Content.ReadAsStringAsync(testContext.CancellationToken));
@@ -235,7 +227,7 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
     [TestMethod]
     public async Task REFACTORED_CompleteFighterSheetRequiresDecisionsAndTracksArmedLevelRestoration()
     {
-        var owner = _owner;
+        var owner = _userClient;
         var characters = _host.GetDriver<CharacterCreationDriver>();
         var ruleset = _host.GetDriver<RulesetDriver>();
         using var create = await characters.Create(owner, new CreateCharacterRequest
@@ -482,7 +474,7 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
             sensed.Revision, Guid.NewGuid(), epicSelection, [feat]));
         state.SheetReady.Should().BeTrue();
         complete = await ReadStored(id);
-        _owner.Dispose();
+        _userClient.Dispose();
         await _host.DisposeAsync();
         await InitializeDatabases(_environment.DataDirectory, testContext.CancellationToken);
         _host = _builder.Build();

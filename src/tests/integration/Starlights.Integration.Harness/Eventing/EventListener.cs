@@ -43,25 +43,25 @@ public sealed class EventListener : IAsyncDisposable
     /// Awaits at least count matching events in the current buffer, returning the first count matches.
     /// Earlier messages are included. The default timeout is thirty seconds, bounded by test cancellation.
     /// </summary>
-    public async Task<IReadOnlyList<T>> EnsureObservationAsync<T>(
-        Predicate<T>? predicate = null, int count = 1, TimeSpan timeout = default,
-        CancellationToken cancellationToken = default) where T : class
+    public async Task<IReadOnlyList<T>> WaitForEventsAsync<T>(Predicate<T>? predicate = null, int count = 1, TimeSpan timeout = default) where T : class
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
         if (count > _capacity)
         {
             throw new ArgumentOutOfRangeException(nameof(count), $"The listener holds at most {_capacity} events.");
         }
+
         if (timeout == default)
         {
             timeout = TimeSpan.FromSeconds(30);
         }
+
         if (timeout <= TimeSpan.Zero || timeout.TotalMilliseconds > uint.MaxValue - 1)
         {
             throw new ArgumentOutOfRangeException(nameof(timeout), "A finite positive timeout is required.");
         }
 
-        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_testCancellation, cancellationToken);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_testCancellation);
         cancellation.CancelAfter(timeout);
         cancellation.Token.ThrowIfCancellationRequested();
         lock (_gate)
@@ -84,12 +84,14 @@ public sealed class EventListener : IAsyncDisposable
                     {
                         return Array.AsReadOnly(matched);
                     }
+
                     changed = _changed.Task;
                 }
+
                 await changed.WaitAsync(cancellation.Token);
             }
         }
-        catch (OperationCanceledException) when (!_testCancellation.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (!_testCancellation.IsCancellationRequested)
         {
             int matched;
             int total;
@@ -99,6 +101,7 @@ public sealed class EventListener : IAsyncDisposable
                 matched = _events.OfType<T>().Count(item => predicate is null || predicate(item));
                 total = _events.Count;
             }
+
             var message = $"Timed out observing {typeof(T).Name}: matched {matched} of {count} expected events; " +
                 $"received {total} events in the current observation window.";
             _logger.LogError("{Message}", message);
@@ -136,6 +139,7 @@ public sealed class EventListener : IAsyncDisposable
             {
                 throw new InvalidOperationException("Cannot clear events while observations are active.");
             }
+
             _events.Clear();
         }
     }
@@ -148,11 +152,13 @@ public sealed class EventListener : IAsyncDisposable
             {
                 return;
             }
+
             if (_events.Count == _capacity)
             {
                 Fail(new InvalidOperationException($"The listener exceeded its {_capacity}-event buffer."));
                 return;
             }
+
             _events.Add(item);
             _logger.LogInformation("Received {EventType} notification; captured {Count} events.", item.GetType().Name, _events.Count);
             Pulse();
@@ -167,6 +173,7 @@ public sealed class EventListener : IAsyncDisposable
             {
                 return;
             }
+
             _failure = exception;
             _logger.LogError("The event listener failed ({FailureType}).", exception.GetType().Name);
             Pulse();
@@ -200,9 +207,11 @@ public sealed class EventListener : IAsyncDisposable
             {
                 return;
             }
+
             _disposed = true;
             Pulse();
         }
+
         await _disposeSubscription();
     }
 }
@@ -228,11 +237,9 @@ public sealed class EventListener<T> : IAsyncDisposable where T : class
     /// Awaits at least count matching events in the current buffer, returning the first count matches.
     /// Earlier messages are included. The default timeout is thirty seconds, bounded by test cancellation.
     /// </summary>
-    public Task<IReadOnlyList<T>> EnsureObservationAsync(
-        Predicate<T>? predicate = null, int count = 1, TimeSpan timeout = default,
-        CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<T>> WaitForEventsAsync(Predicate<T>? predicate = null, int count = 1, TimeSpan timeout = default)
     {
-        return _listener.EnsureObservationAsync(predicate, count, timeout, cancellationToken);
+        return _listener.WaitForEventsAsync(predicate, count, timeout);
     }
 
     /// <summary>
