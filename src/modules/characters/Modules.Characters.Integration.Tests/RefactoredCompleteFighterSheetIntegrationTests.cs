@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Starlights.Integration;
 using Starlights.Integration.Drivers.Identity;
+using Starlights.Integration.Drivers.Characters.Notifications;
 using Starlights.Integration.Extensions;
 using Starlights.Modules.Characters.Data.EntityFramework;
 using Starlights.Modules.Characters.Data.EntityFramework.Building;
@@ -44,7 +45,9 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
 
         // configure the integration host builder with necessary services and database contexts
         _builder = new IntegrationHostBuilder()
-            .WithDriverAssemblies(typeof(IdentityDriver).Assembly, typeof(RefactoredCompleteFighterSheetIntegrationTests).Assembly)
+            .WithDriverAssemblies(typeof(IdentityDriver).Assembly,
+            typeof(CharacterNotificationsDriver).Assembly,
+             typeof(RefactoredCompleteFighterSheetIntegrationTests).Assembly)
             .WithTestContext(testContext, TimeSpan.FromMinutes(10))
             .WithTestEnvironment(_environment)
             .WithRealAuthentication()
@@ -71,7 +74,6 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
                     options.UseSqlite(GetConnectionString(provider, "files.db")));
             });
 
-
         _builder.WithAspireDashboard();
 
         if (testContext.TestName == nameof(REFACTORED_CompleteFighterSheetRequiresDecisionsAndTracksArmedLevelRestoration))
@@ -84,6 +86,7 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         {
             await InitializeDatabases(_environment.DataDirectory, testContext.CancellationToken);
         }
+
         using (new TimingScope(testContext, "Setup.Host"))
         {
             _host = _builder.Build();
@@ -95,6 +98,7 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
             await identity.CreateAccount();
             await identity.CreateAccount("other");
         }
+
         using (new TimingScope(testContext, "Setup.SignIn"))
         {
             _owner = await identity.SignIn();
@@ -131,10 +135,12 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         Assert.IsFalse(string.IsNullOrWhiteSpace(owner.BaseAddress?.ToString()));
     }
 
-
     [TestMethod]
     public async Task Demo1CreateNewCharacter()
     {
+        var notifications = _host.GetDriver<CharacterNotificationsDriver>();
+        await using var events = await notifications.ListenAsync(_owner);
+
         // arrange
         var characters = _host.GetDriver<CharacterCreationDriver>();
         var request = new CreateCharacterRequest
@@ -147,10 +153,21 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         };
 
         // act
-        using var create = await characters.Create(_owner, request);
+        var create = await characters.Create(_owner, request);
 
         // assert
         create.StatusCode.Should().Be(HttpStatusCode.Created);
+
+
+        var created = await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken);
+        Assert.IsNotNull(created);
+        var observations = await events.EnsureObservationAsync<CharacterCreatedNotification>(
+            item => item.CharacterId == created.Id, cancellationToken: testContext.CancellationToken);
+        observations.Should().ContainSingle().Which.CharacterId.Should().Be(created.Id);
+
+        var saved = await characters.GetBuild(_owner, created.Id);
+        Assert.IsNotNull(saved);
+        saved.CharacterId.Should().Be(created.Id);
     }
 
     [TestMethod]
@@ -216,9 +233,6 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
                 && span.Kind == ActivityKind.Client && span.Status == ActivityStatusCode.Ok);
         }
     }
-
-
-
 
     [TestMethod]
     public async Task REFACTORED_CompleteFighterSheetRequiresDecisionsAndTracksArmedLevelRestoration()

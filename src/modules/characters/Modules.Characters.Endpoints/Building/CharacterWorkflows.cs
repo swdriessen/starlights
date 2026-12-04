@@ -26,7 +26,7 @@ internal sealed class CharacterWorkflows(
     ICharacterBuildStore builds, ICharacterOwnership ownership, IPersistence persistence,
     ICharacterCreationService legacyCreation, IElementsModuleQueries elements,
     ILogger<CharacterWorkflows> logger, ICharacterBuildPolicyResolver mechanics,
-    ICharacterBuildSnapshotProjector projector) : ICharacterWorkflows
+    ICharacterBuildSnapshotProjector projector, ICharacterBuildNotifications notifications) : ICharacterWorkflows
 {
     private Guid OwnerId => currentUser.UserId
         ?? throw new InvalidOperationException("Character access requires an authenticated owner.");
@@ -106,6 +106,15 @@ internal sealed class CharacterWorkflows(
 
         await builds.CreateAsync(character, cancellationToken);
         logger.LogInformation("Created Character {CharacterId} with Ruleset {RulesetId}", character.Id, ruleset.Id);
+        try
+        {
+            await notifications.CreatedAsync(character.OwnerId, character.Id);
+        }
+        catch (Exception exception) when (exception is IOException or OperationCanceledException or ObjectDisposedException)
+        {
+            logger.LogWarning("CharacterCreated notification failed for committed Character {CharacterId}: {FailureType}",
+                character.Id, exception.GetType().Name);
+        }
         activity?.SetStatus(ActivityStatusCode.Ok);
         return character.Id;
     }

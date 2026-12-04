@@ -14,5 +14,6 @@
     <ProjectReference Include="..\..\..\rulesets\Starlights.RuleSets.TEST\Starlights.RuleSets.TEST.csproj" />
     <ProjectReference Include="..\..\..\tests\integration\Starlights.Integration.Harness\Starlights.Integration.Harness.csproj" />
     <ProjectReference Include="..\..\..\tests\integration\Starlights.Integration.Harness.Drivers.Identity\Starlights.Integration.Harness.Drivers.Identity.csproj" />
+    <ProjectReference Include="..\..\..\tests\integration\Starlights.Integration.Harness.Drivers.Characters\Starlights.Integration.Harness.Drivers.Characters.csproj" />
   </ItemGroup>
 </Project>

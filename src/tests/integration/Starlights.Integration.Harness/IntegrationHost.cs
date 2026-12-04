@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc.Testing;
+﻿using System.Runtime.CompilerServices;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Starlights.Application;
 using Starlights.Integration.Authentication;
@@ -13,6 +14,7 @@ public class IntegrationHost : IIntegrationHost, IDisposable, IAsyncDisposable
     private readonly WebApplicationFactory<Program> _factory;
     private readonly AsyncServiceScope _scope;
     private readonly bool _useTestAuthentication;
+    private readonly ConditionalWeakTable<HttpClient, Uri> _browserClients = new();
     private int _disposedValue;
 
     internal IntegrationHost(
@@ -61,12 +63,23 @@ public class IntegrationHost : IIntegrationHost, IDisposable, IAsyncDisposable
                 "A browser client requires a host configured with real authentication.");
         }
 
-        return _factory.CreateClient(new WebApplicationFactoryClientOptions
+        var origin = new Uri("https://localhost");
+        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
         {
-            BaseAddress = new Uri("https://localhost"),
+            BaseAddress = origin,
             AllowAutoRedirect = false,
             HandleCookies = true
         });
+        _browserClients.Add(client, origin);
+        return client;
+    }
+
+    internal Uri GetBrowserOrigin(HttpClient browser)
+    {
+        return _browserClients.TryGetValue(browser, out var origin)
+            ? origin
+            : throw new ArgumentException(
+                "A listener requires a browser client created by this host's CreateBrowserClient().", nameof(browser));
     }
 
     protected virtual void Dispose(bool disposing)

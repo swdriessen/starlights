@@ -102,6 +102,14 @@ not the complete reference build. They require F00's verified foundation.
 **And** the Character has a stable identifier, the authenticated owner, canonical Ruleset `DND5E5` and exact content bindings  
 **And** its detail view clearly identifies the build as incomplete, without invented Choices or calculated sheet values
 
+**Given** an authenticated owner has connected to Character notifications before a Ruleset-bound creation request  
+**When** the initial Character and required composition have committed  
+**Then** the server sends `CharacterCreated` with only `characterId` to that owner's connected clients, not other owners  
+**And** rejected requests or persistence calls that fail do not publish that success notification  
+**And** expected transport or shutdown delivery failures are logged without failing an already committed creation  
+**And** receipt identifies persisted initial state, not completion of downstream domain handlers, Build Completion or Sheet Readiness  
+**And** delivery is best effort without replay; HTTP remains authoritative and legacy creation has no new notification contract
+
 **Given** the owner has created `Mira`  
 **When** they return to their collection, reopen it and refresh its detail URL  
 **Then** the same saved identifier, name, Ruleset and pinned content are shown  

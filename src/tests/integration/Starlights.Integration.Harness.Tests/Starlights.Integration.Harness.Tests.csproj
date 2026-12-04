@@ -3,6 +3,7 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\Starlights.Integration.Harness.Drivers.Characters\Starlights.Integration.Harness.Drivers.Characters.csproj" />
     <ProjectReference Include="..\Starlights.Integration.Harness.Drivers.Identity\Starlights.Integration.Harness.Drivers.Identity.csproj" />
     <ProjectReference Include="..\Starlights.Integration.Harness\Starlights.Integration.Harness.csproj" />
   </ItemGroup>

@@ -1,0 +1,15 @@
+Focused verification scope at final review
+Date: 2026-12-04
+Status: historical observation and proposal; no workflow changes applied.
+
+Observation: For CharacterCreated delivery, the requester explicitly chose impacted tests instead of the approximately one-hour repository suite. The final review independently passed all nine selected checks and found no source defects, but still labeled repository acceptance blocked by the deferred suite. It also incorrectly described browser checks as requester-prohibited.
+
+Impact: Delivery required separate reconciliation of the scoped PASS versus broader unexecuted coverage. Extra elapsed time is unknown. No full-suite run was started during this review.
+
+Lesson: Preserve the distinction between an explicit verification-scope decision, a failed selected check, and unverified broader coverage. Do not invent restrictions or require the requester to repeat an already settled direction.
+
+Candidate improvement: Check the narrow reviewer instructions/reporting path for this distinction before adding new policy. A final report should identify the selected gate, its actual result, and deferred coverage separately. This proposal does not authorize editing agents, skills or standards.
+
+Validation proposal: Exercise a review with an explicit impacted-tests-only request; expect the selected verdict and accurate deferred coverage without a contradictory full-suite blocker. As a counterexample, a failed or missing selected check must remain a blocker.
+
+Evidence: The independent CharacterCreated review recorded 7 harness checks and 2 Character checks passing, with unchanged source hashes. Local, nonportable session evidence: character-created-handoff.txt, character-created-final-review.txt and character-created-completion.txt. The requester direction and observed outcomes above are sufficient to understand the lesson without those local records.
