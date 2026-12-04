@@ -1,4 +1,5 @@
 using Starlights.Modules.Characters.Data;
+using Starlights.Modules.Characters.Domain;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
 using Starlights.Modules.Characters.Endpoints.Building;
@@ -17,6 +18,7 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
 
     public CharacterBuildSummary Summarize(ICharacterBuildRules rules, ICharacterComposition composition)
     {
+        using var activity = CharactersInstrumentation.StartActivity("Character.Build.DND5E5.Summarize");
         var view = DndRules(rules).View(composition);
         return new(Array.AsReadOnly(view.Stages.Select(stage => stage.Id).ToArray()), view.BuildComplete);
     }
@@ -38,6 +40,8 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
     internal static (CharacterBuildResponse Response, BuildView View) ProjectSnapshot(
         CharacterEditState state, BuildRules rules)
     {
+        using var activity = CharactersInstrumentation.StartActivity("Character.Build.DND5E5.ProjectSnapshot");
+        activity?.SetTag("character.revision", state.Revision);
         var build = state.Character.Build!;
         var view = rules.View(build.Composition);
         var facts = BuildRules.Facts(build.Composition);
@@ -195,6 +199,7 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
     internal static CharacterSheetResponse? TypedFighterSheet(
         BuildRules rules, ICharacterComposition composition, BuildView view, BuildFacts facts)
     {
+        using var activity = CharactersInstrumentation.StartActivity("Character.Sheet.DND5E5.TypedFighter");
         if (rules.Content.PackId != "srd-5.2.1-f05" || rules.Content.PackVersion != "1.3.0"
             || rules.Content.CharacterElementId != "srd521:character:default"
             || facts.Advancement is not { } advancement
@@ -224,6 +229,7 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
     internal static IReadOnlyList<CharacterAttackResponse> GenericAttacks(
         BuildRules rules, ICharacterComposition composition, BuildView view, BuildFacts facts)
     {
+        using var activity = CharactersInstrumentation.StartActivity("Character.Sheet.DND5E5.Attacks");
         if (rules.Content.PackId != "srd-5.2.1-f05"
             || rules.Content.PackVersion is not ("1.2.0" or "1.3.0")
             || rules.Content.CharacterElementId != "srd521:character:default"

@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Starlights.Modules.Characters.Domain;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.DND5E5.Content;
@@ -557,9 +558,11 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         ICharacterComposition candidate,
         CompositionEditContext context)
     {
+        using var activity = CharactersInstrumentation.StartActivity("Character.Build.DND5E5.Reconcile");
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(candidate);
         ArgumentNullException.ThrowIfNull(context);
+        activity?.SetTag("build.edit_kind", context.Kind.ToString());
 
         if (before is not CharacterComposition || candidate is not CharacterComposition)
         {

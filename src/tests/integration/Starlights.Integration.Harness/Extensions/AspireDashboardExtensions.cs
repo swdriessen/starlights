@@ -43,7 +43,7 @@ public static partial class IntegrationHostBuilderExtensions
         }
     }
 
-    internal static void UseAspireDashboard(this IWebHostBuilder builder, IntegrationHostOptions options)
+    internal static void ConfigureAspireDashboard(this IWebHostBuilder builder, IntegrationHostOptions options)
     {
         if (options.UseAspireDashboard)
         {

@@ -15,6 +15,11 @@ public class IntegrationHostOptions
     public bool UseConsoleActivityProcessor { get; set; }
 
     /// <summary>
+    /// Gets or sets whether to write approved cumulative metrics to the console.
+    /// </summary>
+    public bool UseConsoleMetricExporter { get; set; }
+
+    /// <summary>
     /// Gets or sets whether to export application telemetry to the local Aspire dashboard.
     /// </summary>
     public bool UseAspireDashboard { get; set; }

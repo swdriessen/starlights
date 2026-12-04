@@ -37,7 +37,13 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
         var character = state.Character;
         var build = character.Build
             ?? throw new CharacterBuildUnsupportedException();
-        var rules = mechanics.ValidatePinnedState(build.RulesetId, build.Content, build.Composition);
+        ICharacterBuildRules rules;
+        using (CharactersInstrumentation.StartActivity("Character.Build.ValidatePinnedState"))
+        {
+            rules = mechanics.ValidatePinnedState(build.RulesetId, build.Content, build.Composition);
+        }
+        activity?.SetTag("character.edit.kind", request.GetType().Name);
+        activity?.SetTag("character.revision", state.Revision);
         var initialStage = projector.Summarize(rules, build.Composition).StageIds.FirstOrDefault()
             ?? throw new CharacterBuildUnsupportedException();
         character.EnsureNavigation(initialStage);
@@ -154,6 +160,7 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
                 with { AcceptedRevision = AcceptedRevision(prior) };
         }
         var revision = request.ExpectedRevision + 1;
+        activity?.SetTag("character.revision", revision);
         await CompleteAcceptedAsync(characterId, request.OperationId, revision, character, rules);
         return Snapshot((await store.ReadAsync(characterId, OwnerId, CancellationToken.None))!) with { AcceptedRevision = revision };
     }
@@ -207,7 +214,13 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
 
         var character = state.Character;
         var build = character.Build ?? throw new CharacterBuildUnsupportedException();
-        var rules = mechanics.ValidatePinnedState(build.RulesetId, build.Content, build.Composition);
+        ICharacterBuildRules rules;
+        using (CharactersInstrumentation.StartActivity("Character.Build.ValidatePinnedState"))
+        {
+            rules = mechanics.ValidatePinnedState(build.RulesetId, build.Content, build.Composition);
+        }
+        activity?.SetTag("character.edit.kind", request.GetType().Name);
+        activity?.SetTag("character.revision", state.Revision);
         if (request.OperationId == Guid.Empty)
         {
             throw new CharacterRequestException("A valid operation identity is required.");
@@ -261,7 +274,19 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
         var initialStage = projector.Summarize(rules, build.Composition).StageIds.FirstOrDefault()
             ?? throw new CharacterBuildUnsupportedException();
         character.EnsureNavigation(initialStage);
-        character.ApplyCompositionEdit(rules, edit, command, reconciler);
+        using (var mutation = CharactersInstrumentation.StartActivity("Character.Build.Mutate"))
+        {
+            try
+            {
+                character.ApplyCompositionEdit(rules, edit, command, reconciler);
+                mutation?.SetStatus(ActivityStatusCode.Ok);
+            }
+            catch (Exception)
+            {
+                mutation?.SetStatus(ActivityStatusCode.Error);
+                throw;
+            }
+        }
         if (!await store.AcceptAsync(character, operation, cancellationToken))
         {
             prior = await store.FindOperationAsync(characterId, OwnerId, request.OperationId, cancellationToken);
@@ -280,6 +305,7 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
         }
 
         var revision = request.ExpectedRevision + 1;
+        activity?.SetTag("character.revision", revision);
         await CompleteAcceptedAsync(characterId, request.OperationId, revision, character, rules);
         var completed = await snapshots.ReadAsync(characterId, CancellationToken.None);
         return CapabilityResult(completed, revision);

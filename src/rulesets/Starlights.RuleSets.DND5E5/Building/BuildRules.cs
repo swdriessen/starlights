@@ -1,3 +1,4 @@
+using Starlights.Modules.Characters.Domain;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.DND5E5.Abilities;
@@ -140,6 +141,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     /// <inheritdoc />
     public ICharacterComposition RecordChoice(ICharacterComposition composition, string selectionId, IReadOnlyList<string> answers)
     {
+        using var activity = CharactersInstrumentation.StartActivity("Character.Build.DND5E5.RecordChoice");
         var facts = Facts(composition);
         var current = View(composition);
         var selection = current.Selections.SingleOrDefault(candidate => candidate.Id == selectionId)
@@ -438,9 +440,18 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     private BuildView ViewInternal(ICharacterComposition composition, bool includeClassChoices,
         bool includeClassFeatOccurrences = true)
     {
+        using var activity = CharactersInstrumentation.StartActivity("Character.Build.DND5E5.View");
+        activity?.SetTag("build.include_class_choices", includeClassChoices);
+        activity?.SetTag("build.include_class_feat_occurrences", includeClassFeatOccurrences);
         var storedFacts = Facts(composition);
+        activity?.SetTag("build.choice_count", storedFacts.Choices.Count);
+        activity?.SetTag("build.class_choice_count", storedFacts.Advancement?.ClassChoices.Count ?? 0);
         var persistedFacts = WithFacts(storedFacts, sourceIds: ResolveSourceIds(storedFacts));
-        var classFeats = includeClassFeatOccurrences ? QualifiedClassFeatOccurrences(persistedFacts) : [];
+        IReadOnlyList<(string Path, ContentElement Element)> classFeats;
+        using (CharactersInstrumentation.StartActivity("Character.Build.DND5E5.QualifyClassFeats"))
+        {
+            classFeats = includeClassFeatOccurrences ? QualifiedClassFeatOccurrences(persistedFacts) : [];
+        }
         var facts = RootMasteryEvaluationFacts(persistedFacts);
         var cycleAnswers = new HashSet<AnswerIdentity>();
         var noChoices = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
@@ -448,6 +459,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var answerCount = facts.Choices.Values.Sum(answers => (long)answers.Count);
         for (var resolution = 0L; resolution <= answerCount; resolution++)
         {
+            activity?.SetTag("build.qualification_resolution_count", resolution + 1);
             var fromRecorded = SolveQualifications(facts, facts.Choices, cycleAnswers, classFeats);
             var fromIndependent = SolveQualifications(facts, noChoices, cycleAnswers, classFeats);
             var newlyCyclic = fromRecorded.Cycles.Concat(fromIndependent.Cycles)
@@ -468,42 +480,45 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var activeFacts = WithFacts(facts, choices: activeChoices);
         BuildView evaluation = EvaluateSnapshot(Compose(activeFacts), activeFacts, classFeatOverrides: classFeats);
         var projectedSelections = new List<Selection>();
-        foreach (var selection in evaluation.Selections)
+        using (CharactersInstrumentation.StartActivity("Character.Build.DND5E5.ProjectSelections"))
         {
-            var originalAnswers = facts.Choices.GetValueOrDefault(selection.Id) ?? [];
-            var decisionPreviewFacts = WithoutDecisionAnswers(activeFacts, selection.Id);
-            var decisionPreview = EvaluateSnapshot(Compose(decisionPreviewFacts), decisionPreviewFacts, classFeatOverrides: classFeats);
-            var ruleEligibility = EvaluateRequirement(selection.RuleRequirement, decisionPreview, decisionPreviewFacts,
-                new("selection", selection.Id, selection.OriginId));
-            if (ruleEligibility.State != EligibilityState.Eligible)
+            foreach (var selection in evaluation.Selections)
             {
-                continue;
+                var originalAnswers = facts.Choices.GetValueOrDefault(selection.Id) ?? [];
+                var decisionPreviewFacts = WithoutDecisionAnswers(activeFacts, selection.Id);
+                var decisionPreview = EvaluateSnapshot(Compose(decisionPreviewFacts), decisionPreviewFacts, classFeatOverrides: classFeats);
+                var ruleEligibility = EvaluateRequirement(selection.RuleRequirement, decisionPreview, decisionPreviewFacts,
+                    new("selection", selection.Id, selection.OriginId));
+                if (ruleEligibility.State != EligibilityState.Eligible)
+                {
+                    continue;
+                }
+
+                var replacingSelection = selection.Answers.Count >= selection.Count;
+                var previewFacts = replacingSelection ? decisionPreviewFacts : activeFacts;
+                var preview = replacingSelection
+                    ? decisionPreview
+                    : EvaluateSnapshot(Compose(previewFacts), previewFacts, classFeatOverrides: classFeats);
+                var candidates = _pack.Elements.Values
+                    .Where(candidate => ContentPack.Matches(selection.SelectionRule!, candidate)
+                        && candidate.SourceId is not null
+                        && ResolveSourceIds(facts).Contains(candidate.SourceId, StringComparer.Ordinal))
+                    .Select(candidate => new CandidateEvaluation(candidate,
+                        EvaluateCandidate(candidate, selection, preview, previewFacts, ruleEligibility, includeAlreadyApplied: true)))
+                    .ToArray();
+
+                var statuses = ProjectAnswerStatuses(selection, originalAnswers, ruleEligibility, activeFacts, cycleAnswers, classFeats);
+                var selectable = candidates.Where(candidate => candidate.Eligibility.State == EligibilityState.Eligible)
+                    .Select(candidate => candidate.Element).ToArray();
+                projectedSelections.Add(selection with
+                {
+                    Answers = Array.AsReadOnly(originalAnswers.ToArray()),
+                    Options = Array.AsReadOnly(selectable),
+                    IsPackage = selectable.Any(option => option.Property<PackageProperty>() is not null),
+                    RecordedAnswers = statuses,
+                    CandidateEvaluations = Array.AsReadOnly(candidates)
+                });
             }
-
-            var replacingSelection = selection.Answers.Count >= selection.Count;
-            var previewFacts = replacingSelection ? decisionPreviewFacts : activeFacts;
-            var preview = replacingSelection
-                ? decisionPreview
-                : EvaluateSnapshot(Compose(previewFacts), previewFacts, classFeatOverrides: classFeats);
-            var candidates = _pack.Elements.Values
-                .Where(candidate => ContentPack.Matches(selection.SelectionRule!, candidate)
-                    && candidate.SourceId is not null
-                    && ResolveSourceIds(facts).Contains(candidate.SourceId, StringComparer.Ordinal))
-                .Select(candidate => new CandidateEvaluation(candidate,
-                    EvaluateCandidate(candidate, selection, preview, previewFacts, ruleEligibility, includeAlreadyApplied: true)))
-                .ToArray();
-
-            var statuses = ProjectAnswerStatuses(selection, originalAnswers, ruleEligibility, activeFacts, cycleAnswers, classFeats);
-            var selectable = candidates.Where(candidate => candidate.Eligibility.State == EligibilityState.Eligible)
-                .Select(candidate => candidate.Element).ToArray();
-            projectedSelections.Add(selection with
-            {
-                Answers = Array.AsReadOnly(originalAnswers.ToArray()),
-                Options = Array.AsReadOnly(selectable),
-                IsPackage = selectable.Any(option => option.Property<PackageProperty>() is not null),
-                RecordedAnswers = statuses,
-                CandidateEvaluations = Array.AsReadOnly(candidates)
-            });
         }
 
         var classRetained = includeClassChoices && F05FactVersion == 2
@@ -575,6 +590,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                     });
                 }).ToArray();
         }).ToArray();
+        activity?.SetTag("build.selection_count", projectedSelections.Count);
+        activity?.SetTag("build.occurrence_count", evaluation.Occurrences.Count);
         return evaluation with
         {
             Selections = Array.AsReadOnly(projectedSelections.ToArray()),
@@ -745,12 +762,14 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         IReadOnlyDictionary<string, IReadOnlyList<string>> initialChoices,
         IReadOnlySet<AnswerIdentity> cycleAnswers, IReadOnlyList<(string Path, ContentElement Element)> classFeats)
     {
+        using var activity = CharactersInstrumentation.StartActivity("Character.Build.DND5E5.SolveQualifications");
         var choices = WithoutAnswers(initialChoices, cycleAnswers);
         var answerCount = facts.Choices.Values.Sum(answers => (long)answers.Count);
         var history = new List<IReadOnlyDictionary<string, IReadOnlyList<string>>>();
 
         for (var pass = 0L; pass <= answerCount; pass++)
         {
+            activity?.SetTag("build.qualification_pass_count", pass + 1);
             history.Add(choices);
             var activeFacts = WithFacts(facts, choices: choices);
             var evaluation = EvaluateSnapshot(Compose(activeFacts), activeFacts, classFeatOverrides: classFeats);
@@ -1318,6 +1337,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     private IReadOnlyList<RecordedAnswer> ProjectClassSelections(
         ICharacterComposition composition, BuildFacts facts, List<Selection> selections)
     {
+        using var activity = CharactersInstrumentation.StartActivity("Character.Build.DND5E5.ProjectClassSelections");
         if (!IsSuccessorAdvancement(facts.Advancement) || facts.Advancement is not { } advancement)
         {
             return [];

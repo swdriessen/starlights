@@ -1,4 +1,5 @@
 using Starlights.Modules.Characters.Data;
+using Starlights.Modules.Characters.Domain;
 using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Content;
@@ -13,6 +14,7 @@ internal static class DndF05EnvelopeProjection
     internal static DndF05BuildResponse Project(CharacterEditState state, BuildRules rules,
         CharacterAdvancementCapabilityProvider provider, long? acceptedRevision = null)
     {
+        using var activity = CharactersInstrumentation.StartActivity("Character.Advancement.DND5E5.ProjectEnvelope");
         var (response, view) = DndCharacterBuildSnapshotProjector.ProjectSnapshot(state, rules);
         var saved = BuildRules.Facts(state.Character.Build!.Composition).Advancement;
         if (rules.Content.PackVersion == "1.0.0"
@@ -66,13 +68,17 @@ internal static class DndF05EnvelopeProjection
         var historical = DndHistoricalChoiceProjection.Project(state, rules, provider, response, annotations);
         var envelope = new DndF05BuildResponse(response with { AcceptedRevision = acceptedRevision }, advancement,
             partial, annotations, numeric, historical);
-        DndF05EnvelopeValidator.Validate(envelope);
-        DndF05EnvelopeValidator.ValidateSources(envelope, rules, state.Character.Build!.Composition, view);
+        using (CharactersInstrumentation.StartActivity("Character.Advancement.DND5E5.ValidateEnvelope"))
+        {
+            DndF05EnvelopeValidator.Validate(envelope);
+            DndF05EnvelopeValidator.ValidateSources(envelope, rules, state.Character.Build!.Composition, view);
+        }
         return envelope;
     }
 
     private static DndChoiceAnnotations Annotate(CharacterBuildResponse response, BuildRules rules)
     {
+        using var activity = CharactersInstrumentation.StartActivity("Character.Advancement.DND5E5.AnnotateChoices");
         if (response.Selections.Select(selection => selection.Id).Distinct(StringComparer.Ordinal).Count()
                 != response.Selections.Count
             || response.RetainedAnswers.Select(answer => (answer.DecisionId, answer.AnswerId)).Distinct().Count()
@@ -131,6 +137,7 @@ internal static class DndF05EnvelopeProjection
     private static IReadOnlyList<DndNumericDecisionResponse> Numeric(CharacterEditState state,
         CharacterBuildResponse build, BuildRules rules, BuildView view, DndChoiceAnnotations annotations)
     {
+        using var activity = CharactersInstrumentation.StartActivity("Character.Advancement.DND5E5.ProjectNumericDecisions");
         var facts = BuildRules.Facts(state.Character.Build!.Composition).Advancement!;
         if (rules.Content.PackVersion == "1.0.0")
         {

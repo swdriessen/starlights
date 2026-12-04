@@ -8,6 +8,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using OpenTelemetry.Trace;
+using OpenTelemetry.Metrics;
 using Starlights.Application;
 using Starlights.Integration.Eventing;
 using Starlights.Integration.Authentication;
@@ -87,7 +88,7 @@ public class IntegrationHostBuilder
                 // custom integration environment configuration
                 builder.UseSetting("INTEGRATION_ENVIRONMENT_UNIQUE_NAME", options.UniqueIntegrationIdentifier);
 
-                builder.UseAspireDashboard(options);
+                builder.ConfigureAspireDashboard(options);
 
                 // preserve the execution context to ensure that the test server can handle async operations correctly
                 builder.UseTestServer(testServerOptions => testServerOptions.PreserveExecutionContext = true);
@@ -129,6 +130,16 @@ public class IntegrationHostBuilder
                     {
                         services.AddOpenTelemetry()
                             .WithTracing(tracing => tracing.AddProcessor<CustomConsoleActivityProcessor>());
+                    }
+
+                    if (options.UseConsoleMetricExporter)
+                    {
+                        services.AddOpenTelemetry()
+                            .WithMetrics(metrics => metrics.AddReader(new PeriodicExportingMetricReader(
+                                new CustomConsoleMetricExporter(), exportIntervalMilliseconds: 1000)
+                            {
+                                TemporalityPreference = MetricReaderTemporalityPreference.Cumulative
+                            }));
                     }
 
                     foreach (var configureServices in _configureServices)

@@ -1,4 +1,5 @@
 using Starlights.Modules.Characters.Data;
+using Starlights.Modules.Characters.Domain;
 using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.RuleSets.DND5E5.Building;
 
@@ -12,6 +13,7 @@ internal static class DndAdvancementProjection
         CharacterEditState state, BuildRules rules, BuildView view,
         CharacterAdvancementCapabilityProvider provider)
     {
+        using var activity = CharactersInstrumentation.StartActivity("Character.Advancement.DND5E5.ProjectProgression");
         var build = state.Character.Build
             ?? throw new CharacterCapabilityEditConflictException("character.capability-unavailable");
         if (build.RulesetId != provider.Key.RulesetId || build.Content != provider.Key.Content

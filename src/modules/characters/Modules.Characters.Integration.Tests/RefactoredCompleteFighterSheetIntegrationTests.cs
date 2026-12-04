@@ -71,9 +71,12 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
                     options.UseSqlite(GetConnectionString(provider, "files.db")));
             });
 
-        if (testContext.TestName == nameof(Demo2))
+
+        _builder.WithAspireDashboard();
+
+        if (testContext.TestName == nameof(REFACTORED_CompleteFighterSheetRequiresDecisionsAndTracksArmedLevelRestoration))
         {
-            _builder.WithAspireDashboard();
+            _builder.WithConsoleMetricExporter();
         }
 
         // initialize databases and build host

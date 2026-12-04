@@ -42,4 +42,13 @@ public static partial class IntegrationHostBuilderExtensions
         builder.ConfigureOptions(o => o.UseConsoleActivityProcessor = true);
         return builder;
     }
+
+    /// <summary>
+    /// Configures the integration host to export approved Character revision metrics to the console.
+    /// </summary>
+    public static IntegrationHostBuilder WithConsoleMetricExporter(this IntegrationHostBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        return builder.ConfigureOptions(options => options.UseConsoleMetricExporter = true);
+    }
 }

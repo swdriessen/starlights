@@ -183,6 +183,7 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
 
             throw;
         }
+        CharacterRevisionMetrics.Record("direct", nextRevision);
         logger.LogInformation("Accepted Character {CharacterId} revision {Revision} operation {OperationId}",
             character.Id, nextRevision, operation.OperationId);
         return true;
@@ -437,6 +438,7 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
         context.Entry(root).Property(item => item.Name).CurrentValue = acceptedCharacter.Name;
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        CharacterRevisionMetrics.Record("preview", acceptedRevision);
 
         var acceptedRecord = await FindOperationAsync(
             character.Id.Value, ownerId, operation.OperationId, cancellationToken);

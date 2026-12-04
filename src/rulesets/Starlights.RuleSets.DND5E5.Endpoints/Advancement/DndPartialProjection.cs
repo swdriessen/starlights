@@ -1,4 +1,5 @@
 using Starlights.Modules.Characters.Data;
+using Starlights.Modules.Characters.Domain;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.RuleSets.DND5E5.Building;
@@ -13,6 +14,7 @@ internal static class DndPartialProjection
         CharacterEditState state, BuildRules rules, BuildView view,
         CharacterAdvancementCapabilityProvider provider)
     {
+        using var activity = CharactersInstrumentation.StartActivity("Character.Advancement.DND5E5.ProjectPartialResults");
         var advancement = DndAdvancementProjection.Project(state, rules, view, provider);
         var status = state.Status switch
         {
