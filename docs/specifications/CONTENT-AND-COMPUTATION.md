@@ -5,6 +5,9 @@ These are requirements for the new application, carried forward from applicable 
 ## Content model and authoring
 
 - A Content Pack belongs to one Ruleset and contains declarative Elements, their Rules and optional assets. Trusted application software supplies supported mechanics. Pack data cannot execute scripts or arbitrary code.
+- Use a versioned common format envelope for pack and Ruleset identity and common Element identity. The envelope is not a universal mechanics schema: each Ruleset owns typed declarations, validation and interpretation for its mechanics through explicit trusted contracts.
+- D&D 5e5 is the first design basis for the reusable format. Treat a declaration as cross-Ruleset only when its meaning and invariants have been established for each relevant Ruleset; portability beyond D&D remains unverified until another Ruleset is assessed.
+- During pre-release development, the single current format/schema is authoritative. A schema change updates repository-owned packs, presets and tests together; older pre-release shapes do not require compatibility readers, upcasters or aliases. Define the supported format version and migration policy for release separately.
 - A selected content-defined Character Element is the root of a build. Available content is not automatically applied. A sole available Character Element may be selected automatically.
 - Elements describe game concepts and reusable benefits. A new feat, skill increase or item normally composes existing supported Rules; a genuinely new mechanic may require a trusted software extension.
 - An Element has one Rules tree with individual Rules and conditional groups. Group Requirements combine with contained Rules' own Requirements. Each Rule applies once per occurrence, even if several overlapping item facts are true.

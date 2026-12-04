@@ -86,6 +86,16 @@ an owner by identifier through the trusted access contract.
   Aggregate roots control mutations and invariants; Ruleset-specific behavior
   stays in its module. Follow domain-first composition and vertical slices.
   Persistence adapts to the domain rather than requiring ORM-driven inheritance.
+- Compose Character domain state from explicit typed parts with clear module
+  ownership and invariants. The shared Character domain owns its shared facts
+  and lifecycle; the selected Ruleset supplies its mechanics through explicit
+  contracts. A generic container does not make arbitrary fields supported;
+  avoid untyped property bags and a universal D&D-shaped Character model.
+- Organize implementation by module and cohesive capability. Within a
+  capability, use vertical slices and keep domain, application, transport and
+  persistence responsibilities identifiable where they exist. Avoid
+  accumulating unrelated types in catch-all folders; folder structure does
+  not replace dependency direction.
 - Make registration ownership, lifetimes, required dependencies, supported
   declarations and failures explicit. Missing, duplicate or ambiguous
   registrations are errors; registration order must not select a Ruleset
@@ -110,11 +120,14 @@ an owner by identifier through the trusted access contract.
 
 ## Observability
 
-Instrument endpoint actions, domain operations and persistence with structured
-Serilog logs and correlated OpenTelemetry traces, including relevant outcomes
-and failures. Instrument domain operations at an appropriate boundary without
-coupling the domain model to telemetry infrastructure. Exclude credentials,
-private Character content and other sensitive data from logs and traces.
+The target observability design covers frontend user operations, HTTP API
+boundaries, application/domain operations and database work with useful metrics
+and correlated OpenTelemetry traces/spans. Instrument domain operations at an
+appropriate boundary without coupling the domain model to telemetry
+infrastructure. Include relevant outcomes and failures; exclude credentials,
+private Character content and other sensitive data from logs, metrics and
+traces. Prototype measurements establish evidence, not performance budgets;
+see the [prototyping policy](../development/PROTOTYPING.md#performance-measurement).
 
 ## Domain and integration events
 
@@ -126,6 +139,10 @@ private Character content and other sensitive data from logs and traces.
 - A domain event describes a fact owned by a domain module. The aggregate
   records accepted domain changes without depending on a transport, publisher
   or test harness. Application/infrastructure code owns dispatch.
+- A successful state-changing command has an authoritative, inspectable domain
+  outcome. Publish events for meaningful domain facts, not automatically for
+  every command. A rejected or no-op command must not publish a success-shaped
+  change event.
 - An integration event is an explicit producer-owned notification contract
   across a module or application boundary, not exposure of an aggregate or
   its internal domain-event types. Map to the smallest required payload and

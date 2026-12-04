@@ -47,6 +47,11 @@ an unrequested refactor.
   with the same base name and different generic arities may share that file
   (for example `Example<T>` and `Example<T1, T2>` in `Example.cs`). Generated
   code and partial classes may require exceptions.
+- Name behavior types for the responsibility or operation they perform, and
+  data types for the facts or decisions they represent. A content-defined class
+  does not by itself require a matching implementation class or hierarchy;
+  include a class name in behavior code only when that behavior is genuinely
+  class-specific.
 - Within a Ruleset project, omit the Ruleset name from class names when its
   namespace already supplies that context. Use a distinguishing name when
   necessary to avoid genuine ambiguity. Apply this rule to existing

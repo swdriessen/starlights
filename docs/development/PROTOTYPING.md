@@ -5,6 +5,7 @@
 - [Prototype increments](#prototype-increments)
 - [Prototype content verification](#prototype-content-verification)
 - [Proportionate prototype verification](#proportionate-prototype-verification)
+- [Performance measurement](#performance-measurement)
 - [Application-build compatibility](#application-build-compatibility)
 - [Keep other compatibility contracts separate](#keep-other-compatibility-contracts-separate)
 - [Release transition](#release-transition)
@@ -83,6 +84,24 @@ review, full-suite verification or current-increment safety. Reconcile
 conflicting approved acceptance requirements through the existing review
 process before changing them.
 
+## Performance measurement
+
+Do not introduce numeric latency, throughput or resource budgets during
+prototyping unless the requester explicitly adopts them. A measured baseline is
+descriptive evidence, not an acceptance threshold.
+
+When a performance investigation is selected, record the operation and
+representative workload, data/content state, environment, measurement method
+and results so another run can be compared meaningfully. Treat startup,
+teardown and fixture construction as part of the test or operation only when
+that is the behavior being measured. Future targets require an explicit
+decision based on the collected evidence.
+
+The target observability design spans frontend operations, API requests,
+application/domain work and database operations. Instrumentation is separate
+implementation work; this policy does not claim that these signals are
+available in the current prototype.
+
 ## Application-build compatibility
 
 Until the first product release, feature work does not need to preserve
@@ -98,11 +117,17 @@ Preserve applicable ownership, revision, atomicity, replay, concurrency, and
 failure-boundary guarantees. Use valid fixtures created for the current
 increment rather than treating older-build fixture support as a prerequisite.
 
-This policy does not authorize deleting, resetting, overwriting, or silently
-changing saved data. If older data fails existing parsing, validation, or
-operation contracts, follow the existing visible failure behavior; do not
-report a successful load or migration. No new behavior for detecting every
-older-build save is implied.
+The requester-approved architecture reset in
+[ADR 0001](../adr/0001-typed-ruleset-data-and-composable-character-domain.md)
+may replace current pre-release build data and content contracts without
+migration. This does not authorize a reset during documentation work or an
+unscoped destructive operation. Before executing a reset, the assigned plan
+must identify the affected data, its recovery/backup treatment and validation.
+Outside that scoped reset, this policy does not authorize deleting, resetting,
+overwriting, or silently changing saved data. If older data fails existing
+parsing, validation, or operation contracts, follow the existing visible
+failure behavior; do not report a successful load or migration. No new
+behavior for detecting every older-build save is implied.
 
 ## Keep other compatibility contracts separate
 

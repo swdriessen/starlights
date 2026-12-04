@@ -5,6 +5,7 @@
 - [Start here](#start-here)
 - [Specifications](#specifications)
 - [Engineering standards](#engineering-standards)
+- [Architecture decisions](#architecture-decisions)
 - [Implementation references](#implementation-references)
 - [Agent workflow](#agent-workflow)
 - [Development policy](#development-policy)
@@ -39,6 +40,11 @@ promise that every check or limitation still describes the current checkout.
 - [UI design: shared direction](standards/UI-DESIGN.md)
 - [UI design: landing page](standards/UI-DESIGN-LANDING.md)
 - [UI design: character builder](standards/UI-DESIGN-BUILDER.md)
+
+## Architecture decisions
+
+- [Typed Ruleset data and composable Character domain](adr/0001-typed-ruleset-data-and-composable-character-domain.md)
+- [Ruleset and Character architecture reset baseline inventory](../progress/ruleset-architecture-reset-baseline.md)
 
 ## Implementation references
 

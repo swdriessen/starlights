@@ -16,6 +16,15 @@ not waive current-increment safety or acceptance.
 
 - Add focused tests for changed behavior and its important error and edge cases.
   Follow existing test and project patterns.
+- Once approved Reqnroll feature files are introduced for a behavior, treat
+  their scenarios as the normative acceptance source for that behavior and
+  update them when its requirements change. Keep [`BEHAVIOR.md`](../specifications/BEHAVIOR.md)
+  as context and an index to feature scenarios rather than a duplicate source
+  of the same acceptance criteria. Until then, the existing approved
+  specifications remain authoritative.
+- Test behavior using real, representative content. Keep content parsing and
+  validation checks distinct from user-journey acceptance; do not create an
+  integration scenario for every content item.
 - Use endpoint integration tests rather than endpoint unit tests.
   Domain behavior must remain testable without EF Core, a database or a DI
   container, as required by the

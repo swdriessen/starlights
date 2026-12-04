@@ -271,6 +271,14 @@ independent architecture gate when applicable under
 an independent reviewer checks the actual integrated changes and acceptance
 criteria; a worker cannot approve their own work.
 
+Every implementation assignment must identify its approved outcome, bounded
+capability/vertical slice, ownership boundaries and focused verification before
+code is written. Implementers follow the applicable architecture, language,
+frontend and testing standards; they report a discovered boundary or scope
+change and pause for the required approval rather than deciding it during
+implementation. A shared-contract, module-dependency or Ruleset-extension
+change follows the independent architecture gate.
+
 For Ruleset mechanics, follow the
 [Ruleset skill](../../.agents/skills/starlights-ruleset/SKILL.md) for material
 claim verification and provenance. Independent review checks that evidence;

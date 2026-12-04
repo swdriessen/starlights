@@ -52,6 +52,20 @@ verification.
 - Before adding setup or HTTP helpers, inspect the harness and
   [existing driver projects](../../src/tests/integration). Reuse or modernize
   applicable behavior; keep obsolete endpoints and event assumptions retired.
+- For edit and advancement scenarios, establish a valid current-binding
+  Character from an intentional preset fixture, then exercise the requested
+  operation. Do not replay an unrelated full build merely to reach a later
+  level or state. Load fixtures through test setup; this does not add a
+  user-facing Character import feature.
+- Use real, representative Ruleset content as input to behavior journeys, but
+  assert the behavior under test rather than testing each content entry through
+  integration tests. Validate content structure and supported declarations at
+  their appropriate parser/contract boundaries.
+- Keep one authoritative current official SRD JSON source separate from
+  test-only homebrew data. Put tailored behavior declarations in a
+  DND5E5-owned test Content Pack and combine it with the official pack only
+  when the scenario needs that interaction and the selected Ruleset/content
+  contracts allow it. Do not add synthetic entries to the official SRD pack.
 - Put shared host, session, antiforgery, storage and observation mechanics in
   the harness. Keep Character-specific operations and content fixtures in
   focused drivers/fixtures outside the harness core.

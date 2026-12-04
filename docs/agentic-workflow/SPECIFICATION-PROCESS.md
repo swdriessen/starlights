@@ -27,10 +27,13 @@ to achieve it. Neither substitutes for the other.
   implementation only to establish constraints and current behavior, not to
   treat existing code as the intended design.
 - Update the existing authoritative document where the requirement belongs.
-  Put observable scenarios in
-  [BEHAVIOR.md](../specifications/BEHAVIOR.md); add a focused delivery contract
-  under `docs/specifications/` only when it needs a separate scope. Link shared
-  rules instead of copying them into every feature specification.
+  Until approved BDD feature files cover a behavior, put its observable
+  scenarios in [BEHAVIOR.md](../specifications/BEHAVIOR.md). Once introduced,
+  approved feature files own their normative scenarios; keep BEHAVIOR.md as
+  context and an index that links to them rather than duplicating acceptance
+  criteria. Add a focused delivery contract under `docs/specifications/` only
+  when it needs a separate scope. Link shared rules instead of copying them
+  into every feature specification.
 - Keep roadmap status in its current-status table and execution evidence in
   `progress/`. Specifications describe stable requirements, not work logs,
   approval history or claims of completion. Keep unapproved drafts and approval
