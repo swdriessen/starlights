@@ -332,7 +332,9 @@ acceptance.
 Run one final independent integrated review and QA on the stable combined
 feature or complete-request snapshot: the reviewer owns the final build and
 full .NET suite, applicable frontend build/lint, and affected acceptance
-browser journeys, subject to the small-change exception above. Reuse matching
+browser journeys, subject to the small-change exception above. Run the final
+.NET build and full .NET suite in Release configuration, matching CI; focused
+iteration checks may use Debug. Reuse matching
 build evidence where the verification resource policy permits it.
 Avoid separate QA runs for every slice when they would only repeat implementer
 checks. If an approved prerequisite gate requires independent story QA before

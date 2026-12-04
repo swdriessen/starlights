@@ -79,22 +79,18 @@ await using var creations = await host
     .GetDriver<CharacterNotificationsDriver>()
     .ListenAsync(owner);
 
-using var response = await host.GetDriver<IdentityDriver>()
-    .Write(owner, "/api/characters", request);
-response.EnsureSuccessStatusCode();
-var created = await response.Content.ReadFromJsonAsync<CreateCharacterResponse>(
-    host.CancellationToken)
-    ?? throw new InvalidOperationException("Missing Character creation response.");
+var characterId = await host.GetDriver<CharacterCreationDriver>()
+    .Create(owner, request);
 
 await creations.EnsureObservationAsync<CharacterCreatedNotification>(
-    item => item.CharacterId == created.Id,
+    item => item.CharacterId == characterId,
     cancellationToken: host.CancellationToken);
 ```
 
 Here `request` is a valid `CreateCharacterRequest` with an offered Ruleset and
-exact content selection. The request and response types are in
-`Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter`;
-`ReadFromJsonAsync` is in `System.Net.Http.Json`.
+exact content selection. The request type is in
+`Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter`, and the
+creation driver is in `Starlights.Integration.Drivers.Characters.Manage`.
 Read back the saved Character over HTTP afterward to assert the intended state.
 The [creation test](../../src/modules/characters/Modules.Characters.Integration.Tests/RefactoredCompleteFighterSheetIntegrationTests.cs)
 demonstrates this flow.

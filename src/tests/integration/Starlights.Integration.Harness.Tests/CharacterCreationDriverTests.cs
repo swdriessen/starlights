@@ -1,0 +1,190 @@
+using System.Net;
+using System.Net.Http.Json;
+using Starlights.Integration.Authentication;
+using Starlights.Integration.Drivers.Characters.Manage;
+using Starlights.Integration.Extensions;
+using Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter;
+
+namespace Starlights.Integration.Harness.Tests;
+
+[TestClass]
+public sealed class CharacterCreationDriverTests(TestContext testContext)
+{
+    private IntegrationHost _host = null!;
+    private CharacterCreationDriver _driver = null!;
+
+    [TestInitialize]
+    public void Initialize()
+    {
+        _host = new IntegrationHostBuilder()
+            .WithDriverAssemblies(typeof(CharacterCreationDriver).Assembly)
+            .WithTestContext(testContext)
+            .Build();
+        _driver = _host.GetDriver<CharacterCreationDriver>();
+    }
+
+    [TestCleanup]
+    public async Task Cleanup()
+    {
+        if (_host is not null)
+        {
+            await _host.DisposeAsync();
+        }
+    }
+
+    [TestMethod]
+    public async Task Create_ValidResponse_ReturnsIdAndDisposesResponse()
+    {
+        // arrange
+        var id = Guid.NewGuid();
+        var content = new TrackingContent($"{{\"id\":\"{id}\"}}");
+        using var browser = CreateBrowser(HttpStatusCode.Created, content);
+
+        // act
+        var result = await _driver.Create(browser, new CreateCharacterRequest());
+
+        // assert
+        Assert.AreEqual(id, result);
+        Assert.IsTrue(content.IsDisposed);
+    }
+
+    [TestMethod]
+    [DataRow(HttpStatusCode.BadRequest)]
+    [DataRow(HttpStatusCode.OK)]
+    public async Task Create_UnexpectedStatus_ReportsStatusAndBody(HttpStatusCode status)
+    {
+        // arrange
+        var content = new TrackingContent("creation problem");
+        using var browser = CreateBrowser(status, content);
+
+        // act
+        var exception = await Assert.ThrowsExactlyAsync<HttpRequestException>(
+            () => _driver.Create(browser, new CreateCharacterRequest()));
+
+        // assert
+        Assert.AreEqual(status, exception.StatusCode);
+        Assert.Contains(((int)status).ToString(), exception.Message);
+        Assert.Contains("creation problem", exception.Message);
+        Assert.IsTrue(content.IsDisposed);
+    }
+
+    [TestMethod]
+    [DataRow("null")]
+    [DataRow("{}")]
+    [DataRow("{\"id\":\"00000000-0000-0000-0000-000000000000\"}")]
+    [DataRow("{\"id\":\"not-a-guid\"}")]
+    [DataRow("{")]
+    public async Task Create_InvalidResponse_FailsInsteadOfReturningAnId(string body)
+    {
+        // arrange
+        var content = new TrackingContent(body);
+        using var browser = CreateBrowser(HttpStatusCode.Created, content);
+
+        // act
+        var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+            () => _driver.Create(browser, new CreateCharacterRequest()));
+
+        // assert
+        Assert.Contains("Character creation", exception.Message);
+        Assert.IsTrue(content.IsDisposed);
+    }
+
+    [TestMethod]
+    public async Task CreateRaw_FailureResponse_RemainsAvailableUntilCallerDisposesIt()
+    {
+        // arrange
+        var content = new TrackingContent("invalid request");
+        using var browser = CreateBrowser(HttpStatusCode.BadRequest, content);
+
+        // act
+        var response = await _driver.CreateRaw(browser, new CreateCharacterRequest());
+
+        // assert
+        using (response)
+        {
+            Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.AreEqual("invalid request", await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+            Assert.IsFalse(content.IsDisposed);
+        }
+        Assert.IsTrue(content.IsDisposed);
+    }
+
+    [TestMethod]
+    [DataRow(HttpStatusCode.Created)]
+    [DataRow(HttpStatusCode.BadRequest)]
+    public async Task Create_IntegrationTimeoutDuringResponseValidation_Cancels(HttpStatusCode status)
+    {
+        // arrange
+        using var context = new IntegrationTestContext(testContext, TimeSpan.FromMilliseconds(100));
+        var driver = new CharacterCreationDriver(new BrowserRequestHandler(context), context);
+        using var response = new HttpResponseMessage(status)
+        {
+            Content = new DelayedBufferContent()
+        };
+        using var browser = new HttpClient(new CreationHandler(response)) { BaseAddress = new Uri("https://localhost") };
+
+        // act
+        var create = driver.Create(browser, new CreateCharacterRequest());
+
+        // assert
+        await Assert.ThrowsAsync<OperationCanceledException>(() => create);
+    }
+
+    private static HttpClient CreateBrowser(HttpStatusCode status, TrackingContent content)
+    {
+        return new HttpClient(new CreationHandler(new HttpResponseMessage(status) { Content = content }))
+        {
+            BaseAddress = new Uri("https://localhost")
+        };
+    }
+
+    private sealed class CreationHandler(HttpResponseMessage response) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.Method == HttpMethod.Get)
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new { requestToken = "token", headerName = "X-Test-Antiforgery" })
+                });
+            }
+
+            return Task.FromResult(response);
+        }
+    }
+
+    private sealed class TrackingContent(string body) : StringContent(body)
+    {
+        public bool IsDisposed { get; private set; }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                IsDisposed = true;
+            }
+            base.Dispose(disposing);
+        }
+    }
+
+    private sealed class DelayedBufferContent : HttpContent
+    {
+        public DelayedBufferContent()
+        {
+            Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+        }
+
+        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+        {
+            await stream.WriteAsync(System.Text.Encoding.UTF8.GetBytes($"{{\"id\":\"{Guid.NewGuid()}\"}}"));
+            await Task.Delay(300);
+        }
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+    }
+}

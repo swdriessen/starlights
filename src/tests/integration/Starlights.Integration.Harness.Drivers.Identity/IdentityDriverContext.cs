@@ -1,5 +1,3 @@
-using System.Runtime.CompilerServices;
-
 namespace Starlights.Integration.Drivers.Identity;
 
 /// <summary>
@@ -18,6 +16,4 @@ public sealed class IdentityDriverContext
     public const string DefaultPassword = "Character-fixture-only-42!";
 
     internal Dictionary<string, string> Passwords { get; } = new(StringComparer.OrdinalIgnoreCase);
-
-    internal ConditionalWeakTable<HttpClient, AntiforgeryTokenState> AntiforgeryTokens { get; } = new();
 }

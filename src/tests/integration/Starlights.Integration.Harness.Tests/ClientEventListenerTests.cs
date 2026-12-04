@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Starlights.Integration.Drivers.Characters.Notifications;
 using Starlights.Integration.Drivers.Identity;
+using Starlights.Integration.Authentication;
 using Starlights.Integration.Eventing;
 using Starlights.Integration.Extensions;
 using Starlights.Modules.Characters.Data.EntityFramework;
@@ -26,6 +27,7 @@ public sealed class ClientEventListenerTests(TestContext testContext)
     private IntegrationTestEnvironment _environment = null!;
     private IntegrationHost _host = null!;
     private IdentityDriver _identity = null!;
+    private BrowserRequestHandler _writes = null!;
     private CharacterNotificationsDriver _driver = null!;
     private HttpClient _owner = null!;
     private Guid _ownerId;
@@ -41,6 +43,7 @@ public sealed class ClientEventListenerTests(TestContext testContext)
                 .Database.EnsureCreatedAsync(_host.CancellationToken);
         }
         _identity = _host.GetDriver<IdentityDriver>();
+        _writes = _host.Services.GetRequiredService<BrowserRequestHandler>();
         _driver = _host.GetDriver<CharacterNotificationsDriver>();
         _ownerId = await _identity.CreateAccount();
         _owner = await _identity.SignIn();
@@ -70,18 +73,18 @@ public sealed class ClientEventListenerTests(TestContext testContext)
         await using var wire = await _host.ListenAsync<Dictionary<string, JsonElement>>(
             _owner, "/api/characters/notifications", "CharacterCreated");
 
-        using var rejected = await _identity.Write(_owner, "/api/characters", CreationRequest(new string('x', 101)));
+        using var rejected = await _writes.PostJson(_owner, "/api/characters", CreationRequest(new string('x', 101)));
         rejected.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
-        using var otherCreate = await _identity.Write(other, "/api/characters", CreationRequest("Other first"));
+        using var otherCreate = await _writes.PostJson(other, "/api/characters", CreationRequest("Other first"));
         otherCreate.StatusCode.Should().Be(HttpStatusCode.Created);
         var otherFirst = await otherCreate.Content.ReadFromJsonAsync<CreateCharacterResponse>(_host.CancellationToken);
         Assert.IsNotNull(otherFirst);
-        using var ownCreate = await _identity.Write(_owner, "/api/characters", CreationRequest("Owner"));
+        using var ownCreate = await _writes.PostJson(_owner, "/api/characters", CreationRequest("Owner"));
         ownCreate.StatusCode.Should().Be(HttpStatusCode.Created);
         var created = await ownCreate.Content.ReadFromJsonAsync<CreateCharacterResponse>(_host.CancellationToken);
         Assert.IsNotNull(created);
-        using var markerCreate = await _identity.Write(other, "/api/characters", CreationRequest("Other marker"));
+        using var markerCreate = await _writes.PostJson(other, "/api/characters", CreationRequest("Other marker"));
         markerCreate.StatusCode.Should().Be(HttpStatusCode.Created);
         var marker = await markerCreate.Content.ReadFromJsonAsync<CreateCharacterResponse>(_host.CancellationToken);
         Assert.IsNotNull(marker);
@@ -127,7 +130,7 @@ public sealed class ClientEventListenerTests(TestContext testContext)
         });
         await RestartHost(services => services.AddSingleton<ICharacterBuildNotifications>(notifications));
 
-        using var response = await _identity.Write(_owner, "/api/characters", CreationRequest("Persisted despite delivery failure"));
+        using var response = await _writes.PostJson(_owner, "/api/characters", CreationRequest("Persisted despite delivery failure"));
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var created = await response.Content.ReadFromJsonAsync<CreateCharacterResponse>(_host.CancellationToken);
@@ -155,7 +158,7 @@ public sealed class ClientEventListenerTests(TestContext testContext)
             services.ConfigureDbContext<CharactersContext>((_, options) => options.AddInterceptors(failure));
         });
 
-        using var response = await _identity.Write(_owner, "/api/characters", CreationRequest("Failed commit"));
+        using var response = await _writes.PostJson(_owner, "/api/characters", CreationRequest("Failed commit"));
 
         response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
         failure.AttemptedCharacterId.Should().NotBeEmpty();
@@ -528,6 +531,7 @@ public sealed class ClientEventListenerTests(TestContext testContext)
             configure(services);
         }).Build();
         _identity = _host.GetDriver<IdentityDriver>();
+        _writes = _host.Services.GetRequiredService<BrowserRequestHandler>();
         _driver = _host.GetDriver<CharacterNotificationsDriver>();
         _owner = await _identity.SignIn();
     }

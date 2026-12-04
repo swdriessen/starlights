@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Starlights.Integration;
+using Starlights.Integration.Authentication;
 using Starlights.Integration.Drivers.Identity;
 using Starlights.Integration.Drivers.Characters.Notifications;
 using Starlights.Integration.Extensions;
@@ -22,6 +23,7 @@ using Starlights.Modules.Identity.Data;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Endpoints.Advancement;
 using Starlights.RuleSets.DND5E5.Rules;
+using SharedCharacterCreationDriver = Starlights.Integration.Drivers.Characters.Manage.CharacterCreationDriver;
 
 namespace Modules.Characters.Integration.Tests;
 
@@ -143,6 +145,7 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
 
         // arrange
         var characters = _host.GetDriver<CharacterCreationDriver>();
+        var creation = _host.GetDriver<SharedCharacterCreationDriver>();
         var request = new CreateCharacterRequest
         {
             RulesetId = "DND5E5",
@@ -153,21 +156,16 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         };
 
         // act
-        var create = await characters.Create(_owner, request);
+        var characterId = await creation.Create(_owner, request);
 
         // assert
-        create.StatusCode.Should().Be(HttpStatusCode.Created);
-
-
-        var created = await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken);
-        Assert.IsNotNull(created);
         var observations = await events.EnsureObservationAsync<CharacterCreatedNotification>(
-            item => item.CharacterId == created.Id, cancellationToken: testContext.CancellationToken);
-        observations.Should().ContainSingle().Which.CharacterId.Should().Be(created.Id);
+            item => item.CharacterId == characterId, cancellationToken: testContext.CancellationToken);
+        observations.Should().ContainSingle().Which.CharacterId.Should().Be(characterId);
 
-        var saved = await characters.GetBuild(_owner, created.Id);
+        var saved = await characters.GetBuild(_owner, characterId);
         Assert.IsNotNull(saved);
-        saved.CharacterId.Should().Be(created.Id);
+        saved.CharacterId.Should().Be(characterId);
     }
 
     [TestMethod]
@@ -607,7 +605,7 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
 
     private Task<HttpResponseMessage> Write(HttpClient browser, string path, object body)
     {
-        return _host.GetDriver<IdentityDriver>().Write(browser, path, body);
+        return _host.Services.GetRequiredService<BrowserRequestHandler>().PostJson(browser, path, body);
     }
 
     private async Task<Stored> ReadStored(Guid id)
@@ -644,18 +642,18 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
 
     private sealed class CharacterCreationDriver : IDriver
     {
-        private readonly IdentityDriver _identity;
+        private readonly BrowserRequestHandler _writes;
         private readonly TestContext _testContext;
 
-        public CharacterCreationDriver(IdentityDriver identity, TestContext testContext)
+        public CharacterCreationDriver(BrowserRequestHandler writes, TestContext testContext)
         {
-            _identity = identity;
+            _writes = writes;
             _testContext = testContext;
         }
 
         public Task<HttpResponseMessage> Create(HttpClient browser, CreateCharacterRequest request)
         {
-            return _identity.Write(browser, "/api/characters", request);
+            return _writes.PostJson(browser, "/api/characters", request);
         }
 
         public Task<CharacterBuildResponse?> GetBuild(HttpClient browser, Guid characterId)
@@ -667,12 +665,12 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
 
     private sealed class RulesetDriver : IDriver
     {
-        private readonly IdentityDriver _identity;
+        private readonly BrowserRequestHandler _writes;
         private readonly TestContext _testContext;
 
-        public RulesetDriver(IdentityDriver identity, TestContext testContext)
+        public RulesetDriver(BrowserRequestHandler writes, TestContext testContext)
         {
-            _identity = identity;
+            _writes = writes;
             _testContext = testContext;
         }
 
@@ -738,22 +736,22 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
 
         public Task<HttpResponseMessage> Advance(HttpClient browser, Guid characterId, FighterAdvancementEditRequest request)
         {
-            return _identity.Write(browser, $"/api/characters/{characterId}/advancement", request);
+            return _writes.PostJson(browser, $"/api/characters/{characterId}/advancement", request);
         }
 
         public Task<HttpResponseMessage> IncreaseAbilities(HttpClient browser, Guid characterId, FighterAbilityIncreaseEditRequest request)
         {
-            return _identity.Write(browser, $"/api/characters/{characterId}/advancement/ability-increases", request);
+            return _writes.PostJson(browser, $"/api/characters/{characterId}/advancement/ability-increases", request);
         }
 
         public Task<HttpResponseMessage> Wield(HttpClient browser, Guid characterId, FighterWieldEditRequest request)
         {
-            return _identity.Write(browser, $"/api/characters/{characterId}/advancement/wield", request);
+            return _writes.PostJson(browser, $"/api/characters/{characterId}/advancement/wield", request);
         }
 
         public Task<HttpResponseMessage> ClearWieldIntent(HttpClient browser, Guid characterId, FighterClearWieldEditRequest request)
         {
-            return _identity.Write(browser, $"/api/characters/{characterId}/advancement/wield/clear-intent", request);
+            return _writes.PostJson(browser, $"/api/characters/{characterId}/advancement/wield/clear-intent", request);
         }
 
         public Task<HttpResponseMessage> GetBuild(HttpClient browser, Guid characterId)
@@ -765,7 +763,7 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
             string suffix, params string[] answers)
         {
             var selection = state.Selections.Single(item => MatchesMasterySelection(item.Id, suffix));
-            using var response = await _identity.Write(browser, $"/api/characters/{characterId}/choices",
+            using var response = await _writes.PostJson(browser, $"/api/characters/{characterId}/choices",
                 new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), selection.Id, answers));
             response.StatusCode.Should().Be(HttpStatusCode.OK,
                 await response.Content.ReadAsStringAsync(_testContext.CancellationToken));

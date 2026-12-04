@@ -73,10 +73,30 @@ verification.
   its current build, submit an edit and reopen it. Return explicit identifiers,
   revisions and results so a test can compose several Characters and owners
   without relying on an implicit "last created" object.
+- Happy-path drivers must validate prerequisites needed by the next action and
+  report actionable failures. For Character creation, require HTTP 201 and a
+  nonempty, deserializable Character ID; include the status and response body
+  when the status is unexpected. Dispose responses owned by the driver.
 - Keep transport operations available for invalid input, anonymous access,
   missing tokens, conflicts and failures. A happy-path convenience driver may
   assert its prerequisites, but must not prevent tests from inspecting raw
   status codes, problem details or intentionally incomplete states.
+- A raw creation operation may reuse normal antiforgery handling, but must return
+  the unvalidated response for the caller to inspect and dispose. Tests that
+  exercise missing or invalid tokens must be able to send requests directly.
+  Keep raw and happy-path operations together until a separate endpoint driver
+  has a demonstrated responsibility or reuse.
+- Use the harness-owned browser write helper for normal JSON POSTs from new
+  drivers. It owns per-browser antiforgery token caching and invalidation,
+  returns caller-owned responses, and uses the integration test cancellation
+  token. Identity sign-in invalidates its browser's cached token after success;
+  other drivers must not depend on Identity for transport.
+- Keep core driver inputs explicit and drivers free of a shared current
+  Character. BDD steps may use an opt-in, scenario-owned context and wrapper
+  or extension to remember identifiers without affecting other scenarios.
+- The happy-path creation operation returns after validating the response;
+  it does not wait for an event. Tests that need an event must establish
+  observation before creation and verify its own milestone.
 - Keep scenario-specific expectations visible in tests. Share meaningful
   actions rather than copying long journeys or hiding every assertion inside
   drivers. Use independently established expected results, not the production

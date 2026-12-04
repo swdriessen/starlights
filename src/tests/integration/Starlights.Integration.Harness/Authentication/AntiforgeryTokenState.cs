@@ -1,6 +1,6 @@
 using Starlights.Modules.Identity.Features.Antiforgery;
 
-namespace Starlights.Integration.Drivers.Identity;
+namespace Starlights.Integration.Authentication;
 
 internal sealed class AntiforgeryTokenState
 {

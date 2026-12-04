@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Starlights.Integration;
+using Starlights.Integration.Authentication;
 using Starlights.Integration.Drivers.Identity;
 using Starlights.Integration.Extensions;
 using Starlights.Modules.Identity.Data;
@@ -104,17 +105,17 @@ public sealed class IdentityDriverTests
     }
 
     [TestMethod]
-    public async Task IdentityDriverCachesAntiforgeryTokensPerBrowserUntilCleared()
+    public async Task BrowserRequestHandlerCachesAntiforgeryTokensPerBrowserUntilCleared()
     {
-        var identity = _host.GetDriver<IdentityDriver>();
+        var writes = _host.Services.GetRequiredService<BrowserRequestHandler>();
         var firstHandler = new AntiforgeryProbeHandler("first");
         var secondHandler = new AntiforgeryProbeHandler("second");
         using var first = new HttpClient(firstHandler) { BaseAddress = new Uri("https://localhost") };
         using var second = new HttpClient(secondHandler) { BaseAddress = new Uri("https://localhost") };
 
         var firstWrites = await Task.WhenAll(
-            identity.Write(first, "/write", new { }),
-            identity.Write(first, "/write", new { }));
+            writes.PostJson(first, "/write", new { }),
+            writes.PostJson(first, "/write", new { }));
         foreach (var response in firstWrites)
         {
             using (response)
@@ -123,22 +124,22 @@ public sealed class IdentityDriverTests
             }
         }
 
-        using (var response = await identity.Write(second, "/write", new { }))
+        using (var response = await writes.PostJson(second, "/write", new { }))
         {
             response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         }
 
         firstHandler.TokenRequests.Should().Be(1);
         secondHandler.TokenRequests.Should().Be(1);
-        await identity.ClearAntiforgeryToken(first);
+        await writes.ClearAntiforgeryToken(first);
         firstHandler.FailNextTokenRequest = true;
-        await Assert.ThrowsExactlyAsync<HttpRequestException>(() => identity.Write(first, "/write", new { }));
-        using (var response = await identity.Write(first, "/write", new { }))
+        await Assert.ThrowsExactlyAsync<HttpRequestException>(() => writes.PostJson(first, "/write", new { }));
+        using (var response = await writes.PostJson(first, "/write", new { }))
         {
             response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         }
 
-        using (var response = await identity.Write(second, "/write", new { }))
+        using (var response = await writes.PostJson(second, "/write", new { }))
         {
             response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         }
@@ -151,11 +152,41 @@ public sealed class IdentityDriverTests
     public async Task IdentityDriverUsesAntiforgeryForIndependentSignedInBrowsers()
     {
         var identity = _host.GetDriver<IdentityDriver>();
+        var writes = _host.Services.GetRequiredService<BrowserRequestHandler>();
         using var other = await identity.SignIn("other");
-        using var ownerSignOut = await identity.Write(_owner, "/api/identity/sign-out", new { });
-        using var otherSignOut = await identity.Write(other, "/api/identity/sign-out", new { });
+        using var ownerSignOut = await writes.PostJson(_owner, "/api/identity/sign-out", new { });
+        using var otherSignOut = await writes.PostJson(other, "/api/identity/sign-out", new { });
         ownerSignOut.StatusCode.Should().Be(HttpStatusCode.NoContent);
         otherSignOut.StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [TestMethod]
+    public async Task BrowserRequestHandler_UsesIntegrationTimeoutForTokenRequests()
+    {
+        // arrange
+        using var context = new IntegrationTestContext(TestContext, TimeSpan.FromSeconds(2));
+        var writes = new BrowserRequestHandler(context);
+        var handler = new BlockingTokenHandler();
+        using var browser = new HttpClient(handler) { BaseAddress = new Uri("https://localhost") };
+
+        // act
+        var write = writes.PostJson(browser, "/write", new { });
+        await handler.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.CancellationToken);
+
+        // assert
+        await Assert.ThrowsAsync<OperationCanceledException>(() => write);
+    }
+
+    private sealed class BlockingTokenHandler : HttpMessageHandler
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Started.SetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }
     }
 
     private sealed class AntiforgeryProbeHandler(string name) : HttpMessageHandler

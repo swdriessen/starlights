@@ -116,6 +116,7 @@ public class IntegrationHostBuilder
                     services.Configure<HostOptions>(hostOptions => hostOptions.ShutdownTimeout = TimeSpan.FromMilliseconds(250));
 
                     services.AddSingleton(options);
+                    services.AddSingleton<BrowserRequestHandler>();
 
                     // able to listen and wait for domain events
                     services.AddSingleton<EventObserverCollection>();
