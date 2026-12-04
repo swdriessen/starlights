@@ -13,5 +13,6 @@
     <ProjectReference Include="..\..\..\rulesets\Starlights.RuleSets.DND5E5\Starlights.RuleSets.DND5E5.csproj" />
     <ProjectReference Include="..\..\..\rulesets\Starlights.RuleSets.TEST\Starlights.RuleSets.TEST.csproj" />
     <ProjectReference Include="..\..\..\tests\integration\Starlights.Integration.Harness\Starlights.Integration.Harness.csproj" />
+    <ProjectReference Include="..\..\..\tests\integration\Starlights.Integration.Harness.Drivers.Identity\Starlights.Integration.Harness.Drivers.Identity.csproj" />
   </ItemGroup>
 </Project>

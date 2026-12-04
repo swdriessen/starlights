@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Starlights.Integration.Drivers.Identity</RootNamespace>
+    <NoWarn>$(NoWarn);MSTEST0001</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="MSTest.TestFramework" />
+    <ProjectReference Include="..\..\..\modules\identity\Modules.Identity\Modules.Identity.csproj" />
+    <ProjectReference Include="..\Starlights.Integration.Harness\Starlights.Integration.Harness.csproj" />
+  </ItemGroup>
+</Project>

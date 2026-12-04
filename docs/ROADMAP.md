@@ -60,12 +60,12 @@ This table is the current status summary for the roadmap. Keep detailed executio
 
 | Slice | Current status | Note |
 | ----- | -------------- | ---- |
-| F00: Establish the platform foundation | In progress | Local Aspire verification is recorded complete; developer-tunnel and private-network verification remain deferred. See [frontend readiness](../progress/frontend-readiness.md). |
-| F01: Build, save and reopen the reference character | Verified locally | Missing reference choices, equipment and sheet mechanics are implemented and browser-verified with isolated SQLite, including application restart. SQL Server provider verification remains deferred. See [integrated evidence](../progress/f02-reliable-edits.md); the [first-increment record](../progress/f01-first-slice.md) retains the earlier user-confirmed evidence. |
-| F02: Revise a character without losing work | Verified locally | Revision-checked autosave, retained input, idempotent recovery, durable calculation status and authenticated cross-tab notifications passed browser/integration checks. Application restart preserved accepted facts and browser access. SQL Server provider verification remains deferred. See [execution evidence](../progress/f02-reliable-edits.md). |
-| F03: Choose how to generate ability scores | Verified locally | All four methods, retained application dice, validated allocations, point accounting, effective scores, limits and fallback evidence passed domain/API/browser checks and application restart with isolated SQLite. SQL Server provider verification remains deferred. See [execution evidence](../progress/f03-ability-generation.md). |
-| F03-a: Start with assigned ability scores | Verified locally | Standard array and application rolls start allocated in displayed ability order; point buy starts at six 8s. Saved edits, confirmation, retained dice and restart persistence passed automated/browser checks with isolated SQLite. See [revision evidence](../progress/f03a-automatic-allocation.md). SQL Server provider verification remains deferred. |
-| F04: Choose an origin and navigate the build | Done (requester-confirmed) | Marked done at requester direction; independent integrated QA/verification is not demonstrated. The prior F04 record remains unchanged and records final integrated verification as failed. |
+| F00: Establish the platform foundation | Done (requester-confirmed) | Marked complete at requester direction; no further confirmation required. |
+| F01: Build, save and reopen the reference character | Done (requester-confirmed) | Marked complete at requester direction; no further confirmation required. |
+| F02: Revise a character without losing work | Done (requester-confirmed) | Marked complete at requester direction; no further confirmation required. |
+| F03: Choose how to generate ability scores | Done (requester-confirmed) | Marked complete at requester direction; no further confirmation required. |
+| F03-a: Start with assigned ability scores | Done (requester-confirmed) | Marked complete at requester direction; no further confirmation required. |
+| F04: Choose an origin and navigate the build | Done (requester-confirmed) | Marked complete at requester direction; no further confirmation required. |
 | F05: Advance a Fighter and revisit earlier decisions | In progress | The bounded US01 increment and US02 are independently accepted locally. Later stories, gates and integrated F05 acceptance remain. |
 | F06-F20 | Planned | No completion or acceptance status is recorded for these slices. |
 

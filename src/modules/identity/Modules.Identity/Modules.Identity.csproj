@@ -14,5 +14,7 @@
     <InternalsVisibleTo Include="Modules.Identity.Tests" />
     <InternalsVisibleTo Include="Modules.Characters.Integration.Tests" />
     <InternalsVisibleTo Include="Starlights.Integration.Harness" />
+    <InternalsVisibleTo Include="Starlights.Integration.Harness.Drivers.Identity" />
+    <InternalsVisibleTo Include="Starlights.Integration.Harness.Tests" />
   </ItemGroup>
 </Project>

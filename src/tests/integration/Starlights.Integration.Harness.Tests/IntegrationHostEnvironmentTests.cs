@@ -13,7 +13,7 @@ using Starlights.Modules.Identity.Features.Antiforgery;
 using Starlights.Modules.Identity.Features.Session;
 using Starlights.Modules.Identity.Features.SignIn;
 
-namespace Modules.Characters.Integration.Tests;
+namespace Starlights.Integration.Harness.Tests;
 
 [TestClass]
 public sealed class IntegrationHostEnvironmentTests : IntegrationTestBase

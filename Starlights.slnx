@@ -104,7 +104,9 @@
   </Folder>
   <Folder Name="/tests/harness/">
     <Project Path="src/tests/integration/Starlights.Integration.Harness.Drivers.Characters/Starlights.Integration.Harness.Drivers.Characters.csproj" />
+    <Project Path="src/tests/integration/Starlights.Integration.Harness.Drivers.Identity/Starlights.Integration.Harness.Drivers.Identity.csproj" />
     <Project Path="src/tests/integration/Starlights.Integration.Harness.Drivers/Starlights.Integration.Harness.Drivers.csproj" Id="e045bdfd-4a12-4764-bd44-58c5b7ff9040" />
+    <Project Path="src/tests/integration/Starlights.Integration.Harness.Tests/Starlights.Integration.Harness.Tests.csproj" />
     <Project Path="src/tests/integration/Starlights.Integration.Harness/Starlights.Integration.Harness.csproj" />
   </Folder>
 </Solution>
