@@ -14,6 +14,11 @@ not waive current-increment safety or acceptance.
 
 ## Scope and test levels
 
+- Use the Arrange-Act-Assert pattern in test methods. Label each present phase
+  with `// arrange`, `// act` or `// assert`, using the equivalent comment
+  syntax in other languages. If a phase occurs more than once in a method,
+  its labels may include a short description, such as `// act - create character`
+  and `// act - choose fighter class`. Otherwise, use only the phase name.
 - Add focused tests for changed behavior and its important error and edge cases.
   Follow existing test and project patterns.
 - Once approved Reqnroll feature files are introduced for a behavior, treat
@@ -55,12 +60,26 @@ limitation. Browser checks complement automated tests.
 
 ## Execution and evidence
 
+Test execution is not required for a change limited to non-executable comments
+or whitespace, such as adding AAA labels, when it does not affect behavior,
+test discovery, generated artifacts or configuration. This does not waive an
+explicitly requested test or verification required for other changes.
+
 Follow [local workflow verification gates](../agentic-workflow/LOCAL-WORKFLOW.md#gates-and-local-delivery)
 for check timing, resource ownership, independent acceptance and reruns;
 this standard does not introduce another full-suite gate.
 Run applicable frontend build and lint scripts for frontend changes, and
 report validation that cannot be run. Distinguish skipped or unexecuted
 required checks from passes.
+
+When test output is needed for analysis or requested by the user, capture it
+from the focused test run. With the current .NET test runner, use
+`--output Detailed --show-stdout All --show-stderr All` to include captured
+output from passing tests as well as failures. In PowerShell, redirect stderr
+to stdout and pipe the output to `Tee-Object` to display and save a test log.
+CLI output is not necessarily formatted like a Visual Studio `.testlog`.
+Agents may store the log in their session data; treat it as local, nonportable
+evidence and protect any sensitive information it contains.
 
 The [local test instructions](../../README.md#running-tests) own executable
 commands and runner-specific project selection. For documentation-only changes,

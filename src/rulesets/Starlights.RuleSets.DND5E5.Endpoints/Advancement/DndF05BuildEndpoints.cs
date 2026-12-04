@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Starlights.Modules.Characters.Building;
 using Starlights.Modules.Characters.Data;
+using Starlights.Modules.Characters.Domain;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.RuleSets.DND5E5.Building;
@@ -61,6 +62,7 @@ public static class DndF05BuildEndpoints
         ICharacterBuildPolicyResolver policies, IPersistedCompositionContentValidatorResolver validators,
         CancellationToken cancellationToken)
     {
+        using var activity = CharactersInstrumentation.StartActivity("Character.Advancement.Read");
         context.Response.Headers.CacheControl = "no-store";
         var state = await snapshots.ReadAsync(characterId, cancellationToken);
         return state is null ? Results.NotFound() : Results.Ok(Project(state, catalog, policies, validators));
@@ -262,6 +264,7 @@ public static class DndF05BuildEndpoints
         ICharacterBuildPolicyResolver policies, IPersistedCompositionContentValidatorResolver validators,
         long? acceptedRevision = null)
     {
+        using var activity = CharactersInstrumentation.StartActivity("Character.Advancement.Project");
         var build = state.Character.Build
             ?? throw new CharacterCapabilityEditConflictException("character.capability-unavailable");
         if (!catalog.AvailableOptions.Any(option =>

@@ -91,6 +91,35 @@ public sealed class IntegrationHostEnvironmentTests : IntegrationTestBase
             await response.Content.ReadAsStringAsync(host.CancellationToken));
     }
 
+    [TestMethod]
+    [DataRow("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT")]
+    [DataRow("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL")]
+    [DataRow("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT")]
+    [DataRow("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL")]
+    [DataRow("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT")]
+    [DataRow("OTEL_EXPORTER_OTLP_LOGS_PROTOCOL")]
+    public void AspireDashboard_SignalSpecificSetting_RejectsWithoutChangingEnvironment(string setting)
+    {
+        // arrange
+        var original = Environment.GetEnvironmentVariable(setting);
+        Environment.SetEnvironmentVariable(setting, "conflict");
+        try
+        {
+            var builder = new IntegrationHostBuilder().WithAspireDashboard();
+
+            // act
+            var exception = Assert.ThrowsExactly<InvalidOperationException>(() => builder.Build());
+
+            // assert
+            exception.Message.Should().Contain(setting);
+            Environment.GetEnvironmentVariable(setting).Should().Be("conflict");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(setting, original);
+        }
+    }
+
     private IntegrationHostBuilder CreateHostBuilder(IntegrationTestEnvironment environment)
     {
         return new IntegrationHostBuilder()

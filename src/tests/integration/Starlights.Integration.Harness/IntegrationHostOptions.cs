@@ -15,6 +15,11 @@ public class IntegrationHostOptions
     public bool UseConsoleActivityProcessor { get; set; }
 
     /// <summary>
+    /// Gets or sets whether to export application telemetry to the local Aspire dashboard.
+    /// </summary>
+    public bool UseAspireDashboard { get; set; }
+
+    /// <summary>
     /// Gets or sets a unique identifier for the integration environment to be used for uniqueness of individual tests.
     /// </summary>
     public string UniqueIntegrationIdentifier { get; set; } = Guid.NewGuid().ToString("N")[..12];

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -20,6 +21,7 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
 
     public async Task<CharacterBuildResponse?> GetAsync(Guid characterId, CancellationToken cancellationToken)
     {
+        using var activity = CharactersInstrumentation.StartActivity("Character.Build.Read");
         var state = await snapshots.ReadAsync(characterId, cancellationToken);
         return state is null ? null : Snapshot(state);
     }
@@ -73,59 +75,73 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
             throw new InvalidOperationException("Composition reconciliation is ambiguous.");
         }
         var reconciler = resolvers.SingleOrDefault()?.Resolve(build.RulesetId, build.Content, build.Composition.GetType());
-        try
+        using (var mutation = CharactersInstrumentation.StartActivity("Character.Build.Mutate"))
         {
-            switch (request)
+            try
             {
-                case RecordCharacterChoiceRequest choice when !string.IsNullOrWhiteSpace(choice.SelectionId) && choice.Answers is not null:
-                    character.RecordChoice(rules, choice.SelectionId, choice.Answers, reconciler); break;
-                case SaveCharacterNavigationRequest navigation when !string.IsNullOrWhiteSpace(navigation.LastStageId):
-                    if (!projector.Summarize(rules, build.Composition).StageIds.Contains(navigation.LastStageId, StringComparer.Ordinal))
-                    {
-                        throw new CharacterRequestException("The selected build stage is unavailable.");
-                    }
+                switch (request)
+                {
+                    case RecordCharacterChoiceRequest choice when !string.IsNullOrWhiteSpace(choice.SelectionId) && choice.Answers is not null:
+                        character.RecordChoice(rules, choice.SelectionId, choice.Answers, reconciler); break;
+                    case SaveCharacterNavigationRequest navigation when !string.IsNullOrWhiteSpace(navigation.LastStageId):
+                        if (!projector.Summarize(rules, build.Composition).StageIds.Contains(navigation.LastStageId, StringComparer.Ordinal))
+                        {
+                            throw new CharacterRequestException("The selected build stage is unavailable.");
+                        }
 
-                    character.SetLastStage(navigation.LastStageId);
-                    break;
-                case SaveCharacterDetailsRequest details:
-                    character.SetDetails(new(details.Concept, details.Appearance, details.Personality, details.Backstory));
-                    break;
-                case SetCharacterSourcesRequest sources when sources.SourceIds is not null:
-                    character.SetSourceRestrictions(rules, sources.SourceIds, reconciler);
-                    break;
-                case SetCharacterOptionRequest option when !string.IsNullOrWhiteSpace(option.OfferId):
-                    character.SetCharacterOptionOverride(rules, option.OfferId, option.Override, reconciler);
-                    break;
-                case AssignCharacterAbilitiesRequest abilities when abilities.Inputs is not null:
-                    character.AssignAbilityScores(rules, abilities.Inputs, reconciler); break;
-                case ChangeCharacterAbilityGenerationRequest generation when !string.IsNullOrWhiteSpace(generation.Method):
-                    if (rules is not ICharacterAbilityGenerationRules generationRules)
-                    {
-                        throw new CharacterBuildUnsupportedException();
-                    }
+                        character.SetLastStage(navigation.LastStageId);
+                        break;
+                    case SaveCharacterDetailsRequest details:
+                        character.SetDetails(new(details.Concept, details.Appearance, details.Personality, details.Backstory));
+                        break;
+                    case SetCharacterSourcesRequest sources when sources.SourceIds is not null:
+                        character.SetSourceRestrictions(rules, sources.SourceIds, reconciler);
+                        break;
+                    case SetCharacterOptionRequest option when !string.IsNullOrWhiteSpace(option.OfferId):
+                        character.SetCharacterOptionOverride(rules, option.OfferId, option.Override, reconciler);
+                        break;
+                    case AssignCharacterAbilitiesRequest abilities when abilities.Inputs is not null:
+                        character.AssignAbilityScores(rules, abilities.Inputs, reconciler); break;
+                    case ChangeCharacterAbilityGenerationRequest generation when !string.IsNullOrWhiteSpace(generation.Method):
+                        if (rules is not ICharacterAbilityGenerationRules generationRules)
+                        {
+                            throw new CharacterBuildUnsupportedException();
+                        }
 
-                    if (projector.RequiresAbilityReplacementConfirmation(
-                            rules, character.Build!.Composition, generation.Method, generation.Reroll)
-                        && !generation.ConfirmReplacement)
-                    {
-                        throw new CharacterRequestException("Confirm replacing the current ability assignments or rolled results.");
-                    }
+                        if (projector.RequiresAbilityReplacementConfirmation(
+                                rules, character.Build!.Composition, generation.Method, generation.Reroll)
+                            && !generation.ConfirmReplacement)
+                        {
+                            throw new CharacterRequestException("Confirm replacing the current ability assignments or rolled results.");
+                        }
 
-                    character.ChangeAbilityGeneration(generationRules, generation.Method, generation.Reroll, reconciler); break;
-                case ClaimCharacterEquipmentRequest claim when !string.IsNullOrWhiteSpace(claim.SelectionId):
-                    character.ClaimEquipment(rules, claim.SelectionId, reconciler); break;
-                case EquipCharacterRequest equipment:
-                    character.Equip(rules, equipment.ArmorId, equipment.WeaponId, reconciler); break;
-                case NameCharacterRequest name:
-                    character.Rename(name.Name); break;
-                default: throw new CharacterRequestException("The named action's input is incomplete.");
+                        character.ChangeAbilityGeneration(generationRules, generation.Method, generation.Reroll, reconciler); break;
+                    case ClaimCharacterEquipmentRequest claim when !string.IsNullOrWhiteSpace(claim.SelectionId):
+                        character.ClaimEquipment(rules, claim.SelectionId, reconciler); break;
+                    case EquipCharacterRequest equipment:
+                        character.Equip(rules, equipment.ArmorId, equipment.WeaponId, reconciler); break;
+                    case NameCharacterRequest name:
+                        character.Rename(name.Name); break;
+                    default: throw new CharacterRequestException("The named action's input is incomplete.");
+                }
+                mutation?.SetStatus(ActivityStatusCode.Ok);
+            }
+            catch (ArgumentException exception) when (request is AssignCharacterAbilitiesRequest or ChangeCharacterAbilityGenerationRequest)
+            {
+                mutation?.SetStatus(ActivityStatusCode.Error);
+                throw new CharacterRequestException(exception.Message);
+            }
+            catch (ArgumentException)
+            {
+                mutation?.SetStatus(ActivityStatusCode.Error);
+                throw new CharacterRequestException("The named action's input is invalid.");
+            }
+            catch (Exception)
+            {
+                mutation?.SetStatus(ActivityStatusCode.Error);
+                throw;
             }
         }
-        catch (ArgumentException exception) when (request is AssignCharacterAbilitiesRequest or ChangeCharacterAbilityGenerationRequest)
-        {
-            throw new CharacterRequestException(exception.Message);
-        }
-        catch (ArgumentException) { throw new CharacterRequestException("The named action's input is invalid."); }
         if (!await store.AcceptAsync(character, operation, cancellationToken))
         {
             prior = await store.FindOperationAsync(characterId, OwnerId, request.OperationId, cancellationToken);
@@ -387,19 +403,24 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
         // After the atomic acceptance boundary, browser disconnect/sign-out cannot cancel the calculation or its durable outcome.
         await NotifySafelyAsync(characterId, OwnerId, revision, "pending");
         string? sheet = null, failure = null;
-        try
+        using (var activity = CharactersInstrumentation.StartActivity("Character.Build.Calculate"))
         {
-            var composition = character.Build!.Composition;
-            var calculated = await calculation.CalculateAsync(rules, composition);
-            if (calculated is not null)
+            try
             {
-                sheet = JsonSerializer.Serialize(calculated);
+                var composition = character.Build!.Composition;
+                var calculated = await calculation.CalculateAsync(rules, composition);
+                if (calculated is not null)
+                {
+                    sheet = JsonSerializer.Serialize(calculated);
+                }
+                activity?.SetStatus(ActivityStatusCode.Ok);
             }
-        }
-        catch (Exception)
-        {
-            failure = "Calculation failed. Submit an edit to recalculate.";
-            logger.LogWarning("Calculation failed for Character {CharacterId} revision {Revision}", characterId, revision);
+            catch (Exception)
+            {
+                activity?.SetStatus(ActivityStatusCode.Error);
+                failure = "Calculation failed. Submit an edit to recalculate.";
+                logger.LogWarning("Calculation failed for Character {CharacterId} revision {Revision}", characterId, revision);
+            }
         }
         await store.CompleteAsync(characterId, revision, operationId, sheet, failure, CancellationToken.None);
         await NotifySafelyAsync(characterId, OwnerId, revision, failure is null ? "ready" : "failed");
@@ -413,6 +434,7 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
 
     private CharacterBuildResponse Snapshot(CharacterEditState state)
     {
+        using var activity = CharactersInstrumentation.StartActivity("Character.Build.Project");
         var build = state.Character.Build!;
         var rules = mechanics.ValidatePinnedState(build.RulesetId, build.Content, build.Composition);
         return projector.Project(state, rules);

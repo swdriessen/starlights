@@ -22,6 +22,7 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
 
     public async Task<CharacterEditState?> ReadAsync(Guid characterId, Guid ownerId, CancellationToken cancellationToken)
     {
+        using var activity = CharactersInstrumentation.StartActivity("Character.Persistence.Read");
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
         var id = new CharacterId(characterId);
         var state = await CharacterReconstitution.ReadOwnedAsync(context, characterId, ownerId, cancellationToken);

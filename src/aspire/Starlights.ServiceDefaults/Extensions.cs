@@ -75,7 +75,22 @@ public static class Extensions
                     )
                     // Uncomment the following line to enable gRPC instrumentation (requires the OpenTelemetry.Instrumentation.GrpcNetClient package)
                     //.AddGrpcClientInstrumentation()
-                    .AddHttpClientInstrumentation();
+                    .AddHttpClientInstrumentation()
+                    .AddEntityFrameworkCoreInstrumentation(options =>
+                    {
+                        options.EnrichWithIDbCommand = (activity, _) =>
+                        {
+                            activity.DisplayName = "Database.Command";
+                            // SQL and parameters can contain private Character or Identity data.
+                            foreach (var tag in activity.TagObjects.ToArray())
+                            {
+                                if (tag.Key is not ("db.system" or "db.system.name"))
+                                {
+                                    activity.SetTag(tag.Key, null);
+                                }
+                            }
+                        };
+                    });
             });
 
         builder.AddOpenTelemetryExporters();

@@ -1,6 +1,6 @@
 ﻿namespace Starlights.Integration.Extensions;
 
-public static class IntegrationHostBuilderExtensions
+public static partial class IntegrationHostBuilderExtensions
 {
     /// <summary>
     /// Configures hosts built by this builder to share the specified test environment.

@@ -37,6 +37,42 @@ provide creation, collection, reopen and creation-option APIs at
 `/api/characters`, `/api/characters/{characterId}` and
 `/api/characters/rulesets`.
 
+The [Service Defaults telemetry configuration](../../src/aspire/Starlights.ServiceDefaults/Extensions.cs)
+collects HTTP and relational EF Core command spans. Character creation adds
+`Character.Create`, `Character.Initialize` and `Character.Persistence.Create`;
+build edits expose mutation, calculation, persistence and response-projection
+phases. Database spans use the fixed name `Database.Command` and omit SQL,
+parameters and database location attributes. Command durations cover execution,
+not full result enumeration or EF materialization. The raw snapshot query,
+which bypasses EF command instrumentation, has its own client span
+`Character.Persistence.ReadSnapshot`, including result reading and cleanup.
+OTLP export is enabled when
+`OTEL_EXPORTER_OTLP_ENDPOINT` is configured, including through Aspire.
+
+The [refactored Fighter tests](../../src/modules/characters/Modules.Characters.Integration.Tests/RefactoredCompleteFighterSheetIntegrationTests.cs)
+enable the harness console activity processor, which prints safe operation
+labels, trace/span/parent identifiers, durations and statuses. Separate
+`[TIMING]` entries measure fixture setup, the Demo2 body and cleanup, including
+work outside the application telemetry provider lifetime. Demo2 also opts in
+to `.WithAspireDashboard()`, which enables OTLP export to `http://localhost:4317`
+over gRPC for that host, without changing process environment variables. Any
+nonempty signal-specific OTLP endpoint or protocol environment variable must
+be removed before using this opt-in; otherwise host creation fails. The
+dashboard must be running to receive telemetry; export is asynchronous and
+best effort. Serilog's separate sink retains its own configuration. Demo2
+exercises API requests with SQLite, not frontend propagation or SQL Server.
+
+Start the standalone dashboard with Docker, or run the **Start Aspire Dashboard
+(Docker)** task in [tasks.json](../../.vscode/tasks.json):
+
+```powershell
+docker run --rm -it --name aspire-dashboard -p 127.0.0.1:18888:18888 -p 127.0.0.1:4317:18889 -p 127.0.0.1:4318:18890 -e DASHBOARD__FRONTEND__AUTHMODE=Unsecured -e DASHBOARD__OTLP__AUTHMODE=Unsecured mcr.microsoft.com/aspire/dashboard:latest
+```
+
+Open `http://localhost:18888` and stop the container with Ctrl+C. This
+configuration disables dashboard and OTLP authentication and binds the ports
+to the local machine; use it only in a trusted local environment.
+
 ### Shared build actions
 
 Under `/api/characters/{characterId}`, the

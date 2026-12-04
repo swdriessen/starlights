@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -36,29 +38,81 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
     [TestInitialize]
     public async Task Initialize()
     {
+        using var timing = new TimingScope(testContext, "Setup.Total");
+        // create a new integration test environment
         _environment = new IntegrationTestEnvironment();
-        _builder = CreateHostBuilder();
-        await InitializeDatabases(_environment.DataDirectory, testContext.CancellationToken);
-        _host = _builder.Build();
+
+        // configure the integration host builder with necessary services and database contexts
+        _builder = new IntegrationHostBuilder()
+            .WithDriverAssemblies(typeof(IdentityDriver).Assembly, typeof(RefactoredCompleteFighterSheetIntegrationTests).Assembly)
+            .WithTestContext(testContext, TimeSpan.FromMinutes(10))
+            .WithTestEnvironment(_environment)
+            .WithRealAuthentication()
+            .WithConsoleActivityProcessor()
+            .ConfigureServices(services =>
+            {
+                services.AddSingleton(testContext);
+                services.AddSingleton(_identityContext);
+                services.AddSingleton(provider => (IntegrationHost)provider.GetRequiredService<IIntegrationHost>());
+                services.RemoveAll<DbContextOptions<CharactersContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<CharactersContext>>();
+                services.AddDbContextFactory<CharactersContext>((provider, options) =>
+                {
+                    options.UseSqlite(GetConnectionString(provider, "characters.db"));
+                    options.AddInterceptors(provider.GetRequiredService<CharacterOwnershipInterceptor>());
+                });
+                services.RemoveAll<DbContextOptions<IdentityContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<IdentityContext>>();
+                services.AddDbContext<IdentityContext>((provider, options) =>
+                    options.UseSqlite(GetConnectionString(provider, "identity.db")));
+                services.RemoveAll<DbContextOptions<FileManagementContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<FileManagementContext>>();
+                services.AddDbContext<FileManagementContext>((provider, options) =>
+                    options.UseSqlite(GetConnectionString(provider, "files.db")));
+            });
+
+        if (testContext.TestName == nameof(Demo2))
+        {
+            _builder.WithAspireDashboard();
+        }
+
+        // initialize databases and build host
+        using (new TimingScope(testContext, "Setup.Databases"))
+        {
+            await InitializeDatabases(_environment.DataDirectory, testContext.CancellationToken);
+        }
+        using (new TimingScope(testContext, "Setup.Host"))
+        {
+            _host = _builder.Build();
+        }
 
         var identity = _host.GetDriver<IdentityDriver>();
-        await identity.CreateAccount();
-        await identity.CreateAccount("other");
-        _owner = await identity.SignIn();
+        using (new TimingScope(testContext, "Setup.Accounts"))
+        {
+            await identity.CreateAccount();
+            await identity.CreateAccount("other");
+        }
+        using (new TimingScope(testContext, "Setup.SignIn"))
+        {
+            _owner = await identity.SignIn();
+        }
     }
 
     [TestCleanup]
     public async Task Cleanup()
     {
+        using var timing = new TimingScope(testContext, "Cleanup.Total");
         _owner?.Dispose();
 
         if (_host is not null)
         {
+            using var hostTiming = new TimingScope(testContext, "Cleanup.Host");
             await _host.DisposeAsync();
         }
 
         if (_environment is not null)
         {
+            using var storageTiming = new TimingScope(testContext, "Cleanup.Storage");
             await _environment.DisposeAsync();
         }
     }
@@ -74,11 +128,45 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         Assert.IsFalse(string.IsNullOrWhiteSpace(owner.BaseAddress?.ToString()));
     }
 
+
     [TestMethod]
-    public async Task REFACTORED_CompleteFighterSheetRequiresDecisionsAndTracksArmedLevelRestoration()
+    public async Task Demo1CreateNewCharacter()
     {
-        var owner = _owner;
-        using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
+        // arrange
+        var characters = _host.GetDriver<CharacterCreationDriver>();
+        var request = new CreateCharacterRequest
+        {
+            RulesetId = "DND5E5",
+            PackId = "srd-5.2.1-f05",
+            PackVersion = "1.3.0",
+            CharacterElementId = "srd521:character:default",
+            Name = "Complete fighter"
+        };
+
+        // act
+        using var create = await characters.Create(_owner, request);
+
+        // assert
+        create.StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
+    [TestMethod]
+    public async Task Demo2()
+    {
+        using var timing = new TimingScope(testContext, "Demo2.Body");
+        // arrange
+        _host.Services.GetRequiredService<IntegrationHostOptions>().UseAspireDashboard.Should().BeTrue();
+        var spans = new ConcurrentQueue<Activity>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name is "Starlights.Modules.Characters"
+                or "Microsoft.AspNetCore" or "OpenTelemetry.Instrumentation.EntityFrameworkCore",
+            ActivityStopped = spans.Enqueue
+        };
+        ActivitySource.AddActivityListener(listener);
+        var characters = _host.GetDriver<CharacterCreationDriver>();
+        var ruleset = _host.GetDriver<RulesetDriver>();
+        using var create = await characters.Create(_owner, new CreateCharacterRequest
         {
             RulesetId = "DND5E5",
             PackId = "srd-5.2.1-f05",
@@ -88,19 +176,69 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         });
         create.StatusCode.Should().Be(HttpStatusCode.Created, await create.Content.ReadAsStringAsync(testContext.CancellationToken));
         var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
-        var state = (await owner.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build",
-            testContext.CancellationToken))!;
-        async Task Choose(string suffix, params string[] answers)
-        {
-            var selection = state.Selections.Single(item => MatchesMasterySelection(item.Id, suffix));
-            state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
-                state.Revision, Guid.NewGuid(), selection.Id, answers));
-        }
+        var state = (await characters.GetBuild(_owner, id))!;
 
-        await Choose("/class", _fighter);
-        await Choose("/species", "srd521:species:human");
-        await Choose("/background", "srd521:background:soldier");
-        await Choose("/size", "srd521:size:medium");
+        // act
+        await ruleset.RegisterClass(_owner, id, state, _fighter);
+        using var read = await ruleset.GetBuild(_owner, id);
+
+        // assert
+        read.StatusCode.Should().Be(HttpStatusCode.OK, await read.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var build = (await read.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!;
+        var primaryClass = build.Advancement.Entries.Should().ContainSingle().Subject;
+        primaryClass.ClassElementId.Should().Be(_fighter);
+        primaryClass.IsPrimary.Should().BeTrue();
+        primaryClass.Active.Should().BeTrue();
+
+        var creation = spans.Should().ContainSingle(span => span.OperationName == "Character.Create").Subject;
+        var request = spans.Should().ContainSingle(span => span.SpanId == creation.ParentSpanId).Subject;
+        request.Kind.Should().Be(ActivityKind.Server);
+        request.TraceId.Should().Be(creation.TraceId);
+        var persistence = spans.Should().ContainSingle(span => span.OperationName == "Character.Persistence.Create").Subject;
+        persistence.ParentSpanId.Should().Be(creation.SpanId);
+        var commands = spans.Where(span => span.Source.Name == "OpenTelemetry.Instrumentation.EntityFrameworkCore").ToArray();
+        commands.Should().Contain(span => span.ParentSpanId == persistence.SpanId && span.TraceId == creation.TraceId);
+        commands.Should().OnlyContain(span => span.DisplayName == "Database.Command"
+            && span.Duration >= TimeSpan.Zero
+            && span.TagObjects.All(tag => tag.Key == "db.system" || tag.Key == "db.system.name"));
+        spans.Should().Contain(span => span.OperationName == "Character.Build.Mutate" && span.Status == ActivityStatusCode.Ok);
+        spans.Should().Contain(span => span.OperationName == "Character.Build.Calculate" && span.Status == ActivityStatusCode.Ok);
+        spans.Should().Contain(span => span.OperationName == "Character.Advancement.Project");
+        var reads = spans.Where(span => span.OperationName == "Character.Persistence.Read").ToArray();
+        reads.Should().NotBeEmpty();
+        foreach (var persistenceRead in reads)
+        {
+            spans.Should().Contain(span => span.OperationName == "Character.Persistence.ReadSnapshot"
+                && span.ParentSpanId == persistenceRead.SpanId && span.TraceId == persistenceRead.TraceId
+                && span.Kind == ActivityKind.Client && span.Status == ActivityStatusCode.Ok);
+        }
+    }
+
+
+
+
+    [TestMethod]
+    public async Task REFACTORED_CompleteFighterSheetRequiresDecisionsAndTracksArmedLevelRestoration()
+    {
+        var owner = _owner;
+        var characters = _host.GetDriver<CharacterCreationDriver>();
+        var ruleset = _host.GetDriver<RulesetDriver>();
+        using var create = await characters.Create(owner, new CreateCharacterRequest
+        {
+            RulesetId = "DND5E5",
+            PackId = "srd-5.2.1-f05",
+            PackVersion = "1.3.0",
+            CharacterElementId = "srd521:character:default",
+            Name = "Complete fighter"
+        });
+        create.StatusCode.Should().Be(HttpStatusCode.Created, await create.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(testContext.CancellationToken))!.Id;
+        var state = (await characters.GetBuild(owner, id))!;
+
+        state = await ruleset.RegisterClass(owner, id, state, _fighter);
+        state = await ruleset.ChooseSpecies(owner, id, state, "srd521:species:human");
+        state = await ruleset.ChooseBackground(owner, id, state, "srd521:background:soldier");
+        state = await ruleset.ChooseSize(owner, id, state, "srd521:size:medium");
         state = await Action(owner, id, "ability-scores", new AssignCharacterAbilitiesRequest(state.Revision, Guid.NewGuid(),
             new()
             {
@@ -111,14 +249,14 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
                 ["wisdom"] = 10,
                 ["charisma"] = 12
             }));
-        await Choose("/ability-increases", "srd521:soldier-increases:str-con");
-        await Choose("/skills", "srd521:skill:insight", "srd521:skill:survival");
-        await Choose("/skillful", "srd521:skill:perception");
-        await Choose("/gaming-set", "srd521:gaming-set:dice");
-        await Choose("/versatile", "srd521:origin-feat:alert");
-        await Choose("/fighting-style", "srd521:fighting-style:defense");
-        await Choose("/masteries", "srd521:mastery:greatclub", "srd521:mastery:flail", "srd521:mastery:spear");
-        await Choose("/languages", "srd521:language:dwarvish", "srd521:language:elvish");
+        state = await ruleset.ChooseAbilityIncreases(owner, id, state, "srd521:soldier-increases:str-con");
+        state = await ruleset.ChooseSkills(owner, id, state, "srd521:skill:insight", "srd521:skill:survival");
+        state = await ruleset.ChooseSkillful(owner, id, state, "srd521:skill:perception");
+        state = await ruleset.ChooseGamingSet(owner, id, state, "srd521:gaming-set:dice");
+        state = await ruleset.ChooseVersatile(owner, id, state, "srd521:origin-feat:alert");
+        state = await ruleset.ChooseFightingStyle(owner, id, state, "srd521:fighting-style:defense");
+        state = await ruleset.ChooseMasteries(owner, id, state, "srd521:mastery:greatclub", "srd521:mastery:flail", "srd521:mastery:spear");
+        state = await ruleset.ChooseLanguages(owner, id, state, "srd521:language:dwarvish", "srd521:language:elvish");
         foreach (var selection in state.Selections.Where(item => item.Id.EndsWith("/equipment", StringComparison.Ordinal)).ToArray())
         {
             var option = selection.Options.Single(item => item.Id.EndsWith(":a", StringComparison.Ordinal));
@@ -133,16 +271,16 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition))
             .Advancement!.Entries.Single().EntryId);
         var pin = new CharacterContentBinding("srd-5.2.1-f05", "1.3.0", "srd521:character:default");
-        using (var level = await Write(owner, $"/api/characters/{id}/advancement",
+        using (var level = await ruleset.Advance(owner, id,
                    new FighterAdvancementEditRequest(saved.Revision, pin, Guid.NewGuid(), entry, 4,
                        Enumerable.Range(2, 3).Select(value => new FighterFixedGainRequest(value, FixedGainMethod.Fixed)).ToArray())))
         {
             level.StatusCode.Should().Be(HttpStatusCode.OK, await level.Content.ReadAsStringAsync(testContext.CancellationToken));
         }
 
-        state = (await owner.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build", testContext.CancellationToken))!;
+        state = (await characters.GetBuild(owner, id))!;
         state.SheetReady.Should().BeFalse();
-        await Choose("/masteries", "srd521:mastery:greatclub", "srd521:mastery:flail",
+        state = await ruleset.ChooseMasteries(owner, id, state, "srd521:mastery:greatclub", "srd521:mastery:flail",
             "srd521:mastery:spear", "srd521:mastery:javelin");
         var subclass = FighterChoiceIdentity.Selection(entry, [_fighter, "class-level:3"], "subclass");
         state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
@@ -154,7 +292,7 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         state.SheetReady.Should().BeFalse();
         var edit = new FighterAbilityIncreaseEditRequest(state.Revision, pin, Guid.NewGuid(), selectionId, feat,
             "ability-increase", [new("srd521:ability:constitution", 2)]);
-        using (var numeric = await Write(owner, $"/api/characters/{id}/advancement/ability-increases", edit))
+        using (var numeric = await ruleset.IncreaseAbilities(owner, id, edit))
         {
             numeric.StatusCode.Should().Be(HttpStatusCode.OK, await numeric.Content.ReadAsStringAsync(testContext.CancellationToken));
             using var json = JsonDocument.Parse(await numeric.Content.ReadAsStringAsync(testContext.CancellationToken));
@@ -167,10 +305,10 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         }
 
         saved = await ReadStored(id);
-        state = (await owner.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build", testContext.CancellationToken))!;
+        state = (await characters.GetBuild(owner, id))!;
         state.SheetReady.Should().BeTrue();
         state.Sheet.Should().NotBeNull();
-        using (var lower = await Write(owner, $"/api/characters/{id}/advancement",
+        using (var lower = await ruleset.Advance(owner, id,
                    new FighterAdvancementEditRequest(saved.Revision, pin, Guid.NewGuid(), entry, 1, [])))
         {
             lower.StatusCode.Should().Be(HttpStatusCode.OK, await lower.Content.ReadAsStringAsync(testContext.CancellationToken));
@@ -180,7 +318,7 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         }
 
         var lowered = await ReadStored(id);
-        using (var restore = await Write(owner, $"/api/characters/{id}/advancement",
+        using (var restore = await ruleset.Advance(owner, id,
                    new FighterAdvancementEditRequest(lowered.Revision, pin, Guid.NewGuid(), entry, 4, [])))
         {
             restore.StatusCode.Should().Be(HttpStatusCode.OK, await restore.Content.ReadAsStringAsync(testContext.CancellationToken));
@@ -192,15 +330,15 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         }
 
         saved = await ReadStored(id);
-        using (var level = await Write(owner, $"/api/characters/{id}/advancement",
+        using (var level = await ruleset.Advance(owner, id,
                    new FighterAdvancementEditRequest(saved.Revision, pin, Guid.NewGuid(), entry, 20,
                        Enumerable.Range(5, 16).Select(value => new FighterFixedGainRequest(value, FixedGainMethod.Fixed)).ToArray())))
         {
             level.StatusCode.Should().Be(HttpStatusCode.OK, await level.Content.ReadAsStringAsync(testContext.CancellationToken));
         }
 
-        state = (await owner.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build", testContext.CancellationToken))!;
-        await Choose("/masteries", "srd521:mastery:greatclub", "srd521:mastery:flail", "srd521:mastery:spear",
+        state = (await characters.GetBuild(owner, id))!;
+        state = await ruleset.ChooseMasteries(owner, id, state, "srd521:mastery:greatclub", "srd521:mastery:flail", "srd521:mastery:spear",
             "srd521:mastery:greatsword", "srd521:mastery:javelin", "srd521:mastery:shortbow");
         var style = FighterChoiceIdentity.Selection(entry,
             [_fighter, "srd521:subclass:champion", "subclass-level:7"], "fighting-style");
@@ -215,11 +353,11 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
             var parent = FighterChoiceIdentity.Selection(entry, [_fighter, $"class-level:{level}"], "advancement");
             state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
                 state.Revision, Guid.NewGuid(), parent, [feat]));
-            using var numeric = await Write(owner, $"/api/characters/{id}/advancement/ability-increases",
+            using var numeric = await ruleset.IncreaseAbilities(owner, id,
                 new FighterAbilityIncreaseEditRequest(state.Revision, pin, Guid.NewGuid(), parent, feat,
                     "ability-increase", [new($"srd521:ability:{ability}", 2)]));
             numeric.StatusCode.Should().Be(HttpStatusCode.OK, await numeric.Content.ReadAsStringAsync(testContext.CancellationToken));
-            state = (await owner.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build", testContext.CancellationToken))!;
+            state = (await characters.GetBuild(owner, id))!;
         }
 
         state.SheetReady.Should().BeTrue();
@@ -228,7 +366,7 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         var bow = state.OwnedItems.Single(item => item.Name == "Shortbow");
         state = await Action(owner, id, "equipment",
             new EquipCharacterRequest(state.Revision, Guid.NewGuid(), armor.Id, null));
-        using (var swordEdit = await Write(owner, $"/api/characters/{id}/advancement/wield",
+        using (var swordEdit = await ruleset.Wield(owner, id,
                    new FighterWieldEditRequest(state.Revision, pin, Guid.NewGuid(), sword.Id, null)))
         {
             swordEdit.StatusCode.Should().Be(HttpStatusCode.OK, await swordEdit.Content.ReadAsStringAsync(testContext.CancellationToken));
@@ -244,7 +382,7 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         }
 
         saved = await ReadStored(id);
-        using (var bowEdit = await Write(owner, $"/api/characters/{id}/advancement/wield",
+        using (var bowEdit = await ruleset.Wield(owner, id,
                    new FighterWieldEditRequest(saved.Revision, pin, Guid.NewGuid(), bow.Id, null)))
         {
             bowEdit.StatusCode.Should().Be(HttpStatusCode.OK, await bowEdit.Content.ReadAsStringAsync(testContext.CancellationToken));
@@ -258,7 +396,7 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
                 && item.GetProperty("value").GetInt32() == 2);
         }
 
-        using (var read = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
+        using (var read = await ruleset.GetBuild(owner, id))
         {
             read.StatusCode.Should().Be(HttpStatusCode.OK, await read.Content.ReadAsStringAsync(testContext.CancellationToken));
             using var json = JsonDocument.Parse(await read.Content.ReadAsStringAsync(testContext.CancellationToken));
@@ -278,8 +416,7 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
             cached.RootElement.GetProperty("Attacks")[0].GetProperty("Damage").GetString().Should().Be("1d6+4 piercing");
         }
 
-        var common = (await owner.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build",
-            testContext.CancellationToken))!;
+        var common = (await characters.GetBuild(owner, id))!;
         common.SheetReady.Should().BeTrue();
         common.Sheet!.Attacks.Single().ToHit.Should().Be(12);
         // Start from the genuinely complete armed sheet, not merely an incomplete
@@ -288,7 +425,7 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         const string truesight = "srd521:epic-boon:truesight";
         state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
             complete.Revision, Guid.NewGuid(), epicSelection, [truesight]));
-        using (var senseEdit = await Write(owner, $"/api/characters/{id}/advancement/ability-increases",
+        using (var senseEdit = await ruleset.IncreaseAbilities(owner, id,
                    new FighterAbilityIncreaseEditRequest(state.Revision, pin, Guid.NewGuid(), epicSelection,
                        truesight, "ability-increase", [new("srd521:ability:dexterity", 1)])))
         {
@@ -312,13 +449,12 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
             await context.SaveChangesAsync(testContext.CancellationToken);
         }
 
-        var sensedBuild = (await owner.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build",
-            testContext.CancellationToken))!;
+        var sensedBuild = (await characters.GetBuild(owner, id))!;
         sensedBuild.BuildComplete.Should().BeTrue();
         sensedBuild.SheetReady.Should().BeFalse();
         sensedBuild.Sheet.Should().BeNull();
         sensedBuild.ReadinessIssues.Should().Contain(issue => issue.Code == "sense.sheet-projection-unavailable");
-        using (var sensedRead = await owner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
+        using (var sensedRead = await ruleset.GetBuild(owner, id))
         {
             sensedRead.StatusCode.Should().Be(HttpStatusCode.OK);
             var envelope = (await sensedRead.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!;
@@ -335,8 +471,10 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         await _host.DisposeAsync();
         await InitializeDatabases(_environment.DataDirectory, testContext.CancellationToken);
         _host = _builder.Build();
+        characters = _host.GetDriver<CharacterCreationDriver>();
+        ruleset = _host.GetDriver<RulesetDriver>();
         using var reopened = await SignIn("owner");
-        using var reopenedRead = await reopened.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
+        using var reopenedRead = await ruleset.GetBuild(reopened, id);
         reopenedRead.StatusCode.Should().Be(HttpStatusCode.OK, await reopenedRead.Content.ReadAsStringAsync(testContext.CancellationToken));
         using var reopenedJson = JsonDocument.Parse(await reopenedRead.Content.ReadAsStringAsync(testContext.CancellationToken));
         reopenedJson.RootElement.GetProperty("build").GetProperty("sheetReady").GetBoolean().Should().BeTrue();
@@ -346,7 +484,7 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         reopenedJson.RootElement.GetProperty("build").GetProperty("sheet").GetProperty("attacks")[0]
             .GetProperty("toHit").GetInt32().Should().Be(12);
         (await ReadStored(id)).Should().Be(complete);
-        using (var lower = await Write(reopened, $"/api/characters/{id}/advancement",
+        using (var lower = await ruleset.Advance(reopened, id,
                    new FighterAdvancementEditRequest(complete.Revision, pin, Guid.NewGuid(), entry, 2, [])))
         {
             lower.StatusCode.Should().Be(HttpStatusCode.OK, await lower.Content.ReadAsStringAsync(testContext.CancellationToken));
@@ -356,7 +494,7 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         }
 
         var reduced = await ReadStored(id);
-        using var restored = await Write(reopened, $"/api/characters/{id}/advancement",
+        using var restored = await ruleset.Advance(reopened, id,
             new FighterAdvancementEditRequest(reduced.Revision, pin, Guid.NewGuid(), entry, 20, []));
         restored.StatusCode.Should().Be(HttpStatusCode.OK, await restored.Content.ReadAsStringAsync(testContext.CancellationToken));
         using var restoredJson = JsonDocument.Parse(await restored.Content.ReadAsStringAsync(testContext.CancellationToken));
@@ -373,14 +511,13 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         })
         {
             var before = await ReadStored(id);
-            using (var step = await Write(reopened, $"/api/characters/{id}/advancement",
+            using (var step = await ruleset.Advance(reopened, id,
                        new FighterAdvancementEditRequest(before.Revision, pin, Guid.NewGuid(), entry, level, [])))
             {
                 step.StatusCode.Should().Be(HttpStatusCode.OK, await step.Content.ReadAsStringAsync(testContext.CancellationToken));
             }
 
-            var current = (await reopened.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build",
-                testContext.CancellationToken))!;
+            var current = (await characters.GetBuild(reopened, id))!;
             var mastery = current.Selections.Single(item => MatchesMasterySelection(item.Id, "/masteries"));
             if (mastery.RecordedAnswers.Count != count)
             {
@@ -395,14 +532,13 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         }
 
         var atOne = await ReadStored(id);
-        using (var restoreTwenty = await Write(reopened, $"/api/characters/{id}/advancement",
+        using (var restoreTwenty = await ruleset.Advance(reopened, id,
                    new FighterAdvancementEditRequest(atOne.Revision, pin, Guid.NewGuid(), entry, 20, [])))
         {
             restoreTwenty.StatusCode.Should().Be(HttpStatusCode.OK, await restoreTwenty.Content.ReadAsStringAsync(testContext.CancellationToken));
         }
 
-        var afterTwenty = (await reopened.GetFromJsonAsync<CharacterBuildResponse>($"/api/characters/{id}/build",
-            testContext.CancellationToken))!;
+        var afterTwenty = (await characters.GetBuild(reopened, id))!;
         var restoredMastery = afterTwenty.Selections.Single(item => MatchesMasterySelection(item.Id, "/masteries"));
         afterTwenty = await Action(reopened, id, "choices", new RecordCharacterChoiceRequest(
             afterTwenty.Revision, Guid.NewGuid(), restoredMastery.Id, masteries));
@@ -410,43 +546,13 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
         afterTwenty.Sheet!.Statistics.Single(item => item.Id == "hit-points").Value.Should().Be(184);
         afterTwenty.Sheet.Attacks.Single().ToHit.Should().Be(12);
         var restoredState = await ReadStored(id);
-        using var clear = await Write(reopened, $"/api/characters/{id}/advancement/wield/clear-intent",
+        using var clear = await ruleset.ClearWieldIntent(reopened, id,
             new FighterClearWieldEditRequest(restoredState.Revision, pin, Guid.NewGuid(), bow.Id));
         clear.StatusCode.Should().Be(HttpStatusCode.OK, await clear.Content.ReadAsStringAsync(testContext.CancellationToken));
         using var clearedJson = JsonDocument.Parse(await clear.Content.ReadAsStringAsync(testContext.CancellationToken));
         clearedJson.RootElement.GetProperty("build").GetProperty("sheetReady").GetBoolean().Should().BeFalse();
         clearedJson.RootElement.GetProperty("build").GetProperty("sheet").ValueKind.Should().Be(JsonValueKind.Null);
         (await ReadStored(id)).Sheet.Should().BeNull();
-    }
-
-    private IntegrationHostBuilder CreateHostBuilder()
-    {
-        return new IntegrationHostBuilder()
-            .WithDriverAssemblies(typeof(IdentityDriver).Assembly)
-            .WithTestContext(testContext, TimeSpan.FromMinutes(10))
-            .WithTestEnvironment(_environment)
-            .WithRealAuthentication()
-            .ConfigureServices(services =>
-            {
-                services.AddSingleton(testContext);
-                services.AddSingleton(_identityContext);
-                services.AddSingleton(provider => (IntegrationHost)provider.GetRequiredService<IIntegrationHost>());
-                services.RemoveAll<DbContextOptions<CharactersContext>>();
-                services.RemoveAll<IDbContextOptionsConfiguration<CharactersContext>>();
-                services.AddDbContextFactory<CharactersContext>((provider, options) =>
-                {
-                    options.UseSqlite(GetConnectionString(provider, "characters.db"));
-                    options.AddInterceptors(provider.GetRequiredService<CharacterOwnershipInterceptor>());
-                });
-                services.RemoveAll<DbContextOptions<IdentityContext>>();
-                services.RemoveAll<IDbContextOptionsConfiguration<IdentityContext>>();
-                services.AddDbContext<IdentityContext>((provider, options) =>
-                    options.UseSqlite(GetConnectionString(provider, "identity.db")));
-                services.RemoveAll<DbContextOptions<FileManagementContext>>();
-                services.RemoveAll<IDbContextOptionsConfiguration<FileManagementContext>>();
-                services.AddDbContext<FileManagementContext>((provider, options) =>
-                    options.UseSqlite(GetConnectionString(provider, "files.db")));
-            });
     }
 
     private static async Task InitializeDatabases(string directory, CancellationToken cancellationToken)
@@ -508,4 +614,145 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
 
     private sealed record Stored(string Composition, long Revision, int ReceiptCount, string? Sheet);
 
+    private sealed class TimingScope(TestContext context, string phase) : IDisposable
+    {
+        private readonly long _started = Stopwatch.GetTimestamp();
+
+        public void Dispose()
+        {
+            context.WriteLine(FormattableString.Invariant(
+                $"[TIMING] phase={phase} duration_ms={Stopwatch.GetElapsedTime(_started).TotalMilliseconds:F3}"));
+        }
+    }
+
+    private sealed class CharacterCreationDriver : IDriver
+    {
+        private readonly IdentityDriver _identity;
+        private readonly TestContext _testContext;
+
+        public CharacterCreationDriver(IdentityDriver identity, TestContext testContext)
+        {
+            _identity = identity;
+            _testContext = testContext;
+        }
+
+        public Task<HttpResponseMessage> Create(HttpClient browser, CreateCharacterRequest request)
+        {
+            return _identity.Write(browser, "/api/characters", request);
+        }
+
+        public Task<CharacterBuildResponse?> GetBuild(HttpClient browser, Guid characterId)
+        {
+            return browser.GetFromJsonAsync<CharacterBuildResponse>(
+                $"/api/characters/{characterId}/build", _testContext.CancellationToken);
+        }
+    }
+
+    private sealed class RulesetDriver : IDriver
+    {
+        private readonly IdentityDriver _identity;
+        private readonly TestContext _testContext;
+
+        public RulesetDriver(IdentityDriver identity, TestContext testContext)
+        {
+            _identity = identity;
+            _testContext = testContext;
+        }
+
+        public Task<CharacterBuildResponse> RegisterClass(HttpClient browser, Guid characterId, CharacterBuildResponse state, string classId)
+        {
+            return Choose(browser, characterId, state, "/class", classId);
+        }
+
+        public Task<CharacterBuildResponse> ChooseSpecies(HttpClient browser, Guid characterId, CharacterBuildResponse state, string speciesId)
+        {
+            return Choose(browser, characterId, state, "/species", speciesId);
+        }
+
+        public Task<CharacterBuildResponse> ChooseBackground(HttpClient browser, Guid characterId, CharacterBuildResponse state, string backgroundId)
+        {
+            return Choose(browser, characterId, state, "/background", backgroundId);
+        }
+
+        public Task<CharacterBuildResponse> ChooseSize(HttpClient browser, Guid characterId, CharacterBuildResponse state, string sizeId)
+        {
+            return Choose(browser, characterId, state, "/size", sizeId);
+        }
+
+        public Task<CharacterBuildResponse> ChooseAbilityIncreases(HttpClient browser, Guid characterId, CharacterBuildResponse state, params string[] answers)
+        {
+            return Choose(browser, characterId, state, "/ability-increases", answers);
+        }
+
+        public Task<CharacterBuildResponse> ChooseSkills(HttpClient browser, Guid characterId, CharacterBuildResponse state, params string[] answers)
+        {
+            return Choose(browser, characterId, state, "/skills", answers);
+        }
+
+        public Task<CharacterBuildResponse> ChooseSkillful(HttpClient browser, Guid characterId, CharacterBuildResponse state, params string[] answers)
+        {
+            return Choose(browser, characterId, state, "/skillful", answers);
+        }
+
+        public Task<CharacterBuildResponse> ChooseGamingSet(HttpClient browser, Guid characterId, CharacterBuildResponse state, params string[] answers)
+        {
+            return Choose(browser, characterId, state, "/gaming-set", answers);
+        }
+
+        public Task<CharacterBuildResponse> ChooseVersatile(HttpClient browser, Guid characterId, CharacterBuildResponse state, params string[] answers)
+        {
+            return Choose(browser, characterId, state, "/versatile", answers);
+        }
+
+        public Task<CharacterBuildResponse> ChooseFightingStyle(HttpClient browser, Guid characterId, CharacterBuildResponse state, params string[] answers)
+        {
+            return Choose(browser, characterId, state, "/fighting-style", answers);
+        }
+
+        public Task<CharacterBuildResponse> ChooseMasteries(HttpClient browser, Guid characterId, CharacterBuildResponse state, params string[] answers)
+        {
+            return Choose(browser, characterId, state, "/masteries", answers);
+        }
+
+        public Task<CharacterBuildResponse> ChooseLanguages(HttpClient browser, Guid characterId, CharacterBuildResponse state, params string[] answers)
+        {
+            return Choose(browser, characterId, state, "/languages", answers);
+        }
+
+        public Task<HttpResponseMessage> Advance(HttpClient browser, Guid characterId, FighterAdvancementEditRequest request)
+        {
+            return _identity.Write(browser, $"/api/characters/{characterId}/advancement", request);
+        }
+
+        public Task<HttpResponseMessage> IncreaseAbilities(HttpClient browser, Guid characterId, FighterAbilityIncreaseEditRequest request)
+        {
+            return _identity.Write(browser, $"/api/characters/{characterId}/advancement/ability-increases", request);
+        }
+
+        public Task<HttpResponseMessage> Wield(HttpClient browser, Guid characterId, FighterWieldEditRequest request)
+        {
+            return _identity.Write(browser, $"/api/characters/{characterId}/advancement/wield", request);
+        }
+
+        public Task<HttpResponseMessage> ClearWieldIntent(HttpClient browser, Guid characterId, FighterClearWieldEditRequest request)
+        {
+            return _identity.Write(browser, $"/api/characters/{characterId}/advancement/wield/clear-intent", request);
+        }
+
+        public Task<HttpResponseMessage> GetBuild(HttpClient browser, Guid characterId)
+        {
+            return browser.GetAsync($"/api/characters/{characterId}/advancement/build", _testContext.CancellationToken);
+        }
+
+        private async Task<CharacterBuildResponse> Choose(HttpClient browser, Guid characterId, CharacterBuildResponse state,
+            string suffix, params string[] answers)
+        {
+            var selection = state.Selections.Single(item => MatchesMasterySelection(item.Id, suffix));
+            using var response = await _identity.Write(browser, $"/api/characters/{characterId}/choices",
+                new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), selection.Id, answers));
+            response.StatusCode.Should().Be(HttpStatusCode.OK,
+                await response.Content.ReadAsStringAsync(_testContext.CancellationToken));
+            return (await response.Content.ReadFromJsonAsync<CharacterBuildResponse>(_testContext.CancellationToken))!;
+        }
+    }
 }

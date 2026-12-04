@@ -67,6 +67,8 @@ public class IntegrationHostBuilder
             configureOptions(options);
         }
 
+        options.ValidateAspireDashboard();
+
         var properties = new Dictionary<string, object>();
 
         foreach (var (key, value) in Properties)
@@ -85,12 +87,16 @@ public class IntegrationHostBuilder
                 // custom integration environment configuration
                 builder.UseSetting("INTEGRATION_ENVIRONMENT_UNIQUE_NAME", options.UniqueIntegrationIdentifier);
 
+                builder.UseAspireDashboard(options);
+
                 // preserve the execution context to ensure that the test server can handle async operations correctly
                 builder.UseTestServer(testServerOptions => testServerOptions.PreserveExecutionContext = true);
 
                 // configure additional services for integration tests
                 builder.ConfigureTestServices(services =>
                 {
+                    services.ConfigureAspireDashboard(options);
+
                     if (options.UseTestAuthentication)
                     {
                         services.RemoveAll<DbContextOptions<IdentityContext>>();
@@ -140,6 +146,9 @@ public class IntegrationHostBuilder
 
     private sealed class IntegrationHostAccessor
     {
-        public IIntegrationHost? Host { get; set; }
+        public IIntegrationHost? Host
+        {
+            get; set;
+        }
     }
 }

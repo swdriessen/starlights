@@ -1,10 +1,12 @@
 using System.Data.Common;
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage;
+using Starlights.Modules.Characters.Domain;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
 using Starlights.RuleSets.Core.Content;
@@ -142,28 +144,42 @@ internal static class CharacterReconstitution
             """;
 
         await context.Database.OpenConnectionAsync(cancellationToken);
+        using var activity = CharactersInstrumentation.ActivitySource.StartActivity("Character.Persistence.ReadSnapshot", ActivityKind.Client);
         try
         {
-            await using var command = context.Database.GetDbConnection().CreateCommand();
-            command.CommandText = statement;
-            AddParameter(command, sql.GenerateParameterName("characterId"), characterId);
-            AddParameter(command, sql.GenerateParameterName("ownerId"), ownerId);
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-            if (!await reader.ReadAsync(cancellationToken))
+            SavedState? state;
+            try
             {
-                return null;
+                await using var command = context.Database.GetDbConnection().CreateCommand();
+                command.CommandText = statement;
+                AddParameter(command, sql.GenerateParameterName("characterId"), characterId);
+                AddParameter(command, sql.GenerateParameterName("ownerId"), ownerId);
+                await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+                if (!await reader.ReadAsync(cancellationToken))
+                {
+                    state = null;
+                }
+                else
+                {
+                    object? Value(int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetValue(ordinal);
+
+                    state = new SavedState(
+                        Value(0), Value(1), Value(2) is not null,
+                        Value(3), Value(4), Value(5), Value(6), Value(7),
+                        Value(8), Value(9), Value(10), Value(11), Value(12), Value(13));
+                }
             }
-
-            object? Value(int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetValue(ordinal);
-
-            return new SavedState(
-                Value(0), Value(1), Value(2) is not null,
-                Value(3), Value(4), Value(5), Value(6), Value(7),
-                Value(8), Value(9), Value(10), Value(11), Value(12), Value(13));
+            finally
+            {
+                await context.Database.CloseConnectionAsync();
+            }
+            activity?.SetStatus(ActivityStatusCode.Ok);
+            return state;
         }
-        finally
+        catch (Exception)
         {
-            await context.Database.CloseConnectionAsync();
+            activity?.SetStatus(ActivityStatusCode.Error);
+            throw;
         }
     }
 

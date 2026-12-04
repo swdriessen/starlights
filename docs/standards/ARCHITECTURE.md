@@ -129,6 +129,39 @@ private Character content and other sensitive data from logs, metrics and
 traces. Prototype measurements establish evidence, not performance budgets;
 see the [prototyping policy](../development/PROTOTYPING.md#performance-measurement).
 
+For requests to instrument a flow, the intended outcome is an inspectable
+end-to-end timeline for performance analysis and failure diagnosis, not merely
+additional log messages:
+
+- Trace the relevant frontend action through its HTTP request, API/application
+  work and database commands. Propagate trace context across boundaries so
+  parent/child spans explain where elapsed time is spent. Include asynchronous
+  work when it participates in the flow, using propagated context or span links
+  according to its lifecycle.
+- Reuse existing OpenTelemetry instrumentation and module activity sources.
+  Add named spans at meaningful operation boundaries, not every method.
+  Keep operation names stable; record useful, nonsensitive attributes and
+  outcomes separately.
+- Use traces for individual executions, duration histograms and outcome counters
+  for aggregate trends, and trace-correlated structured logs for significant
+  events and diagnostic detail. Add metrics where they answer an identified
+  question; keep metric dimensions bounded, excluding per-user, Character and
+  operation identifiers.
+- Keep application instrumentation available in release builds. Export through
+  configured OTLP destinations: the Aspire dashboard during local development
+  and the selected telemetry backend after deployment. Configure sampling,
+  verbosity and export independently of business behavior.
+- Keep test-only setup and cleanup timing separate from application telemetry.
+  Measure database fixture creation, host startup, account setup and disposal
+  explicitly when investigating test duration. Use monotonic elapsed timing,
+  including phases before the application telemetry provider starts or after it
+  stops; gaps between ordinary log timestamps are not complete measurements.
+- Verify a representative execution produces the expected connected spans,
+  durations, outcomes and correlated logs in the configured destination.
+  Report the observed flow and any uninstrumented boundaries; source changes
+  or registration alone do not prove telemetry is exported. Distinguish cold
+  startup and fixture overhead from steady-state application work.
+
 ## Domain and integration events
 
 - Design event semantics alongside meaningful operations, including Character

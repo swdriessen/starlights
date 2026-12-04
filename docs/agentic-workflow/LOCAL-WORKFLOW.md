@@ -289,9 +289,10 @@ For integration-test design, implementation and QA, apply
 harness improvements in the prerequisites before assigning dependent journeys;
 review shared-driver reuse and event/state verification at handoff.
 
-For a complete request limited to documentation-only or small, demonstrably
-behavior-preserving syntax changes, use the following exception to the
-baseline and final full-suite requirements below:
+For a complete request limited to documentation-only, non-executable comment
+or whitespace changes, or small, demonstrably behavior-preserving syntax
+changes, use the following exception to the baseline and final full-suite
+requirements below:
 
 - For documentation-only changes, follow the
   [documentation validation procedure](../../.agents/skills/starlights-documentation-writer/SKILL.md#safe-migration-and-validation);
@@ -301,6 +302,9 @@ baseline and final full-suite requirements below:
   to an equivalent block body, build the affected project after the edit.
   A baseline build, baseline tests and a final full-suite run are not required.
   Run focused tests when the change presents a material behavioral risk.
+- For code changes limited to non-executable comments or whitespace, build the
+  affected project after the edit. Apply the no-test exception in the
+  [testing standard](../standards/TESTING.md#execution-and-evidence).
 
 This exception applies only when the entire request leaves executable behavior,
 signatures, configuration and test behavior unchanged. It does not waive an
@@ -364,6 +368,14 @@ may precede QA if pending checks and blockers are clear.
 Keep existing request records until the requester authorizes cleanup.
 
 ## Runtime checks
+
+For an instrumentation request, apply the
+[observability standard](../standards/ARCHITECTURE.md#observability): identify the
+flow's entry point, completion boundary and diagnostic question, then verify its
+end-to-end telemetry. Treat Aspire visibility during development and
+release-capable instrumentation as the default intent. Report test-fixture
+timings separately from application timings and preserve applicable permission
+limits when configuring exporters or running environments.
 
 Agent definitions and skill links are instructions, not proof of available
 tools, isolation or permissions. Check the actual runtime when needed. Report

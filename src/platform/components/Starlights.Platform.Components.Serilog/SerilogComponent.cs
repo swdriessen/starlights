@@ -9,7 +9,7 @@ namespace Starlights.Platform.Components.Serilog;
 /// </summary>
 public class SerilogComponent : IPlatformServiceComponent
 {
-    public const string ConsoleOutputTemplate = "[{Timestamp:HH:mm:ss:fff} {Level:u3}] {Message:lj}{NewLine}{Exception}";
+    public const string ConsoleOutputTemplate = "[{Timestamp:HH:mm:ss:fff} {Level:u3}] [trace={TraceId} span={SpanId}] {Message:lj}{NewLine}{Exception}";
     public int RegistrationOrder => 100;
 
     public void ConfigureServices(IHostApplicationBuilder builder)

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Starlights.Modules.Characters.Building;
@@ -80,18 +81,32 @@ internal sealed class CharacterWorkflows(
         }
 
         logger.LogInformation("Initializing Character with Ruleset {RulesetId}", ruleset.Id);
-        var composition = mechanics.Supports(option.Content)
-            ? mechanics.Required(ruleset.Id, option.Content).Initialize(option.Content) : ruleset.Initialize(option.Content);
-        var character = Character.Create(OwnerId, request.Name, new(ruleset, option.Content, composition));
-        if (mechanics.Supports(option.Content))
+        Character character;
+        using (var initialize = CharactersInstrumentation.StartActivity("Character.Initialize"))
         {
-            var firstStage = projector.Summarize(mechanics.Required(ruleset.Id, option.Content), composition).StageIds.FirstOrDefault()
-                ?? throw new CharacterBuildUnsupportedException();
-            character.EnsureNavigation(firstStage);
+            try
+            {
+                var composition = mechanics.Supports(option.Content)
+                    ? mechanics.Required(ruleset.Id, option.Content).Initialize(option.Content) : ruleset.Initialize(option.Content);
+                character = Character.Create(OwnerId, request.Name, new(ruleset, option.Content, composition));
+                if (mechanics.Supports(option.Content))
+                {
+                    var firstStage = projector.Summarize(mechanics.Required(ruleset.Id, option.Content), composition).StageIds.FirstOrDefault()
+                        ?? throw new CharacterBuildUnsupportedException();
+                    character.EnsureNavigation(firstStage);
+                }
+                initialize?.SetStatus(ActivityStatusCode.Ok);
+            }
+            catch (Exception)
+            {
+                initialize?.SetStatus(ActivityStatusCode.Error);
+                throw;
+            }
         }
 
         await builds.CreateAsync(character, cancellationToken);
         logger.LogInformation("Created Character {CharacterId} with Ruleset {RulesetId}", character.Id, ruleset.Id);
+        activity?.SetStatus(ActivityStatusCode.Ok);
         return character.Id;
     }
 
