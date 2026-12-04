@@ -8,17 +8,22 @@ namespace Starlights.Integration;
 /// <summary>
 /// Integration host for running integration tests against the Starlights application.
 /// </summary>
-public class IntegrationHost : IIntegrationHost, IDisposable
+public class IntegrationHost : IIntegrationHost, IDisposable, IAsyncDisposable
 {
     private readonly WebApplicationFactory<Program> _factory;
-    private readonly IServiceScope _scope;
-    private bool _disposedValue;
+    private readonly AsyncServiceScope _scope;
+    private readonly bool _useTestAuthentication;
+    private int _disposedValue;
 
-    internal IntegrationHost(WebApplicationFactory<Program> factory, Dictionary<string, object> properties)
+    internal IntegrationHost(
+        WebApplicationFactory<Program> factory,
+        Dictionary<string, object> properties,
+        bool useTestAuthentication)
     {
         _factory = factory;
         Properties = properties;
-        _scope = _factory.Services.CreateScope();
+        _scope = _factory.Services.CreateAsyncScope();
+        _useTestAuthentication = useTestAuthentication;
         Services = _scope.ServiceProvider;
     }
 
@@ -43,17 +48,39 @@ public class IntegrationHost : IIntegrationHost, IDisposable
         return _factory.CreateDefaultClient(address, new IntegrationAntiforgeryHandler(tokensClient));
     }
 
+    /// <summary>
+    /// Creates a cookie-aware HTTPS client for a host configured with real authentication.
+    /// </summary>
+    /// <returns>A client that retains response cookies and does not automatically follow redirects.</returns>
+    /// <exception cref="InvalidOperationException">The host is configured with test authentication.</exception>
+    public HttpClient CreateBrowserClient()
+    {
+        if (_useTestAuthentication)
+        {
+            throw new InvalidOperationException(
+                "A browser client requires a host configured with real authentication.");
+        }
+
+        return _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false,
+            HandleCookies = true
+        });
+    }
+
     protected virtual void Dispose(bool disposing)
     {
-        if (!_disposedValue)
+        if (disposing && Interlocked.Exchange(ref _disposedValue, 1) == 0)
         {
-            if (disposing)
+            try
             {
                 _scope.Dispose();
+            }
+            finally
+            {
                 _factory.Dispose();
             }
-
-            _disposedValue = true;
         }
     }
 
@@ -61,6 +88,27 @@ public class IntegrationHost : IIntegrationHost, IDisposable
     {
         Dispose(disposing: true);
         GC.SuppressFinalize(this);
+    }
+
+    /// <summary>
+    /// Asynchronously disposes the host scope and application factory.
+    /// </summary>
+    public async ValueTask DisposeAsync()
+    {
+        if (Interlocked.Exchange(ref _disposedValue, 1) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await _scope.DisposeAsync();
+        }
+        finally
+        {
+            await _factory.DisposeAsync();
+            GC.SuppressFinalize(this);
+        }
     }
 
     /// <summary>

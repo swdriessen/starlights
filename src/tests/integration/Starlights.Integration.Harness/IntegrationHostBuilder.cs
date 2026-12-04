@@ -91,16 +91,20 @@ public class IntegrationHostBuilder
                 // configure additional services for integration tests
                 builder.ConfigureTestServices(services =>
                 {
-                    services.RemoveAll<DbContextOptions<IdentityContext>>();
-                    services.RemoveAll<IDbContextOptionsConfiguration<IdentityContext>>();
-                    services.AddDbContext<IdentityContext>(db => db.UseInMemoryDatabase($"identity-{options.UniqueIntegrationIdentifier}"));
-                    services.RemoveAll<ICurrentUser>();
-                    services.AddSingleton<ICurrentUser, IntegrationCurrentUser>();
-                    services.AddAuthentication(authentication =>
+                    if (options.UseTestAuthentication)
                     {
-                        authentication.DefaultAuthenticateScheme = "IntegrationTests";
-                        authentication.DefaultChallengeScheme = "IntegrationTests";
-                    }).AddScheme<AuthenticationSchemeOptions, IntegrationAuthenticationHandler>("IntegrationTests", _ => { });
+                        services.RemoveAll<DbContextOptions<IdentityContext>>();
+                        services.RemoveAll<IDbContextOptionsConfiguration<IdentityContext>>();
+                        services.AddDbContext<IdentityContext>(db =>
+                            db.UseInMemoryDatabase($"identity-{options.UniqueIntegrationIdentifier}"));
+                        services.RemoveAll<ICurrentUser>();
+                        services.AddSingleton<ICurrentUser, IntegrationCurrentUser>();
+                        services.AddAuthentication(authentication =>
+                        {
+                            authentication.DefaultAuthenticateScheme = "IntegrationTests";
+                            authentication.DefaultChallengeScheme = "IntegrationTests";
+                        }).AddScheme<AuthenticationSchemeOptions, IntegrationAuthenticationHandler>("IntegrationTests", _ => { });
+                    }
 
                     services.Configure<HostOptions>(hostOptions => hostOptions.ShutdownTimeout = TimeSpan.FromMilliseconds(250));
 
@@ -128,7 +132,7 @@ public class IntegrationHostBuilder
                 });
             });
 
-        var host = new IntegrationHost(factory, properties);
+        var host = new IntegrationHost(factory, properties, options.UseTestAuthentication);
         hostAccessor.Host = host;
 
         return host;

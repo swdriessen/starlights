@@ -5,7 +5,7 @@ namespace Starlights.Integration;
 public class IntegrationHostOptions
 {
     /// <summary>
-    /// Gets or sets the timeout duration for integration tests. This timeout is used to ensure that tests do not run indefinitely and provides a default value of 10 seconds.
+    /// Gets or sets the timeout duration for integration tests.
     /// </summary>
     public TimeSpan TestTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
@@ -18,6 +18,16 @@ public class IntegrationHostOptions
     /// Gets or sets a unique identifier for the integration environment to be used for uniqueness of individual tests.
     /// </summary>
     public string UniqueIntegrationIdentifier { get; set; } = Guid.NewGuid().ToString("N")[..12];
+
+    /// <summary>
+    /// Gets or sets the temporary data directory owned by the integration test environment.
+    /// </summary>
+    public string? DataDirectory { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the host uses its default integration-test authentication.
+    /// </summary>
+    public bool UseTestAuthentication { get; set; } = true;
 
     /// <summary>
     /// Gets or sets the assemblies to scan for <see cref="IDriver"/> implementations.
