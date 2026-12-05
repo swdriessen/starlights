@@ -143,6 +143,40 @@ public sealed partial class FighterChoiceIntegrationTests
     }
 
     [TestMethod]
+    [DataRow("1.2.0")]
+    [DataRow("1.3.0")]
+    public async Task TargetSourceFiltering_RetainsEachMasteryAnswerOnceInOrder(string version)
+    {
+        await UseMasteryHost(version);
+        using var owner = await SignIn("owner");
+        var id = await CreateMasteryCharacter(owner, version);
+
+        // arrange
+        var state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            0, Guid.NewGuid(), _selection, [_fighter]));
+        var entry = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(
+            (await ReadStored(id)).Composition)).Advancement!.Entries.Single();
+        var selectionId = FighterChoiceIdentity.Selection(Guid.Parse(entry.EntryId),
+            [entry.GrantOccurrence, entry.ClassElementId], "masteries");
+        var answers = new[] { _masteryAnswers[1], _masteryAnswers[0] };
+        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            state.Revision, Guid.NewGuid(), selectionId, answers));
+
+        // act
+        state = await Action(owner, id, "sources", new SetCharacterSourcesRequest(
+            state.Revision, Guid.NewGuid(), []));
+
+        // assert
+        BuildRules.Facts(new Ruleset().DeserializePersistedComposition(
+            (await ReadStored(id)).Composition)).Advancement!.ClassChoices.Should()
+            .ContainSingle(choice => choice.DecisionId == "masteries")
+            .Which.Answers.Should().Equal(answers);
+        var retained = state.RetainedAnswers.Where(answer => answer.DecisionId == selectionId).ToArray();
+        retained.Select(answer => answer.AnswerId).Should().Equal(answers);
+        retained.Should().OnlyContain(answer => answer.State == "dormant");
+    }
+
+    [TestMethod]
     public async Task Target130MasteryAnswers_ExposeEmptyPartialEditedAndSourceFilteredIntent()
     {
         await UseMasteryHost("1.3.0");
@@ -184,21 +218,21 @@ public sealed partial class FighterChoiceIntegrationTests
             (await ReadStored(id)).Composition)).Advancement!.ClassChoices.Should()
             .ContainSingle(choice => choice.DecisionId == "masteries").Subject;
         editedChoice.Answers.Should().Equal(editedAnswers);
+        var activeEnvelope = await ReadMasteryEnvelope(owner, id);
+        AssertMasteryAnnotations(activeEnvelope, selectionId, entry, editedAnswers, "active");
+        var occurrenceIds = activeEnvelope.ChoiceAnnotations.RetainedAnswers
+            .Where(answer => answer.DecisionId == selectionId)
+            .Select(answer => answer.AnswerOccurrenceId).ToArray();
         await CaptureG04CompositionAsync("target-130-edited-mastery", id);
 
         // act - filter out its declared Source, then restore it
         state = await Action(owner, id, "sources", new SetCharacterSourcesRequest(
             state.Revision, Guid.NewGuid(), []));
 
-        // assert - keep the exact saved answer identities and report their production state
-        // The current generic projection emits each dormant target answer twice here; do not deduplicate the evidence.
+        // assert - project the saved answers once, in their original order
         var filteredAnswers = state.RetainedAnswers
             .Where(answer => answer.DecisionId == selectionId).ToArray();
-        foreach (var answer in editedAnswers)
-        {
-            filteredAnswers.Select(item => item.AnswerId).Should().Contain(answer);
-        }
-
+        filteredAnswers.Select(answer => answer.AnswerId).Should().Equal(editedAnswers);
         var filteredStates = filteredAnswers.Select(answer => answer.State).ToArray();
         filteredStates.Should().OnlyContain(value => value == "dormant");
         testContext.WriteLine(
@@ -207,20 +241,39 @@ public sealed partial class FighterChoiceIntegrationTests
             (await ReadStored(id)).Composition)).Advancement!.ClassChoices.Should()
             .ContainSingle(choice => choice.DecisionId == "masteries")
             .Which.Answers.Should().Equal(editedAnswers);
+        var dormantEnvelope = await ReadMasteryEnvelope(owner, id);
+        dormantEnvelope.Build.RetainedAnswers.Where(answer => answer.DecisionId == selectionId)
+            .Select(answer => answer.AnswerId).Should().Equal(editedAnswers);
+        dormantEnvelope.Build.RetainedAnswers.Where(answer => answer.DecisionId == selectionId)
+            .Should().OnlyContain(answer => answer.State == "dormant");
+        dormantEnvelope.ChoiceAnnotations.RetainedAnswers
+            .Where(answer => answer.DecisionId == selectionId)
+            .Select(answer => answer.AnswerOccurrenceId).Should().Equal(occurrenceIds);
         await CaptureG04CompositionAsync("target-130-source-filtered-mastery", id);
 
-        state = await Action(owner, id, "sources", new SetCharacterSourcesRequest(
+        // act - reopen while dormant, then restore the Source
+        await UseMasteryHost("1.3.0");
+        using var reopened = await SignIn("owner");
+        var reopenedEnvelope = await ReadMasteryEnvelope(reopened, id);
+        reopenedEnvelope.Build.RetainedAnswers.Where(answer => answer.DecisionId == selectionId)
+            .Select(answer => (answer.AnswerId, answer.State))
+            .Should().Equal(editedAnswers.Select(answer => (answer, "dormant")));
+        reopenedEnvelope.ChoiceAnnotations.RetainedAnswers
+            .Where(answer => answer.DecisionId == selectionId)
+            .Select(answer => answer.AnswerOccurrenceId).Should().Equal(occurrenceIds);
+        state = await Action(reopened, id, "sources", new SetCharacterSourcesRequest(
             state.Revision, Guid.NewGuid(), ["source:srd-5.2.1"]));
 
         // assert
         var restoredAnswers = state.RetainedAnswers.Where(answer => answer.DecisionId == selectionId).ToArray();
-        foreach (var answer in editedAnswers)
-        {
-            restoredAnswers.Select(item => item.AnswerId).Should().Contain(answer);
-        }
-
+        restoredAnswers.Select(answer => answer.AnswerId).Should().Equal(editedAnswers);
         restoredAnswers
             .Should().OnlyContain(answer => answer.State == "active");
+        var restoredEnvelope = await ReadMasteryEnvelope(reopened, id);
+        AssertMasteryAnnotations(restoredEnvelope, selectionId, entry, editedAnswers, "active");
+        restoredEnvelope.ChoiceAnnotations.RetainedAnswers
+            .Where(answer => answer.DecisionId == selectionId)
+            .Select(answer => answer.AnswerOccurrenceId).Should().Equal(occurrenceIds);
         await CaptureG04CompositionAsync("target-130-restored-mastery", id);
     }
 

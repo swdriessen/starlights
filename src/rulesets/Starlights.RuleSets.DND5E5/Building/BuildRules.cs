@@ -1474,9 +1474,14 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 false, entry.GrantOccurrence, statuses, evaluated));
         }
 
-        foreach (var item in retained.Where(item => !selections.Any(selection =>
-                     selection.Id == FighterChoiceIdentity.Selection(Guid.Parse(item.Choice.EntryId),
-                         item.Choice.GrantPath, item.Choice.DecisionId))))
+        // Root mastery is already projected from the calculation-only adapter,
+        // including when its Selection is unavailable.
+        foreach (var item in retained.Where(item =>
+                     !IsRootMasterySelection(facts, FighterChoiceIdentity.Selection(Guid.Parse(item.Choice.EntryId),
+                         item.Choice.GrantPath, item.Choice.DecisionId))
+                     && !selections.Any(selection =>
+                         selection.Id == FighterChoiceIdentity.Selection(Guid.Parse(item.Choice.EntryId),
+                             item.Choice.GrantPath, item.Choice.DecisionId))))
         {
             var selectionId = FighterChoiceIdentity.Selection(Guid.Parse(item.Choice.EntryId),
                 item.Choice.GrantPath, item.Choice.DecisionId);
