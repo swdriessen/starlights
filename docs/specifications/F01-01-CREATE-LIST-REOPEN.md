@@ -176,9 +176,11 @@ loader, generic repository framework or speculative parts hierarchy.
 
 Retained legacy Character routes must not mutate the new aggregate through
 unchecked legacy component access; explicitly reject unsupported operations
-for it while preserving authorized behavior for retained legacy data. Decide
-and test the legacy-data migration boundary during implementation rather than
-silently converting existing Characters to a guessed Ruleset or content pin.
+for it. Preserve authorized behavior for legacy data handled by those retained
+routes. Decide and test the route-specific data boundary during implementation.
+This boundary is distinct from requiring the new Character aggregate to load or
+migrate saves serialized by older pre-release application builds. Do not
+silently convert existing Characters to a guessed Ruleset or content pin.
 
 This increment is accepted only when the create/list/reopen evidence passes
 and F00's prerequisite gate is satisfied. F01 and milestone M1 remain open
