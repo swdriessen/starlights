@@ -451,6 +451,342 @@ public sealed class FighterMigrationRuntimeTests
             .Contribution.Should().Be(13);
     }
 
+    [TestMethod]
+    [DataRow(false, 0)]
+    [DataRow(false, 1)]
+    [DataRow(false, 2)]
+    [DataRow(true, 0)]
+    [DataRow(true, 1)]
+    [DataRow(true, 2)]
+    public void DormantMasteryClear_UsesCharacterChoicePath_PreservesEmptyIdentity_AndNeverResurrects(
+        bool removeSource, int state)
+    {
+        // arrange
+        IReadOnlyList<string>? answers = state switch
+        {
+            0 => null, 1 => [], _ => ["srd521:mastery:javelin", "srd521:mastery:flail"]
+        };
+        var (rules, provider, before) = Fixture(answers);
+        long revision = 7;
+        if (state == 2)
+        {
+            before = provider.Reconcile(before, rules.AssignAbilities(before,
+                new Dictionary<string, int> { ["constitution"] = 14 }), Context(CompositionEditKind.AbilityInput, revision++));
+        }
+        var original = BuildRules.Facts(before).Advancement!;
+        var selection = original.MigrationBaseline!.Approval.TargetMasterySelectionId;
+        var kind = removeSource ? CompositionEditKind.SourceRestriction : CompositionEditKind.Choice;
+        var dormant = provider.Reconcile(before, removeSource ? rules.SetSourceRestrictions(before, [])
+            : rules.RecordChoice(before, $"{_root}/class", []), Context(kind, revision++, removeSource ? null : $"{_root}/class"));
+        var dormantFacts = BuildRules.Facts(dormant);
+        var view = rules.View(dormant);
+        view.Selections.Should().NotContain(item => item.Id == selection);
+        view.RetainedAnswers.Where(item => item.DecisionId == selection).Should().HaveCount(answers?.Count ?? 0);
+        dormantFacts.Advancement!.ClassChoices.Count.Should().Be(answers is null ? 0 : 1);
+        if (answers is not null)
+        {
+            dormantFacts.Advancement.ClassChoices.Single().Answers.Should().Equal(answers);
+        }
+        var baseline = original.MigrationBaseline;
+        var character = Character.Reconstitute(new CharacterId(baseline.Approval.CharacterId),
+            baseline.Approval.OwnerId, "Dormant", new(new Ruleset(), rules.Content, dormant));
+        var acceptance = EditAcceptanceCandidate.Create(Guid.NewGuid(), revision++);
+        character.EnsureNavigation("concept", acceptance);
+
+        // act
+        character.RecordChoice(rules, selection, [], acceptance, provider);
+        var cleared = character.Build!.Composition;
+        var restored = provider.Reconcile(cleared, removeSource ? rules.SetSourceRestrictions(cleared, [_source])
+            : rules.RecordChoice(cleared, $"{_root}/class", [_fighter]),
+            Context(kind, revision, removeSource ? null : $"{_root}/class"));
+
+        // assert
+        character.IsPreparedFor(acceptance).Should().BeTrue();
+        var clearedFacts = BuildRules.Facts(cleared);
+        clearedFacts.Advancement!.Entries.Single().Active.Should().BeFalse();
+        clearedFacts.Advancement.ClassChoices.Single().Answers.Should().BeEmpty();
+        clearedFacts.Choices.Should().BeEquivalentTo(dormantFacts.Choices);
+        clearedFacts.Inputs.Should().BeEquivalentTo(dormantFacts.Inputs);
+        clearedFacts.SourceIds.Should().Equal(dormantFacts.SourceIds!);
+        rules.View(cleared).RetainedAnswers.Should().NotContain(item => item.DecisionId == selection);
+        var result = BuildRules.Facts(restored).Advancement!;
+        result.Entries.Single().Should().Be(original.Entries.Single());
+        result.ClassChoices.Single().Answers.Should().BeEmpty();
+        result.MigrationBaseline!.HasSameProvenance(baseline).Should().BeTrue();
+        result.HitPointGains.Should().BeEmpty();
+        rules.View(restored).Selections.Single(item => item.Id == selection).Answers.Should().BeEmpty();
+        var roundTrip = FighterMigratedFactsJson.Read(FighterMigratedFactsJson.Write(result, new()), new());
+        roundTrip.ClassChoices.Single().Answers.Should().BeEmpty();
+        roundTrip.MigrationBaseline!.HasSameProvenance(baseline).Should().BeTrue();
+        AssertClosed(restored);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void DormantMastery_NonemptyReplacementIsRejectedWithoutMutatingCharacter(bool removeSource)
+    {
+        // arrange
+        var (rules, provider, before) = Fixture(["srd521:mastery:javelin", "srd521:mastery:flail"]);
+        var dormant = provider.Reconcile(before, removeSource ? rules.SetSourceRestrictions(before, [])
+            : rules.RecordChoice(before, $"{_root}/class", []),
+            Context(removeSource ? CompositionEditKind.SourceRestriction : CompositionEditKind.Choice, 7,
+                removeSource ? null : $"{_root}/class"));
+        var baseline = BuildRules.Facts(dormant).Advancement!.MigrationBaseline!;
+        var character = Character.Reconstitute(new CharacterId(baseline.Approval.CharacterId),
+            baseline.Approval.OwnerId, "Dormant", new(new Ruleset(), rules.Content, dormant));
+        var build = character.Build;
+        var acceptance = EditAcceptanceCandidate.Create(Guid.NewGuid(), 8);
+
+        // act
+        Action rejected = () => character.RecordChoice(rules, baseline.Approval.TargetMasterySelectionId,
+            ["srd521:mastery:flail"], acceptance, provider);
+
+        // assert
+        rejected.Should().Throw<ArgumentException>();
+        character.Build.Should().BeSameAs(build);
+        character.IsPreparedFor(acceptance).Should().BeFalse();
+        BuildRules.Facts(dormant).Advancement!.ClassChoices.Single().Answers.Should()
+            .Equal("srd521:mastery:javelin", "srd521:mastery:flail");
+    }
+
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    [DataRow(4)]
+    public void DormantClear_RejectsFabricatedOrNonMasteryIdentity(int variant)
+    {
+        // arrange
+        var (rules, _, dormant) = Fixture(["srd521:mastery:flail"], inactive: true);
+        var baseline = BuildRules.Facts(dormant).Advancement!.MigrationBaseline!;
+        var selection = variant switch
+        {
+            0 => FighterChoiceIdentity.Selection(Guid.NewGuid(), [$"{_root}/class", _fighter], "masteries"),
+            1 => FighterChoiceIdentity.Selection(baseline.EntryId, [_fighter, "class-level:4"], "masteries"),
+            2 => FighterChoiceIdentity.Selection(baseline.EntryId, [$"{_root}/class", _fighter], "fabricated"),
+            3 => baseline.Approval.SourceMasterySelectionId,
+            _ => baseline.Approval.TargetMasterySelectionId + "!"
+        };
+
+        // act
+        Action rejected = () => rules.RecordChoice(dormant, selection, []);
+
+        // assert
+        rejected.Should().Throw<ArgumentException>();
+        BuildRules.Facts(dormant).Advancement!.ClassChoices.Single().Answers.Should().Equal("srd521:mastery:flail");
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void DormantClear_DifferentPreparedOperationOrRevision_IsNoMutation(bool differentRevision)
+    {
+        // arrange
+        var (rules, provider, dormant) = Fixture(["srd521:mastery:flail"], inactive: true);
+        var baseline = BuildRules.Facts(dormant).Advancement!.MigrationBaseline!;
+        var character = Character.Reconstitute(new CharacterId(baseline.Approval.CharacterId),
+            baseline.Approval.OwnerId, "Dormant", new(new Ruleset(), rules.Content, dormant));
+        var prepared = EditAcceptanceCandidate.Create(Guid.NewGuid(), 7);
+        character.EnsureNavigation("concept", prepared);
+        var other = EditAcceptanceCandidate.Create(differentRevision ? prepared.OperationId : Guid.NewGuid(),
+            differentRevision ? 8 : 7);
+        var build = character.Build;
+
+        // act
+        Action rejected = () => character.RecordChoice(rules, baseline.Approval.TargetMasterySelectionId, [], other, provider);
+
+        // assert
+        rejected.Should().Throw<InvalidOperationException>();
+        character.Build.Should().BeSameAs(build);
+        character.IsPreparedFor(prepared).Should().BeTrue();
+        BuildRules.Facts(dormant).Advancement!.ClassChoices.Single().Answers.Should().Equal("srd521:mastery:flail");
+    }
+
+    [TestMethod]
+    public void DormantClear_RequiresReconciler_AndCannotMasqueradeAsAnotherChoice()
+    {
+        // arrange
+        var (rules, provider, dormant) = Fixture(["srd521:mastery:flail"], inactive: true);
+        var baseline = BuildRules.Facts(dormant).Advancement!.MigrationBaseline!;
+        var character = Character.Reconstitute(new CharacterId(baseline.Approval.CharacterId),
+            baseline.Approval.OwnerId, "Dormant", new(new Ruleset(), rules.Content, dormant));
+        var acceptance = EditAcceptanceCandidate.Create(Guid.NewGuid(), 7);
+        var build = character.Build;
+
+        // act
+        Action missing = () => character.RecordChoice(rules, baseline.Approval.TargetMasterySelectionId, [], acceptance);
+        var candidate = rules.RecordChoice(dormant, baseline.Approval.TargetMasterySelectionId, []);
+        Action wrongContext = () => provider.Reconcile(dormant, candidate,
+            new(CompositionEditKind.Choice, $"{_root}/class", acceptance));
+
+        // assert
+        missing.Should().Throw<InvalidOperationException>();
+        wrongContext.Should().Throw<InvalidOperationException>();
+        character.Build.Should().BeSameAs(build);
+        character.IsPreparedFor(acceptance).Should().BeFalse();
+        BuildRules.Facts(dormant).Advancement!.ClassChoices.Single().Answers.Should().Equal("srd521:mastery:flail");
+    }
+
+    [TestMethod]
+    public void DormantClear_ChangesOnlyMasteryArray_LeavingOtherClassIntentAndOrderingUntouched()
+    {
+        // arrange
+        var (rules, provider, before) = Fixture(["srd521:mastery:flail"]);
+        var original = BuildRules.Facts(before).Advancement!;
+        var entry = original.MigrationBaseline!.EntryId;
+        var mastery = original.MigrationBaseline.Approval.TargetMasterySelectionId;
+        before = provider.Reconcile(before, provider.Apply(before, new FighterLevelCommand(entry, 4,
+            Enumerable.Range(2, 3).Select(level => new FighterAdvancementLifecycle.FixedGainIntent(
+                level, FighterAdvancementFacts.HitPointGainMethod.Fixed)).ToArray())),
+            Context(CompositionEditKind.CapabilityEdit, 7));
+        var featSelection = FighterChoiceIdentity.Selection(entry, [_fighter, "class-level:4"], "advancement");
+        before = provider.Reconcile(before, rules.RecordChoice(before, featSelection, ["srd521:general-feat:ability-score-improvement"]),
+            Context(CompositionEditKind.Choice, 8, featSelection));
+        var dormant = provider.Reconcile(before, rules.SetSourceRestrictions(before, []),
+            Context(CompositionEditKind.SourceRestriction, 9));
+        var dormantFacts = BuildRules.Facts(dormant).Advancement!;
+
+        // act
+        var cleared = provider.Reconcile(dormant, rules.RecordChoice(dormant, mastery, []),
+            Context(CompositionEditKind.Choice, 10, mastery));
+
+        // assert
+        var result = BuildRules.Facts(cleared).Advancement!;
+        result.ClassChoices.Should().HaveCount(2);
+        result.ClassChoices[0].Should().BeEquivalentTo(dormantFacts.ClassChoices[0] with { Answers = [] });
+        result.ClassChoices[1].Should().BeEquivalentTo(dormantFacts.ClassChoices[1]);
+        result.Entries.Should().Equal(dormantFacts.Entries);
+        result.HitPointGains.Should().Equal(dormantFacts.HitPointGains);
+        result.AbilityIncreases.Should().BeEquivalentTo(dormantFacts.AbilityIncreases);
+        result.MigrationBaseline!.HasSameProvenance(dormantFacts.MigrationBaseline!).Should().BeTrue();
+        dormantFacts.ClassChoices[0].Answers.Should().Equal("srd521:mastery:flail");
+    }
+
+    [TestMethod]
+    public void DormantClear_WithActualInput_LeavesBaselinePending_UntilAcceptedRestore_AndAllowsExplicitReselection()
+    {
+        // arrange
+        var (rules, provider, before) = Fixture(["srd521:mastery:javelin", "srd521:mastery:flail"], inactive: true);
+        before = provider.Reconcile(before, rules.AssignAbilities(before, new Dictionary<string, int> { ["constitution"] = 14 }),
+            Context(CompositionEditKind.AbilityInput, 7));
+        var original = BuildRules.Facts(before).Advancement!.MigrationBaseline!;
+        var selection = original.Approval.TargetMasterySelectionId;
+        var clearAcceptance = EditAcceptanceCandidate.Create(Guid.NewGuid(), 8);
+        var restoreAcceptance = EditAcceptanceCandidate.Create(Guid.NewGuid(), 9);
+
+        // act
+        var cleared = provider.Reconcile(before, rules.RecordChoice(before, selection, []),
+            new(CompositionEditKind.Choice, selection, clearAcceptance));
+        var restored = provider.Reconcile(cleared, rules.SetSourceRestrictions(cleared, [_source]),
+            new(CompositionEditKind.SourceRestriction, null, restoreAcceptance));
+        var reselected = provider.Reconcile(restored,
+            rules.RecordChoice(restored, selection, ["srd521:mastery:flail", "srd521:mastery:javelin"]),
+            Context(CompositionEditKind.Choice, 10, selection));
+
+        // assert
+        BuildRules.Facts(cleared).Advancement!.MigrationBaseline!.HasSameProvenance(original).Should().BeTrue();
+        BuildRules.Facts(cleared).Advancement!.MigrationBaseline!.Status.Should().Be(FighterMigrationBaselineStatus.Pending);
+        BuildRules.Facts(restored).Advancement!.ClassChoices.Single().Answers.Should().BeEmpty();
+        var resolved = BuildRules.Facts(restored).Advancement!.MigrationBaseline!;
+        resolved.Approval.Should().Be(original.Approval);
+        resolved.BaselineId.Should().Be(original.BaselineId);
+        resolved.Resolution!.OperationId.Should().Be(restoreAcceptance.OperationId);
+        resolved.Resolution.Revision.Should().Be(restoreAcceptance.AcceptedRevision);
+        resolved.Resolution.BaselineBase.Should().Be(12);
+        BuildRules.Facts(reselected).Advancement!.MigrationBaseline!.HasSameProvenance(resolved).Should().BeTrue();
+        BuildRules.Facts(reselected).Advancement!.ClassChoices.Single().Answers.Should()
+            .Equal("srd521:mastery:flail", "srd521:mastery:javelin");
+        AssertClosed(reselected);
+    }
+
+    [TestMethod]
+    [DataRow("1.2.0", false)]
+    [DataRow("1.3.0", true)]
+    public void DormantClear_RequiresExactTargetPinAndDigest(string version, bool altered)
+    {
+        // arrange
+        var (_, _, dormant) = Fixture(["srd521:mastery:flail"], inactive: true);
+        var pack = LoadPack(version, altered);
+        var rules = new BuildRules(pack, new(pack.PackId, version, _root));
+        var selection = BuildRules.Facts(dormant).Advancement!.MigrationBaseline!.Approval.TargetMasterySelectionId;
+
+        // act
+        Action rejected = () => rules.RecordChoice(dormant, selection, []);
+
+        // assert
+        rejected.Should().Throw<InvalidSavedBuildCompositionException>();
+        BuildRules.Facts(dormant).Advancement!.ClassChoices.Single().Answers.Should().Equal("srd521:mastery:flail");
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void DormantClear_RejectsDuplicateGenericAuthority_InsteadOfErasingIt(bool rawIdentity)
+    {
+        // arrange
+        var (rules, _, dormant) = Fixture(["srd521:mastery:flail"], inactive: true);
+        var facts = BuildRules.Facts(dormant);
+        var baseline = facts.Advancement!.MigrationBaseline!;
+        var choices = facts.Choices.ToDictionary(pair => pair.Key, pair => pair.Value);
+        choices[rawIdentity ? baseline.Approval.SourceMasterySelectionId : baseline.Approval.TargetMasterySelectionId] = [];
+        var duplicate = Compose(new(choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
+            facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, facts.Advancement, facts.WieldIntents));
+
+        // act
+        Action rejected = () => rules.RecordChoice(duplicate, baseline.Approval.TargetMasterySelectionId, []);
+
+        // assert
+        rejected.Should().Throw<InvalidSavedBuildCompositionException>();
+        BuildRules.Facts(duplicate).Choices.Should().BeEquivalentTo(choices);
+        BuildRules.Facts(duplicate).Advancement!.ClassChoices.Single().Answers.Should().Equal("srd521:mastery:flail");
+    }
+
+    [TestMethod]
+    [DataRow("1.0.0")]
+    [DataRow("1.1.0")]
+    [DataRow("1.2.0")]
+    [DataRow("1.3.0")]
+    public void NonMigratedMastery_DormantClearRemainsUnavailable_AndOfferedClearRetainsLegacyMeaning(string version)
+    {
+        // arrange
+        var pack = LoadPack(version);
+        var content = new CharacterContentBinding(pack.PackId, version, _root);
+        var rules = new BuildRules(pack, content);
+        var provider = new CharacterAdvancementCapabilityProvider(new("DND5E5", pack.PackId, version, _root,
+            "character-advancement", 1), pack.RawPackSha256, pack.Elements[_fighter].Property<FighterAdvancementProperty>()!, pack);
+        var initial = rules.Initialize(content);
+        var before = provider.Reconcile(initial, rules.RecordChoice(initial, $"{_root}/class", [_fighter]),
+            Context(CompositionEditKind.Choice, 0, $"{_root}/class"));
+        var advancement = BuildRules.Facts(before).Advancement!;
+        var selection = version == "1.0.0" ? $"{_root}/class/{_fighter}/masteries"
+            : FighterChoiceIdentity.Selection(Guid.Parse(advancement.Entries.Single().EntryId), [$"{_root}/class", _fighter], "masteries");
+        before = provider.Reconcile(before, rules.RecordChoice(before, selection, ["srd521:mastery:flail"]),
+            Context(CompositionEditKind.Choice, 1, selection));
+        var dormant = provider.Reconcile(before, rules.SetSourceRestrictions(before, []),
+            Context(CompositionEditKind.SourceRestriction, 2));
+
+        // act
+        Action unavailable = () => rules.RecordChoice(dormant, selection, []);
+        var cleared = provider.Reconcile(before, rules.RecordChoice(before, selection, []),
+            Context(CompositionEditKind.Choice, 2, selection));
+
+        // assert
+        unavailable.Should().Throw<ArgumentException>();
+        var facts = BuildRules.Facts(cleared);
+        facts.Advancement!.MigrationBaseline.Should().BeNull();
+        if (version == "1.0.0")
+        {
+            facts.Choices[selection].Should().BeEmpty();
+        }
+        else
+        {
+            facts.Advancement.ClassChoices.Should().BeEmpty();
+        }
+        JsonSerializer.Serialize(cleared, cleared.GetType()).Should().NotBeNullOrWhiteSpace();
+    }
+
     private static CompositionEditContext Context(CompositionEditKind kind, long revision, string? selection = null)
     {
         return new(kind, selection, EditAcceptanceCandidate.Create(Guid.NewGuid(), revision));
@@ -502,8 +838,9 @@ public sealed class FighterMigrationRuntimeTests
 
     private static ContentPack LoadPack(string version, bool altered = false)
     {
+        var file = version == "1.0.0" ? "srd-5.2.1-f05.json" : $"srd-5.2.1-f05-{version}.json";
         using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
-            $"Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05-{version}.json")!;
+            $"Starlights.RuleSets.DND5E5.Content.{file}")!;
         using var bytes = new MemoryStream();
         stream.CopyTo(bytes);
         if (altered)

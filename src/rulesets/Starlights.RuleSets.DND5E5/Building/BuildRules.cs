@@ -155,16 +155,29 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         using var activity = CharactersInstrumentation.StartActivity("Character.Build.DND5E5.RecordChoice");
         var facts = Facts(composition);
         var current = View(composition);
-        var selection = current.Selections.SingleOrDefault(candidate => candidate.Id == selectionId)
-            ?? throw new ArgumentException("The Selection is unavailable.");
+        var selection = current.Selections.SingleOrDefault(candidate => candidate.Id == selectionId);
+        // A migrated dormant decision has a durable tuple even when there is no
+        // projected Selection (and an empty decision has no retained answer row).
+        // Only clearing that exact authority is permitted without an offered decision.
+        var dormantMasteryClear = selection is null && answers.Count == 0
+            && IsMigratedAdvancement(facts.Advancement)
+            && IsRootMasterySelection(facts, selectionId, includeInactive: true);
+        if (selection is null && !dormantMasteryClear)
+        {
+            throw new ArgumentException("The Selection is unavailable.");
+        }
+        if (dormantMasteryClear)
+        {
+            Validate(composition);
+        }
         if (F05FactVersion == 2 && FighterChoiceIdentity.TryReadSelection(selectionId, out _))
         {
-            var rootMastery = IsRootMasterySelection(facts, selectionId);
-            if (answers.Count > selection.Count || answers.Distinct(StringComparer.Ordinal).Count() != answers.Count
+            var rootMastery = IsRootMasterySelection(facts, selectionId, includeInactive: dormantMasteryClear);
+            if (selection is not null && (answers.Count > selection.Count || answers.Distinct(StringComparer.Ordinal).Count() != answers.Count
                 || answers.Any(answer => !selection.CandidateResults.Any(candidate =>
                     candidate.Element.Id == answer && candidate.Eligibility.State == EligibilityState.Eligible)
                     && !(rootMastery && selection.AnswerStatuses.Any(retained =>
-                        retained.AnswerId == answer && retained.State == AnswerState.Active))))
+                        retained.AnswerId == answer && retained.State == AnswerState.Active)))))
             {
                 throw new ArgumentException("The Selection answers are invalid.");
             }
@@ -184,12 +197,21 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 || !choice.GrantPath.SequenceEqual(origin.GrantPath, StringComparer.Ordinal)).ToList();
             if (answers.Count > 0 || rootMastery && advancement.Version == 5)
             {
-                choices.Add(new(origin!.EntryId.ToString("D"), origin.GrantPath, origin.DecisionId,
-                    Array.AsReadOnly(answers.ToArray())));
+                var retainedIndex = dormantMasteryClear ? advancement.ClassChoices.ToList().FindIndex(choice =>
+                    choice.EntryId == origin!.EntryId.ToString("D") && choice.DecisionId == origin.DecisionId
+                    && choice.GrantPath.SequenceEqual(origin.GrantPath, StringComparer.Ordinal)) : -1;
+                choices.Insert(retainedIndex >= 0 ? retainedIndex : choices.Count,
+                    new(origin!.EntryId.ToString("D"), origin.GrantPath, origin.DecisionId,
+                        Array.AsReadOnly(answers.ToArray())));
             }
             var updated = advancement.With(classChoices: choices);
             return Compose(new(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
                 facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts), updated, facts.WieldIntents));
+        }
+        // A missing Selection is allowed only by the class-authority branch above.
+        if (selection is null)
+        {
+            throw new ArgumentException("The Selection is unavailable.");
         }
         // A replacement discards old answers not included in the requested answer set.
         var without = facts.Choices.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
@@ -2589,7 +2611,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             && level.SubclassChoice == subclassId);
     }
 
-    private bool IsRootMasterySelection(BuildFacts facts, string selectionId)
+    private bool IsRootMasterySelection(BuildFacts facts, string selectionId, bool includeInactive = false)
     {
         if (F05FactVersion != 2 || facts.Advancement is not { } advancement
             || !FighterChoiceIdentity.TryReadSelection(selectionId, out var origin) || origin is null)
@@ -2597,7 +2619,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             return false;
         }
 
-        var entry = advancement.Entries.SingleOrDefault(item => item.Active);
+        var entry = advancement.Entries.SingleOrDefault(item => item.Active || includeInactive && advancement.Version == 5);
         return entry is not null && entry.EntryId == origin.EntryId.ToString("D")
             && origin.GrantPath.SequenceEqual([entry.GrantOccurrence, entry.ClassElementId], StringComparer.Ordinal)
             && FighterAdvancementReferenceValidator.RootMasteryRule(_pack,
