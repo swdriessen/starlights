@@ -1,0 +1,525 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using AwesomeAssertions;
+using Starlights.Modules.Characters.Domain.Building;
+using Starlights.Modules.Characters.Domain.Characters;
+using Starlights.RuleSets.Core.Content;
+using Starlights.RuleSets.DND5E5.Building;
+using Starlights.RuleSets.DND5E5.Building.Migration;
+using Starlights.RuleSets.DND5E5.Content;
+using Starlights.RuleSets.DND5E5.Rules;
+
+namespace Starlights.Modules.Characters.Tests.Characters;
+
+[TestClass]
+public sealed class FighterMigrationRuntimeTests
+{
+    private const string _root = "srd521:character:default";
+    private const string _fighter = "srd521:class:fighter";
+    private const string _source = "source:srd-5.2.1";
+
+    [TestMethod]
+    public void FirstEligibleCandidate_ResolvesOnlyInReconcile_WithExactIdentity_WithoutMutatingBefore()
+    {
+        // arrange
+        var (rules, provider, before) = Fixture([]);
+        var baseline = BuildRules.Facts(before).Advancement!.MigrationBaseline!;
+        var identity = EditAcceptanceCandidate.Create(Guid.NewGuid(), 7);
+
+        // act
+        var candidate = rules.AssignAbilities(before, new Dictionary<string, int> { ["constitution"] = 14 });
+        rules.Validate(candidate); // Temporary eligibility must not be mistaken for a persisted invariant failure.
+        var reconciled = provider.Reconcile(before, candidate, new(CompositionEditKind.AbilityInput, null, identity));
+
+        // assert
+        BuildRules.Facts(before).Inputs.Should().BeEmpty();
+        BuildRules.Facts(candidate).Advancement!.MigrationBaseline!.Status.Should().Be(FighterMigrationBaselineStatus.Pending);
+        var resolved = BuildRules.Facts(reconciled).Advancement!;
+        resolved.MigrationBaseline!.EntryId.Should().Be(baseline.EntryId);
+        resolved.MigrationBaseline.BaselineId.Should().Be(baseline.BaselineId);
+        resolved.MigrationBaseline.Approval.Should().Be(baseline.Approval);
+        resolved.MigrationBaseline.Resolution!.OperationId.Should().Be(identity.OperationId);
+        resolved.MigrationBaseline.Resolution.Revision.Should().Be(8);
+        resolved.MigrationBaseline.Resolution.BaselineBase.Should().Be(12);
+        resolved.MigrationBaseline.Resolution.ConstitutionInput.Should().Be(14);
+        resolved.MigrationBaseline.Resolution.ActiveSources.Should().Equal(_source);
+        resolved.HitPointGains.Should().BeEmpty();
+        rules.View(reconciled).Statistics.Single(statistic => statistic.Id == "hit-points").Value.Should().Be(12);
+        Action overdue = () => provider.ValidateAdvancementBuild(candidate);
+        overdue.Should().Throw<InvalidSavedBuildCompositionException>();
+        AssertClosed(reconciled);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void RootAndSourceRemoval_RetainSameBaseline_AndRestoreWithoutNewGains(bool removeSource)
+    {
+        // arrange
+        var (rules, provider, before) = Fixture(["srd521:mastery:flail", "srd521:mastery:javelin"]);
+        before = provider.Reconcile(before,
+            rules.AssignAbilities(before, new Dictionary<string, int> { ["constitution"] = 14 }),
+            Context(CompositionEditKind.AbilityInput, 7));
+        var original = BuildRules.Facts(before).Advancement!;
+
+        // act
+        var candidate = removeSource ? rules.SetSourceRestrictions(before, [])
+            : rules.RecordChoice(before, $"{_root}/class", []);
+        var inactive = provider.Reconcile(before, candidate,
+            Context(removeSource ? CompositionEditKind.SourceRestriction : CompositionEditKind.Choice, 8,
+                removeSource ? null : $"{_root}/class"));
+        var restore = removeSource ? rules.SetSourceRestrictions(inactive, [_source])
+            : rules.RecordChoice(inactive, $"{_root}/class", [_fighter]);
+        var restored = provider.Reconcile(inactive, restore,
+            Context(removeSource ? CompositionEditKind.SourceRestriction : CompositionEditKind.Choice, 9,
+                removeSource ? null : $"{_root}/class"));
+
+        // assert
+        var dormant = BuildRules.Facts(inactive).Advancement!;
+        dormant.Entries.Single().Active.Should().BeFalse();
+        dormant.MigrationBaseline!.HasSameProvenance(original.MigrationBaseline!).Should().BeTrue();
+        rules.View(inactive).Statistics.SingleOrDefault(statistic => statistic.Id == "hit-points")?.Value.Should().BeNull();
+        var active = BuildRules.Facts(restored).Advancement!;
+        active.Entries.Single().Should().Be(original.Entries.Single());
+        active.MigrationBaseline!.HasSameProvenance(original.MigrationBaseline!).Should().BeTrue();
+        active.ClassChoices.Single().Answers.Should().Equal("srd521:mastery:flail", "srd521:mastery:javelin");
+        active.HitPointGains.Should().BeEmpty();
+        rules.View(restored).Statistics.Single(statistic => statistic.Id == "hit-points").Value.Should().Be(12);
+    }
+
+    [TestMethod]
+    public void PendingInactiveWithActualInput_ResolvesOnSourceRestore_NotDuringApply()
+    {
+        // arrange
+        var (rules, provider, before) = Fixture([], inactive: true);
+        var withInput = provider.Reconcile(before,
+            rules.AssignAbilities(before, new Dictionary<string, int> { ["constitution"] = 14 }),
+            Context(CompositionEditKind.AbilityInput, 7));
+        BuildRules.Facts(withInput).Advancement!.MigrationBaseline!.Status.Should().Be(FighterMigrationBaselineStatus.Pending);
+        var identity = EditAcceptanceCandidate.Create(Guid.NewGuid(), 8);
+
+        // act
+        var candidate = rules.SetSourceRestrictions(withInput, [_source]);
+        var restored = provider.Reconcile(withInput, candidate, new(CompositionEditKind.SourceRestriction, null, identity));
+
+        // assert
+        BuildRules.Facts(candidate).Advancement!.MigrationBaseline!.Status.Should().Be(FighterMigrationBaselineStatus.Pending);
+        var facts = BuildRules.Facts(restored).Advancement!;
+        facts.MigrationBaseline!.Resolution!.OperationId.Should().Be(identity.OperationId);
+        facts.MigrationBaseline.Resolution.Revision.Should().Be(9);
+        facts.MigrationBaseline.Resolution.BaselineBase.Should().Be(12);
+        facts.Entries.Single().Active.Should().BeTrue();
+        facts.HitPointGains.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(1)]
+    [DataRow(2)]
+    public void Mastery_AbsentEmptyOrdered_AndClearDoesNotResurrect(int state)
+    {
+        // arrange
+        IReadOnlyList<string>? answers = state switch
+        {
+            0 => null, 1 => [], _ => ["srd521:mastery:javelin", "srd521:mastery:flail"]
+        };
+        var (rules, provider, before) = Fixture(answers);
+        var advancement = BuildRules.Facts(before).Advancement!;
+        var baseline = advancement.MigrationBaseline!;
+        var selection = baseline.Approval.TargetMasterySelectionId;
+        var codec = FighterMigratedFactsJson.Read(FighterMigratedFactsJson.Write(advancement, new()), new());
+        CharacterAdvancementCapabilityProvider.SameAdvancementIntent(advancement, codec).Should().BeTrue();
+        if (answers is null)
+        {
+            advancement.ClassChoices.Should().BeEmpty();
+        }
+        else
+        {
+            advancement.ClassChoices.Single().Answers.Should().Equal(answers);
+        }
+
+        // act
+        var cleared = provider.Reconcile(before, rules.RecordChoice(before, selection, []),
+            Context(CompositionEditKind.Choice, 7, selection));
+        var inactive = provider.Reconcile(cleared, rules.SetSourceRestrictions(cleared, []),
+            Context(CompositionEditKind.SourceRestriction, 8));
+        var restored = provider.Reconcile(inactive, rules.SetSourceRestrictions(inactive, [_source]),
+            Context(CompositionEditKind.SourceRestriction, 9));
+
+        // assert
+        var result = BuildRules.Facts(restored);
+        result.Advancement!.ClassChoices.Single().Answers.Should().BeEmpty();
+        result.Choices.Should().NotContainKey($"{_root}/class/{_fighter}/masteries");
+        result.Choices.Should().NotContainKey(selection);
+        result.Advancement.MigrationBaseline!.HasSameProvenance(baseline).Should().BeTrue();
+        rules.View(restored).Selections.Single(item => item.Id == selection).Answers.Should().BeEmpty();
+        AssertClosed(restored);
+    }
+
+    [TestMethod]
+    public void StaleResolutionIdentityAndProvenanceReplacement_AreRejectedWithoutMutatingOriginal()
+    {
+        // arrange
+        var (rules, provider, before) = Fixture([]);
+        var candidate = rules.AssignAbilities(before, new Dictionary<string, int> { ["constitution"] = 14 });
+        var original = BuildRules.Facts(before).Advancement!;
+
+        // act
+        Action stale = () => provider.Reconcile(before, candidate, Context(CompositionEditKind.AbilityInput, 6));
+        var changed = BuildRules.Facts(candidate);
+        var baseline = original.MigrationBaseline!;
+        var wrong = new FighterMigrationBaseline(baseline.EntryId, baseline.BaselineId, baseline.Method,
+            baseline.RuleInput, baseline.HistoricalGainTimeModifier, baseline.HistoricalPlayerRawInput, baseline.Status,
+            baseline.Approval with { OwnerId = Guid.NewGuid() }, baseline.PendingReasonsAtApproval);
+        var substituted = FighterAdvancementFacts.CreateMigrated(original.Entries, original.ClassChoices, [], [], wrong);
+        var forged = Compose(new(changed.Choices, changed.Inputs, changed.Receipts, changed.ArmorId, changed.WeaponId,
+            changed.AbilityGeneration, changed.OptionOverrides, changed.SourceIds, substituted, changed.WieldIntents));
+        Action replacement = () => provider.Reconcile(before, forged, Context(CompositionEditKind.AbilityInput, 7));
+
+        // assert
+        stale.Should().Throw<InvalidSavedBuildCompositionException>();
+        replacement.Should().Throw<InvalidOperationException>();
+        BuildRules.Facts(before).Inputs.Should().BeEmpty();
+        BuildRules.Facts(before).Advancement!.MigrationBaseline.Should().BeSameAs(baseline);
+    }
+
+    [TestMethod]
+    [DataRow("1.2.0", false)]
+    [DataRow("1.3.0", true)]
+    public void RuntimeRejectsWrongExactPinOrDigest(string version, bool altered)
+    {
+        // arrange
+        var (_, _, before) = Fixture([]);
+        var pack = LoadPack(version, altered);
+        var content = new CharacterContentBinding(pack.PackId, version, _root);
+        var provider = new CharacterAdvancementCapabilityProvider(new("DND5E5", pack.PackId, version, _root,
+            "character-advancement", 1), pack.RawPackSha256, pack.Elements[_fighter].Property<FighterAdvancementProperty>()!, pack);
+        var rules = new BuildRules(pack, content);
+
+        // act
+        Action validate = () => provider.ValidateAdvancementBuild(before);
+        Action build = () => rules.Validate(before);
+
+        // assert
+        validate.Should().Throw<InvalidSavedBuildCompositionException>();
+        build.Should().Throw<InvalidSavedBuildCompositionException>();
+    }
+
+    [TestMethod]
+    public void GenericEquipmentAndWieldCopies_PreserveAllMigrationMetadataAndMastery()
+    {
+        // arrange
+        var (rules, provider, current) = Fixture(["srd521:mastery:javelin", "srd521:mastery:flail"]);
+        var original = BuildRules.Facts(current).Advancement!;
+        long revision = 7;
+        void Edit(ICharacterComposition candidate, CompositionEditKind kind, string? selection = null)
+        {
+            current = provider.Reconcile(current, candidate, Context(kind, revision++, selection));
+            CharacterAdvancementCapabilityProvider.SameAdvancementIntent(
+                original, BuildRules.Facts(current).Advancement).Should().BeTrue();
+        }
+
+        // act
+        Edit(rules.ChangeAbilityGeneration(current, "physical-dice", false), CompositionEditKind.AbilityGeneration);
+        BuildRules.Facts(current).AbilityGeneration.Rolls.Should().BeEmpty();
+        Edit(rules.AssignAbilities(current, new Dictionary<string, int>()), CompositionEditKind.AbilityInput);
+        Edit(rules.RecordChoice(current, $"{_root}/species", ["srd521:species:human"]),
+            CompositionEditKind.Choice, $"{_root}/species");
+        var equipment = $"{_root}/class/{_fighter}/equipment";
+        Edit(rules.RecordChoice(current, equipment, ["srd521:fighter-package:a"]), CompositionEditKind.Choice, equipment);
+        Edit(rules.ClaimEquipment(current, equipment), CompositionEditKind.EquipmentClaim);
+        var items = BuildRules.Facts(current).Receipts.Single().Items;
+        var armor = items.Single(item => item.ElementId == "srd521:item:chain-mail").Id;
+        var weapon = items.Single(item => item.ElementId == "srd521:item:greatsword").Id;
+        Edit(rules.Equip(current, armor, null), CompositionEditKind.EquipmentAllocation);
+        Edit(provider.Apply(current, new FighterWieldCommand(weapon, ["left", "right"])), CompositionEditKind.CapabilityEdit);
+        Edit(provider.Apply(current, new FighterWieldCommand(null, null)), CompositionEditKind.CapabilityEdit);
+        Edit(provider.Apply(current, new FighterClearWieldIntentCommand(weapon)), CompositionEditKind.CapabilityEdit);
+
+        // assert
+        BuildRules.Facts(current).Advancement!.MigrationBaseline!.Status.Should().Be(FighterMigrationBaselineStatus.Pending);
+        BuildRules.Facts(current).WieldIntents.Should().BeEmpty();
+        BuildRules.Facts(current).Receipts.Should().ContainSingle();
+        // This exact pack declares no option offers; rejecting an unknown override must not erase facts.
+        Action unsupported = () => rules.SetCharacterOptionOverride(current, "undeclared-offer", true);
+        unsupported.Should().Throw<ArgumentException>();
+        CharacterAdvancementCapabilityProvider.SameAdvancementIntent(
+            original, BuildRules.Facts(current).Advancement).Should().BeTrue();
+        AssertClosed(current);
+    }
+
+    [TestMethod]
+    public void LevelCorrectionAndNumericCapabilityCopies_PreserveResolvedBaselineWithoutRebasing()
+    {
+        // arrange
+        var (rules, provider, current) = Fixture([]);
+        current = provider.Reconcile(current, rules.ChangeAbilityGeneration(current, "physical-dice", false),
+            Context(CompositionEditKind.AbilityGeneration, 7));
+        current = provider.Reconcile(current, rules.AssignAbilities(current,
+            new Dictionary<string, int> { ["constitution"] = 14 }), Context(CompositionEditKind.AbilityInput, 8));
+        var original = BuildRules.Facts(current).Advancement!.MigrationBaseline!;
+        var entry = original.EntryId;
+
+        // act
+        var levelTwo = provider.Apply(current, new FighterLevelCommand(entry, 2,
+            [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed)]));
+        current = provider.Reconcile(current, levelTwo, Context(CompositionEditKind.CapabilityEdit, 9));
+        var gain = BuildRules.Facts(current).Advancement!.HitPointGains.Single();
+        var correctionIdentity = EditAcceptanceCandidate.Create(Guid.NewGuid(), 10);
+        var correction = provider.Apply(current, new FighterHitPointGainCorrectionCommand(correctionIdentity.OperationId,
+            Guid.Parse(gain.GainId), FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll, 7));
+        current = provider.Reconcile(current, correction, new(CompositionEditKind.CapabilityEdit, null, correctionIdentity));
+        var levelFour = provider.Apply(current, new FighterGainEditCommand(entry, 4,
+            [new(3, FighterAdvancementFacts.HitPointGainMethod.Fixed, null),
+                new(4, FighterAdvancementFacts.HitPointGainMethod.Fixed, null)]));
+        current = provider.Reconcile(current, levelFour, Context(CompositionEditKind.CapabilityEdit, 11));
+        var selection = FighterChoiceIdentity.Selection(entry, [_fighter, "class-level:4"], "advancement");
+        const string feat = "srd521:general-feat:ability-score-improvement";
+        current = provider.Reconcile(current, rules.RecordChoice(current, selection, [feat]),
+            Context(CompositionEditKind.Choice, 12, selection));
+        var numeric = provider.Apply(current, new FighterAbilityIncreaseCommand(selection, feat, "ability-increase",
+            [new("srd521:ability:constitution", 2)]));
+        current = provider.Reconcile(current, numeric, Context(CompositionEditKind.CapabilityEdit, 13));
+
+        // assert
+        var facts = BuildRules.Facts(current).Advancement!;
+        facts.Version.Should().Be(5);
+        facts.MigrationBaseline!.HasSameProvenance(original).Should().BeTrue();
+        facts.AbilityIncreases.Should().ContainSingle();
+        facts.HitPointGains.Should().HaveCount(3);
+        facts.HitPointGains.Single(item => item.GainId == gain.GainId).LastCorrectionOperationId
+            .Should().Be(correctionIdentity.OperationId);
+        rules.View(current).Abilities.Single(item => item.Id == "constitution").Modifier.Should().Be(3);
+        facts.MigrationBaseline.Resolution!.BaselineBase.Should().Be(12);
+        FighterAdvancementLifecycle.ProjectMigrationBaseline(facts, 3).Contribution.Should().Be(13);
+        AssertClosed(current);
+    }
+
+    [TestMethod]
+    public void LaterInputChangeAndAbsence_PreserveResolution_AndDoNotUseFallback()
+    {
+        // arrange
+        var (rules, provider, current) = Fixture([]);
+        current = provider.Reconcile(current, rules.ChangeAbilityGeneration(current, "physical-dice", false),
+            Context(CompositionEditKind.AbilityGeneration, 7));
+        current = provider.Reconcile(current, rules.AssignAbilities(current,
+            new Dictionary<string, int> { ["constitution"] = 14 }), Context(CompositionEditKind.AbilityInput, 8));
+        var original = BuildRules.Facts(current).Advancement!.MigrationBaseline!;
+
+        // act
+        var changed = provider.Reconcile(current, rules.AssignAbilities(current,
+            new Dictionary<string, int> { ["constitution"] = 16 }), Context(CompositionEditKind.AbilityInput, 9));
+        var absent = provider.Reconcile(changed, rules.AssignAbilities(changed, new Dictionary<string, int>()),
+            Context(CompositionEditKind.AbilityInput, 10));
+
+        // assert
+        rules.View(changed).Statistics.Single(item => item.Id == "hit-points").Value.Should().Be(13);
+        rules.View(absent).Statistics.Single(item => item.Id == "hit-points").Value.Should().BeNull();
+        BuildRules.Facts(absent).Advancement!.MigrationBaseline!.HasSameProvenance(original).Should().BeTrue();
+        Action invalid = () => rules.AssignAbilities(absent, new Dictionary<string, int> { ["constitution"] = 19 });
+        invalid.Should().Throw<ArgumentException>();
+        BuildRules.Facts(absent).Inputs.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void NameNavigationAndDetails_DoNotCopyOrAlterMigrationFacts_AndPersistenceRemainsClosed()
+    {
+        // arrange
+        var (rules, provider, composition) = Fixture([]);
+        var baseline = BuildRules.Facts(composition).Advancement!.MigrationBaseline!;
+        var character = Character.Reconstitute(new CharacterId(baseline.Approval.CharacterId),
+            baseline.Approval.OwnerId, "Migrated", new(new Ruleset(), rules.Content, composition));
+        var candidate = EditAcceptanceCandidate.Create(Guid.NewGuid(), 7);
+
+        // act
+        character.EnsureNavigation("concept", candidate);
+        character.SetLastStage("abilities", candidate);
+        character.SetDetails(new(null, null, null, null), candidate);
+        character.Rename("Retained", candidate);
+        var facts = BuildRules.Facts(character.Build!.Composition);
+
+        // assert
+        facts.Should().BeSameAs(BuildRules.Facts(composition));
+        character.IsPreparedFor(candidate).Should().BeTrue();
+        var jsonFacts = JsonSerializer.SerializeToNode(new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts,
+            facts.ArmorId, facts.WeaponId, facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds,
+            null, facts.WieldIntents))!;
+        jsonFacts["Advancement"] = JsonNode.Parse(FighterMigratedFactsJson.Write(facts.Advancement!, new()).GetRawText());
+        var saved = JsonSerializer.Serialize(new { Build = new BuildPart("awaiting-choices"), Facts = jsonFacts });
+        Action decode = () => new Ruleset().DeserializePersistedComposition(saved);
+        Action validatePersisted = () => provider.ValidatePersistedComposition(composition);
+        decode.Should().Throw<JsonException>();
+        validatePersisted.Should().Throw<InvalidSavedBuildCompositionException>();
+        AssertClosed(composition);
+    }
+
+    [TestMethod]
+    [DataRow("point-buy")]
+    [DataRow("application-rolls")]
+    public void GenerationAndReroll_UseActualRecordedInput_AndPreserveFirstResolution(string method)
+    {
+        // arrange
+        var (rules, provider, before) = Fixture([]);
+        var identity = EditAcceptanceCandidate.Create(Guid.NewGuid(), 7);
+
+        // act
+        var candidate = rules.ChangeAbilityGeneration(before, method, false);
+        var input = BuildRules.Facts(candidate).Inputs["constitution"];
+        var modifier = (int)Math.Floor((input - 10) / 2.0);
+        var resolved = provider.Reconcile(before, candidate,
+            new(CompositionEditKind.AbilityGeneration, null, identity));
+
+        // assert
+        BuildRules.Facts(candidate).Advancement!.MigrationBaseline!.Status.Should().Be(FighterMigrationBaselineStatus.Pending);
+        var baseline = BuildRules.Facts(resolved).Advancement!.MigrationBaseline!;
+        baseline.Resolution!.ConstitutionInput.Should().Be(input);
+        baseline.Resolution.EffectiveConstitutionModifier.Should().Be(modifier);
+        baseline.Resolution.BaselineBase.Should().Be(10 + modifier);
+        baseline.Resolution.OperationId.Should().Be(identity.OperationId);
+        baseline.HistoricalPlayerRawInput.State.Should().Be(FighterMigrationHistoricalPlayerInputState.NotRecorded);
+        if (method == "application-rolls")
+        {
+            var rerolled = provider.Reconcile(resolved, rules.ChangeAbilityGeneration(resolved, method, true),
+                Context(CompositionEditKind.AbilityGeneration, 8));
+            BuildRules.Facts(rerolled).AbilityGeneration.Rolls.Should().HaveCount(6);
+            BuildRules.Facts(rerolled).Advancement!.MigrationBaseline!.HasSameProvenance(baseline).Should().BeTrue();
+        }
+        AssertClosed(resolved);
+    }
+
+    [TestMethod]
+    public void RuntimeRejectsDuplicateMasteryAuthorityAndUnsupportedClassReference()
+    {
+        // arrange
+        var (_, provider, before) = Fixture(["srd521:mastery:flail"]);
+        var facts = BuildRules.Facts(before);
+        var advancement = facts.Advancement!;
+        var duplicate = facts.Choices.ToDictionary(pair => pair.Key, pair => pair.Value);
+        duplicate[advancement.MigrationBaseline!.Approval.TargetMasterySelectionId] = [];
+        var doubleAuthority = Compose(new(duplicate, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
+            facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, advancement, facts.WieldIntents));
+        var unsupported = advancement.With(classChoices:
+            [advancement.ClassChoices.Single() with { DecisionId = "fabricated-decision" }]);
+        var wrongReference = Compose(new(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
+            facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, unsupported, facts.WieldIntents));
+
+        // act
+        Action duplicateRead = () => provider.ValidateAdvancementBuild(doubleAuthority);
+        Action unknownRead = () => provider.ValidateAdvancementBuild(wrongReference);
+
+        // assert
+        duplicateRead.Should().Throw<InvalidSavedBuildCompositionException>();
+        unknownRead.Should().Throw<InvalidSavedBuildCompositionException>();
+        advancement.ClassChoices.Single().Answers.Should().Equal("srd521:mastery:flail");
+    }
+
+    [TestMethod]
+    public void AbsentNumericIntent_DoesNotInventGain_AndLaterNumericEditDoesNotRebaseKnownInput()
+    {
+        // arrange
+        var (rules, provider, current) = Fixture([]);
+        var entry = BuildRules.Facts(current).Advancement!.MigrationBaseline!.EntryId;
+        var leveled = provider.Apply(current, new FighterLevelCommand(entry, 4,
+            Enumerable.Range(2, 3).Select(level => new FighterAdvancementLifecycle.FixedGainIntent(
+                level, FighterAdvancementFacts.HitPointGainMethod.Fixed)).ToArray()));
+        current = provider.Reconcile(current, leveled, Context(CompositionEditKind.CapabilityEdit, 7));
+        var selection = FighterChoiceIdentity.Selection(entry, [_fighter, "class-level:4"], "advancement");
+        const string feat = "srd521:general-feat:ability-score-improvement";
+        current = provider.Reconcile(current, rules.RecordChoice(current, selection, [feat]),
+            Context(CompositionEditKind.Choice, 8, selection));
+        var firstInput = EditAcceptanceCandidate.Create(Guid.NewGuid(), 9);
+        current = provider.Reconcile(current, rules.AssignAbilities(current,
+            new Dictionary<string, int> { ["constitution"] = 14 }), new(CompositionEditKind.AbilityInput, null, firstInput));
+        var original = BuildRules.Facts(current).Advancement!.MigrationBaseline!;
+        original.Resolution!.BaselineBase.Should().Be(12);
+        original.Resolution.OperationId.Should().Be(firstInput.OperationId);
+        original.Resolution.Revision.Should().Be(10);
+        var identity = EditAcceptanceCandidate.Create(Guid.NewGuid(), 10);
+
+        // act
+        var numeric = provider.Apply(current, new FighterAbilityIncreaseCommand(selection, feat, "ability-increase",
+            [new("srd521:ability:constitution", 2)]));
+        var resolved = provider.Reconcile(current, numeric, new(CompositionEditKind.CapabilityEdit, null, identity));
+
+        // assert
+        var baseline = BuildRules.Facts(resolved).Advancement!.MigrationBaseline!;
+        baseline.HasSameProvenance(original).Should().BeTrue();
+        var constitution = rules.View(resolved).Abilities.Single(ability => ability.Id == "constitution");
+        constitution.Score.Should().Be(16);
+        constitution.Sources.Should().Contain(FighterChoiceIdentity.Answer(entry, [_fighter, "class-level:4"], "advancement", feat));
+        FighterAdvancementLifecycle.ProjectMigrationBaseline(BuildRules.Facts(resolved).Advancement!, 3)
+            .Contribution.Should().Be(13);
+    }
+
+    private static CompositionEditContext Context(CompositionEditKind kind, long revision, string? selection = null)
+    {
+        return new(kind, selection, EditAcceptanceCandidate.Create(Guid.NewGuid(), revision));
+    }
+
+    private static (BuildRules Rules, CharacterAdvancementCapabilityProvider Provider, ICharacterComposition Before)
+        Fixture(IReadOnlyList<string>? mastery, bool inactive = false)
+    {
+        var pack = LoadPack("1.3.0");
+        var content = new CharacterContentBinding(pack.PackId, pack.Version, _root);
+        var provider = new CharacterAdvancementCapabilityProvider(new("DND5E5", pack.PackId, pack.Version, _root,
+            "character-advancement", 1), FighterMigrationBaseline.TargetPackDigest,
+            pack.Elements[_fighter].Property<FighterAdvancementProperty>()!, pack);
+        var character = Guid.NewGuid();
+        var (entry, baselineId) = FighterMigrationIdentity.ForCharacter(character);
+        var approval = new FighterMigrationApproval(character, Guid.NewGuid(), Guid.NewGuid(), 6, 7,
+            new("DND5E5", new("srd-5.2.1", "0.2.0", _root), FighterMigrationBaseline.SourcePackDigest),
+            new("DND5E5", content, FighterMigrationBaseline.TargetPackDigest), new string('A', 64), 1, 1,
+            new(FighterMigrationInputState.Absent, null),
+            new(inactive ? FighterMigrationContextState.Invalid : FighterMigrationContextState.Active,
+                inactive ? "candidate.source-excluded" : null),
+            new(inactive ? FighterMigrationContextState.Dormant : FighterMigrationContextState.Offered,
+                inactive ? "decision.unavailable" : null),
+            inactive ? FighterMigrationSourceSetState.ExplicitEmpty : FighterMigrationSourceSetState.Defaulted,
+            mastery is not null, $"{_root}/class/{_fighter}/masteries",
+            FighterChoiceIdentity.Selection(entry, [$"{_root}/class", _fighter], "masteries"));
+        var baseline = new FighterMigrationBaseline(entry, baselineId,
+            FighterMigrationBaselineMethod.StartingMigrationBaseline,
+            new(FighterMigrationRuleInputKind.RuleConstant, 10, FighterMigrationRuleInputOrigin.Ruleset),
+            new(FighterMigrationHistoricalModifierState.Unknown), new(FighterMigrationHistoricalPlayerInputState.NotRecorded),
+            FighterMigrationBaselineStatus.Pending, approval,
+            inactive ? [FighterMigrationPendingReason.ConstitutionInputAbsent, FighterMigrationPendingReason.FighterContextUnavailable]
+                : [FighterMigrationPendingReason.ConstitutionInputAbsent]);
+        var choices = new Dictionary<string, IReadOnlyList<string>> { [$"{_root}/class"] = [_fighter] };
+        if (mastery is not null)
+        {
+            choices[approval.SourceMasterySelectionId] = mastery;
+        }
+        var source = new BuildFacts(choices, new Dictionary<string, int>(), [], null, null,
+            sourceIds: inactive ? [] : null);
+        var facts = FighterMigrationFactMapper.MapKnownSourceFacts(source, baseline);
+        return (new BuildRules(pack, content), provider, Compose(facts));
+    }
+
+    private static CharacterComposition Compose(BuildFacts facts)
+    {
+        return new(new("awaiting-choices"), facts);
+    }
+
+    private static ContentPack LoadPack(string version, bool altered = false)
+    {
+        using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
+            $"Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05-{version}.json")!;
+        using var bytes = new MemoryStream();
+        stream.CopyTo(bytes);
+        if (altered)
+        {
+            bytes.WriteByte((byte)' ');
+        }
+        bytes.Position = 0;
+        var interpreter = new ContentPackInterpreter();
+        return interpreter.Interpret(new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(bytes));
+    }
+
+    private static void AssertClosed(ICharacterComposition composition)
+    {
+        Action serialize = () => JsonSerializer.Serialize(composition, composition.GetType());
+        Action upcast = () => BuildRules.Facts(composition).Advancement!.UpcastPersisted();
+        serialize.Should().Throw<InvalidSavedBuildCompositionException>();
+        upcast.Should().Throw<InvalidSavedBuildCompositionException>();
+    }
+}

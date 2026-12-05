@@ -101,7 +101,8 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
         {
             var expectedVersion = IsF05Binding(content) ? 1 : 2;
             if (dndComposition.Facts?.Advancement is not { } advancement
-                || !advancement.MatchesPinnedFactVersion(expectedVersion)
+                || !(advancement.MatchesPinnedFactVersion(expectedVersion)
+                    || advancement.Version == 5 && content == advancement.MigrationBaseline!.Approval.Target.Content)
                 || expectedVersion == 1 && advancement.AbilityIncreases is { Count: > 0 })
             {
                 throw new InvalidSavedBuildCompositionException(

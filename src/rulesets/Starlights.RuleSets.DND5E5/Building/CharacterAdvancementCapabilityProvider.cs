@@ -121,7 +121,25 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
     /// </summary>
     public void ValidateAdvancementBuild(ICharacterComposition composition)
     {
-        ValidatePersistedComposition(composition);
+        ValidateAdvancementBuild(composition, allowCandidate: false);
+    }
+
+    private void ValidateAdvancementBuild(ICharacterComposition composition, bool allowCandidate)
+    {
+        ArgumentNullException.ThrowIfNull(composition);
+        if (composition is not CharacterComposition)
+        {
+            throw new InvalidSavedBuildCompositionException("The saved D&D Character composition has an incompatible type.");
+        }
+        if (BuildRules.Facts(composition).Advancement is { Version: 5 } migrated)
+        {
+            (_referenceValidator ?? throw new CompositionContentValidatorConfigurationException(
+                "The migration runtime requires the exact verified target.")).ValidateMigratedReferences(migrated);
+        }
+        else
+        {
+            ValidatePersistedComposition(composition);
+        }
         var pack = _pack ?? throw new InvalidOperationException("The F05 provider has no interpreted pinned content.");
         var rules = new BuildRules(pack, Key.Content);
         rules.Validate(composition);
@@ -130,7 +148,18 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         var classSelection = $"{Key.CharacterElementId}/class";
         var selected = facts.Choices.TryGetValue(classSelection, out var answers)
             && answers.Contains("srd521:class:fighter", StringComparer.Ordinal);
-        if (selected != (entries.Count == 1)
+        if (facts.Advancement.Version == 5)
+        {
+            if (answers is { Count: > 0 } && (answers.Count != 1 || !selected))
+            {
+                throw new InvalidSavedBuildCompositionException("The migrated Fighter root intent is invalid.");
+            }
+            if (!allowCandidate)
+            {
+                FighterMigrationRuntime.ValidateBefore(rules, composition, this);
+            }
+        }
+        else if (selected != (entries.Count == 1)
             || answers is { Count: > 0 } && (answers.Count != 1 || !selected))
         {
             throw new InvalidSavedBuildCompositionException("The saved Fighter Choice and entry do not agree.");
@@ -308,14 +337,16 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         {
             throw new FighterLevelEditException(FighterLevelEditException.FailureKind.InvalidInput);
         }
-        BuildFacts Copy(FighterAdvancementFacts value) => new(
-            facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
-            facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, value, facts.WieldIntents);
+        BuildFacts Copy(FighterAdvancementFacts value)
+        {
+            return new(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
+                facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, value, facts.WieldIntents);
+        }
         var candidate = new CharacterComposition(((CharacterComposition)before).Build, Copy(advancement));
         advancement = lifecycle.SetFighterLevel(advancement, command.EntryId.ToString("D"),
             command.TargetClassLevel, [], CurrentConstitutionModifier(rules, candidate));
         candidate = new CharacterComposition(((CharacterComposition)before).Build, Copy(advancement));
-        ValidateAdvancementBuild(candidate);
+        ValidateAdvancementBuild(candidate, allowCandidate: true);
         return candidate;
     }
 
@@ -353,9 +384,11 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
             throw new FighterLevelEditException(FighterLevelEditException.FailureKind.InvalidInput);
         }
 
-        BuildFacts Copy(FighterAdvancementFacts value) => new(
-            facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
-            facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, value, facts.WieldIntents);
+        BuildFacts Copy(FighterAdvancementFacts value)
+        {
+            return new(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
+                facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, value, facts.WieldIntents);
+        }
         var candidate = new CharacterComposition(((CharacterComposition)before).Build, Copy(advancement));
         try
         {
@@ -372,7 +405,7 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         }
 
         candidate = new CharacterComposition(((CharacterComposition)before).Build, Copy(advancement));
-        ValidateAdvancementBuild(candidate);
+        ValidateAdvancementBuild(candidate, allowCandidate: true);
         return candidate;
     }
 
@@ -408,7 +441,7 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         var candidate = new CharacterComposition(
             ((CharacterComposition)before).Build,
             candidateFacts);
-        ValidateAdvancementBuild(candidate);
+        ValidateAdvancementBuild(candidate, allowCandidate: true);
         return candidate;
     }
 
@@ -471,7 +504,7 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         var candidate = new CharacterComposition(((CharacterComposition)before).Build,
             new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
                 facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, updated, facts.WieldIntents));
-        ValidateAdvancementBuild(candidate);
+        ValidateAdvancementBuild(candidate, allowCandidate: true);
         return candidate;
     }
 
@@ -548,7 +581,7 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
             new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, weaponId,
                 facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, facts.Advancement, intents));
         new BuildRules(_pack!, Key.Content).Validate(candidate);
-        ValidateAdvancementBuild(candidate);
+        ValidateAdvancementBuild(candidate, allowCandidate: true);
         return candidate;
     }
 
@@ -586,6 +619,11 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         rules.Validate(candidate);
         var beforeFacts = BuildRules.Facts(before);
         var candidateFacts = BuildRules.Facts(candidate);
+        if (beforeFacts.Advancement is { Version: 5 })
+        {
+            ValidateAdvancementBuild(before);
+            ValidateAdvancementBuild(candidate, allowCandidate: true);
+        }
         var advancementFacts = candidateFacts.Advancement
             ?? throw new InvalidSavedBuildCompositionException("The pinned F05 advancement facts are missing.");
 
@@ -602,13 +640,19 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
             throw new InvalidOperationException("A generic composition edit cannot replace DND advancement facts.");
         }
 
+        if (advancementFacts.Version == 5)
+        {
+            candidateFacts = FighterMigrationRuntime.Reconcile(rules, candidateFacts, context.Acceptance, this);
+            advancementFacts = candidateFacts.Advancement!;
+            candidate = new CharacterComposition(((CharacterComposition)candidate).Build, candidateFacts);
+        }
         var constitutionModifier = CurrentConstitutionModifier(rules, candidate);
         var classSelectionId = $"{Key.CharacterElementId}/class";
         var selected = candidateFacts.Choices.TryGetValue(classSelectionId, out var classAnswers)
             && classAnswers.Contains("srd521:class:fighter", StringComparer.Ordinal);
         var wasSelected = beforeFacts.Choices.TryGetValue(classSelectionId, out var priorAnswers)
             && priorAnswers.Contains("srd521:class:fighter", StringComparer.Ordinal);
-        if (wasSelected != (beforeFacts.Advancement?.Entries.Count == 1))
+        if (advancementFacts.Version != 5 && wasSelected != (beforeFacts.Advancement?.Entries.Count == 1))
         {
             throw new InvalidSavedBuildCompositionException("The saved Fighter Choice and entry do not agree.");
         }
@@ -622,7 +666,7 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
 
             advancementFacts = _lifecycle.StartFighter(advancementFacts, Guid.NewGuid(), classSelectionId, constitutionModifier);
         }
-        else if (!selected && advancementFacts.Entries.Count != 0)
+        else if (!selected && advancementFacts.Entries.Count != 0 && advancementFacts.Version != 5)
         {
             throw new ArgumentException("Changing the selected class context is not supported.");
         }
@@ -645,10 +689,14 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
             candidateFacts.WieldIntents);
         var reconciled = new CharacterComposition(((CharacterComposition)candidate).Build, reconciledFacts);
         rules.Validate(reconciled);
+        if (advancementFacts.Version == 5)
+        {
+            ValidateAdvancementBuild(reconciled);
+        }
         return reconciled;
     }
 
-    private int? CurrentConstitutionModifier(BuildRules rules, ICharacterComposition composition)
+    internal int? CurrentConstitutionModifier(BuildRules rules, ICharacterComposition composition)
     {
         var advancement = BuildRules.Facts(composition).Advancement;
         if (IsSuccessorFacts(advancement) && HasUnresolvedConstitutionDependencies(BuildRules.Facts(composition)))
@@ -733,8 +781,10 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         }
 
         static bool Other(FighterAdvancementFacts.ClassChoice choice, FighterChoiceIdentity.SelectionOrigin origin)
-            => choice.EntryId != origin.EntryId.ToString("D") || choice.DecisionId != origin.DecisionId
+        {
+            return choice.EntryId != origin.EntryId.ToString("D") || choice.DecisionId != origin.DecisionId
                 || !choice.GrantPath.SequenceEqual(origin.GrantPath, StringComparer.Ordinal);
+        }
         var oldOthers = before.ClassChoices.Where(choice => Other(choice, origin)).ToArray();
         var newOthers = after.ClassChoices.Where(choice => Other(choice, origin)).ToArray();
         return oldOthers.Length == newOthers.Length && oldOthers.Zip(newOthers).All(pair =>
@@ -746,8 +796,9 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
     private bool IsSuccessorFacts(FighterAdvancementFacts? advancement)
     {
         return Key.PackVersion is "1.1.0" or "1.2.0" or "1.3.0"
-                && advancement is { Version: 2 or 3 or 4 }
-                && advancement.MatchesPinnedFactVersion(2);
+                && (advancement is { Version: 2 or 3 or 4 } && advancement.MatchesPinnedFactVersion(2)
+                    || advancement is { Version: 5 } && Key.PackVersion == "1.3.0"
+                        && ValidatedRawPackSha256 == FighterMigrationBaseline.TargetPackDigest);
     }
 
     private static bool SameAbilityIncreases(

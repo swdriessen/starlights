@@ -182,7 +182,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             var choices = advancement.ClassChoices.Where(choice =>
                 choice.EntryId != origin!.EntryId.ToString("D") || choice.DecisionId != origin.DecisionId
                 || !choice.GrantPath.SequenceEqual(origin.GrantPath, StringComparer.Ordinal)).ToList();
-            if (answers.Count > 0)
+            if (answers.Count > 0 || rootMastery && advancement.Version == 5)
             {
                 choices.Add(new(origin!.EntryId.ToString("D"), origin.GrantPath, origin.DecisionId,
                     Array.AsReadOnly(answers.ToArray())));
@@ -2243,10 +2243,20 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 {
                     var constitution = inputIssue is null
                         && facts.Inputs.ContainsKey("constitution") ? Calculate("constitution.modifier") : null;
-                    var hitPoints = AdvancementLifecycle().ProjectHitPoints(facts.Advancement!, constitution);
-                    total += hitPoints.MaximumHitPoints is null
-                        ? null
-                        : hitPoints.Gains.Where(gain => gain.IsActive).Sum(gain => gain.CurrentContribution!.Value);
+                    // A temporary eligible-pending candidate must reach Reconcile without
+                    // being resolved by a read or rejected by its calculation preview.
+                    if (facts.Advancement!.MigrationBaseline is { Status: FighterMigrationBaselineStatus.Pending })
+                    {
+                        total = null;
+                    }
+                    else
+                    {
+                        var hitPoints = AdvancementLifecycle().ProjectHitPoints(facts.Advancement!, constitution);
+                        total += hitPoints.MaximumHitPoints is null
+                            ? null
+                            : hitPoints.Gains.Where(gain => gain.IsActive).Sum(gain => gain.CurrentContribution!.Value)
+                                + (hitPoints.MigrationBaseline?.Contribution ?? 0);
+                    }
                 }
                 else
                 {
@@ -2449,8 +2459,11 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
     private static string ProficiencyChoiceIdentity(string occurrencePath, string effectId)
     {
-        static string Encode(string value) => Convert.ToBase64String(new System.Text.UTF8Encoding(false, true).GetBytes(value))
-            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        static string Encode(string value)
+        {
+            return Convert.ToBase64String(new System.Text.UTF8Encoding(false, true).GetBytes(value))
+                .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        }
         return $"dnd5e5-p1.{Encode(occurrencePath)}.{Encode(effectId)}";
     }
 
@@ -2732,7 +2745,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         if (F05FactVersion.HasValue != (facts.Advancement is not null)
             || (F05FactVersion.HasValue
                 && (facts.Advancement is not { } advancement
-                    || !advancement.MatchesPinnedFactVersion(F05FactVersion.Value))))
+                    || !(advancement.MatchesPinnedFactVersion(F05FactVersion.Value)
+                        || IsMigratedAdvancement(advancement)))))
         {
             throw new InvalidSavedBuildCompositionException("Saved Fighter advancement facts do not match the exact content pin.");
         }
@@ -2741,8 +2755,15 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     private bool IsSuccessorAdvancement(FighterAdvancementFacts? advancement)
     {
         return F05FactVersion == 2
-                && advancement is { Version: 2 or 3 or 4 }
-                && advancement.MatchesPinnedFactVersion(2);
+                && (advancement is { Version: 2 or 3 or 4 } && advancement.MatchesPinnedFactVersion(2)
+                    || IsMigratedAdvancement(advancement));
+    }
+
+    private bool IsMigratedAdvancement(FighterAdvancementFacts? advancement)
+    {
+        return advancement is { Version: 5 }
+            && Content == advancement.MigrationBaseline!.Approval.Target.Content
+            && _pack.RawPackSha256 == FighterMigrationBaseline.TargetPackDigest;
     }
 
     private FighterAdvancementLifecycle AdvancementLifecycle()
