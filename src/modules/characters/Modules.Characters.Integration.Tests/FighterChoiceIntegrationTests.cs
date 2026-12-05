@@ -5504,7 +5504,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         });
     }
 
-    private static void AddWeaponFixture(IServiceCollection services)
+    internal static void AddWeaponFixture(IServiceCollection services)
     {
         services.RemoveAll<CharacterContentCatalog>();
         services.AddSingleton(provider =>
