@@ -5292,7 +5292,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
 
         public Task<CharacterOperationResult> ConfirmPreviewAsync(Character character, Guid ownerId,
-            CharacterEditOperationRequest operation, Func<Character, string, CancellationToken, Task<Character>> applyPreparedOperation,
+            CharacterEditOperationRequest operation, Func<Character, string, EditAcceptanceCandidate, CancellationToken, Task<Character>> applyPreparedOperation,
             CancellationToken cancellationToken)
         {
             return inner.ConfirmPreviewAsync(character, ownerId, operation, applyPreparedOperation, cancellationToken);
@@ -5363,7 +5363,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
 
         public Task<CharacterOperationResult> ConfirmPreviewAsync(Character character, Guid ownerId,
-            CharacterEditOperationRequest operation, Func<Character, string, CancellationToken, Task<Character>> applyPreparedOperation,
+            CharacterEditOperationRequest operation, Func<Character, string, EditAcceptanceCandidate, CancellationToken, Task<Character>> applyPreparedOperation,
             CancellationToken cancellationToken)
         {
             return inner.ConfirmPreviewAsync(character, ownerId, operation, applyPreparedOperation, cancellationToken);
@@ -5453,7 +5453,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
 
         public Task<CharacterOperationResult> ConfirmPreviewAsync(Character character, Guid ownerId,
-            CharacterEditOperationRequest operation, Func<Character, string, CancellationToken, Task<Character>> applyPreparedOperation,
+            CharacterEditOperationRequest operation, Func<Character, string, EditAcceptanceCandidate, CancellationToken, Task<Character>> applyPreparedOperation,
             CancellationToken cancellationToken)
         {
             return inner.ConfirmPreviewAsync(character, ownerId, operation, applyPreparedOperation, cancellationToken);

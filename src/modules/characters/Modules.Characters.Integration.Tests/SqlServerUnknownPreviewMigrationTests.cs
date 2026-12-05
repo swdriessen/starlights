@@ -120,7 +120,7 @@ public sealed class SqlServerUnknownPreviewMigrationTests(TestContext testContex
             .Should().BeTrue();
         var staleResult = await readyStale.Store.ConfirmPreviewAsync(
             readyStale.Character, readyStale.OwnerId, readyStale.Operation,
-            (_, _, _) => throw new InvalidOperationException("Stale previews must not apply."),
+            (_, _, _, _) => throw new InvalidOperationException("Stale previews must not apply."),
             testContext.CancellationToken);
         staleResult.Should().BeOfType<CharacterPreviewOperation>()
             .Which.LifecycleState.Should().Be(CharacterEditOperationLifecycle.PreviewStale);
@@ -130,7 +130,7 @@ public sealed class SqlServerUnknownPreviewMigrationTests(TestContext testContex
 
         var confirmResult = await readyConfirm.Store.ConfirmPreviewAsync(
             readyConfirm.Character, readyConfirm.OwnerId, readyConfirm.Operation,
-            (character, _, _) => Task.FromResult(character), testContext.CancellationToken);
+            (character, _, _, _) => Task.FromResult(character), testContext.CancellationToken);
         confirmResult.Should().BeOfType<CharacterAcceptedOperationReceipt>().Which.AcceptedRevision.Should().Be(1);
         var confirmed = await ReadRow(options, readyConfirm);
         confirmed.OperationOrigin.Should().Be(CharacterEditOperationOrigins.Unknown);

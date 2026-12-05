@@ -234,7 +234,7 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
                 fixture.Character,
                 fixture.OwnerId,
                 operation,
-                (character, _, _) =>
+                (character, _, _, _) =>
                 {
                     Interlocked.Increment(ref applyCalls);
                     return Task.FromResult(character);
@@ -269,7 +269,7 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
                 fixture.Character,
                 fixture.OwnerId,
                 operation,
-                (_, _, _) => throw new InvalidOperationException("Accepted replay must not apply twice."),
+                (_, _, _, _) => throw new InvalidOperationException("Accepted replay must not apply twice."),
                 testContext.CancellationToken)).Should().BeEquivalentTo(terminal);
             (await fixture.EditStore.CancelPreviewAsync(
                 fixture.Character.Id.Value, fixture.OwnerId, operation, testContext.CancellationToken))
@@ -288,7 +288,7 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
                 fixture.Character,
                 fixture.OwnerId,
                 operation,
-                (_, _, _) => throw new InvalidOperationException("Cancelled preview must not apply."),
+                (_, _, _, _) => throw new InvalidOperationException("Cancelled preview must not apply."),
                 testContext.CancellationToken)).Should().BeEquivalentTo(terminal);
             await AssertBuildRevisionAsync(fixture, 0);
         }
@@ -320,7 +320,7 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
             fixture.Character,
             fixture.OwnerId,
             firstOperation,
-            async (character, _, cancellationToken) =>
+            async (character, _, _, cancellationToken) =>
             {
                 Interlocked.Increment(ref applyCalls);
                 firstApplyStarted.TrySetResult(true);
@@ -334,7 +334,7 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
             fixture.Character,
             fixture.OwnerId,
             secondOperation,
-            (character, _, _) =>
+            (character, _, _, _) =>
             {
                 Interlocked.Increment(ref applyCalls);
                 secondApplyStarted.TrySetResult(true);
@@ -397,7 +397,7 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
             fixture.Character,
             fixture.OwnerId,
             generationOperation,
-            (_, _, _) => throw new InvalidOperationException("injected SQL apply failure"),
+            (_, _, _, _) => throw new InvalidOperationException("injected SQL apply failure"),
             testContext.CancellationToken);
         await applyFailure.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("injected SQL apply failure");
@@ -409,7 +409,7 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
             fixture.Character,
             fixture.OwnerId,
             generationOperation,
-            (character, _, _) => Task.FromResult(character),
+            (character, _, _, _) => Task.FromResult(character),
             testContext.CancellationToken);
         retried.Should().BeOfType<CharacterAcceptedOperationReceipt>()
             .Which.AcceptedRevision.Should().Be(1);
@@ -483,7 +483,7 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
                 fixture.Character,
                 fixture.OwnerId,
                 operation,
-                (character, _, _) =>
+                (character, _, _, _) =>
                 {
                     Interlocked.Increment(ref applyCalls);
                     return Task.FromResult(character);
@@ -498,7 +498,7 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
             fixture.Character,
             fixture.OwnerId,
             operation,
-            (_, _, _) => throw new InvalidOperationException("Unknown-commit retry must not reapply."),
+            (_, _, _, _) => throw new InvalidOperationException("Unknown-commit retry must not reapply."),
             testContext.CancellationToken);
         retry.Should().BeOfType<CharacterAcceptedOperationReceipt>()
             .Which.AcceptedRevision.Should().Be(1);
@@ -656,7 +656,7 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
             fixture.Character,
             fixture.OwnerId,
             operation,
-            (character, _, _) =>
+            (character, _, _, _) =>
             {
                 Interlocked.Increment(ref applyCalls);
                 return Task.FromResult(character);

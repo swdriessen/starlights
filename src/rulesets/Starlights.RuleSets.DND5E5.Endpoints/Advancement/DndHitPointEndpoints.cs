@@ -466,8 +466,8 @@ internal static class DndHitPointEndpoints
             var result = await edits.ConfirmPreviewAsync(
                 characterId,
                 operation,
-                (character, savedPayload, _) => ApplySavedPayloadAsync(
-                    character, savedPayload, catalog, policies, validators, projector),
+                (character, savedPayload, acceptance, _) => ApplySavedPayloadAsync(
+                    character, savedPayload, acceptance, catalog, policies, validators, projector),
                 cancellationToken);
             if (result is null)
             {
@@ -630,6 +630,7 @@ internal static class DndHitPointEndpoints
     private static async Task<Character> ApplySavedPayloadAsync(
         Character character,
         string savedPayload,
+        EditAcceptanceCandidate acceptance,
         CharacterContentCatalog catalog,
         ICharacterBuildPolicyResolver policies,
         IPersistedCompositionContentValidatorResolver validators,
@@ -639,8 +640,8 @@ internal static class DndHitPointEndpoints
         var build = character.Build
             ?? throw new CharacterCapabilityEditConflictException("character.capability-unavailable");
         if (build.Content != payload.ExpectedContent
-            || payload.ExpectedRevision < 0
-            || payload.OperationId == Guid.Empty)
+            || payload.ExpectedRevision != acceptance.ExpectedRevision
+            || payload.OperationId != acceptance.OperationId)
         {
             throw new CharacterOperationConflictException();
         }

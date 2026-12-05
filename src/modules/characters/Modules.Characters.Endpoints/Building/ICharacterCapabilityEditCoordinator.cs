@@ -1,4 +1,5 @@
 using Starlights.Modules.Characters.Data;
+using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
 
 namespace Starlights.Modules.Characters.Endpoints.Building;
@@ -35,7 +36,7 @@ public interface ICharacterCapabilityEditCoordinator
     Task<CharacterCapabilityOperationResult?> ConfirmPreviewAsync(
         Guid characterId,
         CharacterEditOperationRequest operation,
-        Func<Character, string, CancellationToken, Task<Character>> applyPreparedOperation,
+        Func<Character, string, EditAcceptanceCandidate, CancellationToken, Task<Character>> applyPreparedOperation,
         CancellationToken cancellationToken);
 
     /// <summary>Conditionally cancels one owner-scoped preview without changing Character facts.</summary>

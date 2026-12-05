@@ -1,3 +1,4 @@
+using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
 
 namespace Starlights.Modules.Characters.Data;
@@ -27,7 +28,7 @@ public interface ICharacterEditStore
         Character character,
         Guid ownerId,
         CharacterEditOperationRequest operation,
-        Func<Character, string, CancellationToken, Task<Character>> applyPreparedOperation,
+        Func<Character, string, EditAcceptanceCandidate, CancellationToken, Task<Character>> applyPreparedOperation,
         CancellationToken cancellationToken);
     /// <summary>Conditionally cancels a saved preview without changing the Character.</summary>
     Task<CharacterOperationResult> CancelPreviewAsync(

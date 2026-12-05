@@ -317,7 +317,7 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
         Character character,
         Guid ownerId,
         CharacterEditOperationRequest operation,
-        Func<Character, string, CancellationToken, Task<Character>> applyPreparedOperation,
+        Func<Character, string, EditAcceptanceCandidate, CancellationToken, Task<Character>> applyPreparedOperation,
         CancellationToken cancellationToken)
     {
         ValidateOperation(operation);
@@ -366,9 +366,10 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
                 ?? throw new InvalidCharacterStateException("The operation disappeared after its state transition.");
         }
 
-        var acceptedRevision = checked(operation.ExpectedRevision + 1);
+        var acceptance = EditAcceptanceCandidate.Create(operation.OperationId, operation.ExpectedRevision);
+        var acceptedRevision = acceptance.AcceptedRevision;
         var acceptedCharacter = await applyPreparedOperation(
-            character, record.CapabilityPayload!, cancellationToken);
+            character, record.CapabilityPayload!, acceptance, cancellationToken);
         ArgumentNullException.ThrowIfNull(acceptedCharacter);
         if (acceptedCharacter.Id != character.Id
             || acceptedCharacter.OwnerId != ownerId

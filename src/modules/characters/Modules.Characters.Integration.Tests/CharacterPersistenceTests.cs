@@ -408,9 +408,12 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             _ => Task.FromResult("{\"accepted\":\"payload\"}"), testContext.CancellationToken);
         var edited = (await edits.ReadAsync(
             acceptedCharacter.Id.Value, owner, testContext.CancellationToken))!.Character;
-        static Task<Character> Apply(Character current, string payload, CancellationToken _)
+        Task<Character> Apply(Character current, string payload, EditAcceptanceCandidate acceptance, CancellationToken _)
         {
             payload.Should().Be("{\"accepted\":\"payload\"}");
+            acceptance.OperationId.Should().Be(confirmRequest.OperationId);
+            acceptance.ExpectedRevision.Should().Be(confirmRequest.ExpectedRevision);
+            acceptance.AcceptedRevision.Should().Be(1);
             current.Rename("Confirmed");
             return Task.FromResult(current);
         }
@@ -425,12 +428,12 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             confirmRequest.OperationId);
         Func<Task> mismatch = () => edits.ConfirmPreviewAsync(
             edited, owner, alteredConfirm,
-            (_, _, _) => throw new InvalidOperationException("Altered confirmation must not apply."),
+            (_, _, _, _) => throw new InvalidOperationException("Altered confirmation must not apply."),
             testContext.CancellationToken);
         await mismatch.Should().ThrowAsync<CharacterOperationConflictException>();
         var failedApply = () => edits.ConfirmPreviewAsync(
             edited, owner, confirmRequest,
-            (_, _, _) => throw new InvalidOperationException("injected acceptance failure"),
+            (_, _, _, _) => throw new InvalidOperationException("injected acceptance failure"),
             testContext.CancellationToken);
         await failedApply.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("injected acceptance failure");
@@ -451,7 +454,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         receipt.CapabilityPayload.Should().Be("{\"accepted\":\"payload\"}");
         var replay = await edits.ConfirmPreviewAsync(
             edited, owner, confirmRequest,
-            (_, _, _) => throw new InvalidOperationException("Accepted replay must not apply twice."),
+            (_, _, _, _) => throw new InvalidOperationException("Accepted replay must not apply twice."),
             testContext.CancellationToken);
         replay.Should().BeEquivalentTo(accepted);
         (await edits.ReadAsync(acceptedCharacter.Id.Value, owner, testContext.CancellationToken))!
@@ -490,7 +493,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         (await edits.ConfirmPreviewAsync(
             (await edits.ReadAsync(cancelledCharacter.Id.Value, owner, testContext.CancellationToken))!.Character,
             owner, cancelRequest,
-            (_, _, _) => throw new InvalidOperationException("Cancelled preview must not be applied."),
+            (_, _, _, _) => throw new InvalidOperationException("Cancelled preview must not be applied."),
             testContext.CancellationToken))
             .Should().BeEquivalentTo(cancelled);
         (await edits.ReadAsync(cancelledCharacter.Id.Value, owner, testContext.CancellationToken))!
@@ -534,7 +537,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
 
         var stale = await edits.ConfirmPreviewAsync(
             staleCharacter, owner, staleRequest,
-            (_, _, _) => throw new InvalidOperationException("Stale preview must not be applied."),
+            (_, _, _, _) => throw new InvalidOperationException("Stale preview must not be applied."),
             testContext.CancellationToken);
         stale.Should().BeOfType<CharacterPreviewOperation>()
             .Which.LifecycleState.Should().Be(CharacterEditOperationLifecycle.PreviewStale);
@@ -622,7 +625,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         var applyCount = 0;
         var stale = await edits.ConfirmPreviewAsync(
             current.Character, owner, operation,
-            (_, _, _) =>
+            (_, _, _, _) =>
             {
                 applyCount++;
                 throw new InvalidOperationException("A pin-stale preview must not be applied.");
@@ -668,7 +671,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
 
         var retry = await edits.ConfirmPreviewAsync(
             current.Character, owner, operation,
-            (_, _, _) => throw new InvalidOperationException("A stale retry must not be applied."),
+            (_, _, _, _) => throw new InvalidOperationException("A stale retry must not be applied."),
             testContext.CancellationToken);
         retry.Should().BeEquivalentTo(stale);
         var cancel = await edits.CancelPreviewAsync(
@@ -813,7 +816,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
                 unchanged.Character,
                 Guid.NewGuid(),
                 request,
-                (_, _, _) => throw new InvalidOperationException("An unauthorized correction must not be applied."),
+                (_, _, _, _) => throw new InvalidOperationException("An unauthorized correction must not be applied."),
                 testContext.CancellationToken);
         };
         await unauthorizedConfirm.Should().ThrowAsync<CharacterOperationConflictException>();
@@ -825,8 +828,10 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             .Should().BeEquivalentTo(initialGain);
 
         var applyCount = 0;
-        async Task<Character> Confirm(Character current, string payload, CancellationToken _)
+        async Task<Character> Confirm(Character current, string payload, EditAcceptanceCandidate acceptance, CancellationToken _)
         {
+            acceptance.OperationId.Should().Be(request.OperationId);
+            acceptance.ExpectedRevision.Should().Be(request.ExpectedRevision);
             applyCount++;
             var preview = JsonSerializer.Deserialize<FighterApplicationGainCorrectionPreview>(payload)!;
             current.ApplyCompositionEdit(
@@ -859,7 +864,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             acceptedState.Character,
             owner,
             request,
-            (_, _, _) => throw new InvalidOperationException("An accepted correction must not apply twice."),
+            (_, _, _, _) => throw new InvalidOperationException("An accepted correction must not apply twice."),
             testContext.CancellationToken);
         replay.Should().BeEquivalentTo(accepted);
         applyCount.Should().Be(1);

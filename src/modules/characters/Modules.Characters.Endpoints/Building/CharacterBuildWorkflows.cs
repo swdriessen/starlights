@@ -44,9 +44,6 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
         }
         activity?.SetTag("character.edit.kind", request.GetType().Name);
         activity?.SetTag("character.revision", state.Revision);
-        var initialStage = projector.Summarize(rules, build.Composition).StageIds.FirstOrDefault()
-            ?? throw new CharacterBuildUnsupportedException();
-        character.EnsureNavigation(initialStage);
         if (request.ExpectedRevision < 0 || request.ExpectedRevision == long.MaxValue || request.OperationId == Guid.Empty)
         {
             throw new CharacterRequestException("A valid expected revision and operation identity are required.");
@@ -75,6 +72,10 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
             throw new CharacterRevisionConflictException();
         }
 
+        var acceptance = EditAcceptanceCandidate.Create(request.OperationId, request.ExpectedRevision);
+        var initialStage = projector.Summarize(rules, build.Composition).StageIds.FirstOrDefault()
+            ?? throw new CharacterBuildUnsupportedException();
+        character.EnsureNavigation(initialStage);
         var resolvers = reconcilerResolvers.ToArray();
         if (resolvers.Length > 1)
         {
@@ -159,7 +160,7 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
             return Snapshot((await store.ReadAsync(characterId, OwnerId, cancellationToken))!)
                 with { AcceptedRevision = AcceptedRevision(prior) };
         }
-        var revision = request.ExpectedRevision + 1;
+        var revision = acceptance.AcceptedRevision;
         activity?.SetTag("character.revision", revision);
         await CompleteAcceptedAsync(characterId, request.OperationId, revision, character, rules);
         return Snapshot((await store.ReadAsync(characterId, OwnerId, CancellationToken.None))!) with { AcceptedRevision = revision };
@@ -259,6 +260,7 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
             throw new CharacterCapabilityEditConflictException("character.stale-revision");
         }
 
+        var acceptance = EditAcceptanceCandidate.Create(request.OperationId, request.ExpectedRevision);
         var resolvers = reconcilerResolvers.ToArray();
         if (resolvers.Length > 1)
         {
@@ -304,7 +306,7 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
             return CapabilityResult(current, AcceptedRevision(prior));
         }
 
-        var revision = request.ExpectedRevision + 1;
+        var revision = acceptance.AcceptedRevision;
         activity?.SetTag("character.revision", revision);
         await CompleteAcceptedAsync(characterId, request.OperationId, revision, character, rules);
         var completed = await snapshots.ReadAsync(characterId, CancellationToken.None);
@@ -344,7 +346,7 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
     public async Task<CharacterCapabilityOperationResult?> ConfirmPreviewAsync(
         Guid characterId,
         CharacterEditOperationRequest operation,
-        Func<Character, string, CancellationToken, Task<Character>> applyPreparedOperation,
+        Func<Character, string, EditAcceptanceCandidate, CancellationToken, Task<Character>> applyPreparedOperation,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(operation);
@@ -367,9 +369,9 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
             state.Character,
             OwnerId,
             operation,
-            async (character, payload, token) =>
+            async (character, payload, acceptance, token) =>
             {
-                applied = await applyPreparedOperation(character, payload, token);
+                applied = await applyPreparedOperation(character, payload, acceptance, token);
                 return applied;
             },
             cancellationToken);
