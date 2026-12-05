@@ -603,6 +603,36 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
             .Build();
         using var reopened = await SignIn("owner");
         (await Build(reopened, id)).Should().BeEquivalentTo(state, options => options.Excluding(snapshot => snapshot.AcceptedRevision));
+
+        var contexts = _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
+        await using var context = await contexts.CreateDbContextAsync(testContext.CancellationToken);
+        var persisted = await context.Set<CharacterBuildRecord>().AsNoTracking()
+            .SingleAsync(record => record.CharacterId == new CharacterId(id), testContext.CancellationToken);
+        persisted.PackId.Should().Be("srd-5.2.1");
+        persisted.PackVersion.Should().Be("0.2.0");
+        persisted.CharacterElementId.Should().Be("srd521:character:default");
+        using (var payload = JsonDocument.Parse(persisted.Composition))
+        {
+            var facts = payload.RootElement.GetProperty("Facts");
+            facts.TryGetProperty("Advancement", out _).Should().BeFalse();
+            facts.TryGetProperty("WieldIntents", out _).Should().BeFalse();
+            facts.GetProperty("Choices").EnumerateObject().Should().NotBeEmpty();
+        }
+
+        testContext.WriteLine(
+            $"G04 persisted source binding: DND5E5 / {persisted.PackId} / {persisted.PackVersion} / {persisted.CharacterElementId}");
+        testContext.WriteLine($"G04 persisted Character ID: {id:D}; revision: {persisted.Revision}");
+        testContext.WriteLine(
+            $"G04 composition UTF-8 SHA-256: {Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(persisted.Composition)))}");
+        var evidenceDirectory = Environment.GetEnvironmentVariable("STARLIGHTS_G04_EVIDENCE_DIRECTORY");
+        if (!string.IsNullOrWhiteSpace(evidenceDirectory))
+        {
+            Directory.CreateDirectory(evidenceDirectory);
+            var payloadPath = Path.Combine(evidenceDirectory, "g04-source-composition.json");
+            await File.WriteAllBytesAsync(payloadPath, Encoding.UTF8.GetBytes(persisted.Composition),
+                testContext.CancellationToken);
+            testContext.WriteLine($"G04 raw composition artifact: {payloadPath}");
+        }
     }
 
     [TestMethod]
