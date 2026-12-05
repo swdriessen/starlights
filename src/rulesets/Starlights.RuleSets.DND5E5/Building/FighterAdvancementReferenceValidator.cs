@@ -58,6 +58,11 @@ internal sealed class FighterAdvancementReferenceValidator
             throw Invalid();
         }
 
+        ValidateReferences(facts);
+    }
+
+    private void ValidateReferences(FighterAdvancementFacts facts)
+    {
         var classOccurrence = $"{_key.CharacterElementId}/class";
         var entries = new Dictionary<string, FighterAdvancementFacts.ClassEntry>(StringComparer.Ordinal);
         foreach (var entry in facts.Entries)
