@@ -491,6 +491,267 @@ public sealed partial class FighterChoiceIntegrationTests
     }
 
     [TestMethod]
+    public async Task Legacy020FighterWithMissingConstitution_PersistsAndReopensAfterPhysicalDiceSwitchWithoutInputs()
+    {
+        await UseReferenceHost();
+        using var owner = await SignIn("owner");
+
+        // arrange - reach an actual source-pin Fighter through the production choice writer
+        using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
+        {
+            RulesetId = "DND5E5",
+            PackId = "srd-5.2.1",
+            PackVersion = "0.2.0",
+            CharacterElementId = "srd521:character:default",
+            Name = "G04 missing Constitution"
+        });
+        create.StatusCode.Should().Be(HttpStatusCode.Created,
+            await create.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(
+            testContext.CancellationToken))!.Id;
+        var state = await ReadG04Build(owner, id);
+        state.Content.Should().Be(new CharacterBuildContentResponse(
+            "srd-5.2.1", "0.2.0", "srd521:character:default"));
+
+        // act - select Fighter, then replace the default array with a legitimate partial assignment
+        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            state.Revision, Guid.NewGuid(), _selection, [_fighter]));
+        var partialInputs = new Dictionary<string, int>
+        {
+            ["strength"] = 15,
+            ["dexterity"] = 14,
+            ["intelligence"] = 8,
+            ["wisdom"] = 10,
+            ["charisma"] = 12
+        };
+        state = await Action(owner, id, "ability-scores",
+            new AssignCharacterAbilitiesRequest(state.Revision, Guid.NewGuid(), partialInputs));
+
+        // assert - the current application accepts and persists the source Fighter without Constitution
+        state.BuildComplete.Should().BeFalse();
+        state.Selections.Single(selection => selection.Id == _selection)
+            .RecordedAnswers.Select(answer => answer.AnswerId).Should().Equal(_fighter);
+        var partialConstitution = state.Abilities.Single(ability => ability.Id == "constitution");
+        partialConstitution.Input.Should().BeNull();
+        partialConstitution.Score.Should().Be(0);
+        partialConstitution.IsFallback.Should().BeTrue();
+        partialConstitution.Issue.Should().Contain("Required ability assignment is missing");
+        var partialStored = await ReadStored(id);
+        var partialComposition = new Ruleset().DeserializePersistedComposition(partialStored.Composition);
+        var partialFacts = BuildRules.Facts(partialComposition);
+        partialFacts.Inputs.Should().BeEquivalentTo(partialInputs);
+        partialFacts.Inputs.Should().NotContainKey("constitution");
+        partialFacts.Choices[_selection].Should().Equal(_fighter);
+        testContext.WriteLine($"G04 source 0.2.0 partial-assignment persisted Composition body: {partialStored.Composition}");
+        await ReadAndCaptureG04Build(owner, id, "source-020-fighter-missing-constitution");
+
+        // act - switch to physical dice without submitting any ability inputs
+        state = await Action(owner, id, "ability-generation",
+            new ChangeCharacterAbilityGenerationRequest(state.Revision, Guid.NewGuid(), "physical-dice",
+                ConfirmReplacement: true));
+
+        // assert - the method and empty Inputs are durable; no roll or score was fabricated
+        state.AbilityGeneration.Method.Should().Be("physical-dice");
+        state.AbilityGeneration.Rolls.Should().BeEmpty();
+        state.Abilities.Should().OnlyContain(ability => ability.Input == null);
+        var physicalConstitution = state.Abilities.Single(ability => ability.Id == "constitution");
+        physicalConstitution.Score.Should().Be(0);
+        physicalConstitution.IsFallback.Should().BeTrue();
+        physicalConstitution.Issue.Should().Contain("Required ability assignment is missing");
+        var physicalStored = await ReadStored(id);
+        var physicalFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(physicalStored.Composition));
+        physicalFacts.Inputs.Should().BeEmpty();
+        physicalFacts.AbilityGeneration.Method.Should().Be("physical-dice");
+        physicalFacts.AbilityGeneration.Rolls.Should().BeEmpty();
+        physicalFacts.Choices[_selection].Should().Equal(_fighter);
+        testContext.WriteLine($"G04 source 0.2.0 physical-dice/no-input persisted Composition body: {physicalStored.Composition}");
+        await ReadAndCaptureG04Build(owner, id, "source-020-physical-dice-without-inputs");
+
+        // act - restart the shared integration host against its same isolated SQLite storage
+        await UseReferenceHost();
+        using var reopened = await SignIn("owner");
+        var restored = await ReadAndCaptureG04Build(reopened, id, "source-020-physical-dice-reopened");
+        var reopenedStored = await ReadStored(id);
+
+        // assert
+        reopenedStored.Should().Be(physicalStored);
+        restored.Content.Should().Be(state.Content);
+        restored.AbilityGeneration.Method.Should().Be("physical-dice");
+        restored.AbilityGeneration.Rolls.Should().BeEmpty();
+        restored.Abilities.Should().OnlyContain(ability => ability.Input == null);
+        restored.Abilities.Single(ability => ability.Id == "constitution").IsFallback.Should().BeTrue();
+        restored.Abilities.Single(ability => ability.Id == "constitution").Issue
+            .Should().Contain("Required ability assignment is missing");
+        restored.Selections.Single(selection => selection.Id == _selection)
+            .RecordedAnswers.Select(answer => answer.AnswerId).Should().Equal(_fighter);
+        var reopenedFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(reopenedStored.Composition));
+        reopenedFacts.Inputs.Should().BeEmpty();
+        reopenedFacts.Choices[_selection].Should().Equal(_fighter);
+    }
+
+    [TestMethod]
+    public async Task Legacy020ReachableChoiceOrigins_RemainDormantAndRevalidateAcrossParentAndSourceWriters()
+    {
+        await UseReferenceHost();
+        using var owner = await SignIn("owner");
+
+        // arrange - reach two real Fighter child decisions under the exact 0.2.0 source pin
+        using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
+        {
+            RulesetId = "DND5E5",
+            PackId = "srd-5.2.1",
+            PackVersion = "0.2.0",
+            CharacterElementId = "srd521:character:default",
+            Name = "G04 dormant origin transitions"
+        });
+        create.StatusCode.Should().Be(HttpStatusCode.Created,
+            await create.Content.ReadAsStringAsync(testContext.CancellationToken));
+        var id = (await create.Content.ReadFromJsonAsync<CreateCharacterResponse>(
+            testContext.CancellationToken))!.Id;
+        var state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            0, Guid.NewGuid(), _selection, [_fighter]));
+        var masterySelectionId = state.Selections.Single(selection =>
+            selection.Id.EndsWith("/masteries", StringComparison.Ordinal)).Id;
+        var mastery = state.Selections.Single(selection => selection.Id == masterySelectionId);
+        mastery.Options.Should().Contain(option => option.Id == _masteryAnswers[0]);
+        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            state.Revision, Guid.NewGuid(), masterySelectionId, []));
+        var styleSelectionId = state.Selections.Single(selection =>
+            selection.Id.EndsWith("/fighting-style", StringComparison.Ordinal)).Id;
+        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            state.Revision, Guid.NewGuid(), styleSelectionId, ["srd521:fighting-style:defense"]));
+        var sourcePin = new CharacterContentBinding("srd-5.2.1", "0.2.0", "srd521:character:default");
+        var sourceRules = (BuildRules)_host.Services.GetRequiredService<ICharacterBuildPolicyResolver>()
+            .Required("DND5E5", sourcePin);
+        var activeStored = await ReadStored(id);
+        var activeFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(activeStored.Composition));
+        activeFacts.Choices[masterySelectionId].Should().BeEmpty();
+        activeFacts.Choices[styleSelectionId].Should().Equal("srd521:fighting-style:defense");
+
+        // act - submit a fabricated origin and an answer from the wrong real origin
+        var forgedSelectionId = $"{_selection}/srd521:class:fighter/not-declared";
+        using var forgedOrigin = await Write(owner, $"/api/characters/{id}/choices",
+            new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), forgedSelectionId,
+                [_masteryAnswers[0]]));
+        var forgedOriginBody = await forgedOrigin.Content.ReadAsStringAsync(testContext.CancellationToken);
+        testContext.WriteLine($"G04 current-writer rejected-origin HTTP {(int)forgedOrigin.StatusCode} body: {forgedOriginBody}");
+        forgedOrigin.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        using var crossOriginAnswer = await Write(owner, $"/api/characters/{id}/choices",
+            new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), styleSelectionId,
+                [_masteryAnswers[0]]));
+        var crossOriginBody = await crossOriginAnswer.Content.ReadAsStringAsync(testContext.CancellationToken);
+        testContext.WriteLine($"G04 current-writer rejected-cross-origin-answer HTTP {(int)crossOriginAnswer.StatusCode} body: {crossOriginBody}");
+        crossOriginAnswer.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadStored(id)).Should().Be(activeStored);
+
+        // assert - structural validation alone accepts an unknown retained key and projects it dormant,
+        // so that projection cannot certify historical writer reachability or corruption
+        var unknownChoices = activeFacts.Choices.ToDictionary(pair => pair.Key, pair => pair.Value,
+            StringComparer.Ordinal);
+        unknownChoices[forgedSelectionId] = [_masteryAnswers[0]];
+        var unknownFacts = new BuildFacts(unknownChoices, activeFacts.Inputs, activeFacts.Receipts,
+            activeFacts.ArmorId, activeFacts.WeaponId, activeFacts.AbilityGeneration,
+            activeFacts.OptionOverrides, activeFacts.SourceIds, activeFacts.Advancement, activeFacts.WieldIntents);
+        var unknownComposition = new CharacterComposition(new BuildPart("awaiting-choices"), unknownFacts);
+        sourceRules.Validate(unknownComposition);
+        sourceRules.View(unknownComposition).RetainedAnswers.Should().ContainSingle(answer =>
+            answer.DecisionId == forgedSelectionId && answer.AnswerId == _masteryAnswers[0]
+            && answer.State == AnswerState.Dormant);
+        testContext.WriteLine($"G04 unknown-origin structural validation: accepted; projection: {forgedSelectionId}={AnswerState.Dormant}");
+
+        // act - remove the Fighter parent through its current source Selection
+        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            state.Revision, Guid.NewGuid(), _selection, []));
+
+        // assert - parent and empty child presence remain persisted; the nonempty child is dormant
+        var parentRemovedStored = await ReadStored(id);
+        var parentRemovedFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(
+            parentRemovedStored.Composition));
+        parentRemovedFacts.Choices[_selection].Should().BeEmpty();
+        parentRemovedFacts.Choices[masterySelectionId].Should().BeEmpty();
+        parentRemovedFacts.Choices[styleSelectionId].Should().Equal("srd521:fighting-style:defense");
+        state.Selections.Should().NotContain(selection =>
+            selection.Id == masterySelectionId || selection.Id == styleSelectionId);
+        state.RetainedAnswers.Should().ContainSingle(answer =>
+            answer.DecisionId == styleSelectionId && answer.AnswerId == "srd521:fighting-style:defense"
+            && answer.State == "dormant");
+        state.RetainedAnswers.Should().NotContain(answer => answer.DecisionId == masterySelectionId);
+        testContext.WriteLine($"G04 parent-removed source Composition body: {parentRemovedStored.Composition}");
+        await ReadAndCaptureG04Build(owner, id, "source-020-fighter-parent-removed");
+
+        // act - reopen after the parent removal, then restore the exact declared Fighter parent
+        await UseReferenceHost();
+        using var reopened = await SignIn("owner");
+        var dormant = await ReadG04Build(reopened, id);
+        dormant.RetainedAnswers.Should().ContainSingle(answer =>
+            answer.DecisionId == styleSelectionId && answer.AnswerId == "srd521:fighting-style:defense"
+            && answer.State == "dormant");
+        state = await Action(reopened, id, "choices", new RecordCharacterChoiceRequest(
+            dormant.Revision, Guid.NewGuid(), _selection, [_fighter]));
+
+        // assert - the original exact child identity is reoffered; its empty/nonempty facts persist appropriately
+        state.Selections.Single(selection => selection.Id == masterySelectionId)
+            .RecordedAnswers.Should().BeEmpty();
+        state.Selections.Single(selection => selection.Id == styleSelectionId)
+            .RecordedAnswers.Select(answer => answer.AnswerId).Should().Equal("srd521:fighting-style:defense");
+        state.RetainedAnswers.Single(answer => answer.DecisionId == styleSelectionId)
+            .State.Should().Be("active");
+        var parentRestoredStored = await ReadStored(id);
+        var parentRestoredFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(
+            parentRestoredStored.Composition));
+        parentRestoredFacts.Choices[masterySelectionId].Should().BeEmpty();
+        parentRestoredFacts.Choices[styleSelectionId].Should().Equal("srd521:fighting-style:defense");
+
+        // act - filter the only real Source, reopen, and restore it through the production source writer
+        state = await Action(reopened, id, "sources", new SetCharacterSourcesRequest(
+            state.Revision, Guid.NewGuid(), []));
+        var sourceRemovedStored = await ReadStored(id);
+        var sourceRemovedFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(
+            sourceRemovedStored.Composition));
+        sourceRemovedFacts.SourceIds.Should().BeEmpty();
+        sourceRemovedFacts.Choices.Should().BeEquivalentTo(parentRestoredFacts.Choices);
+        state.RetainedAnswers.Should().ContainSingle(answer =>
+            answer.DecisionId == _selection && answer.AnswerId == _fighter && answer.State == "invalid")
+            .Which.Reasons.Should().Contain(reason => reason.Code == "candidate.source-excluded");
+        state.RetainedAnswers.Should().Contain(answer =>
+            answer.DecisionId == styleSelectionId
+            && answer.AnswerId == "srd521:fighting-style:defense" && answer.State == "dormant");
+        state.RetainedAnswers.Should().NotContain(answer => answer.DecisionId == masterySelectionId);
+        testContext.WriteLine($"G04 source-filtered source Composition body: {sourceRemovedStored.Composition}");
+        await ReadAndCaptureG04Build(reopened, id, "source-020-source-filtered");
+
+        await UseReferenceHost();
+        using var sourceReopened = await SignIn("owner");
+        var sourceDormant = await ReadG04Build(sourceReopened, id);
+        sourceDormant.RetainedAnswers.Should().ContainSingle(answer =>
+            answer.DecisionId == _selection && answer.AnswerId == _fighter && answer.State == "invalid")
+            .Which.Reasons.Should().Contain(reason => reason.Code == "candidate.source-excluded");
+        sourceDormant.RetainedAnswers.Should().Contain(answer =>
+            answer.DecisionId == styleSelectionId
+            && answer.AnswerId == "srd521:fighting-style:defense" && answer.State == "dormant");
+        state = await Action(sourceReopened, id, "sources", new SetCharacterSourcesRequest(
+            sourceDormant.Revision, Guid.NewGuid(), ["source:srd-5.2.1"]));
+
+        // assert
+        state.Content.Should().Be(new CharacterBuildContentResponse(
+            "srd-5.2.1", "0.2.0", "srd521:character:default"));
+        state.Selections.Single(selection => selection.Id == masterySelectionId)
+            .RecordedAnswers.Should().BeEmpty();
+        state.Selections.Single(selection => selection.Id == styleSelectionId)
+            .RecordedAnswers.Select(answer => answer.AnswerId).Should().Equal("srd521:fighting-style:defense");
+        state.RetainedAnswers.Single(answer => answer.DecisionId == _selection)
+            .State.Should().Be("active");
+        state.RetainedAnswers.Single(answer => answer.DecisionId == styleSelectionId)
+            .State.Should().Be("active");
+        var finalFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(
+            (await ReadStored(id)).Composition));
+        finalFacts.Choices[masterySelectionId].Should().BeEmpty();
+        finalFacts.Choices[styleSelectionId].Should().Equal("srd521:fighting-style:defense");
+        finalFacts.SourceIds.Should().Equal("source:srd-5.2.1");
+    }
+
+    [TestMethod]
     [DataRow("1.2.0")]
     [DataRow("1.3.0")]
     public async Task TargetSourceFiltering_RetainsEachMasteryAnswerOnceInOrder(string version)
@@ -724,6 +985,18 @@ public sealed partial class FighterChoiceIntegrationTests
     {
         return (await browser.GetFromJsonAsync<CharacterBuildResponse>(
             $"/api/characters/{id}/build", testContext.CancellationToken))!;
+    }
+
+    private async Task<CharacterBuildResponse> ReadAndCaptureG04Build(
+        HttpClient browser, Guid id, string label)
+    {
+        using var response = await browser.GetAsync(
+            $"/api/characters/{id}/build", testContext.CancellationToken);
+        var body = await response.Content.ReadAsStringAsync(testContext.CancellationToken);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        testContext.WriteLine($"G04 {label} GET /api/characters/{id}/build body: {body}");
+        return JsonSerializer.Deserialize<CharacterBuildResponse>(
+            body, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
     }
 
     private async Task CaptureG04CompositionAsync(string name, Guid id)
