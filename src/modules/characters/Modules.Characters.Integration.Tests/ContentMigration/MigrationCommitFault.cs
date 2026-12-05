@@ -8,15 +8,20 @@ internal sealed class MigrationCommitFault : DbTransactionInterceptor
     internal bool FailBeforeCommit { get; init; }
     internal bool FailAfterCommit { get; init; }
     internal bool Committed { get; private set; }
+    internal Func<CancellationToken, Task>? BeforeCommit { get; init; }
 
-    public override ValueTask<InterceptionResult> TransactionCommittingAsync(DbTransaction transaction,
+    public override async ValueTask<InterceptionResult> TransactionCommittingAsync(DbTransaction transaction,
         TransactionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default)
     {
         if (FailBeforeCommit)
         {
             throw new InvalidOperationException("Injected uncertain commit response before commit.");
         }
-        return ValueTask.FromResult(result);
+        if (BeforeCommit is not null)
+        {
+            await BeforeCommit(cancellationToken);
+        }
+        return result;
     }
 
     public override Task TransactionCommittedAsync(DbTransaction transaction,

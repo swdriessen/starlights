@@ -3,6 +3,8 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Data.SqlClient;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Starlights.Modules.Characters.Data.ContentMigration;
 using Starlights.Modules.Characters.Domain.Building;
@@ -101,12 +103,14 @@ internal sealed class CharacterMigrationStore(
             return MatchReplay(replay, approval);
         }
 
+        var serialized = false;
         var commitAttempted = false;
         try
         {
             await using var context = await factory.CreateDbContextAsync(cancellationToken);
             await using var transaction = await MigrationLocks.BeginAsync(context, cancellationToken);
             await MigrationLocks.LockCharacterAsync(context, characterId, cancellationToken);
+            serialized = true;
             // Recheck after serialization, before returning expiry/stale/changed-input outcomes.
             var existing = await ReadReceiptAsync(context, characterId, ownerId, operationId, cancellationToken);
             if (existing is not null)
@@ -195,12 +199,23 @@ internal sealed class CharacterMigrationStore(
             {
                 return MatchReplay(outcome, approval);
             }
-            if (!commitAttempted)
+            // A fresh RCSI lookup cannot see a competing uncommitted receipt. Without
+            // serialization, or after a timeout/deadlock loses that protection, absence
+            // does not establish rejection: another confirmation may still commit.
+            if (serialized && !commitAttempted && !IsUncertainTransactionFailure(exception))
             {
                 throw;
             }
             throw new CharacterOperationOutcomeUnknownException(exception);
         }
+    }
+
+    private static bool IsUncertainTransactionFailure(Exception exception)
+    {
+        return exception is OperationCanceledException
+            || exception is SqlException { Number: -2 or 1205 or 1222 }
+            || exception is SqliteException { SqliteErrorCode: 5 or 6 }
+            || (exception.InnerException is { } inner && IsUncertainTransactionFailure(inner));
     }
 
     public async Task<CharacterMigrationReceipt?> FindReceiptAsync(Guid characterId, Guid ownerId, Guid operationId,
