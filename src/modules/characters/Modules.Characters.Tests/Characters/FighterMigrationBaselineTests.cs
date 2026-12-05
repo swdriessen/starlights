@@ -2,8 +2,11 @@ using AwesomeAssertions;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Starlights.Modules.Characters.Domain.Building;
+using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Building.Migration;
+using Starlights.RuleSets.DND5E5.Content;
+using Starlights.RuleSets.DND5E5.Rules;
 
 namespace Starlights.Modules.Characters.Tests.Characters;
 
@@ -331,6 +334,49 @@ public sealed class FighterMigrationBaselineTests
             Baseline(Approval(), FighterMigrationBaselineStatus.Pending,
                 [FighterMigrationPendingReason.ConstitutionInputAbsent], null));
         wrongProvenance.Should().Throw<InvalidSavedBuildCompositionException>();
+    }
+
+    [TestMethod]
+    public void CandidateReferences_RequireExactTargetAndDeclaredMastery()
+    {
+        var baseline = Baseline(Approval(), FighterMigrationBaselineStatus.Pending,
+            [FighterMigrationPendingReason.ConstitutionInputAbsent], null);
+        var entry = new FighterAdvancementFacts.ClassEntry(baseline.EntryId.ToString("D"),
+            _fighter, $"{_root}/class", 0, 1, true);
+        var empty = new FighterAdvancementFacts.ClassChoice(entry.EntryId,
+            [$"{_root}/class", _fighter], "masteries", []);
+        var candidate = FighterAdvancementFacts.CreateMigrated([entry], [empty], [], [], baseline);
+
+        Validator("1.3.0").ValidateMigratedReferences(candidate);
+        Action wrongTarget = () => Validator("1.2.0").ValidateMigratedReferences(candidate);
+        Action wrongDigest = () => Validator("1.3.0", alterBytes: true).ValidateMigratedReferences(candidate);
+        Action unsupportedAnswer = () => Validator("1.3.0").ValidateMigratedReferences(
+            candidate.With(classChoices: [empty with { Answers = ["srd521:mastery:not-declared"] }]));
+        Action normalPersistedPath = () => Validator("1.3.0").Validate(candidate);
+        wrongTarget.Should().Throw<InvalidSavedBuildCompositionException>();
+        wrongDigest.Should().Throw<InvalidSavedBuildCompositionException>();
+        unsupportedAnswer.Should().Throw<InvalidSavedBuildCompositionException>();
+        normalPersistedPath.Should().Throw<InvalidSavedBuildCompositionException>();
+
+        static FighterAdvancementReferenceValidator Validator(string version, bool alterBytes = false)
+        {
+            using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
+                $"Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05-{version}.json")!;
+            using var content = new MemoryStream();
+            stream.CopyTo(content);
+            if (alterBytes)
+            {
+                content.WriteByte((byte)' ');
+            }
+            content.Position = 0;
+            var interpreter = new ContentPackInterpreter();
+            var reader = new ContentPackReader(new RulesetContentRegistry([interpreter]));
+            var pack = interpreter.Interpret(reader.Read(content));
+            var key = new CharacterCapabilityKey("DND5E5", pack.PackId, pack.Version,
+                _root, "character-advancement", 1);
+            return new FighterAdvancementReferenceValidator(key, pack.RawPackSha256, pack,
+                pack.Elements[_fighter].Property<FighterAdvancementProperty>()!);
+        }
     }
 
     private static FighterMigrationApproval Approval()
