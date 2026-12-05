@@ -55,8 +55,7 @@ public sealed class FighterAdvancementLifecycle
         var entry = new FighterAdvancementFacts.ClassEntry(id, _fighterElementId, grantOccurrence, 0, 1, true);
         var startingGain = CreateGain(id, 1, FighterAdvancementFacts.HitPointGainRole.PrimaryStarting,
             FighterAdvancementFacts.HitPointGainMethod.Starting, _advancement.HitPointDie, currentConstitutionModifier);
-        var result = new FighterAdvancementFacts(
-            facts.Version, [entry], facts.ClassChoices, [startingGain], facts.AbilityIncreases);
+        var result = facts.With(entries: [entry], hitPointGains: [startingGain]);
         result.ValidateStructure();
         return result;
     }
@@ -142,8 +141,7 @@ public sealed class FighterAdvancementLifecycle
             };
         }).ToArray();
 
-        var result = new FighterAdvancementFacts(
-            facts.Version, entries, facts.ClassChoices, resolvedGains, facts.AbilityIncreases);
+        var result = facts.With(entries: entries, hitPointGains: resolvedGains);
         result.ValidateStructure();
         ValidateClassChoices(result);
         return result;
@@ -245,8 +243,7 @@ public sealed class FighterAdvancementLifecycle
             };
         }).ToArray();
 
-        var result = new FighterAdvancementFacts(
-            4, entries, currentFacts.ClassChoices, resolvedGains, currentFacts.AbilityIncreases);
+        var result = currentFacts.With(entries: entries, hitPointGains: resolvedGains);
         result.ValidateStructure();
         ValidateClassChoices(result);
         ValidateVersion(result);
@@ -329,8 +326,7 @@ public sealed class FighterAdvancementLifecycle
 
         var gains = currentFacts.HitPointGains
             .Select(gain => gain.GainId == gainIdentity ? corrected : gain).ToArray();
-        var result = new FighterAdvancementFacts(
-            4, currentFacts.Entries, currentFacts.ClassChoices, gains, currentFacts.AbilityIncreases);
+        var result = currentFacts.With(hitPointGains: gains);
         result.ValidateStructure();
         ValidateClassChoices(result);
         ValidateVersion(result);
@@ -738,8 +734,7 @@ public sealed class FighterAdvancementLifecycle
         {
             retained[existingIndex] = replacement;
         }
-        var result = new FighterAdvancementFacts(
-            facts.Version, facts.Entries, facts.ClassChoices, facts.HitPointGains, retained);
+        var result = facts.With(abilityIncreases: retained);
         ValidateVersion(result);
         return result;
     }

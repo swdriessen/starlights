@@ -78,6 +78,16 @@ public sealed record FighterAdvancementFacts
     /// <summary>Creates new, empty version-2 advancement facts for the successor binding.</summary>
     public static FighterAdvancementFacts EmptySuccessor => new(2, [], [], [], []);
 
+    internal FighterAdvancementFacts With(
+        IReadOnlyList<ClassEntry>? entries = null,
+        IReadOnlyList<ClassChoice>? classChoices = null,
+        IReadOnlyList<HitPointGain>? hitPointGains = null,
+        IReadOnlyList<AbilityIncreaseDecision>? abilityIncreases = null)
+    {
+        return new FighterAdvancementFacts(Version, entries ?? Entries, classChoices ?? ClassChoices,
+            hitPointGains ?? HitPointGains, abilityIncreases ?? AbilityIncreases);
+    }
+
     /// <summary>Maps a structurally valid legacy payload to the current DND advancement schema.</summary>
     internal FighterAdvancementFacts UpcastPersisted()
     {

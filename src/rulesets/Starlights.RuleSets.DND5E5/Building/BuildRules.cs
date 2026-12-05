@@ -187,8 +187,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 choices.Add(new(origin!.EntryId.ToString("D"), origin.GrantPath, origin.DecisionId,
                     Array.AsReadOnly(answers.ToArray())));
             }
-            var updated = new FighterAdvancementFacts(advancement.Version, advancement.Entries,
-                choices, advancement.HitPointGains, advancement.AbilityIncreases);
+            var updated = advancement.With(classChoices: choices);
             return Compose(new(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
                 facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts), updated, facts.WieldIntents));
         }
@@ -739,9 +738,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             {
                 continue;
             }
-            var previewAdvancement = new FighterAdvancementFacts(advancement.Version, advancement.Entries,
-                advancement.ClassChoices.Where(choice => !ReferenceEquals(choice, parent.Choice)).ToArray(),
-                advancement.HitPointGains, advancement.AbilityIncreases);
+            var previewAdvancement = advancement.With(
+                classChoices: advancement.ClassChoices.Where(choice => !ReferenceEquals(choice, parent.Choice)).ToArray());
             var previewFacts = new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts,
                 facts.ArmorId, facts.WeaponId, facts.AbilityGeneration, facts.OptionOverrides,
                 facts.SourceIds, previewAdvancement, facts.WieldIntents);
@@ -1228,12 +1226,10 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
         if (previews is null || !previews.TryGetValue(selectionId, out var cached))
         {
-            var previewAdvancement = new FighterAdvancementFacts(
-                advancement.Version, advancement.Entries,
-                advancement.ClassChoices.Where(choice => choice.EntryId != proposed.EntryId
+            var previewAdvancement = advancement.With(
+                classChoices: advancement.ClassChoices.Where(choice => choice.EntryId != proposed.EntryId
                     || choice.DecisionId != proposed.DecisionId
-                    || !choice.GrantPath.SequenceEqual(proposed.GrantPath, StringComparer.Ordinal)).ToArray(),
-                advancement.HitPointGains, advancement.AbilityIncreases);
+                    || !choice.GrantPath.SequenceEqual(proposed.GrantPath, StringComparer.Ordinal)).ToArray());
             var previewFacts = new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts,
                 facts.ArmorId, facts.WeaponId, facts.AbilityGeneration, facts.OptionOverrides,
                 facts.SourceIds, previewAdvancement, facts.WieldIntents);
