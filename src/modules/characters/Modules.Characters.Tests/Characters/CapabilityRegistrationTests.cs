@@ -84,6 +84,8 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
             var reconciliation = host.Services.GetRequiredService<ICharacterCompositionReconcilerResolver>();
             reconciliation.Resolve("DND5E5", F05CharacterAdvancementContent.Key.Content, typeof(CharacterComposition))
                 .Should().BeSameAs(provider);
+            reconciliation.Resolve("DND5E5", F05CharacterAdvancementContent.FighterSuccessorKey.Content,
+                typeof(CharacterComposition)).Should().BeSameAs(fighterSuccessorProvider);
             reconciliation.Resolve("DND5E5", new("srd-5.2.1", "0.2.0", "srd521:character:default"),
                 typeof(CharacterComposition)).Should().BeNull();
             var wrongType = () => reconciliation.Resolve("DND5E5",
@@ -103,6 +105,21 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
                 .Should().OnlyContain(value => value == null);
             await host.StopAsync(testContext.CancellationToken);
         }
+    }
+
+    [TestMethod]
+    [DataRow("1.2.0", false)]
+    [DataRow("1.3.0", true)]
+    public void BuildRules_RequiresReconciliationForFighterSuccessor(string version, bool required)
+    {
+        using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
+            $"Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05-{version}.json")!;
+        var interpreter = new ContentPackInterpreter();
+        var document = new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(stream);
+        var binding = new CharacterContentBinding("srd-5.2.1-f05", version, "srd521:character:default");
+        var rules = new BuildRules(interpreter.Interpret(document), binding);
+
+        rules.RequiresCompositionReconciliation.Should().Be(required);
     }
 
     [TestMethod]

@@ -60,6 +60,8 @@ internal sealed class CharacterCapabilityStartupValidator(
         var persistedValidator = capabilities.ResolveRequired(descriptor.Key, descriptor.CompositionType);
         if (provider.GetType() != descriptor.ProviderType
             || provider.Key != descriptor.Key
+            || !ReferenceEquals(capabilities.Resolve(descriptor.Key.RulesetId, descriptor.Key.Content,
+                descriptor.CompositionType), provider.Reconciler)
             || !ReferenceEquals(provider, persistedValidator)
             || !StringComparer.Ordinal.Equals(provider.ExpectedRawPackSha256, descriptor.ExpectedRawPackSha256)
             || !StringComparer.Ordinal.Equals(

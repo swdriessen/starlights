@@ -241,6 +241,10 @@ public sealed class Character : AggregateRoot<CharacterId>
         {
             throw new InvalidOperationException("The build policy does not match the Character's pinned content.");
         }
+        if (rules.RequiresCompositionReconciliation && reconciler is null)
+        {
+            throw new InvalidOperationException("The Character's pinned content requires composition reconciliation.");
+        }
         if (reconciler is not null && (reconciler.RulesetId != build.RulesetId || reconciler.Content != build.Content))
         {
             throw new InvalidOperationException("The reconciler does not match the Character's pinned content.");

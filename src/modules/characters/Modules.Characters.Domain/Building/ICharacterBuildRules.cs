@@ -7,6 +7,8 @@ public interface ICharacterBuildRules : ICharacterRuleset
     string RulesetId { get; }
     /// <summary>Gets the exact content supported by this policy.</summary>
     CharacterContentBinding Content { get; }
+    /// <summary>Gets whether composition edits require the bound reconciler.</summary>
+    bool RequiresCompositionReconciliation { get; }
     /// <summary>Validates and records a Selection answer.</summary>
     ICharacterComposition RecordChoice(ICharacterComposition composition, string selectionId, IReadOnlyList<string> answers);
 

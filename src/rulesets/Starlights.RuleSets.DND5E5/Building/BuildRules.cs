@@ -85,6 +85,11 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     public CharacterContentBinding Content => content;
 
     /// <inheritdoc />
+    public bool RequiresCompositionReconciliation =>
+        content.PackId == "srd-5.2.1-f05" && content.PackVersion == "1.3.0"
+        && content.CharacterElementId == "srd521:character:default";
+
+    /// <inheritdoc />
     public Type CompositionType => typeof(CharacterComposition);
 
     /// <inheritdoc />

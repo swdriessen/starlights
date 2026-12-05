@@ -17,6 +17,7 @@ public sealed class CapabilityCompositionEditTests
         var candidate = Mock.Of<ICharacterComposition>();
         var completed = Mock.Of<ICharacterComposition>();
         var rules = Rules();
+        rules.SetupGet(value => value.RequiresCompositionReconciliation).Returns(true);
         var character = Character.Create(Guid.NewGuid(), "test", new CharacterBuild(rules.Object, _binding, before));
         var edit = Edit(candidate);
         var reconciler = Reconciler(completed);
@@ -60,6 +61,28 @@ public sealed class CapabilityCompositionEditTests
         wrongRulesetIdentity.Should().Throw<InvalidOperationException>();
         edit.Verify(value => value.Apply(It.IsAny<ICharacterComposition>(), It.IsAny<string>()), Times.Never);
         character.Build.Should().BeSameAs(originalBuild);
+    }
+
+    [TestMethod]
+    public void RequiredReconciliation_RejectsMissingOrMismatchedProviderBeforeMutation()
+    {
+        var before = Mock.Of<ICharacterComposition>();
+        var rules = Rules();
+        rules.SetupGet(value => value.RequiresCompositionReconciliation).Returns(true);
+        var character = Character.Create(Guid.NewGuid(), "test", new CharacterBuild(rules.Object, _binding, before));
+        var reconciler = Reconciler(Mock.Of<ICharacterComposition>());
+        reconciler.SetupGet(value => value.Content).Returns(new CharacterContentBinding("test", "2.0.0", "root"));
+
+        Action missing = () => character.RecordChoice(rules.Object, "selection", ["answer"], TestEditAcceptance.Candidate);
+        Action mismatched = () => character.RecordChoice(rules.Object, "selection", ["answer"],
+            TestEditAcceptance.Candidate, reconciler.Object);
+
+        missing.Should().Throw<InvalidOperationException>();
+        mismatched.Should().Throw<InvalidOperationException>();
+        rules.Verify(value => value.RecordChoice(It.IsAny<ICharacterComposition>(), It.IsAny<string>(),
+            It.IsAny<IReadOnlyList<string>>()), Times.Never);
+        character.Build!.Composition.Should().BeSameAs(before);
+        character.IsPreparedFor(TestEditAcceptance.Candidate).Should().BeFalse();
     }
 
     [TestMethod]
