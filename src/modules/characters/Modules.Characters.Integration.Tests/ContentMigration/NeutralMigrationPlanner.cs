@@ -13,6 +13,10 @@ internal sealed class NeutralMigrationPlanner(CharacterMigrationPair pair) : ICh
     internal int Calls { get; private set; }
     internal bool Blocking { get; set; }
     internal bool Fail { get; set; }
+    internal bool OmitPreview { get; set; }
+    internal string PreviewLabel { get; set; } = "neutral preview";
+    internal string Classification { get; set; } = "applicable";
+    internal string Validation { get; set; } = "valid";
     internal Func<CancellationToken, Task>? OnPlan { get; set; }
 
     public async Task<CharacterMigrationPlan> PlanAsync(CharacterMigrationPlanningContext context,
@@ -38,6 +42,10 @@ internal sealed class NeutralMigrationPlanner(CharacterMigrationPair pair) : ICh
         return new(composition, Blocking ? [new("test-blocker", "Composition", true)] : [],
             "neutral-crosswalk-v1:" + context.SourceStateSha256,
             "neutral-entry:" + context.Source.CharacterId.ToString("D"),
-            JsonSerializer.Serialize(new { Version = 1, context.OperationId, context.SourceStateSha256 }));
+            JsonSerializer.Serialize(new { Version = 1, context.OperationId, context.SourceStateSha256 }))
+        {
+            Preview = OmitPreview ? null : new(Classification, Validation, "test-neutral", 1,
+                JsonSerializer.SerializeToElement(new { Label = PreviewLabel }))
+        };
     }
 }

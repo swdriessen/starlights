@@ -8,4 +8,11 @@ namespace Starlights.Modules.Characters.Domain.Building.Migration;
 /// </summary>
 public sealed record CharacterMigrationPlan(ICharacterComposition? Composition,
     IReadOnlyList<CharacterMigrationIssue> Issues, string CanonicalMaterial,
-    string IdentityMaterial, string OutcomePayload);
+    string IdentityMaterial, string OutcomePayload)
+{
+    /// <summary>
+    /// Gets the planner's explicitly allowlisted owner-facing information.
+    /// A missing value cannot authorize migration.
+    /// </summary>
+    public CharacterMigrationPreviewInfo? Preview { get; init; }
+}

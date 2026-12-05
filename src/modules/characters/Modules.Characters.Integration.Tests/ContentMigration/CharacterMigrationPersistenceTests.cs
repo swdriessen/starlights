@@ -18,6 +18,94 @@ namespace Modules.Characters.Integration.Tests.ContentMigration;
 public sealed class CharacterMigrationPersistenceTests(TestContext testContext)
 {
     [TestMethod]
+    public async Task Preview_ReturnsProtectedOwnerFacingDetailsWithoutWriting()
+    {
+        // arrange
+        await using var fixture = await MigrationFixture.CreateAsync(false, testContext.CancellationToken);
+        var before = await fixture.SnapshotAsync(testContext.CancellationToken);
+
+        // act
+        var preview = await fixture.Store().PreviewAsync(fixture.CharacterId, fixture.Owner, fixture.Operation,
+            fixture.Pair, testContext.CancellationToken);
+        var otherOwner = await fixture.Store().PreviewAsync(fixture.CharacterId, Guid.NewGuid(), fixture.Operation,
+            fixture.Pair, testContext.CancellationToken);
+
+        // assert
+        preview.ApprovalToken.Should().NotBeNullOrWhiteSpace();
+        preview.Context.Should().NotBeNull();
+        preview.Context!.Pair.Should().Be(fixture.Pair);
+        preview.Context.SourceRevision.Should().Be(0);
+        preview.Context.SourceDigest.Should().Be(fixture.Descriptor.Source.Sha256);
+        preview.Context.TargetDigest.Should().Be(fixture.Descriptor.Target.Sha256);
+        preview.Context.Readiness.Should().Be("ready");
+        preview.Context.Information.SourceClassification.Should().Be("applicable");
+        preview.Context.Information.TargetValidation.Should().Be("valid");
+        preview.Context.Information.Detail.GetProperty("Label").GetString().Should().Be("neutral preview");
+        otherOwner.Context.Should().BeNull();
+        otherOwner.ApprovalToken.Should().BeNull();
+        (await fixture.SnapshotAsync(testContext.CancellationToken)).Should().Be(before);
+    }
+
+    [TestMethod]
+    public async Task ChangedPreviewDetails_RejectConfirmationWithoutWriting()
+    {
+        // arrange
+        await using var fixture = await MigrationFixture.CreateAsync(false, testContext.CancellationToken);
+        var token = await fixture.PreviewAsync(testContext.CancellationToken);
+        var before = await fixture.SnapshotAsync(testContext.CancellationToken);
+        fixture.Planner.PreviewLabel = "changed";
+
+        // act
+        Func<Task> confirm = () => fixture.Store().ConfirmAsync(fixture.CharacterId, fixture.Owner,
+            fixture.Operation, token, testContext.CancellationToken);
+
+        // assert
+        await confirm.Should().ThrowAsync<CharacterOperationConflictException>();
+        (await fixture.SnapshotAsync(testContext.CancellationToken)).Should().Be(before);
+    }
+
+    [TestMethod]
+    [DataRow("unresolved", "valid")]
+    [DataRow("applicable", "unresolved")]
+    public async Task UnresolvedPreview_CannotIssueApproval(string classification, string validation)
+    {
+        // arrange
+        await using var fixture = await MigrationFixture.CreateAsync(false, testContext.CancellationToken);
+        fixture.Planner.Classification = classification;
+        fixture.Planner.Validation = validation;
+        var before = await fixture.SnapshotAsync(testContext.CancellationToken);
+
+        // act
+        var preview = await fixture.Store().PreviewAsync(fixture.CharacterId, fixture.Owner, fixture.Operation,
+            fixture.Pair, testContext.CancellationToken);
+
+        // assert
+        preview.ApprovalToken.Should().BeNull();
+        preview.Context!.Readiness.Should().Be("blocked");
+        preview.Issues.Should().ContainSingle(issue => issue.Blocking);
+        (await fixture.SnapshotAsync(testContext.CancellationToken)).Should().Be(before);
+    }
+
+    [TestMethod]
+    public async Task MissingPlannerPreview_FailsClosedWithoutWriting()
+    {
+        // arrange
+        await using var fixture = await MigrationFixture.CreateAsync(false, testContext.CancellationToken);
+        fixture.Planner.OmitPreview = true;
+        var before = await fixture.SnapshotAsync(testContext.CancellationToken);
+
+        // act
+        var preview = await fixture.Store().PreviewAsync(fixture.CharacterId, fixture.Owner, fixture.Operation,
+            fixture.Pair, testContext.CancellationToken);
+
+        // assert
+        preview.ApprovalToken.Should().BeNull();
+        preview.Context.Should().BeNull();
+        preview.Issues.Should().ContainSingle(issue => issue.Blocking);
+        (await fixture.SnapshotAsync(testContext.CancellationToken)).Should().Be(before);
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public async Task PreviewDeclineBlockingAndFailure_WriteNoCharacterOrOperationState(bool sqlServer)

@@ -7,4 +7,10 @@ namespace Starlights.Modules.Characters.Data.ContentMigration;
 /// Decline discards this value; no reservation or cancellation record exists.
 /// </summary>
 public sealed record CharacterMigrationPreview(string? ApprovalToken,
-    IReadOnlyList<CharacterMigrationIssue> Issues);
+    IReadOnlyList<CharacterMigrationIssue> Issues)
+{
+    /// <summary>
+    /// Gets protected preview details, or null when the source or planner cannot be established.
+    /// </summary>
+    public CharacterMigrationPreviewContext? Context { get; init; }
+}

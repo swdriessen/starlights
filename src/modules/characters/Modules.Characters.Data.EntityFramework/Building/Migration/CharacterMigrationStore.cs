@@ -42,11 +42,19 @@ internal sealed class CharacterMigrationStore(
         {
             return Blocked("migration-provider-unsupported");
         }
-        var source = await ReadSourceAsync(context, characterId, ownerId, false, cancellationToken);
+        CharacterMigrationSource? source;
+        bool operationExists;
+        await using (var snapshot = await MigrationLocks.BeginAsync(context, cancellationToken))
+        {
+            await MigrationLocks.LockCharacterAsync(context, characterId, cancellationToken);
+            source = await ReadSourceAsync(context, characterId, ownerId, true, cancellationToken);
+            operationExists = await context.Set<CharacterEditOperationRecord>().AnyAsync(
+                record => record.CharacterId == new CharacterId(characterId) && record.OperationId == operationId,
+                cancellationToken);
+        }
         if (source is null || source.LegacyClassCount != 0 || source.Content != pair.Source
             || source.RulesetId != pair.RulesetId || source.Revision == long.MaxValue
-            || await context.Set<CharacterEditOperationRecord>().AnyAsync(
-                record => record.CharacterId == new CharacterId(characterId) && record.OperationId == operationId, cancellationToken))
+            || operationExists)
         {
             return Blocked("source-or-operation-unresolved");
         }
@@ -59,12 +67,12 @@ internal sealed class CharacterMigrationStore(
         {
             return Blocked("migration-candidate-unresolved");
         }
-        if (prepared.Value.Approval is null)
-        {
-            return new(null, prepared.Value.Issues);
-        }
-        return new(_protector.Protect(JsonSerializer.Serialize(prepared.Value.Approval, _json)),
-            prepared.Value.Issues);
+        var approval = prepared.Value.Approval;
+        var previewContext = new CharacterMigrationPreviewContext(descriptor!.Pair, source.Revision,
+            descriptor.Source.Sha256, descriptor.Target.Sha256, approval is null ? "blocked" : "ready",
+            prepared.Value.Preview);
+        return new(approval is null ? null : _protector.Protect(JsonSerializer.Serialize(approval, _json)),
+            prepared.Value.Issues) { Context = previewContext };
     }
 
     public async Task<CharacterMigrationReceipt> ConfirmAsync(Guid characterId, Guid ownerId, Guid operationId,
@@ -239,7 +247,7 @@ internal sealed class CharacterMigrationStore(
     }
 
     private async Task<(MigrationApproval? Approval, string Composition, string Outcome,
-        IReadOnlyList<CharacterMigrationIssue> Issues)?> PlanAsync(CharacterMigrationSource source, Guid operationId,
+        IReadOnlyList<CharacterMigrationIssue> Issues, CharacterMigrationPreviewInfo Preview)?> PlanAsync(CharacterMigrationSource source, Guid operationId,
         CharacterMigrationDescriptor descriptor, ICharacterMigrationPlanner planner, CancellationToken cancellationToken)
     {
         var sourceBytes = await ArtifactAsync(descriptor.Source, cancellationToken);
@@ -251,13 +259,24 @@ internal sealed class CharacterMigrationStore(
             || plan.Issues.Any(value => value is null
                 || string.IsNullOrWhiteSpace(value.Code) || string.IsNullOrWhiteSpace(value.Path))
             || string.IsNullOrWhiteSpace(plan.CanonicalMaterial) || string.IsNullOrWhiteSpace(plan.IdentityMaterial)
-            || string.IsNullOrWhiteSpace(plan.OutcomePayload))
+            || string.IsNullOrWhiteSpace(plan.OutcomePayload)
+            || plan.Preview is not { } preview
+            || preview.SourceClassification is not ("applicable" or "not-applicable" or "invalid" or "unresolved")
+            || preview.TargetValidation is not ("valid" or "invalid" or "unresolved" or "not-evaluated")
+            || string.IsNullOrWhiteSpace(preview.DetailKind) || preview.DetailVersion < 1
+            || preview.Detail.ValueKind != JsonValueKind.Object)
         {
             return null;
         }
-        if (plan.Composition is null || plan.Issues.Any(value => value.Blocking))
+        var safePreview = preview with { Detail = preview.Detail.Clone() };
+        if (plan.Composition is null || plan.Issues.Any(value => value.Blocking)
+            || preview.SourceClassification != "applicable" || preview.TargetValidation != "valid")
         {
-            return (null, "", "", Array.AsReadOnly(plan.Issues.ToArray()));
+            var blockingIssues = plan.Issues.Any(value => value.Blocking)
+                ? plan.Issues.ToArray()
+                : plan.Issues.Append(new CharacterMigrationIssue("migration-candidate-unresolved", "Migration", true))
+                    .ToArray();
+            return (null, "", "", Array.AsReadOnly(blockingIssues), safePreview);
         }
         var ruleset = rulesets.GetRequired(descriptor.Pair.RulesetId);
         if (ruleset.CompositionType != plan.Composition.GetType()
@@ -279,7 +298,7 @@ internal sealed class CharacterMigrationStore(
             plan.IdentityMaterial, PlannerOutcome = outcomeJson.RootElement
         }, _json);
         var candidateHash = MigrationFingerprint.Hash(composition, JsonSerializer.Serialize(plan.Issues, _json),
-            plan.CanonicalMaterial, plan.IdentityMaterial, outcome);
+            plan.CanonicalMaterial, plan.IdentityMaterial, outcome, JsonSerializer.Serialize(safePreview, _json));
         var fingerprint = MigrationFingerprint.Hash("character-content-migration:fingerprint-v3", _kind,
             source.OwnerId.ToString("D"), source.CharacterId.ToString("D"), operationId.ToString("D"),
             source.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -292,7 +311,7 @@ internal sealed class CharacterMigrationStore(
             SourceDigest = descriptor.Source.Sha256, TargetDigest = descriptor.Target.Sha256,
             SourceHash = sourceHash, CandidateHash = candidateHash, IdentityMaterial = plan.IdentityMaterial,
             Fingerprint = fingerprint, ExpiresAt = clock.GetUtcNow().AddMinutes(10)
-        }, composition, outcome, Array.AsReadOnly(plan.Issues.ToArray()));
+        }, composition, outcome, Array.AsReadOnly(plan.Issues.ToArray()), safePreview);
     }
 
     private static async Task<ImmutableArray<byte>> ArtifactAsync(CharacterMigrationArtifact artifact, CancellationToken cancellationToken)

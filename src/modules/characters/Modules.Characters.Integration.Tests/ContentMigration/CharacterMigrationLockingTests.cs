@@ -12,6 +12,39 @@ namespace Modules.Characters.Integration.Tests.ContentMigration;
 public sealed class CharacterMigrationLockingTests(TestContext testContext)
 {
     [TestMethod]
+    public async Task SqlServerRcsi_PreviewReadsOneProtectedSnapshotAfterConcurrentWriter()
+    {
+        // arrange
+        await using var fixture = await MigrationFixture.CreateAsync(true, testContext.CancellationToken);
+        await using var writer = new CharactersContext(fixture.Options);
+        await using var transaction = await writer.Database.BeginTransactionAsync(
+            System.Data.IsolationLevel.Serializable, testContext.CancellationToken);
+        var build = await writer.Set<Starlights.Modules.Characters.Data.EntityFramework.Building.CharacterBuildRecord>()
+            .SingleAsync(testContext.CancellationToken);
+        build.Revision = 1;
+        writer.Add(ClassComponent.Create(new CharacterId(fixture.CharacterId)));
+        await writer.SaveChangesAsync(testContext.CancellationToken);
+
+        // act
+        var previewTask = Task.Run(() => fixture.Store().PreviewAsync(fixture.CharacterId, fixture.Owner,
+            fixture.Operation, fixture.Pair, testContext.CancellationToken), testContext.CancellationToken);
+        await WaitForOwnedDatabaseLockAsync(fixture);
+        await transaction.CommitAsync(testContext.CancellationToken);
+        var preview = await previewTask;
+
+        // assert
+        preview.ApprovalToken.Should().BeNull();
+        preview.Context.Should().BeNull();
+        preview.Issues.Should().ContainSingle(issue => issue.Blocking);
+        await using var verify = new CharactersContext(fixture.Options);
+        (await verify.Set<Starlights.Modules.Characters.Data.EntityFramework.Building.CharacterBuildRecord>()
+            .SingleAsync(testContext.CancellationToken)).Revision.Should().Be(1);
+        (await verify.Set<ClassComponent>().CountAsync(testContext.CancellationToken)).Should().Be(1);
+        (await verify.Set<Starlights.Modules.Characters.Data.EntityFramework.Building.CharacterEditOperationRecord>()
+            .CountAsync(testContext.CancellationToken)).Should().Be(0);
+    }
+
+    [TestMethod]
     public async Task SqlServerRcsi_SameOperationWaitsForSerialization_ThenRechecksReceiptBeforeExpiry()
     {
         await using var fixture = await MigrationFixture.CreateAsync(true, testContext.CancellationToken);
