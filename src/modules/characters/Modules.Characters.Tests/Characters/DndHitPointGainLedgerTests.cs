@@ -152,7 +152,7 @@ public sealed class DndHitPointGainLedgerTests
                 Guid.Parse(target.GainId),
                 FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll,
                 8),
-            provider);
+            TestEditAcceptance.Candidate, provider);
 
         var afterFacts = BuildRules.Facts(character.Build!.Composition);
         var afterAdvancement = afterFacts.Advancement!;
@@ -194,7 +194,7 @@ public sealed class DndHitPointGainLedgerTests
                 Guid.Parse(target.GainId),
                 FighterAdvancementFacts.HitPointGainMethod.Fixed,
                 null),
-            provider);
+            TestEditAcceptance.Candidate, provider);
 
         var corrected = BuildRules.Facts(character.Build!.Composition).Advancement!.HitPointGains
             .Single(gain => gain.GainId == target.GainId);
@@ -217,7 +217,7 @@ public sealed class DndHitPointGainLedgerTests
         var savedPreview = JsonSerializer.Serialize(preview);
         var reopenedPreview = JsonSerializer.Deserialize<FighterApplicationGainCorrectionPreview>(savedPreview)!;
 
-        character.ApplyCompositionEdit(rules, provider, reopenedPreview.ToConfirmedCommand(), provider);
+        character.ApplyCompositionEdit(rules, provider, reopenedPreview.ToConfirmedCommand(), TestEditAcceptance.Candidate, provider);
 
         var corrected = BuildRules.Facts(character.Build!.Composition).Advancement!.HitPointGains
             .Single(gain => gain.GainId == target.GainId);
@@ -240,7 +240,7 @@ public sealed class DndHitPointGainLedgerTests
                 Guid.Parse(target.GainId),
                 FighterAdvancementFacts.HitPointGainMethod.ApplicationRoll,
                 1),
-            provider);
+            TestEditAcceptance.Candidate, provider);
 
         var pendingFacts = BuildRules.Facts(character.Build!.Composition).Advancement!;
         var pending = pendingFacts.HitPointGains.Single(gain => gain.GainId == target.GainId);
@@ -300,7 +300,7 @@ public sealed class DndHitPointGainLedgerTests
 
         foreach (var command in invalidCommands)
         {
-            Action apply = () => character.ApplyCompositionEdit(rules, provider, command, provider);
+            Action apply = () => character.ApplyCompositionEdit(rules, provider, command, TestEditAcceptance.Candidate, provider);
             apply.Should().Throw<FighterHitPointGainCorrectionException>();
             character.Build.Should().BeSameAs(originalBuild);
         }
@@ -310,11 +310,11 @@ public sealed class DndHitPointGainLedgerTests
             .HitPointGains.Single(gain => gain.ClassLevel == 3);
         character.ApplyCompositionEdit(rules, provider,
             new FighterHitPointGainCorrectionCommand(repeatedId, Guid.Parse(acceptedTarget.GainId),
-                FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll, 5), provider);
+                FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll, 5), TestEditAcceptance.Candidate, provider);
         var afterFirst = character.Build;
         Action reuse = () => character.ApplyCompositionEdit(rules, provider,
             new FighterHitPointGainCorrectionCommand(repeatedId, Guid.Parse(acceptedTarget.GainId),
-                FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll, 6), provider);
+                FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll, 6), TestEditAcceptance.Candidate, provider);
         reuse.Should().Throw<FighterHitPointGainCorrectionException>()
             .Which.Kind.Should().Be(FighterHitPointGainCorrectionException.FailureKind.OperationIdentityConflict);
         character.Build.Should().BeSameAs(afterFirst);

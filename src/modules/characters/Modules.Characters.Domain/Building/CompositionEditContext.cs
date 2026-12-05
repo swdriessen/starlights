@@ -29,6 +29,23 @@ public enum CompositionEditKind
 }
 
 /// <summary>Provides only the common identity of a composition edit.</summary>
-/// <param name="Kind">The edit category.</param>
-/// <param name="SelectionId">The existing opaque selection identity for Choice edits.</param>
-public sealed record CompositionEditContext(CompositionEditKind Kind, string? SelectionId);
+public sealed record CompositionEditContext
+{
+    /// <summary>Creates a composition context for a tentative edit.</summary>
+    public CompositionEditContext(CompositionEditKind kind, string? selectionId, EditAcceptanceCandidate acceptance)
+    {
+        ArgumentNullException.ThrowIfNull(acceptance);
+        Kind = kind;
+        SelectionId = selectionId;
+        Acceptance = acceptance;
+    }
+
+    /// <summary>Gets the edit category.</summary>
+    public CompositionEditKind Kind { get; }
+
+    /// <summary>Gets the existing opaque selection identity for Choice edits.</summary>
+    public string? SelectionId { get; }
+
+    /// <summary>Gets the tentative identity of the edit, not an accepted receipt.</summary>
+    public EditAcceptanceCandidate Acceptance { get; }
+}

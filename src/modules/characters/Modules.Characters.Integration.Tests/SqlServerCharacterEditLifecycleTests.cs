@@ -162,6 +162,8 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
         await newRouteCollision.Should().ThrowAsync<CharacterOperationConflictException>();
         generationCalls.Should().Be(0);
 
+        state.Character.EnsureNavigation("concept",
+            EditAcceptanceCandidate.Create(operation.OperationId, operation.ExpectedRevision));
         (await editStore.AcceptAsync(state.Character, operation, testContext.CancellationToken))
             .Should().BeFalse();
         var afterCollision = await editStore.ReadAsync(
@@ -183,6 +185,8 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
             testContext.CancellationToken);
         preview.Should().BeOfType<CharacterPreviewOperation>();
 
+        previewFixture.Character.EnsureNavigation("concept",
+            EditAcceptanceCandidate.Create(previewOperation.OperationId, previewOperation.ExpectedRevision));
         var collidingDirectWrite = await previewFixture.EditStore.AcceptAsync(
             previewFixture.Character, previewOperation, testContext.CancellationToken);
         collidingDirectWrite.Should().BeFalse();
@@ -193,6 +197,8 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
         var acceptedFixture = await CreateCharacterAsync(CreateOptions(_connectionString), "SQL accepted collision");
         var directOperation = CreateOperation(
             acceptedFixture.Character, _content, 0, operationKind: _operationKind);
+        acceptedFixture.Character.EnsureNavigation("concept",
+            EditAcceptanceCandidate.Create(directOperation.OperationId, directOperation.ExpectedRevision));
         (await acceptedFixture.EditStore.AcceptAsync(
             acceptedFixture.Character, directOperation, testContext.CancellationToken)).Should().BeTrue();
 
@@ -234,8 +240,9 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
                 fixture.Character,
                 fixture.OwnerId,
                 operation,
-                (character, _, _, _) =>
+                (character, _, acceptance, _) =>
                 {
+                    character.EnsureNavigation("concept", acceptance);
                     Interlocked.Increment(ref applyCalls);
                     return Task.FromResult(character);
                 },
@@ -315,13 +322,16 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
         var secondApplyStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseFirstApply = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var applyCalls = 0;
+        var secondCharacter = (await fixture.EditStore.ReadAsync(
+            fixture.Character.Id.Value, fixture.OwnerId, testContext.CancellationToken))!.Character;
 
         var firstConfirmation = fixture.EditStore.ConfirmPreviewAsync(
             fixture.Character,
             fixture.OwnerId,
             firstOperation,
-            async (character, _, _, cancellationToken) =>
+            async (character, _, acceptance, cancellationToken) =>
             {
+                character.EnsureNavigation("concept", acceptance);
                 Interlocked.Increment(ref applyCalls);
                 firstApplyStarted.TrySetResult(true);
                 await releaseFirstApply.Task.WaitAsync(cancellationToken);
@@ -331,11 +341,12 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
         await firstApplyStarted.Task.WaitAsync(TimeSpan.FromSeconds(15), testContext.CancellationToken);
 
         var secondConfirmation = fixture.EditStore.ConfirmPreviewAsync(
-            fixture.Character,
+            secondCharacter,
             fixture.OwnerId,
             secondOperation,
-            (character, _, _, _) =>
+            (character, _, acceptance, _) =>
             {
+                character.EnsureNavigation("concept", acceptance);
                 Interlocked.Increment(ref applyCalls);
                 secondApplyStarted.TrySetResult(true);
                 return Task.FromResult(character);
@@ -409,7 +420,11 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
             fixture.Character,
             fixture.OwnerId,
             generationOperation,
-            (character, _, _, _) => Task.FromResult(character),
+            (character, _, acceptance, _) =>
+            {
+                character.EnsureNavigation("concept", acceptance);
+                return Task.FromResult(character);
+            },
             testContext.CancellationToken);
         retried.Should().BeOfType<CharacterAcceptedOperationReceipt>()
             .Which.AcceptedRevision.Should().Be(1);
@@ -483,8 +498,9 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
                 fixture.Character,
                 fixture.OwnerId,
                 operation,
-                (character, _, _, _) =>
+                (character, _, acceptance, _) =>
                 {
+                    character.EnsureNavigation("concept", acceptance);
                     Interlocked.Increment(ref applyCalls);
                     return Task.FromResult(character);
                 },
@@ -524,6 +540,8 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
     {
         var fixture = await CreateCharacterAsync(CreateOptions(_connectionString), "SQL recovery");
         var acceptedOperation = CreateOperation(fixture.Character, _content, 0, intent: new { level = 2 });
+        fixture.Character.EnsureNavigation("concept",
+            EditAcceptanceCandidate.Create(acceptedOperation.OperationId, acceptedOperation.ExpectedRevision));
         (await fixture.EditStore.AcceptAsync(
             fixture.Character, acceptedOperation, testContext.CancellationToken)).Should().BeTrue();
 
@@ -582,6 +600,8 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
     {
         var fixture = await CreateCharacterAsync(CreateOptions(_connectionString), "SQL late completion");
         var firstOperation = CreateOperation(fixture.Character, _content, 0, intent: new { level = 2 });
+        fixture.Character.EnsureNavigation("concept",
+            EditAcceptanceCandidate.Create(firstOperation.OperationId, firstOperation.ExpectedRevision));
         (await fixture.EditStore.AcceptAsync(
             fixture.Character, firstOperation, testContext.CancellationToken)).Should().BeTrue();
 
@@ -590,6 +610,8 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
         afterFirst.Should().NotBeNull();
         var secondOperation = CreateOperation(
             afterFirst!.Character, _content, afterFirst.Revision, intent: new { level = 3 });
+        afterFirst.Character.EnsureNavigation("concept",
+            EditAcceptanceCandidate.Create(secondOperation.OperationId, secondOperation.ExpectedRevision));
         (await fixture.EditStore.AcceptAsync(
             afterFirst.Character, secondOperation, testContext.CancellationToken)).Should().BeTrue();
 
@@ -758,7 +780,7 @@ public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext
         var ownerId = Guid.NewGuid();
         var character = Character.Create(
             ownerId, name, new(ruleset, _content, ruleset.Initialize(_content)));
-        character.EnsureNavigation("concept");
+        character.InitializeNavigation("concept");
         var factory = new PooledDbContextFactory<CharactersContext>(options);
         var resolver = new Mock<IPersistedCompositionContentValidatorResolver>().Object;
         var buildStore = new CharacterBuildStore(

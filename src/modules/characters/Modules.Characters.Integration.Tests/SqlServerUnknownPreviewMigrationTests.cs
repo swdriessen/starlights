@@ -115,8 +115,11 @@ public sealed class SqlServerUnknownPreviewMigrationTests(TestContext testContex
             .Which.LifecycleState.Should().Be(CharacterEditOperationLifecycle.PreviewCancelled);
         (await ReadRow(options, readyCancel)).OperationOrigin.Should().Be(CharacterEditOperationOrigins.Unknown);
 
+        var intervening = readyStale.Operation with { OperationId = Guid.NewGuid() };
+        readyStale.Character.EnsureNavigation("concept",
+            EditAcceptanceCandidate.Create(intervening.OperationId, intervening.ExpectedRevision));
         (await readyStale.Store.AcceptAsync(readyStale.Character,
-            readyStale.Operation with { OperationId = Guid.NewGuid() }, testContext.CancellationToken))
+            intervening, testContext.CancellationToken))
             .Should().BeTrue();
         var staleResult = await readyStale.Store.ConfirmPreviewAsync(
             readyStale.Character, readyStale.OwnerId, readyStale.Operation,
@@ -130,7 +133,11 @@ public sealed class SqlServerUnknownPreviewMigrationTests(TestContext testContex
 
         var confirmResult = await readyConfirm.Store.ConfirmPreviewAsync(
             readyConfirm.Character, readyConfirm.OwnerId, readyConfirm.Operation,
-            (character, _, _, _) => Task.FromResult(character), testContext.CancellationToken);
+            (character, _, acceptance, _) =>
+            {
+                character.EnsureNavigation("concept", acceptance);
+                return Task.FromResult(character);
+            }, testContext.CancellationToken);
         confirmResult.Should().BeOfType<CharacterAcceptedOperationReceipt>().Which.AcceptedRevision.Should().Be(1);
         var confirmed = await ReadRow(options, readyConfirm);
         confirmed.OperationOrigin.Should().Be(CharacterEditOperationOrigins.Unknown);
@@ -144,6 +151,8 @@ public sealed class SqlServerUnknownPreviewMigrationTests(TestContext testContex
         generationAfterConfirm.Should().Be(0);
 
         var freshDirect = await CreateFixture(options, "new direct");
+        freshDirect.Character.EnsureNavigation("concept",
+            EditAcceptanceCandidate.Create(freshDirect.Operation.OperationId, freshDirect.Operation.ExpectedRevision));
         (await freshDirect.Store.AcceptAsync(freshDirect.Character, freshDirect.Operation, testContext.CancellationToken))
             .Should().BeTrue();
         (await ReadRow(options, freshDirect)).OperationOrigin.Should().Be(CharacterEditOperationOrigins.Direct);
@@ -230,7 +239,7 @@ public sealed class SqlServerUnknownPreviewMigrationTests(TestContext testContex
         var registry = new CharacterRulesets([ruleset]);
         var owner = Guid.NewGuid();
         var character = Character.Create(owner, name, new(ruleset, _content, ruleset.Initialize(_content)));
-        character.EnsureNavigation("concept");
+        character.InitializeNavigation("concept");
         var factory = new PooledDbContextFactory<CharactersContext>(options);
         var resolver = new Mock<IPersistedCompositionContentValidatorResolver>().Object;
         await new CharacterBuildStore(factory, registry, resolver, NullLogger<CharacterBuildStore>.Instance)

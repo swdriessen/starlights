@@ -271,10 +271,12 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         var rules = new BuildRules(pack, binding);
         var character = Character.Create(
             ownerId, "Fighter correction", new CharacterBuild(rules, binding, rules.Initialize(binding)));
-        character.ChangeAbilityGeneration(rules, "physical-dice", false, provider);
-        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 14 }, provider);
+        character.InitializeNavigation("concept");
+        var fixtureEdit = EditAcceptanceCandidate.Create(Guid.NewGuid(), 0);
+        character.ChangeAbilityGeneration(rules, "physical-dice", false, fixtureEdit, provider);
+        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 14 }, fixtureEdit, provider);
         character.RecordChoice(
-            rules, $"{characterElementId}/class", [fighterElementId], provider);
+            rules, $"{characterElementId}/class", [fighterElementId], fixtureEdit, provider);
         var entryId = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!
             .Entries.Single().EntryId);
         character.ApplyCompositionEdit(rules, provider,
@@ -282,9 +284,77 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             [
                 new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed),
                 new(3, FighterAdvancementFacts.HitPointGainMethod.Fixed)
-            ]), provider);
-        character.EnsureNavigation("concept");
+            ]), fixtureEdit, provider);
         return (character, new CharacterRulesets([new Ruleset()]), binding, rules, provider);
+    }
+
+    [TestMethod]
+    public async Task AcceptAsync_RejectsMissingOrMismatchedPreparationWithoutWriting()
+    {
+        // arrange
+        var ruleset = new Ruleset();
+        var registry = new CharacterRulesets([ruleset]);
+        var content = new CharacterContentBinding("srd-5.2.1", "0.2.0", "srd521:character:default");
+        var owner = Guid.NewGuid();
+        var character = Character.Create(owner, "Before", new(ruleset, content, ruleset.Initialize(content)));
+        character.InitializeNavigation("concept");
+        await Store(registry).CreateAsync(character, testContext.CancellationToken);
+        var edits = EditStore(registry);
+        var operation = CreateOperation(character.Id.Value, content, 0, "test-character-edit", new { name = "After" });
+
+        // act
+        var missing = () => edits.AcceptAsync(character, operation, testContext.CancellationToken);
+        await missing.Should().ThrowAsync<InvalidOperationException>();
+        character.Rename("After", EditAcceptanceCandidate.Create(Guid.NewGuid(), operation.ExpectedRevision));
+        var mismatched = () => edits.AcceptAsync(character, operation, testContext.CancellationToken);
+
+        // assert
+        await mismatched.Should().ThrowAsync<InvalidOperationException>();
+        var saved = await edits.ReadAsync(character.Id.Value, owner, testContext.CancellationToken);
+        saved!.Character.Name.Should().Be("Before");
+        saved.Revision.Should().Be(0);
+        (await edits.FindOperationAsync(character.Id.Value, owner, operation.OperationId, testContext.CancellationToken))
+            .Should().BeNull();
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ConfirmPreview_RejectsMissingOrMismatchedPreparationWithoutWriting(bool stampDifferentCandidate)
+    {
+        // arrange
+        var ruleset = new Ruleset();
+        var registry = new CharacterRulesets([ruleset]);
+        var content = new CharacterContentBinding("srd-5.2.1", "0.2.0", "srd521:character:default");
+        var owner = Guid.NewGuid();
+        var character = Character.Create(owner, "Before", new(ruleset, content, ruleset.Initialize(content)));
+        character.InitializeNavigation("concept");
+        await Store(registry).CreateAsync(character, testContext.CancellationToken);
+        var edits = EditStore(registry);
+        var operation = CreateOperation(character.Id.Value, content, 0, "test-preview", new { value = 1 });
+        await edits.PreparePreviewAsync(character.Id.Value, owner, operation,
+            _ => Task.FromResult("{}"), testContext.CancellationToken);
+
+        // act
+        var confirm = () => edits.ConfirmPreviewAsync(character, owner, operation,
+            (current, _, acceptance, _) =>
+            {
+                if (stampDifferentCandidate)
+                {
+                    current.Rename("After", EditAcceptanceCandidate.Create(Guid.NewGuid(), acceptance.ExpectedRevision));
+                }
+
+                return Task.FromResult(current);
+            }, testContext.CancellationToken);
+
+        // assert
+        await confirm.Should().ThrowAsync<InvalidOperationException>();
+        var saved = await edits.ReadAsync(character.Id.Value, owner, testContext.CancellationToken);
+        saved!.Character.Name.Should().Be("Before");
+        saved.Revision.Should().Be(0);
+        (await edits.FindOperationAsync(character.Id.Value, owner, operation.OperationId, testContext.CancellationToken))
+            .Should().BeOfType<CharacterPreviewOperation>()
+            .Which.LifecycleState.Should().Be(CharacterEditOperationLifecycle.PreviewReady);
     }
 
     [TestMethod]
@@ -295,13 +365,13 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         var content = new CharacterContentBinding("srd-5.2.1", "0.2.0", "srd521:character:default");
         var owner = Guid.NewGuid();
         var root = Character.Create(owner, "Before", new(ruleset, content, ruleset.Initialize(content)));
-        root.EnsureNavigation("concept");
+        root.InitializeNavigation("concept");
         await Store(registry).CreateAsync(root, testContext.CancellationToken);
-        root.Rename("Unsaved");
         var edits = EditStore(registry);
         _failure.FailNextInsert = true;
         var operation = new CharacterEditOperationRequest(
             Guid.NewGuid(), "test-character-edit", content, 0, new string('A', 64));
+        root.Rename("Unsaved", EditAcceptanceCandidate.Create(operation.OperationId, operation.ExpectedRevision));
         var save = () => edits.AcceptAsync(root, operation, testContext.CancellationToken);
         await save.Should().ThrowAsync<DbUpdateException>();
         var saved = await edits.ReadAsync(root.Id, owner, testContext.CancellationToken);
@@ -320,7 +390,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         var content = new CharacterContentBinding("srd-5.2.1", "0.2.0", "srd521:character:default");
         var owner = Guid.NewGuid();
         var character = Character.Create(owner, "Preview", new(ruleset, content, ruleset.Initialize(content)));
-        character.EnsureNavigation("concept");
+        character.InitializeNavigation("concept");
         var characterStore = Store(registry);
         await characterStore.CreateAsync(character, testContext.CancellationToken);
         var editStore = EditStore(registry);
@@ -353,12 +423,13 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
 
         var directCharacter = (await editStore.ReadAsync(
             character.Id.Value, owner, testContext.CancellationToken))!.Character;
-        directCharacter.Rename("Must not accept");
         var direct = CreateOperation(character.Id.Value, content, 0,
             "character-build-edit:NameCharacterRequest", new
             {
                 name = "Must not accept"
             }, request.OperationId);
+        directCharacter.Rename("Must not accept",
+            EditAcceptanceCandidate.Create(direct.OperationId, direct.ExpectedRevision));
         (await editStore.AcceptAsync(directCharacter, direct, testContext.CancellationToken)).Should().BeFalse();
 
         var altered = CreateOperation(character.Id.Value, content, 0,
@@ -392,7 +463,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         var content = new CharacterContentBinding("srd-5.2.1", "0.2.0", "srd521:character:default");
         var owner = Guid.NewGuid();
         var acceptedCharacter = Character.Create(owner, "Confirm", new(ruleset, content, ruleset.Initialize(content)));
-        acceptedCharacter.EnsureNavigation("concept");
+        acceptedCharacter.InitializeNavigation("concept");
         var characters = Store(registry);
         await characters.CreateAsync(acceptedCharacter, testContext.CancellationToken);
         var edits = EditStore(registry);
@@ -414,7 +485,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             acceptance.OperationId.Should().Be(confirmRequest.OperationId);
             acceptance.ExpectedRevision.Should().Be(confirmRequest.ExpectedRevision);
             acceptance.AcceptedRevision.Should().Be(1);
-            current.Rename("Confirmed");
+            current.Rename("Confirmed", acceptance);
             return Task.FromResult(current);
         }
 
@@ -461,7 +532,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             .Revision.Should().Be(1);
 
         var cancelledCharacter = Character.Create(owner, "Cancel", new(ruleset, content, ruleset.Initialize(content)));
-        cancelledCharacter.EnsureNavigation("concept");
+        cancelledCharacter.InitializeNavigation("concept");
         await characters.CreateAsync(cancelledCharacter, testContext.CancellationToken);
         var cancelRequest = CreateOperation(cancelledCharacter.Id.Value, content, 0,
             "dnd-advancement-level-edit", new
@@ -500,7 +571,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             .Revision.Should().Be(0);
 
         var staleCharacter = Character.Create(owner, "Stale", new(ruleset, content, ruleset.Initialize(content)));
-        staleCharacter.EnsureNavigation("concept");
+        staleCharacter.InitializeNavigation("concept");
         await characters.CreateAsync(staleCharacter, testContext.CancellationToken);
         var staleRequest = CreateOperation(staleCharacter.Id.Value, content, 0,
             "dnd-advancement-level-edit", new
@@ -512,12 +583,13 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             _ => Task.FromResult("{\"stale\":\"payload\"}"), testContext.CancellationToken);
         var unrelated = (await edits.ReadAsync(
             staleCharacter.Id.Value, owner, testContext.CancellationToken))!.Character;
-        unrelated.Rename("Unrelated accepted edit");
         var direct = CreateOperation(staleCharacter.Id.Value, content, 0,
             "character-build-edit:NameCharacterRequest", new
             {
                 name = "Unrelated accepted edit"
             });
+        unrelated.Rename("Unrelated accepted edit",
+            EditAcceptanceCandidate.Create(direct.OperationId, direct.ExpectedRevision));
         (await edits.AcceptAsync(unrelated, direct, testContext.CancellationToken)).Should().BeTrue();
         var collision = CreateOperation(staleCharacter.Id.Value, content, 0,
             "dnd-advancement-level-edit", new
@@ -565,7 +637,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             expectedContent.PackId, "0.2.1", expectedContent.CharacterElementId);
         var owner = Guid.NewGuid();
         var character = Character.Create(owner, "Pin changed", new(ruleset, expectedContent, ruleset.Initialize(expectedContent)));
-        character.EnsureNavigation("concept");
+        character.InitializeNavigation("concept");
         await Store(registry).CreateAsync(character, testContext.CancellationToken);
 
         var edits = EditStore(registry);
@@ -697,7 +769,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         var content = new CharacterContentBinding("srd-5.2.1", "0.2.0", "srd521:character:default");
         var owner = Guid.NewGuid();
         var character = Character.Create(owner, "Rollback", new(ruleset, content, ruleset.Initialize(content)));
-        character.EnsureNavigation("concept");
+        character.InitializeNavigation("concept");
         await Store(registry).CreateAsync(character, testContext.CancellationToken);
         var edits = EditStore(registry);
         var request = CreateOperation(character.Id.Value, content, 0,
@@ -726,7 +798,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         var content = new CharacterContentBinding("srd-5.2.1", "0.2.0", "srd521:character:default");
         var owner = Guid.NewGuid();
         var character = Character.Create(owner, "Correction", new(ruleset, content, ruleset.Initialize(content)));
-        character.EnsureNavigation("concept");
+        character.InitializeNavigation("concept");
         await Store(registry).CreateAsync(character, testContext.CancellationToken);
         var edits = EditStore(registry);
         var operation = CreateOperation(character.Id.Value, content, 0,
@@ -738,6 +810,8 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             });
         const string payload = "{\"target\":\"opaque\"}";
 
+        character.EnsureNavigation("concept",
+            EditAcceptanceCandidate.Create(operation.OperationId, operation.ExpectedRevision));
         (await edits.AcceptAsync(character, operation, testContext.CancellationToken, payload)).Should().BeTrue();
         var result = await edits.FindOperationAsync(
             character.Id.Value, owner, operation.OperationId, testContext.CancellationToken);
@@ -835,7 +909,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             applyCount++;
             var preview = JsonSerializer.Deserialize<FighterApplicationGainCorrectionPreview>(payload)!;
             current.ApplyCompositionEdit(
-                fixture.Rules, fixture.Provider, preview.ToConfirmedCommand(), fixture.Provider);
+                fixture.Rules, fixture.Provider, preview.ToConfirmedCommand(), acceptance, fixture.Provider);
             await Task.Yield();
             return current;
         }

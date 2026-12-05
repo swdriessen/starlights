@@ -93,7 +93,7 @@ internal sealed class CharacterWorkflows(
                 {
                     var firstStage = projector.Summarize(mechanics.Required(ruleset.Id, option.Content), composition).StageIds.FirstOrDefault()
                         ?? throw new CharacterBuildUnsupportedException();
-                    character.EnsureNavigation(firstStage);
+                    character.InitializeNavigation(firstStage);
                 }
                 initialize?.SetStatus(ActivityStatusCode.Ok);
             }

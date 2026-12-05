@@ -20,29 +20,29 @@ public sealed class SuccessorFightingStyleRuntimeTests
         var classId = $"{rules.Content.CharacterElementId}/class";
         var style = $"{classId}/{fighter}/fighting-style";
         var equipment = $"{classId}/{fighter}/equipment";
-        character.RecordChoice(rules, classId, [fighter], provider);
+        character.RecordChoice(rules, classId, [fighter], TestEditAcceptance.Candidate, provider);
         var candidate = rules.View(character.Build!.Composition).Selections.Single(item => item.Id == style)
             .CandidateResults.Single(option => option.Element.Id == defense);
         candidate.Eligibility.State.Should().Be(EligibilityState.Eligible);
-        character.RecordChoice(rules, style, [defense], provider);
-        character.ChangeAbilityGeneration(rules, "physical-dice", false, provider);
-        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["dexterity"] = 10 }, provider);
+        character.RecordChoice(rules, style, [defense], TestEditAcceptance.Candidate, provider);
+        character.ChangeAbilityGeneration(rules, "physical-dice", false, TestEditAcceptance.Candidate, provider);
+        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["dexterity"] = 10 }, TestEditAcceptance.Candidate, provider);
         var unarmored = rules.View(character.Build!.Composition);
         unarmored.Statistics.Single(stat => stat.Id == "armor-class").Value.Should().Be(10);
         unarmored.Entries.Should().Contain(entry => entry.Name == "Defense");
 
-        character.RecordChoice(rules, equipment, ["srd521:fighter-package:a"], provider);
-        character.ClaimEquipment(rules, equipment, provider);
+        character.RecordChoice(rules, equipment, ["srd521:fighter-package:a"], TestEditAcceptance.Candidate, provider);
+        character.ClaimEquipment(rules, equipment, TestEditAcceptance.Candidate, provider);
         var armor = BuildRules.Facts(character.Build!.Composition).Receipts
             .SelectMany(receipt => receipt.Items).Single(item => item.ElementId == "srd521:item:chain-mail");
-        character.Equip(rules, armor.Id, null, provider);
+        character.Equip(rules, armor.Id, null, TestEditAcceptance.Candidate, provider);
         rules.View(character.Build!.Composition).Statistics.Single(stat => stat.Id == "armor-class")
             .Value.Should().Be(17);
-        character.RecordChoice(rules, style, ["srd521:fighting-style:great-weapon-fighting"], provider);
+        character.RecordChoice(rules, style, ["srd521:fighting-style:great-weapon-fighting"], TestEditAcceptance.Candidate, provider);
         var replaced = rules.View(character.Build!.Composition);
         replaced.Statistics.Single(stat => stat.Id == "armor-class").Value.Should().Be(16);
         replaced.Entries.Should().Contain(entry => entry.Name == "Great Weapon Fighting");
-        character.RecordChoice(rules, style, [defense], provider);
+        character.RecordChoice(rules, style, [defense], TestEditAcceptance.Candidate, provider);
         rules.View(character.Build!.Composition).Statistics.Single(stat => stat.Id == "armor-class")
             .Value.Should().Be(17);
     }
@@ -55,13 +55,13 @@ public sealed class SuccessorFightingStyleRuntimeTests
         const string defense = "srd521:fighting-style:defense";
         var classId = $"{rules.Content.CharacterElementId}/class";
         var style = $"{classId}/{fighter}/fighting-style";
-        character.RecordChoice(rules, classId, [fighter], provider);
-        character.RecordChoice(rules, style, [defense], provider);
+        character.RecordChoice(rules, classId, [fighter], TestEditAcceptance.Candidate, provider);
+        character.RecordChoice(rules, style, [defense], TestEditAcceptance.Candidate, provider);
         var entry = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
         character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry, 4,
             [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed),
              new(3, FighterAdvancementFacts.HitPointGainMethod.Fixed),
-             new(4, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), provider);
+             new(4, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), TestEditAcceptance.Candidate, provider);
         var composition = (CharacterComposition)character.Build!.Composition;
         var facts = BuildRules.Facts(composition);
         var advancement = facts.Advancement!;

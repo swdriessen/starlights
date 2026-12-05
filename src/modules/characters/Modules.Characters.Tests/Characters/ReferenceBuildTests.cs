@@ -23,17 +23,17 @@ public sealed class ReferenceBuildTests
         var rules = Rules();
         var character = Character.Create(Guid.NewGuid(), "Original", new(rules, _content, rules.Initialize(_content)));
         var original = character.Build;
-        var invalid = () => character.RecordChoice(rules, "not-offered", ["srd521:class:fighter"]);
+        var invalid = () => character.RecordChoice(rules, "not-offered", ["srd521:class:fighter"], TestEditAcceptance.Candidate);
         invalid.Should().Throw<ArgumentException>();
         character.Build.Should().BeSameAs(original);
-        var badArray = () => character.AssignAbilityScores(rules, new Dictionary<string,int> { ["strength"] = 15, ["dexterity"] = 15 });
+        var badArray = () => character.AssignAbilityScores(rules, new Dictionary<string,int> { ["strength"] = 15, ["dexterity"] = 15 }, TestEditAcceptance.Candidate);
         badArray.Should().Throw<ArgumentException>();
         character.Build.Should().BeSameAs(original);
-        var badEquipment = () => character.Equip(rules, "unowned", null);
+        var badEquipment = () => character.Equip(rules, "unowned", null, TestEditAcceptance.Candidate);
         badEquipment.Should().Throw<ArgumentException>();
         character.Build.Should().BeSameAs(original);
         var inputs = new Dictionary<string,int> { ["strength"] = 15 };
-        character.AssignAbilityScores(rules, inputs);
+        character.AssignAbilityScores(rules, inputs, TestEditAcceptance.Candidate);
         inputs["strength"] = 8;
         BuildRules.Facts(character.Build!.Composition).Inputs["strength"].Should().Be(15);
     }
@@ -44,7 +44,7 @@ public sealed class ReferenceBuildTests
         var json = Json().Replace("\"value\":30", "\"value\":35", StringComparison.Ordinal);
         var rules = new BuildRules(LoadContentPack(Probe(json)), _probeContent);
         var character = Character.Create(Guid.NewGuid(), "Changed content", new(rules, _probeContent, rules.Initialize(_probeContent)));
-        character.RecordChoice(rules, _content.CharacterElementId + "/species", ["srd521:species:human"]);
+        character.RecordChoice(rules, _content.CharacterElementId + "/species", ["srd521:species:human"], TestEditAcceptance.Candidate);
         rules.View(character.Build!.Composition).Statistics.Single(statistic => statistic.Id == "speed").Value.Should().Be(35);
     }
 
@@ -197,10 +197,10 @@ public sealed class ReferenceBuildTests
     {
         var rules = Rules();
         var character = Character.Create(Guid.NewGuid(), "Retained intent", new(rules, _content, rules.Initialize(_content)));
-        character.RecordChoice(rules, _content.CharacterElementId + "/species", ["srd521:species:human"]);
+        character.RecordChoice(rules, _content.CharacterElementId + "/species", ["srd521:species:human"], TestEditAcceptance.Candidate);
         var featSelection = _content.CharacterElementId + "/species/srd521:species:human/versatile";
-        character.RecordChoice(rules, featSelection, ["srd521:origin-feat:savage-attacker"]);
-        character.RecordChoice(rules, _content.CharacterElementId + "/background", ["srd521:background:soldier"]);
+        character.RecordChoice(rules, featSelection, ["srd521:origin-feat:savage-attacker"], TestEditAcceptance.Candidate);
+        character.RecordChoice(rules, _content.CharacterElementId + "/background", ["srd521:background:soldier"], TestEditAcceptance.Candidate);
         var view = rules.View(character.Build!.Composition);
         var retained = view.Selections.Single(selection => selection.Id == featSelection);
         retained.Answers.Should().Equal("srd521:origin-feat:savage-attacker");
@@ -224,16 +224,16 @@ public sealed class ReferenceBuildTests
         initial.Abilities.Select(ability => ability.Input).Should().Equal(15, 14, 13, 12, 10, 8);
         initial.Abilities.Should().OnlyContain(ability => !ability.IsFallback && ability.Issue == null);
         initial.BuildComplete.Should().BeFalse();
-        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["strength"] = 8 });
-        character.ChangeAbilityGeneration(rules, "standard-array", false);
+        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["strength"] = 8 }, TestEditAcceptance.Candidate);
+        character.ChangeAbilityGeneration(rules, "standard-array", false, TestEditAcceptance.Candidate);
         BuildRules.Facts(character.Build.Composition).Inputs.Should().BeEquivalentTo(new Dictionary<string, int> { ["strength"] = 8 });
-        character.ChangeAbilityGeneration(rules, "point-buy", false);
+        character.ChangeAbilityGeneration(rules, "point-buy", false, TestEditAcceptance.Candidate);
         var pointBuy = rules.View(character.Build.Composition);
         pointBuy.Abilities.Select(ability => ability.Input).Should().Equal(8, 8, 8, 8, 8, 8);
         pointBuy.PointsSpent.Should().Be(0);
-        character.ChangeAbilityGeneration(rules, "physical-dice", false);
+        character.ChangeAbilityGeneration(rules, "physical-dice", false, TestEditAcceptance.Candidate);
         BuildRules.Facts(character.Build.Composition).Inputs.Should().BeEmpty();
-        character.ChangeAbilityGeneration(rules, "standard-array", false);
+        character.ChangeAbilityGeneration(rules, "standard-array", false, TestEditAcceptance.Candidate);
         rules.View(character.Build.Composition).Abilities.Select(ability => ability.Input).Should().Equal(15, 14, 13, 12, 10, 8);
         var legacy = new CharacterComposition(new BuildPart("awaiting-choices"), BuildFacts.Empty);
         rules.View(legacy).Abilities.Should().OnlyContain(ability => ability.Input == null && ability.IsFallback);
@@ -253,8 +253,8 @@ public sealed class ReferenceBuildTests
     {
         var rules = Rules();
         var character = Character.Create(Guid.NewGuid(), "Point buy", new(rules, _content, rules.Initialize(_content)));
-        character.ChangeAbilityGeneration(rules, "point-buy", false);
-        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["strength"] = input });
+        character.ChangeAbilityGeneration(rules, "point-buy", false, TestEditAcceptance.Candidate);
+        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["strength"] = input }, TestEditAcceptance.Candidate);
         var view = rules.View(character.Build!.Composition);
         view.PointsSpent.Should().Be(cost);
         view.Abilities.Single(ability => ability.Id == "strength").Modifier.Should().Be(modifier);
@@ -270,23 +270,23 @@ public sealed class ReferenceBuildTests
             null, null, new("application-rolls", rolls));
         var character = Character.Create(Guid.NewGuid(), "Rolls", new(rules, _content, new CharacterComposition(new("awaiting-choices"), facts)));
         character.AssignAbilityScores(rules, new Dictionary<string, int> { ["strength"] = 18, ["dexterity"] = 18, ["constitution"] = 3,
-            ["intelligence"] = 12, ["wisdom"] = 6, ["charisma"] = 9 });
+            ["intelligence"] = 12, ["wisdom"] = 6, ["charisma"] = 9 }, TestEditAcceptance.Candidate);
         rules.View(character.Build!.Composition).Abilities.Select(ability => ability.Modifier).Should().Equal(4, 4, -4, 1, -2, -1);
         var before = character.Build;
         var excessive = () => character.AssignAbilityScores(rules, new Dictionary<string, int>
-            { ["strength"] = 18, ["dexterity"] = 18, ["constitution"] = 18 });
+            { ["strength"] = 18, ["dexterity"] = 18, ["constitution"] = 18 }, TestEditAcceptance.Candidate);
         excessive.Should().Throw<ArgumentException>();
         character.Build.Should().BeSameAs(before);
-        var badMethod = () => character.ChangeAbilityGeneration(rules, "unknown", false);
+        var badMethod = () => character.ChangeAbilityGeneration(rules, "unknown", false, TestEditAcceptance.Candidate);
         badMethod.Should().Throw<ArgumentException>();
-        var invalidReroll = () => character.ChangeAbilityGeneration(rules, "point-buy", true);
+        var invalidReroll = () => character.ChangeAbilityGeneration(rules, "point-buy", true, TestEditAcceptance.Candidate);
         invalidReroll.Should().Throw<ArgumentException>();
         character.Build.Should().BeSameAs(before);
-        character.ChangeAbilityGeneration(rules, "physical-dice", false);
-        character.ChangeAbilityGeneration(rules, "application-rolls", false);
+        character.ChangeAbilityGeneration(rules, "physical-dice", false, TestEditAcceptance.Candidate);
+        character.ChangeAbilityGeneration(rules, "application-rolls", false, TestEditAcceptance.Candidate);
         rules.View(character.Build!.Composition).Abilities.Select(ability => ability.Input).Should().Equal(3, 18, 18, 12, 6, 9);
         BuildRules.Facts(character.Build.Composition).AbilityGeneration.Rolls.Should().BeEquivalentTo(rolls);
-        character.ChangeAbilityGeneration(rules, "application-rolls", true);
+        character.ChangeAbilityGeneration(rules, "application-rolls", true, TestEditAcceptance.Candidate);
         var rerolled = BuildRules.Facts(character.Build.Composition);
         rules.View(character.Build.Composition).Abilities.Select(ability => ability.Input)
             .Should().Equal(rerolled.AbilityGeneration.Rolls.Select(roll => (int?)roll.Total));
@@ -325,10 +325,10 @@ public sealed class ReferenceBuildTests
     {
         var rules = Rules();
         var character = Character.Create(Guid.NewGuid(), "Limits", new(rules, _content, rules.Initialize(_content)));
-        character.ChangeAbilityGeneration(rules, "physical-dice", false);
-        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["strength"] = 18, ["constitution"] = 18 });
-        character.RecordChoice(rules, _content.CharacterElementId + "/background", ["srd521:background:soldier"]);
-        character.RecordChoice(rules, _content.CharacterElementId + "/background/srd521:background:soldier/ability-increases", ["srd521:soldier-increases:str-con"]);
+        character.ChangeAbilityGeneration(rules, "physical-dice", false, TestEditAcceptance.Candidate);
+        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["strength"] = 18, ["constitution"] = 18 }, TestEditAcceptance.Candidate);
+        character.RecordChoice(rules, _content.CharacterElementId + "/background", ["srd521:background:soldier"], TestEditAcceptance.Candidate);
+        character.RecordChoice(rules, _content.CharacterElementId + "/background/srd521:background:soldier/ability-increases", ["srd521:soldier-increases:str-con"], TestEditAcceptance.Candidate);
         var strength = rules.View(character.Build!.Composition).Abilities.Single(ability => ability.Id == "strength");
         strength.Input.Should().Be(18);
         strength.OrdinaryScore.Should().Be(20);
@@ -354,7 +354,7 @@ public sealed class ReferenceBuildTests
         var rules = Rules();
         var character = Character.Create(Guid.NewGuid(), "Incomplete", new(rules, _content, rules.Initialize(_content)));
         character.AssignAbilityScores(rules, new Dictionary<string,int>
-        { ["strength"] = 15, ["dexterity"] = 14, ["constitution"] = 13, ["intelligence"] = 8, ["wisdom"] = 10, ["charisma"] = 12 });
+        { ["strength"] = 15, ["dexterity"] = 14, ["constitution"] = 13, ["intelligence"] = 8, ["wisdom"] = 10, ["charisma"] = 12 }, TestEditAcceptance.Candidate);
         var view = rules.View(character.Build!.Composition);
         view.BuildComplete.Should().BeFalse();
         view.SheetReady.Should().BeTrue();

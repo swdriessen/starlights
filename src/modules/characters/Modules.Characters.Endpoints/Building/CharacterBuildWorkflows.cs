@@ -75,7 +75,7 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
         var acceptance = EditAcceptanceCandidate.Create(request.OperationId, request.ExpectedRevision);
         var initialStage = projector.Summarize(rules, build.Composition).StageIds.FirstOrDefault()
             ?? throw new CharacterBuildUnsupportedException();
-        character.EnsureNavigation(initialStage);
+        character.EnsureNavigation(initialStage, acceptance);
         var resolvers = reconcilerResolvers.ToArray();
         if (resolvers.Length > 1)
         {
@@ -89,26 +89,26 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
                 switch (request)
                 {
                     case RecordCharacterChoiceRequest choice when !string.IsNullOrWhiteSpace(choice.SelectionId) && choice.Answers is not null:
-                        character.RecordChoice(rules, choice.SelectionId, choice.Answers, reconciler); break;
+                        character.RecordChoice(rules, choice.SelectionId, choice.Answers, acceptance, reconciler); break;
                     case SaveCharacterNavigationRequest navigation when !string.IsNullOrWhiteSpace(navigation.LastStageId):
                         if (!projector.Summarize(rules, build.Composition).StageIds.Contains(navigation.LastStageId, StringComparer.Ordinal))
                         {
                             throw new CharacterRequestException("The selected build stage is unavailable.");
                         }
 
-                        character.SetLastStage(navigation.LastStageId);
+                        character.SetLastStage(navigation.LastStageId, acceptance);
                         break;
                     case SaveCharacterDetailsRequest details:
-                        character.SetDetails(new(details.Concept, details.Appearance, details.Personality, details.Backstory));
+                        character.SetDetails(new(details.Concept, details.Appearance, details.Personality, details.Backstory), acceptance);
                         break;
                     case SetCharacterSourcesRequest sources when sources.SourceIds is not null:
-                        character.SetSourceRestrictions(rules, sources.SourceIds, reconciler);
+                        character.SetSourceRestrictions(rules, sources.SourceIds, acceptance, reconciler);
                         break;
                     case SetCharacterOptionRequest option when !string.IsNullOrWhiteSpace(option.OfferId):
-                        character.SetCharacterOptionOverride(rules, option.OfferId, option.Override, reconciler);
+                        character.SetCharacterOptionOverride(rules, option.OfferId, option.Override, acceptance, reconciler);
                         break;
                     case AssignCharacterAbilitiesRequest abilities when abilities.Inputs is not null:
-                        character.AssignAbilityScores(rules, abilities.Inputs, reconciler); break;
+                        character.AssignAbilityScores(rules, abilities.Inputs, acceptance, reconciler); break;
                     case ChangeCharacterAbilityGenerationRequest generation when !string.IsNullOrWhiteSpace(generation.Method):
                         if (rules is not ICharacterAbilityGenerationRules generationRules)
                         {
@@ -122,13 +122,13 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
                             throw new CharacterRequestException("Confirm replacing the current ability assignments or rolled results.");
                         }
 
-                        character.ChangeAbilityGeneration(generationRules, generation.Method, generation.Reroll, reconciler); break;
+                        character.ChangeAbilityGeneration(generationRules, generation.Method, generation.Reroll, acceptance, reconciler); break;
                     case ClaimCharacterEquipmentRequest claim when !string.IsNullOrWhiteSpace(claim.SelectionId):
-                        character.ClaimEquipment(rules, claim.SelectionId, reconciler); break;
+                        character.ClaimEquipment(rules, claim.SelectionId, acceptance, reconciler); break;
                     case EquipCharacterRequest equipment:
-                        character.Equip(rules, equipment.ArmorId, equipment.WeaponId, reconciler); break;
+                        character.Equip(rules, equipment.ArmorId, equipment.WeaponId, acceptance, reconciler); break;
                     case NameCharacterRequest name:
-                        character.Rename(name.Name); break;
+                        character.Rename(name.Name, acceptance); break;
                     default: throw new CharacterRequestException("The named action's input is incomplete.");
                 }
                 mutation?.SetStatus(ActivityStatusCode.Ok);
@@ -275,12 +275,12 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
 
         var initialStage = projector.Summarize(rules, build.Composition).StageIds.FirstOrDefault()
             ?? throw new CharacterBuildUnsupportedException();
-        character.EnsureNavigation(initialStage);
+        character.EnsureNavigation(initialStage, acceptance);
         using (var mutation = CharactersInstrumentation.StartActivity("Character.Build.Mutate"))
         {
             try
             {
-                character.ApplyCompositionEdit(rules, edit, command, reconciler);
+                character.ApplyCompositionEdit(rules, edit, command, acceptance, reconciler);
                 mutation?.SetStatus(ActivityStatusCode.Ok);
             }
             catch (Exception)

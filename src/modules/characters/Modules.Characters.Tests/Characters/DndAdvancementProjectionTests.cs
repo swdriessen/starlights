@@ -35,7 +35,7 @@ public sealed class DndAdvancementProjectionTests
             .Which.Code.Should().Be("character.calculation-unavailable");
         DndAdvancementProjection.Project(initial with { Revision = 2, SheetRevision = 2 }, rules, view, provider)
             .CharacterLevel.Should().BeNull();
-        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], TestEditAcceptance.Candidate, provider);
         var changed = initial with { Character = character };
         Action notEmpty = () => DndAdvancementProjection.Project(changed, rules, rules.View(character.Build!.Composition), provider);
         notEmpty.Should().Throw<CharacterCapabilityEditConflictException>()
@@ -58,13 +58,13 @@ public sealed class DndAdvancementProjectionTests
     public void QualifiedAsiWithoutNumericIntentKeepsCurrentConstitutionAndRestores()
     {
         var (character, rules, provider) = Fixture("1.1.0");
-        character.ChangeAbilityGeneration(rules, "physical-dice", false, provider);
-        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 14 }, provider);
-        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        character.ChangeAbilityGeneration(rules, "physical-dice", false, TestEditAcceptance.Candidate, provider);
+        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 14 }, TestEditAcceptance.Candidate, provider);
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], TestEditAcceptance.Candidate, provider);
         var entry = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
         character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry, 4,
             Enumerable.Range(2, 3).Select(level => new FighterAdvancementLifecycle.FixedGainIntent(
-                level, FighterAdvancementFacts.HitPointGainMethod.Fixed)).ToArray()), provider);
+                level, FighterAdvancementFacts.HitPointGainMethod.Fixed)).ToArray()), TestEditAcceptance.Candidate, provider);
         var original = (CharacterComposition)character.Build!.Composition;
         var facts = BuildRules.Facts(original);
         var advancement = facts.Advancement!;
@@ -86,14 +86,14 @@ public sealed class DndAdvancementProjectionTests
             .Value.Should().Be(4);
         partial.Entries!.Should().Contain(entry => entry.Name == "Action Surge"
             && entry.State == DndPartialResults.ResultState.Resolved);
-        projected.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry, 3, []), provider);
+        projected.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry, 3, []), TestEditAcceptance.Candidate, provider);
         var reduced = Snapshot(projected, rules, provider, "ready");
         reduced.Gains.Where(gain => gain.Activity == DndAdvancementResponse.GainActivity.Active)
             .Should().OnlyContain(gain => gain.CurrentConstitutionModifier == 2 && gain.CurrentContribution != null);
         reduced.Gains.Single(gain => gain.ClassLevel == 4).CurrentContribution.Should().BeNull();
         Partial(projected, rules, provider, "ready").Statistics!
             .Single(stat => stat.Id == "proficiency-bonus").State.Should().Be(DndPartialResults.ResultState.Resolved);
-        projected.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry, 4, []), provider);
+        projected.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry, 4, []), TestEditAcceptance.Candidate, provider);
         Snapshot(projected, rules, provider, "ready").Gains
             .Should().OnlyContain(gain => gain.CurrentConstitutionModifier == 2 && gain.CurrentContribution != null);
     }
@@ -102,11 +102,11 @@ public sealed class DndAdvancementProjectionTests
     public void PartialResultsUseCurrentProcessingAndIndependentLevelAndHitPoints()
     {
         var (character, rules, provider) = Fixture("1.1.0");
-        character.ChangeAbilityGeneration(rules, "physical-dice", false, provider);
-        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        character.ChangeAbilityGeneration(rules, "physical-dice", false, TestEditAcceptance.Candidate, provider);
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], TestEditAcceptance.Candidate, provider);
         var entry = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
         character.ApplyCompositionEdit(rules, provider,
-            new FighterLevelCommand(entry, 2, [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), provider);
+            new FighterLevelCommand(entry, 2, [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), TestEditAcceptance.Candidate, provider);
         var unresolved = Partial(character, rules, provider, "ready");
         unresolved.CalculationRevision.Should().Be(3);
         unresolved.CalculationStatus.Should().Be(DndPartialResults.ProcessingStatus.Ready);
@@ -129,7 +129,7 @@ public sealed class DndAdvancementProjectionTests
             json.RootElement.GetProperty("entries").ValueKind.Should().Be(JsonValueKind.Null);
         }
 
-        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 14 }, provider);
+        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 14 }, TestEditAcceptance.Candidate, provider);
         var ready = Partial(character, rules, provider, "ready");
         var resolved = ready.Statistics!.Single(item => item.SemanticRole == DndPartialResults.SemanticRole.MaximumHitPoints);
         resolved.State.Should().Be(DndPartialResults.ResultState.Resolved);
@@ -148,12 +148,12 @@ public sealed class DndAdvancementProjectionTests
     public void HistoricalHigherLevelProjectionDoesNotReuseLevelOneDependentValues()
     {
         var (character, rules, provider) = Fixture("1.0.0");
-        character.ChangeAbilityGeneration(rules, "physical-dice", false, provider);
-        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 14 }, provider);
-        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        character.ChangeAbilityGeneration(rules, "physical-dice", false, TestEditAcceptance.Candidate, provider);
+        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 14 }, TestEditAcceptance.Candidate, provider);
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], TestEditAcceptance.Candidate, provider);
         var entry = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
         character.ApplyCompositionEdit(rules, provider,
-            new FighterLevelCommand(entry, 2, [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), provider);
+            new FighterLevelCommand(entry, 2, [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), TestEditAcceptance.Candidate, provider);
         var partial = Partial(character, rules, provider, "ready");
         partial.Statistics!.Single(stat => stat.SemanticRole == DndPartialResults.SemanticRole.CharacterLevel)
             .Value.Should().Be(2);
@@ -176,9 +176,9 @@ public sealed class DndAdvancementProjectionTests
         initial.Entries.Should().BeEmpty();
         initial.Gains.Should().BeEmpty();
 
-        character.ChangeAbilityGeneration(rules, "physical-dice", false, provider);
-        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 14 }, provider);
-        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        character.ChangeAbilityGeneration(rules, "physical-dice", false, TestEditAcceptance.Candidate, provider);
+        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 14 }, TestEditAcceptance.Candidate, provider);
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], TestEditAcceptance.Candidate, provider);
         var levelOne = Snapshot(character, rules, provider, "ready");
         var entry = levelOne.Entries.Should().ContainSingle().Subject;
         entry.IsPrimary.Should().BeTrue();
@@ -203,21 +203,21 @@ public sealed class DndAdvancementProjectionTests
 
         character.ApplyCompositionEdit(rules, provider,
             new FighterLevelCommand(entry.EntryId, 2,
-                [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), provider);
+                [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), TestEditAcceptance.Candidate, provider);
         var advanced = Snapshot(character, rules, provider, "ready");
         advanced.CharacterLevel.Should().Be(2);
         advanced.Gains.Should().HaveCount(2);
         var gainIds = advanced.Gains.Select(gain => gain.GainId).ToArray();
         advanced.Gains.Select(gain => gain.CurrentContribution).Should().Equal(12, 8);
 
-        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry.EntryId, 1, []), provider);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry.EntryId, 1, []), TestEditAcceptance.Candidate, provider);
         var reduced = Snapshot(character, rules, provider, "ready");
         reduced.Gains.Select(gain => gain.GainId).Should().Equal(gainIds);
         reduced.Gains[1].Activity.Should().Be(DndAdvancementResponse.GainActivity.Dormant);
         reduced.Gains[1].CurrentConstitutionModifier.Should().BeNull();
         reduced.Gains[1].CurrentAdjustment.Should().BeNull();
         reduced.Gains[1].CurrentContribution.Should().BeNull();
-        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry.EntryId, 2, []), provider);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry.EntryId, 2, []), TestEditAcceptance.Candidate, provider);
         Snapshot(character, rules, provider, "ready").Gains.Select(gain => gain.GainId).Should().Equal(gainIds);
     }
 

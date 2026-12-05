@@ -95,6 +95,13 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
         string? capabilityPayload = null)
     {
         ValidateOperation(operation);
+        ArgumentNullException.ThrowIfNull(character);
+        var acceptance = EditAcceptanceCandidate.Create(operation.OperationId, operation.ExpectedRevision);
+        if (!character.IsPreparedFor(acceptance))
+        {
+            throw new InvalidOperationException("The Character was not prepared for this operation.");
+        }
+
         if (capabilityPayload is not null && string.IsNullOrWhiteSpace(capabilityPayload))
         {
             throw new ArgumentException("An opaque capability payload cannot be empty.", nameof(capabilityPayload));
@@ -113,7 +120,7 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
         rulesets.GetRequired(build.RulesetId).Validate(build.Composition);
         var navigation = character.Navigation
             ?? throw new InvalidOperationException("Accepted Character edits require initialized navigation.");
-        var nextRevision = checked(operation.ExpectedRevision + 1);
+        var nextRevision = acceptance.AcceptedRevision;
         var composition = JsonSerializer.Serialize(build.Composition, build.Composition.GetType());
         var navigationJson = JsonSerializer.Serialize(navigation, _jsonOptions);
         var updated = await context.Set<CharacterBuildRecord>()
@@ -376,6 +383,10 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
             || acceptedCharacter.Build?.Content != operation.ExpectedContent)
         {
             throw new CharacterOperationConflictException();
+        }
+        if (!acceptedCharacter.IsPreparedFor(acceptance))
+        {
+            throw new InvalidOperationException("The Character was not prepared for this operation.");
         }
 
         var composition = acceptedCharacter.Build!.Composition;

@@ -41,7 +41,7 @@ public sealed class SqlServerCharacterEditConcurrencyTests(TestContext testConte
         var ownerId = Guid.NewGuid();
         var character = Character.Create(ownerId, "SQL concurrency fixture",
             new(ruleset, content, ruleset.Initialize(content)));
-        character.EnsureNavigation("concept");
+        character.InitializeNavigation("concept");
 
         await using (var setup = new CharactersContext(options))
         {

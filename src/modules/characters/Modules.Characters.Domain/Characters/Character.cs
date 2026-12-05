@@ -16,6 +16,8 @@ namespace Starlights.Modules.Characters.Domain.Characters;
 public sealed class Character : AggregateRoot<CharacterId>
 {
     private readonly List<CharacterComponentBase> _components = [];
+    private EditAcceptanceCandidate? _preparedFor;
+    private bool _canInitializeNavigation;
 
     private Character(string name)
         : base(CharacterId.New())
@@ -62,7 +64,8 @@ public sealed class Character : AggregateRoot<CharacterId>
         {
             OwnerId = ownerId,
             RulesetId = build.RulesetId,
-            Build = build
+            Build = build,
+            _canInitializeNavigation = true
         };
     }
 
@@ -87,58 +90,58 @@ public sealed class Character : AggregateRoot<CharacterId>
 
     /// <summary>Records a validated Choice through the selected Ruleset's policy.</summary>
     public void RecordChoice(ICharacterBuildRules rules, string selectionId, IReadOnlyList<string> answers,
-        ICharacterCompositionReconciler? reconciler = null)
+        EditAcceptanceCandidate acceptance, ICharacterCompositionReconciler? reconciler = null)
     {
         ReplaceBuild(rules, () => rules.RecordChoice(Build!.Composition, selectionId, answers),
-            reconciler, new(CompositionEditKind.Choice, selectionId));
+            reconciler, new(CompositionEditKind.Choice, selectionId, acceptance));
     }
 
     /// <summary>Records optional candidate Source restrictions through the pinned Ruleset.</summary>
     public void SetSourceRestrictions(ICharacterBuildRules rules, IReadOnlyList<string> sourceIds,
-        ICharacterCompositionReconciler? reconciler = null)
+        EditAcceptanceCandidate acceptance, ICharacterCompositionReconciler? reconciler = null)
     {
         ReplaceBuild(rules, () => rules.SetSourceRestrictions(Build!.Composition, sourceIds),
-            reconciler, new(CompositionEditKind.SourceRestriction, null));
+            reconciler, new(CompositionEditKind.SourceRestriction, null, acceptance));
     }
 
     /// <summary>Records or clears one offered Character Option override through the pinned Ruleset.</summary>
     public void SetCharacterOptionOverride(ICharacterBuildRules rules, string offerId, bool? enabled,
-        ICharacterCompositionReconciler? reconciler = null)
+        EditAcceptanceCandidate acceptance, ICharacterCompositionReconciler? reconciler = null)
     {
         ReplaceBuild(rules, () => rules.SetCharacterOptionOverride(Build!.Composition, offerId, enabled),
-            reconciler, new(CompositionEditKind.OptionOverride, null));
+            reconciler, new(CompositionEditKind.OptionOverride, null, acceptance));
     }
 
     /// <summary>Assigns validated ability inputs without exposing mutable Ruleset parts.</summary>
     public void AssignAbilityScores(ICharacterBuildRules rules, IReadOnlyDictionary<string, int> inputs,
-        ICharacterCompositionReconciler? reconciler = null)
+        EditAcceptanceCandidate acceptance, ICharacterCompositionReconciler? reconciler = null)
     {
         ReplaceBuild(rules, () => rules.AssignAbilities(Build!.Composition, inputs),
-            reconciler, new(CompositionEditKind.AbilityInput, null));
+            reconciler, new(CompositionEditKind.AbilityInput, null, acceptance));
     }
 
     /// <summary>Changes ability generation through the selected Ruleset without exposing mutable state.</summary>
     public void ChangeAbilityGeneration(ICharacterAbilityGenerationRules rules, string method, bool reroll,
-        ICharacterCompositionReconciler? reconciler = null)
+        EditAcceptanceCandidate acceptance, ICharacterCompositionReconciler? reconciler = null)
     {
         ReplaceBuild(rules, () => rules.ChangeAbilityGeneration(Build!.Composition, method, reroll),
-            reconciler, new(CompositionEditKind.AbilityGeneration, null));
+            reconciler, new(CompositionEditKind.AbilityGeneration, null, acceptance));
     }
 
     /// <summary>Claims a starting package once, separately from the selected option.</summary>
     public void ClaimEquipment(ICharacterBuildRules rules, string selectionId,
-        ICharacterCompositionReconciler? reconciler = null)
+        EditAcceptanceCandidate acceptance, ICharacterCompositionReconciler? reconciler = null)
     {
         ReplaceBuild(rules, () => rules.ClaimEquipment(Build!.Composition, selectionId),
-            reconciler, new(CompositionEditKind.EquipmentClaim, null));
+            reconciler, new(CompositionEditKind.EquipmentClaim, null, acceptance));
     }
 
     /// <summary>Allocates owned armor and a weapon using the Ruleset's equipment rules.</summary>
     public void Equip(ICharacterBuildRules rules, string? armorId, string? weaponId,
-        ICharacterCompositionReconciler? reconciler = null)
+        EditAcceptanceCandidate acceptance, ICharacterCompositionReconciler? reconciler = null)
     {
         ReplaceBuild(rules, () => rules.Equip(Build!.Composition, armorId, weaponId),
-            reconciler, new(CompositionEditKind.EquipmentAllocation, null));
+            reconciler, new(CompositionEditKind.EquipmentAllocation, null, acceptance));
     }
 
     /// <summary>Applies a named, server-bound capability edit as one validated composition change.</summary>
@@ -146,6 +149,7 @@ public sealed class Character : AggregateRoot<CharacterId>
         ICharacterBuildRules rules,
         ICharacterCompositionEdit<TCommand> edit,
         TCommand command,
+        EditAcceptanceCandidate acceptance,
         ICharacterCompositionReconciler reconciler)
     {
         ArgumentNullException.ThrowIfNull(edit);
@@ -157,29 +161,46 @@ public sealed class Character : AggregateRoot<CharacterId>
         }
 
         ReplaceBuild(rules, () => edit.Apply(build.Composition, command),
-            reconciler, new(CompositionEditKind.CapabilityEdit, null));
+            reconciler, new(CompositionEditKind.CapabilityEdit, null, acceptance));
     }
 
-    /// <summary>Initializes the legacy navigation sentinel without changing accepted composition.</summary>
-    public void EnsureNavigation(string firstStageId)
+    /// <summary>Initializes navigation on a newly created, unprepared Character.</summary>
+    public void InitializeNavigation(string firstStageId)
     {
+        if (!_canInitializeNavigation || _preparedFor is not null)
+        {
+            throw new InvalidOperationException("Navigation initialization is only available during Character creation.");
+        }
+
         Navigation ??= CharacterNavigation.Initial(firstStageId);
+        _canInitializeNavigation = false;
+    }
+
+    /// <summary>Ensures navigation is available for a proposed edit.</summary>
+    public void EnsureNavigation(string firstStageId, EditAcceptanceCandidate acceptance)
+    {
+        CheckPreparation(acceptance);
+        Navigation ??= CharacterNavigation.Initial(firstStageId);
+        Stamp(acceptance);
     }
 
     /// <summary>Records a Ruleset-validated stage position.</summary>
-    public void SetLastStage(string stageId)
+    public void SetLastStage(string stageId, EditAcceptanceCandidate acceptance)
     {
+        CheckPreparation(acceptance);
         if (Navigation is null || string.IsNullOrWhiteSpace(stageId))
         {
             throw new ArgumentException("A valid navigation state and stage are required.", nameof(stageId));
         }
 
         Navigation = (Navigation with { LastStageId = stageId }).Validate();
+        Stamp(acceptance);
     }
 
     /// <summary>Records bounded optional personal details without changing build completion.</summary>
-    public void SetDetails(CharacterDetails details)
+    public void SetDetails(CharacterDetails details, EditAcceptanceCandidate acceptance)
     {
+        CheckPreparation(acceptance);
         ArgumentNullException.ThrowIfNull(details);
         if (Navigation is null)
         {
@@ -188,22 +209,33 @@ public sealed class Character : AggregateRoot<CharacterId>
 
         details.Validate();
         Navigation = (Navigation with { Details = details }).Validate();
+        Stamp(acceptance);
     }
 
     /// <summary>Names an initialized Character without affecting its identity.</summary>
-    public void Rename(string name)
+    public void Rename(string name, EditAcceptanceCandidate acceptance)
     {
+        CheckPreparation(acceptance);
         if (Build is null || string.IsNullOrWhiteSpace(name) || name.Length > 100)
         {
             throw new ArgumentException("A Character name must contain 1 to 100 characters.", nameof(name));
         }
 
         Name = name;
+        Stamp(acceptance);
+    }
+
+    /// <summary>Tests whether this in-memory Character was prepared for the supplied edit.</summary>
+    public bool IsPreparedFor(EditAcceptanceCandidate acceptance)
+    {
+        ArgumentNullException.ThrowIfNull(acceptance);
+        return _preparedFor == acceptance;
     }
 
     private void ReplaceBuild(ICharacterBuildRules rules, Func<ICharacterComposition> operation,
         ICharacterCompositionReconciler? reconciler, CompositionEditContext context)
     {
+        CheckPreparation(context.Acceptance);
         var build = Build ?? throw new InvalidOperationException("Legacy Characters do not support build actions.");
         if (rules.RulesetId != build.RulesetId || rules.Content != build.Content)
         {
@@ -219,6 +251,22 @@ public sealed class Character : AggregateRoot<CharacterId>
             composition = reconciler.Reconcile(build.Composition, composition, context);
         }
         Build = new CharacterBuild(rules, build.Content, composition);
+        Stamp(context.Acceptance);
+    }
+
+    private void CheckPreparation(EditAcceptanceCandidate acceptance)
+    {
+        ArgumentNullException.ThrowIfNull(acceptance);
+        if (_preparedFor is not null && _preparedFor != acceptance)
+        {
+            throw new InvalidOperationException("The Character is already prepared for a different edit.");
+        }
+    }
+
+    private void Stamp(EditAcceptanceCandidate acceptance)
+    {
+        _preparedFor = acceptance;
+        _canInitializeNavigation = false;
     }
 
     /// <summary>

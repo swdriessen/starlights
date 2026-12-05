@@ -67,7 +67,7 @@ public sealed class F05WieldOfferTests
             .Which.OwnedItemId.Should().Be("spear-owned");
         var character = Character.Create(Guid.NewGuid(), "Wield fixture",
             new CharacterBuild(rules, rules.Content, human));
-        character.ApplyCompositionEdit(rules, provider, new FighterWieldCommand("greatsword-owned", null), provider);
+        character.ApplyCompositionEdit(rules, provider, new FighterWieldCommand("greatsword-owned", null), TestEditAcceptance.Candidate, provider);
         BuildRules.Facts(character.Build!.Composition).WieldIntents.Should().ContainSingle()
             .Which.HandIds.Should().Equal("left", "right");
     }

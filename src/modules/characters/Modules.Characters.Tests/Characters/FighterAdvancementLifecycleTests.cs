@@ -167,10 +167,10 @@ public sealed class FighterAdvancementLifecycleTests
         BuildRules.Facts(initial).Advancement!.AbilityIncreases.Should().BeEmpty();
 
         var character = Character.Create(Guid.NewGuid(), "Synthetic", new CharacterBuild(rules, binding, initial));
-        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], TestEditAcceptance.Candidate, provider);
         var entryId = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
         character.ApplyCompositionEdit(rules, provider,
-            new FighterLevelCommand(entryId, 4, [Fixed(2), Fixed(3), Fixed(4)]), provider);
+            new FighterLevelCommand(entryId, 4, [Fixed(2), Fixed(3), Fixed(4)]), TestEditAcceptance.Candidate, provider);
         var saved = character.Build!.Composition;
         var advancement = BuildRules.Facts(saved).Advancement!;
         advancement.Entries.Single().ClassLevel.Should().Be(4);
@@ -219,10 +219,10 @@ public sealed class FighterAdvancementLifecycleTests
             pack.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!, pack);
         var rules = new BuildRules(pack, binding);
         var character = Character.Create(Guid.NewGuid(), "Synthetic", new CharacterBuild(rules, binding, rules.Initialize(binding)));
-        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], TestEditAcceptance.Candidate, provider);
         var entryId = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
         character.ApplyCompositionEdit(rules, provider,
-            new FighterLevelCommand(entryId, 4, [Fixed(2), Fixed(3), Fixed(4)]), provider);
+            new FighterLevelCommand(entryId, 4, [Fixed(2), Fixed(3), Fixed(4)]), TestEditAcceptance.Candidate, provider);
         var levelFour = character.Build!.Composition;
         var original = BuildRules.Facts(levelFour).Advancement!;
         var path = new[] { "srd521:class:fighter", "class-level:4" };
@@ -237,7 +237,7 @@ public sealed class FighterAdvancementLifecycleTests
         restoredFacts.HitPointGains.Single(gain => gain.ClassLevel == 5).State
             .Should().Be(FighterAdvancementFacts.HitPointGainState.Pending);
         restoredFacts.AbilityIncreases.Should().ContainSingle().Which.Should().BeEquivalentTo(numeric);
-        var reconciled = provider.Reconcile(restored, restored, new(CompositionEditKind.AbilityInput, null));
+        var reconciled = provider.Reconcile(restored, restored, new(CompositionEditKind.AbilityInput, null, TestEditAcceptance.Candidate));
         BuildRules.Facts(reconciled).Advancement!.HitPointGains.Single(gain => gain.ClassLevel == 5).State
             .Should().Be(FighterAdvancementFacts.HitPointGainState.Pending);
 
@@ -260,13 +260,13 @@ public sealed class FighterAdvancementLifecycleTests
             pack.RawPackSha256, pack.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!, pack);
         var rules = new BuildRules(pack, binding);
         var character = Character.Create(Guid.NewGuid(), "Synthetic", new CharacterBuild(rules, binding, rules.Initialize(binding)));
-        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], TestEditAcceptance.Candidate, provider);
         var calculator = new DndCharacterSheetCalculation();
         var firstSheet = await calculator.CalculateAsync(rules, character.Build!.Composition);
         firstSheet.Should().NotBeNull();
         firstSheet!.Statistics.Single(statistic => statistic.Id == "hit-points").Value.Should().Be(11);
         var entryId = Guid.Parse(BuildRules.Facts(character.Build.Composition).Advancement!.Entries.Single().EntryId);
-        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 2, [Fixed(2)]), provider);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 2, [Fixed(2)]), TestEditAcceptance.Candidate, provider);
         var composition = (CharacterComposition)character.Build!.Composition;
         var facts = BuildRules.Facts(composition);
         var gains = facts.Advancement!.HitPointGains.Select(gain => gain.GainId).ToArray();
@@ -349,29 +349,29 @@ public sealed class FighterAdvancementLifecycleTests
             pack.Elements["srd521:class:fighter"].Property<FighterAdvancementProperty>()!, pack);
         var unresolved = rules.ChangeAbilityGeneration(rules.Initialize(_f05Binding), "physical-dice", false);
         var character = Character.Create(Guid.NewGuid(), "Fighter", new CharacterBuild(rules, _f05Binding, unresolved));
-        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], TestEditAcceptance.Candidate, provider);
         var entry = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries[0].EntryId);
         var before = character.Build;
 
         Action missingGain = () => character.ApplyCompositionEdit(rules, provider,
-            new FighterLevelCommand(entry, 3, [Fixed(2)]), provider);
+            new FighterLevelCommand(entry, 3, [Fixed(2)]), TestEditAcceptance.Candidate, provider);
         missingGain.Should().Throw<FighterLevelEditException>().Which.Kind
             .Should().Be(FighterLevelEditException.FailureKind.InvalidInput);
         character.Build.Should().BeSameAs(before);
         Action unsupportedMethod = () => character.ApplyCompositionEdit(rules, provider,
-            new FighterLevelCommand(entry, 2, [new(2, (FighterAdvancementFacts.HitPointGainMethod)99)]), provider);
+            new FighterLevelCommand(entry, 2, [new(2, (FighterAdvancementFacts.HitPointGainMethod)99)]), TestEditAcceptance.Candidate, provider);
         unsupportedMethod.Should().Throw<FighterLevelEditException>().Which.Kind
             .Should().Be(FighterLevelEditException.FailureKind.InvalidInput);
         character.Build.Should().BeSameAs(before);
         character.ApplyCompositionEdit(rules, provider,
-            new FighterLevelCommand(entry, 3, [Fixed(2), Fixed(3)]), provider);
+            new FighterLevelCommand(entry, 3, [Fixed(2), Fixed(3)]), TestEditAcceptance.Candidate, provider);
         var advanced = BuildRules.Facts(character.Build!.Composition).Advancement!;
         advanced.Entries[0].ClassLevel.Should().Be(3);
         advanced.HitPointGains.Should().OnlyContain(gain => gain.State == FighterAdvancementFacts.HitPointGainState.Pending);
         var thirdGain = advanced.HitPointGains.Single(gain => gain.ClassLevel == 3).GainId;
 
-        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry, 2, []), provider);
-        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry, 3, []), provider);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry, 2, []), TestEditAcceptance.Candidate, provider);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entry, 3, []), TestEditAcceptance.Candidate, provider);
         var restored = BuildRules.Facts(character.Build!.Composition).Advancement!;
         restored.Entries[0].ClassLevel.Should().Be(3);
         restored.HitPointGains.Single(gain => gain.ClassLevel == 3).GainId.Should().Be(thirdGain);
@@ -381,14 +381,14 @@ public sealed class FighterAdvancementLifecycleTests
         {
             ["strength"] = 15, ["dexterity"] = 14, ["constitution"] = 14,
             ["intelligence"] = 12, ["wisdom"] = 10, ["charisma"] = 8
-        }, provider);
+        }, TestEditAcceptance.Candidate, provider);
         var resolved = BuildRules.Facts(character.Build!.Composition).Advancement!;
         resolved.HitPointGains.Select(gain => gain.AcceptedBase).Should().Equal(12, 8, 8);
         resolved.HitPointGains.Single(gain => gain.ClassLevel == 3).GainId.Should().Be(thirdGain);
 
         var savedBuild = character.Build;
         Action wrongEntry = () => character.ApplyCompositionEdit(rules, provider,
-            new FighterLevelCommand(Guid.NewGuid(), 3, []), provider);
+            new FighterLevelCommand(Guid.NewGuid(), 3, []), TestEditAcceptance.Candidate, provider);
         wrongEntry.Should().Throw<FighterLevelEditException>().Which.Kind
             .Should().Be(FighterLevelEditException.FailureKind.EntryUnavailable);
         character.Build.Should().BeSameAs(savedBuild);
@@ -659,7 +659,7 @@ public sealed class FighterAdvancementLifecycleTests
             pack);
 
         var unresolved = (CharacterComposition)provider.Reconcile(before, before,
-            new(CompositionEditKind.AbilityInput, null));
+            new(CompositionEditKind.AbilityInput, null, TestEditAcceptance.Candidate));
         BuildRules.Facts(unresolved).Advancement!.HitPointGains.Single().State
             .Should().Be(FighterAdvancementFacts.HitPointGainState.Pending);
 
@@ -673,7 +673,7 @@ public sealed class FighterAdvancementLifecycleTests
             ["charisma"] = 8
         });
         var resolved = (CharacterComposition)provider.Reconcile(before, assigned,
-            new(CompositionEditKind.AbilityInput, null));
+            new(CompositionEditKind.AbilityInput, null, TestEditAcceptance.Candidate));
         var accepted = BuildRules.Facts(resolved).Advancement!.HitPointGains.Single();
         accepted.State.Should().Be(FighterAdvancementFacts.HitPointGainState.Accepted);
         accepted.ConstitutionModifierAtGain.Should().Be(2);
@@ -740,7 +740,7 @@ public sealed class FighterAdvancementLifecycleTests
         var character = Character.Create(
             Guid.NewGuid(), "F05 validation", new(new Ruleset(), _f05Binding, initialized));
 
-        character.SetSourceRestrictions(rules, ["source:srd-5.2.1"]);
+        character.SetSourceRestrictions(rules, ["source:srd-5.2.1"], TestEditAcceptance.Candidate);
 
         BuildRules.Facts(character.Build!.Composition).Advancement.Should()
             .BeEquivalentTo(advancement);

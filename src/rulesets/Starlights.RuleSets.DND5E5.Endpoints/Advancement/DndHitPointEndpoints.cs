@@ -650,7 +650,7 @@ internal static class DndHitPointEndpoints
         var provider = ResolveProvider(character, catalog, policies, validators);
         var stage = projector.Summarize(rules, build.Composition).StageIds.FirstOrDefault()
             ?? throw new CharacterCapabilityEditConflictException("character.capability-unavailable");
-        character.EnsureNavigation(stage);
+        character.EnsureNavigation(stage, acceptance);
         switch (payload.IntentKind)
         {
             case _levelIntentKind when payload.OperationKind == _levelOperationKind
@@ -663,7 +663,7 @@ internal static class DndHitPointEndpoints
                     throw new CharacterCapabilityEditConflictException("character.capability-unavailable");
                 }
 
-                character.ApplyCompositionEdit(rules, levelEdit, levelCommand, provider);
+                character.ApplyCompositionEdit(rules, levelEdit, levelCommand, acceptance, provider);
                 break;
             case _correctionIntentKind when payload.OperationKind == _correctionOperationKind
                 && payload.GainId is { } gainId && payload.Gains.Count == 1
@@ -679,7 +679,7 @@ internal static class DndHitPointEndpoints
                     throw new CharacterCapabilityEditConflictException("character.capability-unavailable");
                 }
 
-                character.ApplyCompositionEdit(rules, correctionEdit, correctionCommand, provider);
+                character.ApplyCompositionEdit(rules, correctionEdit, correctionCommand, acceptance, provider);
                 break;
             default:
                 throw new CharacterOperationConflictException();

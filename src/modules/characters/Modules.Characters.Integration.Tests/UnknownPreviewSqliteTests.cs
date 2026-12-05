@@ -35,7 +35,7 @@ public sealed class UnknownPreviewSqliteTests(TestContext testContext)
         var owner = Guid.NewGuid();
         var character = Character.Create(owner, "SQLite unknown preview",
             new(ruleset, content, ruleset.Initialize(content)));
-        character.EnsureNavigation("concept");
+        character.InitializeNavigation("concept");
         var factory = new PooledDbContextFactory<CharactersContext>(options);
         var resolver = new Mock<IPersistedCompositionContentValidatorResolver>().Object;
         await new CharacterBuildStore(factory, registry, resolver, NullLogger<CharacterBuildStore>.Instance)

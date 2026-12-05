@@ -34,16 +34,16 @@ public sealed class SuccessorSkilledProductionTests
         const string dice = "srd521:gaming-set:dice";
         const string athletics = "srd521:skill:athletics";
         const string perception = "srd521:skill:perception";
-        character.RecordChoice(rules, $"{root}/class", ["srd521:class:fighter"], provider);
-        character.RecordChoice(rules, $"{root}/background", [soldier], provider);
-        character.RecordChoice(rules, $"{root}/background/{soldier}/gaming-set", [dice], provider);
-        character.RecordChoice(rules, $"{root}/species", [human], provider);
-        character.RecordChoice(rules, $"{root}/species/{human}/versatile", [skilled], provider);
+        character.RecordChoice(rules, $"{root}/class", ["srd521:class:fighter"], TestEditAcceptance.Candidate, provider);
+        character.RecordChoice(rules, $"{root}/background", [soldier], TestEditAcceptance.Candidate, provider);
+        character.RecordChoice(rules, $"{root}/background/{soldier}/gaming-set", [dice], TestEditAcceptance.Candidate, provider);
+        character.RecordChoice(rules, $"{root}/species", [human], TestEditAcceptance.Candidate, provider);
+        character.RecordChoice(rules, $"{root}/species/{human}/versatile", [skilled], TestEditAcceptance.Candidate, provider);
         var before = rules.View(character.Build!.Composition);
         var training = before.Selections.Single(selection => selection.Id.StartsWith("dnd5e5-p1.", StringComparison.Ordinal));
         training.Count.Should().Be(3);
         training.Options.Select(option => option.Id).Should().Contain([athletics, perception, dice]);
-        character.RecordChoice(rules, training.Id, [athletics, perception, dice], provider);
+        character.RecordChoice(rules, training.Id, [athletics, perception, dice], TestEditAcceptance.Candidate, provider);
         var after = rules.View(character.Build!.Composition);
         after.Selections.Single(selection => selection.Id == training.Id).AnswerStatuses
             .Should().OnlyContain(answer => answer.State == AnswerState.Active);
@@ -60,12 +60,12 @@ public sealed class SuccessorSkilledProductionTests
         rules.View(reopened).Selections.Single(selection => selection.Id == training.Id).Answers
             .Should().Equal(athletics, perception, dice);
 
-        character.RecordChoice(rules, $"{root}/species", [], provider);
+        character.RecordChoice(rules, $"{root}/species", [], TestEditAcceptance.Candidate, provider);
         var lowered = rules.View(character.Build!.Composition);
         lowered.RetainedAnswers.Where(answer => answer.DecisionId == training.Id)
             .Should().HaveCount(3).And.OnlyContain(answer => answer.State == AnswerState.Dormant);
         lowered.ToolProficiencies.Single(proficiency => proficiency.ElementId == dice).Sources.Should().ContainSingle();
-        character.RecordChoice(rules, $"{root}/species", [human], provider);
+        character.RecordChoice(rules, $"{root}/species", [human], TestEditAcceptance.Candidate, provider);
         var restored = rules.View(character.Build!.Composition);
         restored.Selections.Single(selection => selection.Id == training.Id).Answers
             .Should().Equal(athletics, perception, dice);

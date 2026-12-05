@@ -414,13 +414,13 @@ public sealed class CapabilityRegistrationTests(TestContext testContext)
         var candidate = rules.RecordChoice(before, classSelectionId, ["srd521:class:fighter"]);
 
         var reconciled = reconciler.Reconcile(
-            before, candidate, new CompositionEditContext(CompositionEditKind.Choice, classSelectionId));
+            before, candidate, new CompositionEditContext(CompositionEditKind.Choice, classSelectionId, TestEditAcceptance.Candidate));
         var facts = BuildRules.Facts(reconciled).Advancement!;
         facts.Entries.Should().ContainSingle();
         facts.HitPointGains.Should().ContainSingle();
         facts.HitPointGains[0].EntryId.Should().Be(facts.Entries[0].EntryId);
         var repeated = reconciler.Reconcile(reconciled, reconciled,
-            new CompositionEditContext(CompositionEditKind.Choice, classSelectionId));
+            new CompositionEditContext(CompositionEditKind.Choice, classSelectionId, TestEditAcceptance.Candidate));
         BuildRules.Facts(repeated).Advancement.Should().BeEquivalentTo(facts);
         await host.StopAsync(testContext.CancellationToken);
     }

@@ -26,39 +26,39 @@ public sealed class FighterProgressionProjectionTests
         var rules = new BuildRules(pack, binding);
         var character = Character.Create(Guid.NewGuid(), "Fighter",
             new CharacterBuild(rules, binding, rules.Initialize(binding)));
-        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], TestEditAcceptance.Candidate, provider);
         const string baseStyle = "srd521:character:default/class/srd521:class:fighter/fighting-style";
-        character.RecordChoice(rules, baseStyle, ["srd521:fighting-style:archery"], provider);
+        character.RecordChoice(rules, baseStyle, ["srd521:fighting-style:archery"], TestEditAcceptance.Candidate, provider);
         var entryId = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
         character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 7,
             Enumerable.Range(2, 6).Select(value =>
-                new FighterAdvancementLifecycle.FixedGainIntent(value, FighterAdvancementFacts.HitPointGainMethod.Fixed)).ToArray()), provider);
+                new FighterAdvancementLifecycle.FixedGainIntent(value, FighterAdvancementFacts.HitPointGainMethod.Fixed)).ToArray()), TestEditAcceptance.Candidate, provider);
         var subclass = FighterChoiceIdentity.Selection(entryId, ["srd521:class:fighter", "class-level:3"], "subclass");
         var style = FighterChoiceIdentity.Selection(entryId,
             ["srd521:class:fighter", "srd521:subclass:champion", "subclass-level:7"], "fighting-style");
         rules.View(character.Build.Composition).Selections.Should().NotContain(item => item.Id == style);
-        character.RecordChoice(rules, subclass, ["srd521:subclass:champion"], provider);
+        character.RecordChoice(rules, subclass, ["srd521:subclass:champion"], TestEditAcceptance.Candidate, provider);
         var candidate = rules.View(character.Build.Composition).Selections.Single(item => item.Id == style)
             .CandidateResults.Single(item => item.Element.Id == "srd521:fighting-style:archery");
         candidate.Eligibility.State.Should().Be(EligibilityState.Unmet);
-        Action repeat = () => character.RecordChoice(rules, style, ["srd521:fighting-style:archery"], provider);
+        Action repeat = () => character.RecordChoice(rules, style, ["srd521:fighting-style:archery"], TestEditAcceptance.Candidate, provider);
         repeat.Should().Throw<ArgumentException>();
-        character.RecordChoice(rules, baseStyle, ["srd521:fighting-style:defense"], provider);
-        character.RecordChoice(rules, style, ["srd521:fighting-style:archery"], provider);
+        character.RecordChoice(rules, baseStyle, ["srd521:fighting-style:defense"], TestEditAcceptance.Candidate, provider);
+        character.RecordChoice(rules, style, ["srd521:fighting-style:archery"], TestEditAcceptance.Candidate, provider);
         var active = rules.View(character.Build.Composition);
         active.Selections.Single(item => item.Id == style).AnswerStatuses.Single().State.Should().Be(AnswerState.Active);
         var source = FighterChoiceIdentity.Answer(entryId,
             ["srd521:class:fighter", "srd521:subclass:champion", "subclass-level:7"],
             "fighting-style", "srd521:fighting-style:archery");
         active.Entries.Single(entry => entry.Name == "Archery").Sources.Should().Equal(source);
-        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 6, []), provider);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 6, []), TestEditAcceptance.Candidate, provider);
         var lowered = rules.View(character.Build.Composition);
         lowered.Entries.Should().NotContain(entry => entry.Name == "Archery");
         lowered.RetainedAnswers.Single(answer => answer.DecisionId == style).State.Should().Be(AnswerState.Dormant);
-        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 7, []), provider);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 7, []), TestEditAcceptance.Candidate, provider);
         rules.View(character.Build.Composition).Entries.Single(entry => entry.Name == "Archery")
             .Sources.Should().Equal(source);
-        character.RecordChoice(rules, style, ["srd521:fighting-style:great-weapon-fighting"], provider);
+        character.RecordChoice(rules, style, ["srd521:fighting-style:great-weapon-fighting"], TestEditAcceptance.Candidate, provider);
         var greatWeapon = rules.View(character.Build.Composition);
         greatWeapon.Entries.Should().NotContain(entry => entry.Name == "Archery");
         var greatWeaponEntry = greatWeapon.Entries.Single(entry => entry.Name == "Great Weapon Fighting");
@@ -69,18 +69,18 @@ public sealed class FighterProgressionProjectionTests
         greatWeaponEntry.Sources.Should().Equal(greatWeaponSource);
         var fourthLevel = FighterChoiceIdentity.Selection(entryId,
             ["srd521:class:fighter", "class-level:4"], "advancement");
-        character.RecordChoice(rules, fourthLevel, ["srd521:origin-feat:savage-attacker"], provider);
+        character.RecordChoice(rules, fourthLevel, ["srd521:origin-feat:savage-attacker"], TestEditAcceptance.Candidate, provider);
         var savage = rules.View(character.Build.Composition).Entries.Single(entry => entry.Name == "Savage Attacker");
         savage.Description.Should().Contain("Once per turn");
         var savageSource = FighterChoiceIdentity.Answer(entryId,
             ["srd521:class:fighter", "class-level:4"], "advancement", "srd521:origin-feat:savage-attacker");
         savage.Sources.Should().Equal(savageSource);
-        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 3, []), provider);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 3, []), TestEditAcceptance.Candidate, provider);
         var dormant = rules.View(character.Build.Composition);
         dormant.Entries.Should().NotContain(entry => entry.Name == "Great Weapon Fighting" || entry.Name == "Savage Attacker");
         dormant.RetainedAnswers.Single(answer => answer.DecisionId == style).State.Should().Be(AnswerState.Dormant);
         dormant.RetainedAnswers.Single(answer => answer.DecisionId == fourthLevel).State.Should().Be(AnswerState.Dormant);
-        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 7, []), provider);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 7, []), TestEditAcceptance.Candidate, provider);
         var restored = rules.View(character.Build.Composition);
         restored.Entries.Single(entry => entry.Name == "Great Weapon Fighting").Sources.Should().Equal(greatWeaponSource);
         restored.Entries.Single(entry => entry.Name == "Savage Attacker").Sources.Should().Equal(savageSource);
@@ -125,13 +125,13 @@ public sealed class FighterProgressionProjectionTests
         var rules = new BuildRules(pack, binding);
         var character = Character.Create(Guid.NewGuid(), "Fighter",
             new CharacterBuild(rules, binding, rules.Initialize(binding)));
-        character.ChangeAbilityGeneration(rules, "physical-dice", false, provider);
-        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 14 }, provider);
-        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        character.ChangeAbilityGeneration(rules, "physical-dice", false, TestEditAcceptance.Candidate, provider);
+        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 14 }, TestEditAcceptance.Candidate, provider);
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], TestEditAcceptance.Candidate, provider);
         var entryId = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
         character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, level,
             Enumerable.Range(2, level - 1).Select(value =>
-                new FighterAdvancementLifecycle.FixedGainIntent(value, FighterAdvancementFacts.HitPointGainMethod.Fixed)).ToArray()), provider);
+                new FighterAdvancementLifecycle.FixedGainIntent(value, FighterAdvancementFacts.HitPointGainMethod.Fixed)).ToArray()), TestEditAcceptance.Candidate, provider);
 
         var view = rules.View(character.Build.Composition);
         int? Value(string id) => view.Statistics.SingleOrDefault(value => value.Id == id)?.Value;
@@ -143,11 +143,11 @@ public sealed class FighterProgressionProjectionTests
         view.Statistics.Single(value => value.Id == "fighter-attack-action-on-own-turn-attacks").Sources
             .Should().ContainSingle(source => source.EndsWith("/extraAttackCount", StringComparison.Ordinal));
         var saved = BuildRules.Facts(character.Build.Composition).Advancement!.HitPointGains.ToArray();
-        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 2, []), provider);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 2, []), TestEditAcceptance.Candidate, provider);
         var reduced = rules.View(character.Build.Composition);
         reduced.Statistics.Should().NotContain(value => value.Id == "fighter-attack-action-on-own-turn-attacks"
             || value.Id == "fighter-indomitable-uses");
-        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, level, []), provider);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, level, []), TestEditAcceptance.Candidate, provider);
         rules.View(character.Build.Composition).Statistics.Single(value => value.Id == "hit-points")
             .Value.Should().Be(hitPoints);
         BuildRules.Facts(character.Build.Composition).Advancement!.HitPointGains.Should().Equal(saved);
@@ -168,33 +168,33 @@ public sealed class FighterProgressionProjectionTests
         var rules = new BuildRules(pack, binding);
         var character = Character.Create(Guid.NewGuid(), "Fighter",
             new CharacterBuild(rules, binding, rules.Initialize(binding)));
-        character.ChangeAbilityGeneration(rules, "physical-dice", false, provider);
-        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        character.ChangeAbilityGeneration(rules, "physical-dice", false, TestEditAcceptance.Candidate, provider);
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], TestEditAcceptance.Candidate, provider);
         var entryId = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
         character.ApplyCompositionEdit(rules, provider,
             new FighterLevelCommand(entryId, 3,
                 [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed),
-                 new(3, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), provider);
+                 new(3, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), TestEditAcceptance.Candidate, provider);
         rules.View(character.Build.Composition).Statistics.Single(stat => stat.Id == "hit-points")
             .Value.Should().BeNull();
-        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 14 }, provider);
+        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 14 }, TestEditAcceptance.Candidate, provider);
         var accepted = BuildRules.Facts(character.Build.Composition).Advancement!.HitPointGains.ToArray();
         var maximum = rules.View(character.Build.Composition).Statistics.Single(stat => stat.Id == "hit-points");
         maximum.Value.Should().Be(28);
         maximum.Sources.Should().Equal(accepted.Select(gain => gain.GainId));
-        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 10 }, provider);
+        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 10 }, TestEditAcceptance.Candidate, provider);
         rules.View(character.Build.Composition).Statistics.Single(stat => stat.Id == "hit-points")
             .Value.Should().Be(22);
         BuildRules.Facts(character.Build.Composition).Advancement!.HitPointGains.Should().Equal(accepted);
-        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 2, []), provider);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 2, []), TestEditAcceptance.Candidate, provider);
         rules.View(character.Build.Composition).Statistics.Single(stat => stat.Id == "hit-points")
             .Value.Should().Be(16);
-        character.AssignAbilityScores(rules, new Dictionary<string, int>(), provider);
+        character.AssignAbilityScores(rules, new Dictionary<string, int>(), TestEditAcceptance.Candidate, provider);
         rules.View(character.Build.Composition).Statistics.Single(stat => stat.Id == "hit-points")
             .Value.Should().BeNull();
-        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 10 }, provider);
+        character.AssignAbilityScores(rules, new Dictionary<string, int> { ["constitution"] = 10 }, TestEditAcceptance.Candidate, provider);
         character.ApplyCompositionEdit(rules, provider,
-            new FighterLevelCommand(entryId, 4, [new(4, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), provider);
+            new FighterLevelCommand(entryId, 4, [new(4, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), TestEditAcceptance.Candidate, provider);
         var current = BuildRules.Facts(character.Build.Composition);
         var prior = current.Advancement!;
         var unverified = new FighterAdvancementFacts(2, prior.Entries,
@@ -228,20 +228,20 @@ public sealed class FighterProgressionProjectionTests
         var rules = new BuildRules(pack, binding);
         var character = Character.Create(Guid.NewGuid(), "Fighter",
             new CharacterBuild(rules, binding, rules.Initialize(binding)));
-        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], provider);
+        character.RecordChoice(rules, "srd521:character:default/class", ["srd521:class:fighter"], TestEditAcceptance.Candidate, provider);
         var entryId = Guid.Parse(BuildRules.Facts(character.Build!.Composition).Advancement!.Entries.Single().EntryId);
         var masterySelectionId = FighterChoiceIdentity.Selection(entryId,
             ["srd521:character:default/class", "srd521:class:fighter"], "masteries");
         var levelOne = rules.View(character.Build.Composition);
         levelOne.Entries.Should().NotContain(entry => entry.Name == "Action Surge");
         character.ApplyCompositionEdit(rules, provider,
-            new FighterLevelCommand(entryId, 2, [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), provider);
+            new FighterLevelCommand(entryId, 2, [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), TestEditAcceptance.Candidate, provider);
         var levelTwo = rules.View(character.Build.Composition);
         var action = levelTwo.Entries.Should().ContainSingle(entry => entry.Name == "Action Surge").Subject;
         levelTwo.Entries.Should().ContainSingle(entry => entry.Name == "Tactical Mind");
-        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 1, []), provider);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 1, []), TestEditAcceptance.Candidate, provider);
         rules.View(character.Build.Composition).Entries.Should().NotContain(entry => entry.Name == "Action Surge");
-        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 2, []), provider);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 2, []), TestEditAcceptance.Candidate, provider);
         rules.View(character.Build.Composition).Entries.Single(entry => entry.Name == "Action Surge")
             .Id.Should().Be(action.Id);
 
@@ -249,7 +249,7 @@ public sealed class FighterProgressionProjectionTests
             new FighterLevelCommand(entryId, 5,
                 [new(3, FighterAdvancementFacts.HitPointGainMethod.Fixed),
                  new(4, FighterAdvancementFacts.HitPointGainMethod.Fixed),
-                 new(5, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), provider);
+                 new(5, FighterAdvancementFacts.HitPointGainMethod.Fixed)]), TestEditAcceptance.Candidate, provider);
         var levelFive = rules.View(character.Build.Composition);
         levelFive.Statistics.Single(stat => stat.Id == "level").Value.Should().Be(5);
         levelFive.Statistics.Single(stat => stat.Id == "proficiency-bonus").Value.Should().Be(3);
@@ -258,7 +258,7 @@ public sealed class FighterProgressionProjectionTests
             .Count.Should().Be(4);
         levelFive.Entries.Should().ContainSingle(entry => entry.Name == "Extra Attack");
         levelFive.Entries.Should().ContainSingle(entry => entry.Name == "Tactical Shift");
-        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 2, []), provider);
+        character.ApplyCompositionEdit(rules, provider, new FighterLevelCommand(entryId, 2, []), TestEditAcceptance.Candidate, provider);
         var reduced = rules.View(character.Build.Composition);
         reduced.Statistics.Single(stat => stat.Id == "level").Value.Should().Be(2);
         reduced.Statistics.Single(stat => stat.Id == "proficiency-bonus").Value.Should().Be(2);
