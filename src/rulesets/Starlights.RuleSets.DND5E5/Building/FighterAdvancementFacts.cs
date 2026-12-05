@@ -7,7 +7,8 @@ namespace Starlights.RuleSets.DND5E5.Building;
 /// <summary>
 /// Versioned, DND-owned advancement facts persisted separately from recalculable Character views.
 /// </summary>
-public sealed record FighterAdvancementFacts : IJsonOnSerializing
+[JsonConverter(typeof(FighterAdvancementFactsJsonConverter))]
+public sealed record FighterAdvancementFacts
 {
     /// <summary>
     /// Creates an immutable snapshot of the versioned Fighter advancement facts.
@@ -129,26 +130,11 @@ public sealed record FighterAdvancementFacts : IJsonOnSerializing
         return result;
     }
 
-    void IJsonOnSerializing.OnSerializing()
-    {
-        if (Version == 5)
-        {
-            throw new InvalidSavedBuildCompositionException(
-                "Fighter migration advancement facts are not yet supported for persistence.");
-        }
-    }
-
     /// <summary>Maps a structurally valid legacy payload to the current DND advancement schema.</summary>
     internal FighterAdvancementFacts UpcastPersisted()
     {
         ValidateStructure();
-        if (Version == 5)
-        {
-            throw new InvalidSavedBuildCompositionException(
-                "Fighter migration advancement facts are not yet supported for persistence.");
-        }
-
-        if (Version == 4)
+        if (Version is 4 or 5)
         {
             return this;
         }

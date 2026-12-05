@@ -47,7 +47,7 @@ public sealed class FighterMigrationRuntimeTests
         rules.View(reconciled).Statistics.Single(statistic => statistic.Id == "hit-points").Value.Should().Be(12);
         Action overdue = () => provider.ValidateAdvancementBuild(candidate);
         overdue.Should().Throw<InvalidSavedBuildCompositionException>();
-        AssertClosed(reconciled);
+        AssertPersistedRoundTrip(reconciled);
     }
 
     [TestMethod]
@@ -153,7 +153,7 @@ public sealed class FighterMigrationRuntimeTests
         result.Choices.Should().NotContainKey(selection);
         result.Advancement.MigrationBaseline!.HasSameProvenance(baseline).Should().BeTrue();
         rules.View(restored).Selections.Single(item => item.Id == selection).Answers.Should().BeEmpty();
-        AssertClosed(restored);
+        AssertPersistedRoundTrip(restored);
     }
 
     [TestMethod]
@@ -245,7 +245,7 @@ public sealed class FighterMigrationRuntimeTests
         unsupported.Should().Throw<ArgumentException>();
         CharacterAdvancementCapabilityProvider.SameAdvancementIntent(
             original, BuildRules.Facts(current).Advancement).Should().BeTrue();
-        AssertClosed(current);
+        AssertPersistedRoundTrip(current);
     }
 
     [TestMethod]
@@ -292,7 +292,7 @@ public sealed class FighterMigrationRuntimeTests
         rules.View(current).Abilities.Single(item => item.Id == "constitution").Modifier.Should().Be(3);
         facts.MigrationBaseline.Resolution!.BaselineBase.Should().Be(12);
         FighterAdvancementLifecycle.ProjectMigrationBaseline(facts, 3).Contribution.Should().Be(13);
-        AssertClosed(current);
+        AssertPersistedRoundTrip(current);
     }
 
     [TestMethod]
@@ -322,7 +322,7 @@ public sealed class FighterMigrationRuntimeTests
     }
 
     [TestMethod]
-    public void NameNavigationAndDetails_DoNotCopyOrAlterMigrationFacts_AndPersistenceRemainsClosed()
+    public void NameNavigationAndDetails_DoNotCopyOrAlterMigrationFacts_AndCodecPreservesMetadata()
     {
         // arrange
         var (rules, provider, composition) = Fixture([]);
@@ -348,9 +348,9 @@ public sealed class FighterMigrationRuntimeTests
         var saved = JsonSerializer.Serialize(new { Build = new BuildPart("awaiting-choices"), Facts = jsonFacts });
         Action decode = () => new Ruleset().DeserializePersistedComposition(saved);
         Action validatePersisted = () => provider.ValidatePersistedComposition(composition);
-        decode.Should().Throw<JsonException>();
+        decode.Should().NotThrow();
         validatePersisted.Should().Throw<InvalidSavedBuildCompositionException>();
-        AssertClosed(composition);
+        AssertPersistedRoundTrip(composition);
     }
 
     [TestMethod]
@@ -384,7 +384,7 @@ public sealed class FighterMigrationRuntimeTests
             BuildRules.Facts(rerolled).AbilityGeneration.Rolls.Should().HaveCount(6);
             BuildRules.Facts(rerolled).Advancement!.MigrationBaseline!.HasSameProvenance(baseline).Should().BeTrue();
         }
-        AssertClosed(resolved);
+        AssertPersistedRoundTrip(resolved);
     }
 
     [TestMethod]
@@ -518,7 +518,7 @@ public sealed class FighterMigrationRuntimeTests
         var roundTrip = FighterMigratedFactsJson.Read(FighterMigratedFactsJson.Write(result, new()), new());
         roundTrip.ClassChoices.Single().Answers.Should().BeEmpty();
         roundTrip.MigrationBaseline!.HasSameProvenance(baseline).Should().BeTrue();
-        AssertClosed(restored);
+        AssertPersistedRoundTrip(restored);
     }
 
     [TestMethod]
@@ -698,7 +698,7 @@ public sealed class FighterMigrationRuntimeTests
         BuildRules.Facts(reselected).Advancement!.MigrationBaseline!.HasSameProvenance(resolved).Should().BeTrue();
         BuildRules.Facts(reselected).Advancement!.ClassChoices.Single().Answers.Should()
             .Equal("srd521:mastery:flail", "srd521:mastery:javelin");
-        AssertClosed(reselected);
+        AssertPersistedRoundTrip(reselected);
     }
 
     [TestMethod]
@@ -790,7 +790,7 @@ public sealed class FighterMigrationRuntimeTests
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public void ContentOnlyValidation_CannotBindProvenanceToOwningCharacter_AndPersistenceMustStayClosed(bool wrongOwner)
+    public void ContentOnlyValidation_CannotAuthorizeCopiedProvenance_TrustedContextRemainsRequired(bool wrongOwner)
     {
         // arrange
         var (rules, provider, composition) = Fixture(["srd521:mastery:flail"]);
@@ -799,24 +799,26 @@ public sealed class FighterMigrationRuntimeTests
         var ownerId = wrongOwner ? Guid.NewGuid() : baseline.Approval.OwnerId;
 
         // act
-        // This is a prerequisite probe, not an accepted save. These existing
-        // contracts validate payload/content but cannot receive the owning row's
-        // identity or revision. Enabling serialization is unsafe until that
-        // separate trusted boundary has been specified and independently reviewed.
+        // Encoding is not authorization: only the trusted matched-row context
+        // can reject otherwise self-consistent provenance copied to another owner.
         provider.ValidateAdvancementBuild(composition);
         var character = Character.Reconstitute(new CharacterId(characterId), ownerId,
             "Unbound migration probe", new(new Ruleset(), rules.Content, composition));
         Action save = () => JsonSerializer.Serialize(character.Build!.Composition, character.Build.Composition.GetType());
         Action persistedValidation = () => provider.ValidatePersistedComposition(character.Build!.Composition);
+        Action contextualValidation = () => provider.ValidatePersistedComposition(character.Build!.Composition,
+            CharacterCompositionValidationContext.Persisted(characterId, ownerId, "DND5E5", rules.Content,
+                7, FighterMigrationBaseline.TargetPackDigest));
 
         // assert
         character.Build!.Composition.Should().BeSameAs(composition);
         var sameCharacter = characterId == baseline.Approval.CharacterId;
         var sameOwner = character.OwnerId == baseline.Approval.OwnerId;
         (sameCharacter && sameOwner).Should().BeFalse();
-        save.Should().Throw<InvalidSavedBuildCompositionException>();
+        save.Should().NotThrow();
         persistedValidation.Should().Throw<InvalidSavedBuildCompositionException>();
-        AssertClosed(composition);
+        contextualValidation.Should().Throw<InvalidSavedBuildCompositionException>();
+        AssertPersistedRoundTrip(composition);
     }
 
     [TestMethod]
@@ -836,7 +838,7 @@ public sealed class FighterMigrationRuntimeTests
 
         // assert
         validate.Should().Throw<InvalidSavedBuildCompositionException>();
-        AssertClosed(composition);
+        AssertPersistedRoundTrip(composition);
     }
 
     [TestMethod]
@@ -902,7 +904,7 @@ public sealed class FighterMigrationRuntimeTests
         mismatch.Should().Throw<InvalidSavedBuildCompositionException>();
         BuildRules.Facts(before).Advancement!.MigrationBaseline!.Status.Should().Be(FighterMigrationBaselineStatus.Pending);
         BuildRules.Facts(resolved).Advancement!.MigrationBaseline!.Resolution!.OperationId.Should().Be(operation.OperationId);
-        AssertClosed(resolved);
+        AssertPersistedRoundTrip(resolved);
     }
 
     [TestMethod]
@@ -926,7 +928,7 @@ public sealed class FighterMigrationRuntimeTests
         mismatch.Should().Throw<InvalidSavedBuildCompositionException>();
         new Ruleset().RequiredContextualValidatorFor(approval.Target.Content).Should().Be(provider.Key);
         new Ruleset().RequiredContextualValidatorFor(approval.Source.Content).Should().BeNull();
-        AssertClosed(before);
+        AssertPersistedRoundTrip(before);
     }
 
     private static CompositionEditContext Context(CompositionEditKind kind, long revision, string? selection = null)
@@ -994,11 +996,12 @@ public sealed class FighterMigrationRuntimeTests
         return interpreter.Interpret(new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(bytes));
     }
 
-    private static void AssertClosed(ICharacterComposition composition)
+    private static void AssertPersistedRoundTrip(ICharacterComposition composition)
     {
-        Action serialize = () => JsonSerializer.Serialize(composition, composition.GetType());
-        Action upcast = () => BuildRules.Facts(composition).Advancement!.UpcastPersisted();
-        serialize.Should().Throw<InvalidSavedBuildCompositionException>();
-        upcast.Should().Throw<InvalidSavedBuildCompositionException>();
+        var json = JsonSerializer.Serialize(composition, composition.GetType());
+        var reopened = new Ruleset().DeserializePersistedComposition(json);
+        JsonSerializer.Serialize(reopened, reopened.GetType()).Should().Be(json);
+        BuildRules.Facts(reopened).Advancement!.UpcastPersisted().Should()
+            .BeSameAs(BuildRules.Facts(reopened).Advancement);
     }
 }

@@ -249,9 +249,9 @@ public sealed class FighterMigrationBaselineTests
             EditAcceptanceCandidate.Create(operation, 7));
         inactiveResolution.Should().Throw<InvalidSavedBuildCompositionException>();
         Action upcast = () => copy.UpcastPersisted();
-        upcast.Should().Throw<InvalidSavedBuildCompositionException>();
+        upcast.Should().NotThrow();
         Action serialize = () => JsonSerializer.Serialize(copy);
-        serialize.Should().Throw<InvalidSavedBuildCompositionException>();
+        serialize.Should().NotThrow();
     }
 
     [TestMethod]
@@ -500,7 +500,7 @@ public sealed class FighterMigrationBaselineTests
         corrected.MigrationBaseline!.Status.Should().Be(FighterMigrationBaselineStatus.Pending);
         corrected.HitPointGains.Single().RawInput.Should().Be(7);
         Action serialize = () => JsonSerializer.Serialize(corrected);
-        serialize.Should().Throw<InvalidSavedBuildCompositionException>();
+        serialize.Should().NotThrow();
     }
 
     [TestMethod]
