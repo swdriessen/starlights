@@ -573,6 +573,13 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             completionIssues = Array.AsReadOnly(completionIssues.Concat(missingNumeric).ToArray());
         }
         var readinessIssues = ReadinessIssues(evaluation);
+        if (Content == new CharacterContentBinding("srd-5.2.1-f05", "1.3.0", "srd521:character:default")
+            && _pack.RawPackSha256 == FighterMigrationBaseline.TargetPackDigest)
+        {
+            readinessIssues = Array.AsReadOnly(readinessIssues
+                .Concat(FighterWeaponReadiness.Project(this, composition, evaluation))
+                .Concat(MigrationReadinessIssues(persistedFacts, projectedSelections)).Distinct().ToArray());
+        }
         if (F05FactVersion == 2)
         {
             var unsupported = evaluation.Occurrences
@@ -1606,6 +1613,34 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         return Array.AsReadOnly(distinct);
     }
 
+    private IReadOnlyList<EligibilityReason> MigrationReadinessIssues(
+        BuildFacts facts, IReadOnlyList<Selection> selections)
+    {
+        if (facts.Advancement is not { Version: 5, MigrationBaseline: { } baseline } advancement)
+        {
+            return [];
+        }
+        var issues = new List<EligibilityReason>();
+        if (baseline.Status == FighterMigrationBaselineStatus.Pending)
+        {
+            issues.Add(Reason("migration.hp-pending",
+                "The retained migration starting grant is pending; Hit Points are unresolved.",
+                new("statistic", "hit-points", null)));
+        }
+        foreach (var choice in advancement.ClassChoices.Where(value => value.Answers.Count == 0))
+        {
+            var id = FighterChoiceIdentity.Selection(Guid.Parse(choice.EntryId), choice.GrantPath, choice.DecisionId);
+            if (IsRootMasterySelection(facts, id, includeInactive: true)
+                && !selections.Any(selection => selection.Id == id))
+            {
+                issues.Add(Reason("decision.unavailable",
+                    "The retained empty mastery decision is unavailable in the current Fighter context.",
+                    new("selection", id, null)));
+            }
+        }
+        return Array.AsReadOnly(issues.ToArray());
+    }
+
     private IReadOnlyList<CharacterOptionGroupView> ProjectCharacterOptions(BuildFacts facts,
         IReadOnlyList<Selection> selections)
     {
@@ -2369,10 +2404,10 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var weaponItem = facts.Receipts.SelectMany(receipt => receipt.Items).SingleOrDefault(item => item.Id == facts.WeaponId);
         var unresolvedWeaponProfile = weaponItem is not null
             && _pack.Elements[weaponItem.ElementId].Property<WeaponProfileProperty>() is not null;
-        if (weaponItem is not null && !unresolvedWeaponProfile)
+        if (weaponItem is not null && !unresolvedWeaponProfile
+            && _pack.Elements[weaponItem.ElementId].Property<WeaponProperty>() is { } weapon)
         {
             var element = _pack.Elements[weaponItem.ElementId];
-            var weapon = element.Property<WeaponProperty>()!;
             var modifier = Calculate($"{weapon.Ability}.modifier");
             var proficiency = Calculate("weapon-proficiency");
             if (modifier.HasValue && proficiency.HasValue)
