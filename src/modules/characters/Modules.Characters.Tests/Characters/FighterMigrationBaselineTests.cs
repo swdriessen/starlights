@@ -236,6 +236,15 @@ public sealed class FighterMigrationBaselineTests
         resolved.MigrationBaseline!.Resolution!.OperationId.Should().Be(operation);
         facts.MigrationBaseline!.Status.Should().Be(FighterMigrationBaselineStatus.Pending);
         resolved.ClassChoices.Should().ContainSingle().Which.Answers.Should().BeEmpty();
+        var projection = FighterAdvancementLifecycle.ProjectMigrationBaseline(resolved, 3);
+        projection.Adjustment.Should().Be(1);
+        projection.Contribution.Should().Be(13);
+        FighterAdvancementLifecycle.ProjectMigrationBaseline(resolved, null).Contribution.Should().BeNull();
+        FighterAdvancementLifecycle.ProjectMigrationBaseline(facts, null).Contribution.Should().BeNull();
+        Action overdue = () => FighterAdvancementLifecycle.ProjectMigrationBaseline(facts, 2);
+        overdue.Should().Throw<InvalidSavedBuildCompositionException>();
+        FighterAdvancementLifecycle.ProjectMigrationBaseline(
+            resolved.With(entries: [entry with { Active = false }]), 3).Contribution.Should().BeNull();
         Action inactiveResolution = () => copy.ResolveMigrationBaseline(Resolution(operation, 8),
             EditAcceptanceCandidate.Create(operation, 7));
         inactiveResolution.Should().Throw<InvalidSavedBuildCompositionException>();

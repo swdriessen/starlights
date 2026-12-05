@@ -557,6 +557,34 @@ public sealed class FighterAdvancementLifecycle
             currentConstitutionModifier is not null, Array.AsReadOnly(gainProjections));
     }
 
+    // The modifier must come from valid, non-fallback input in the active Fighter context.
+    internal static (int? Adjustment, int? Contribution) ProjectMigrationBaseline(
+        FighterAdvancementFacts facts, int? currentConstitutionModifier)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        facts.ValidateStructure();
+        ValidateModifier(currentConstitutionModifier);
+        if (facts.Version != 5 || facts.MigrationBaseline is not { } baseline)
+        {
+            throw new InvalidSavedBuildCompositionException("The migrated Fighter baseline is unavailable.");
+        }
+
+        if (facts.Entries[0].Active && baseline.Status == FighterMigrationBaselineStatus.Pending
+            && currentConstitutionModifier is not null)
+        {
+            throw new InvalidSavedBuildCompositionException(
+                "A Fighter migration baseline was not resolved at its first eligible revision.");
+        }
+
+        if (!facts.Entries[0].Active || baseline.Resolution is not { } resolution || currentConstitutionModifier is null)
+        {
+            return (null, null);
+        }
+
+        var adjustment = currentConstitutionModifier.Value - resolution.EffectiveConstitutionModifier;
+        return (adjustment, checked(resolution.BaselineBase + adjustment));
+    }
+
     /// <summary>
     /// Projects automatic Fighter progression from the active entry and its pinned declarations.
     /// Subclass and selected feat effects are deliberately excluded until qualified independently.
