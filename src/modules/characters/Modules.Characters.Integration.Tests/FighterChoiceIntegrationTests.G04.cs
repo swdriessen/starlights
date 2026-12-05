@@ -284,6 +284,17 @@ public sealed partial class FighterChoiceIntegrationTests
         targetRules.View(targetComposition).Abilities.Select(ability => ability.Score)
             .Should().Equal(17, 14, 14, 8, 10, 12);
 
+        var targetItems = targetFacts.Receipts.SelectMany(receipt => receipt.Items).ToArray();
+        var retainedArmorId = targetItems.Single(item => item.ElementId == "srd521:item:chain-mail").Id;
+        var retainedWeaponId = targetItems.Single(item => item.ElementId == "srd521:item:greatsword").Id;
+        var noInferredWieldFacts = new BuildFacts(targetFacts.Choices, targetFacts.Inputs, targetFacts.Receipts,
+            retainedArmorId, retainedWeaponId, targetFacts.AbilityGeneration, targetFacts.OptionOverrides,
+            targetFacts.SourceIds, targetFacts.Advancement, []);
+        var noInferredWield = new CharacterComposition(new BuildPart("awaiting-choices"), noInferredWieldFacts);
+        targetRules.Validate(noInferredWield);
+        new Ruleset().Validate(targetPin, noInferredWield);
+        targetRules.View(noInferredWield).Attacks.Should().BeEmpty();
+
         var targetEmptyFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(
             targetJourney.EmptyMasteryComposition));
         targetEmptyFacts.Advancement!.ClassChoices.Should().BeEmpty();
@@ -304,6 +315,50 @@ public sealed partial class FighterChoiceIntegrationTests
         targetContent.Elements["srd521:origin-feat:alert"].Property<FeatDefinitionProperty>().Should().NotBeNull();
         sourceContent.Elements["srd521:fighting-style:defense"].Property<FeatDefinitionProperty>().Should().BeNull();
         targetContent.Elements["srd521:fighting-style:defense"].Property<FeatDefinitionProperty>().Should().NotBeNull();
+    }
+
+    [TestMethod]
+    public async Task Target130CurrencyOnlyReceipts_ValidateTheSourcePackageAlternativesAndStableOrigins()
+    {
+        await UseMasteryHost("1.3.0");
+        using var owner = await SignIn("owner");
+        var id = await CreateMasteryCharacter(owner, "1.3.0");
+        var state = await ReadG04Build(owner, id);
+
+        // arrange - choose Fighter C and Soldier B, the two legacy currency-only receipt shapes
+        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            state.Revision, Guid.NewGuid(), _selection, [_fighter]));
+        var fighterPackage = state.Selections.Single(selection =>
+            selection.Id == $"{_selection}/{_fighter}/equipment");
+        fighterPackage.Options.Should().Contain(option => option.Id == "srd521:fighter-package:c");
+
+        // act - retain each package as a target receipt using the production endpoints
+        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            state.Revision, Guid.NewGuid(), fighterPackage.Id, ["srd521:fighter-package:c"]));
+        state = await Action(owner, id, "equipment-claims", new ClaimCharacterEquipmentRequest(
+            state.Revision, Guid.NewGuid(), fighterPackage.Id));
+        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            state.Revision, Guid.NewGuid(), "srd521:character:default/background",
+            ["srd521:background:soldier"]));
+        var soldierPackage = state.Selections.Single(selection =>
+            selection.Id == "srd521:character:default/background/srd521:background:soldier/equipment");
+        soldierPackage.Options.Should().Contain(option => option.Id == "srd521:soldier-package:b");
+        state = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
+            state.Revision, Guid.NewGuid(), soldierPackage.Id, ["srd521:soldier-package:b"]));
+        state = await Action(owner, id, "equipment-claims", new ClaimCharacterEquipmentRequest(
+            state.Revision, Guid.NewGuid(), soldierPackage.Id));
+
+        // assert - the target validator accepts exact origin, amount and no-item identity
+        var composition = new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition);
+        var facts = BuildRules.Facts(composition);
+        MasteryRules("1.3.0").Validate(composition);
+        new Ruleset().Validate(new CharacterContentBinding(
+            "srd-5.2.1-f05", "1.3.0", "srd521:character:default"), composition);
+        facts.Receipts.Should().BeEquivalentTo(
+        [
+            new EquipmentReceipt(fighterPackage.Id, "srd521:fighter-package:c", 155, []),
+            new EquipmentReceipt(soldierPackage.Id, "srd521:soldier-package:b", 50, [])
+        ], options => options.WithStrictOrdering());
     }
 
     [TestMethod]
