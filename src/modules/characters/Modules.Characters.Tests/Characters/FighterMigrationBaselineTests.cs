@@ -472,6 +472,32 @@ public sealed class FighterMigrationBaselineTests
         CharacterAdvancementCapabilityProvider.SameAdvancementIntent(original, Facts(pending)).Should().BeFalse();
     }
 
+    [TestMethod]
+    public void MigratedLevelAndCorrectionCandidates_PreservePendingBaselineAndRemainUnserializable()
+    {
+        var baseline = Baseline(Approval(), FighterMigrationBaselineStatus.Pending,
+            [FighterMigrationPendingReason.ConstitutionInputAbsent], null);
+        var entry = new FighterAdvancementFacts.ClassEntry(baseline.EntryId.ToString("D"),
+            _fighter, $"{_root}/class", 0, 1, true);
+        var facts = FighterAdvancementFacts.CreateMigrated([entry], [], [], [], baseline);
+        var pack = LoadTargetPack("1.3.0");
+        var lifecycle = new FighterAdvancementLifecycle(pack,
+            pack.Elements[_fighter].Property<FighterAdvancementProperty>()!);
+
+        var leveled = lifecycle.SetFighterLevelWithGainIntents(facts, entry.EntryId, 2,
+            [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed, null)], 2);
+        var gain = leveled.HitPointGains.Single();
+        var corrected = lifecycle.CorrectHitPointGain(leveled, Guid.Parse(gain.GainId), Guid.NewGuid(),
+            FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll, 7);
+
+        leveled.MigrationBaseline.Should().BeSameAs(baseline);
+        corrected.MigrationBaseline.Should().BeSameAs(baseline);
+        corrected.MigrationBaseline!.Status.Should().Be(FighterMigrationBaselineStatus.Pending);
+        corrected.HitPointGains.Single().RawInput.Should().Be(7);
+        Action serialize = () => JsonSerializer.Serialize(corrected);
+        serialize.Should().Throw<InvalidSavedBuildCompositionException>();
+    }
+
     private static FighterAdvancementReferenceValidator Validator(string version, bool alterBytes = false)
     {
         var pack = LoadTargetPack(version, alterBytes);

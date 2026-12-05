@@ -164,6 +164,12 @@ public sealed record FighterAdvancementFacts : IJsonOnSerializing
     /// <summary>Creates current-version facts for a new authoritative DND edit.</summary>
     internal FighterAdvancementFacts UpgradeForWrite()
     {
+        if (Version == 5)
+        {
+            ValidateStructure();
+            return this;
+        }
+
         var current = UpcastPersisted();
         return current with { SourceVersion = 4 };
     }
