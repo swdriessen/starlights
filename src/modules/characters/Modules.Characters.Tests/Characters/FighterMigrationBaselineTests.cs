@@ -58,6 +58,36 @@ public sealed class FighterMigrationBaselineTests
     }
 
     [TestMethod]
+    public void PendingResolution_UsesExactTentativeCandidateAndDoesNotMutateHistory()
+    {
+        var pending = Baseline(Approval(), FighterMigrationBaselineStatus.Pending,
+            [FighterMigrationPendingReason.ConstitutionInputAbsent], null);
+        var operation = Guid.NewGuid();
+        var candidate = EditAcceptanceCandidate.Create(operation, 7);
+        var resolved = pending.Resolve(Resolution(operation, 8), candidate);
+
+        pending.Status.Should().Be(FighterMigrationBaselineStatus.Pending);
+        resolved.Status.Should().Be(FighterMigrationBaselineStatus.Resolved);
+        resolved.Approval.Should().Be(pending.Approval);
+        resolved.EntryId.Should().Be(pending.EntryId);
+        resolved.BaselineId.Should().Be(pending.BaselineId);
+        resolved.HistoricalGainTimeModifier.Should().Be(pending.HistoricalGainTimeModifier);
+        resolved.Resolution!.OperationId.Should().Be(operation);
+        resolved.Resolution.Revision.Should().Be(8);
+
+        Action wrongOperation = () => pending.Resolve(Resolution(Guid.NewGuid(), 8), candidate);
+        Action wrongRevision = () => pending.Resolve(Resolution(operation, 9), candidate);
+        Action stale = () => pending.Resolve(Resolution(operation, 7), EditAcceptanceCandidate.Create(operation, 6));
+        var anotherOperation = Guid.NewGuid();
+        Action reResolve = () => resolved.Resolve(Resolution(anotherOperation, 9),
+            EditAcceptanceCandidate.Create(anotherOperation, 8));
+        wrongOperation.Should().Throw<InvalidSavedBuildCompositionException>();
+        wrongRevision.Should().Throw<InvalidSavedBuildCompositionException>();
+        stale.Should().Throw<InvalidSavedBuildCompositionException>();
+        reResolve.Should().Throw<InvalidSavedBuildCompositionException>();
+    }
+
+    [TestMethod]
     public void ApprovalTimeResolution_RequiresKnownInputAndActiveContext()
     {
         var approval = Approval() with
@@ -192,6 +222,15 @@ public sealed class FighterMigrationBaselineTests
         copy.ValidateStructure();
         copy.MigrationBaseline.Should().BeSameAs(baseline);
         copy.ClassChoices.Should().ContainSingle().Which.Answers.Should().BeEmpty();
+        var operation = Guid.NewGuid();
+        var resolved = facts.ResolveMigrationBaseline(Resolution(operation, 8),
+            EditAcceptanceCandidate.Create(operation, 7));
+        resolved.MigrationBaseline!.Resolution!.OperationId.Should().Be(operation);
+        facts.MigrationBaseline!.Status.Should().Be(FighterMigrationBaselineStatus.Pending);
+        resolved.ClassChoices.Should().ContainSingle().Which.Answers.Should().BeEmpty();
+        Action inactiveResolution = () => copy.ResolveMigrationBaseline(Resolution(operation, 8),
+            EditAcceptanceCandidate.Create(operation, 7));
+        inactiveResolution.Should().Throw<InvalidSavedBuildCompositionException>();
         Action upcast = () => copy.UpcastPersisted();
         upcast.Should().Throw<InvalidSavedBuildCompositionException>();
         Action serialize = () => JsonSerializer.Serialize(copy);

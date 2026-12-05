@@ -178,6 +178,27 @@ internal sealed record FighterMigrationBaseline
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     internal FighterMigrationResolution? Resolution { get; }
 
+    internal FighterMigrationBaseline Resolve(
+        FighterMigrationResolution resolution, EditAcceptanceCandidate candidate)
+    {
+        ArgumentNullException.ThrowIfNull(resolution);
+        ArgumentNullException.ThrowIfNull(candidate);
+        Validate();
+        if (Status != FighterMigrationBaselineStatus.Pending
+            || candidate.ExpectedRevision < Approval.CommittedTargetRevision
+            || resolution.OperationId != candidate.OperationId
+            || resolution.Revision != candidate.AcceptedRevision)
+        {
+            throw Invalid();
+        }
+
+        var result = new FighterMigrationBaseline(EntryId, BaselineId, Method, RuleInput,
+            HistoricalGainTimeModifier, HistoricalPlayerRawInput, FighterMigrationBaselineStatus.Resolved,
+            Approval, PendingReasonsAtApproval, resolution);
+        result.Validate();
+        return result;
+    }
+
     internal void Validate()
     {
         if (Approval is null || Approval.CharacterId == Guid.Empty || Approval.OwnerId == Guid.Empty

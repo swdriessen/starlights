@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Starlights.Modules.Characters.Domain.Building;
 
 namespace Starlights.RuleSets.DND5E5.Building;
 
@@ -105,6 +106,25 @@ public sealed record FighterAdvancementFacts : IJsonOnSerializing
         {
             MigrationBaseline = migrationBaseline
         };
+        result.ValidateStructure();
+        return result;
+    }
+
+    internal FighterAdvancementFacts ResolveMigrationBaseline(
+        FighterMigrationResolution resolution, EditAcceptanceCandidate candidate)
+    {
+        if (Version != 5 || MigrationBaseline is null)
+        {
+            throw Invalid();
+        }
+
+        ValidateStructure();
+        if (!Entries[0].Active)
+        {
+            throw Invalid();
+        }
+
+        var result = this with { MigrationBaseline = MigrationBaseline.Resolve(resolution, candidate) };
         result.ValidateStructure();
         return result;
     }
