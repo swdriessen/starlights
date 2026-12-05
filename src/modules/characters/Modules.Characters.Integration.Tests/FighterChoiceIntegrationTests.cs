@@ -5266,7 +5266,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
     }
 
-    private sealed class CountingStore(ICharacterEditStore inner, ReadCounter counter) : ICharacterEditStore
+    private sealed class CountingStore(
+        ICharacterEditStore inner,
+        ReadCounter counter,
+        Func<EditAcceptanceCandidate, EditAcceptanceCandidate>? transformAcceptance = null) : ICharacterEditStore
     {
         public Task<CharacterEditState?> ReadAsync(Guid characterId, Guid ownerId, CancellationToken cancellationToken)
         {
@@ -5295,7 +5298,10 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             CharacterEditOperationRequest operation, Func<Character, string, EditAcceptanceCandidate, CancellationToken, Task<Character>> applyPreparedOperation,
             CancellationToken cancellationToken)
         {
-            return inner.ConfirmPreviewAsync(character, ownerId, operation, applyPreparedOperation, cancellationToken);
+            return inner.ConfirmPreviewAsync(character, ownerId, operation,
+                (current, payload, acceptance, token) => applyPreparedOperation(
+                    current, payload, transformAcceptance?.Invoke(acceptance) ?? acceptance, token),
+                cancellationToken);
         }
 
         public Task<CharacterOperationResult> CancelPreviewAsync(Guid characterId, Guid ownerId,

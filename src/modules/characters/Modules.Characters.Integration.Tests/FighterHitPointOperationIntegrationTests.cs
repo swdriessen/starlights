@@ -9,6 +9,8 @@ using Starlights.Integration;
 using Starlights.Integration.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Starlights.Modules.Characters.Data;
 using Starlights.Modules.Characters.Data.EntityFramework;
 using Starlights.Modules.Characters.Data.EntityFramework.Building;
 using Starlights.Modules.Characters.Domain.Building;
@@ -23,6 +25,51 @@ namespace Starlights.Modules.Characters.Integration.Tests;
 
 public sealed partial class FighterChoiceIntegrationTests
 {
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task HitPointConfirm_WhenCandidateDoesNotMatchPayload_RejectsWithoutWriting(bool changeOperation)
+    {
+        // arrange
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: services =>
+            {
+                AddSuccessorFixture(services);
+                services.RemoveAll<ICharacterEditStore>();
+                services.AddScoped<ICharacterEditStore>(provider => new CountingStore(
+                    ActivatorUtilities.CreateInstance<CharacterEditStore>(provider),
+                    new ReadCounter(),
+                    candidate => changeOperation
+                        ? EditAcceptanceCandidate.Create(Guid.NewGuid(), candidate.ExpectedRevision)
+                        : EditAcceptanceCandidate.Create(candidate.OperationId, candidate.ExpectedRevision + 1)));
+            }))
+            .Build();
+        using var owner = await SignIn("owner");
+        var fixture = await CreateFighterAtCurrentRevision(owner);
+        var request = new FighterHitPointLevelEditRequest(
+            fixture.State.Revision, fixture.Pin, Guid.NewGuid(), fixture.EntryId, 2,
+            [new(2, FighterHitPointGainMethod.ApplicationRoll, null)]);
+        using var preview = await Write(owner,
+            $"/api/characters/{fixture.CharacterId}/advancement/gains/preview", request);
+        preview.StatusCode.Should().Be(HttpStatusCode.OK);
+        var before = await ReadStored(fixture.CharacterId);
+
+        // act
+        using var confirmation = await Write(owner,
+            $"/api/characters/{fixture.CharacterId}/advancement/operations/{request.OperationId}/confirm",
+            new FighterPreviewLifecycleRequest(request.ExpectedRevision, request.ExpectedContent));
+
+        // assert
+        confirmation.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadStored(fixture.CharacterId)).Should().Be(before);
+        (await ReadOperation(fixture.CharacterId, request.OperationId))
+            .LifecycleState.Should().Be("PreviewReady");
+    }
+
     [TestMethod]
     public async Task HitPointPreviewOpenApiAndRuntimeContract_SaveOrderedRollsAndAcceptOnce()
     {
