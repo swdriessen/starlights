@@ -459,6 +459,8 @@ public sealed class FighterMigrationBaselineTests
             FighterMigrationBaselineStatus.Resolved, reasons, Resolution(operation, 8));
         var changedResolution = Baseline(approval, FighterMigrationBaselineStatus.Resolved, reasons,
             Resolution(Guid.NewGuid(), 8));
+        var changedSources = Baseline(approval, FighterMigrationBaselineStatus.Resolved, reasons,
+            new(operation, 8, 14, 14, 2, 12, _hash, ["ability:other"], ["source:srd-5.2.1"]));
         var pending = Baseline(approval, FighterMigrationBaselineStatus.Pending, reasons, null);
         var entry = new FighterAdvancementFacts.ClassEntry(baseline.EntryId.ToString("D"),
             _fighter, $"{_root}/class", 0, 1, true);
@@ -469,6 +471,7 @@ public sealed class FighterMigrationBaselineTests
         CharacterAdvancementCapabilityProvider.SameAdvancementIntent(original, Facts(equivalent)).Should().BeTrue();
         CharacterAdvancementCapabilityProvider.SameAdvancementIntent(original, Facts(changedApproval)).Should().BeFalse();
         CharacterAdvancementCapabilityProvider.SameAdvancementIntent(original, Facts(changedResolution)).Should().BeFalse();
+        CharacterAdvancementCapabilityProvider.SameAdvancementIntent(original, Facts(changedSources)).Should().BeFalse();
         CharacterAdvancementCapabilityProvider.SameAdvancementIntent(original, Facts(pending)).Should().BeFalse();
     }
 
