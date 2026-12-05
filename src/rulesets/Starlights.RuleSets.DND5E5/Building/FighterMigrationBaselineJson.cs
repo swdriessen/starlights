@@ -37,7 +37,7 @@ internal static class FighterMigrationBaselineJson
         return baseline;
     }
 
-    private static JsonSerializerOptions StrictOptions(JsonSerializerOptions options)
+    internal static JsonSerializerOptions StrictOptions(JsonSerializerOptions options)
     {
         return new()
         {

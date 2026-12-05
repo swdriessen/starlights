@@ -464,8 +464,10 @@ public sealed class FighterMigrationBaselineTests
         var pending = Baseline(approval, FighterMigrationBaselineStatus.Pending, reasons, null);
         var entry = new FighterAdvancementFacts.ClassEntry(baseline.EntryId.ToString("D"),
             _fighter, $"{_root}/class", 0, 1, true);
-        FighterAdvancementFacts Facts(FighterMigrationBaseline value) =>
-            FighterAdvancementFacts.CreateMigrated([entry], [], [], [], value);
+        FighterAdvancementFacts Facts(FighterMigrationBaseline value)
+        {
+            return FighterAdvancementFacts.CreateMigrated([entry], [], [], [], value);
+        }
 
         var original = Facts(baseline);
         CharacterAdvancementCapabilityProvider.SameAdvancementIntent(original, Facts(equivalent)).Should().BeTrue();
@@ -499,6 +501,86 @@ public sealed class FighterMigrationBaselineTests
         corrected.HitPointGains.Single().RawInput.Should().Be(7);
         Action serialize = () => JsonSerializer.Serialize(corrected);
         serialize.Should().Throw<InvalidSavedBuildCompositionException>();
+    }
+
+    [TestMethod]
+    public void MigratedFactsCodec_PreservesEmptyMasteryAndRejectsMalformedFacts()
+    {
+        var baseline = Baseline(Approval(), FighterMigrationBaselineStatus.Pending,
+            [FighterMigrationPendingReason.ConstitutionInputAbsent], null);
+        var entry = new FighterAdvancementFacts.ClassEntry(baseline.EntryId.ToString("D"),
+            _fighter, $"{_root}/class", 0, 1, true);
+        var mastery = new FighterAdvancementFacts.ClassChoice(entry.EntryId,
+            [$"{_root}/class", _fighter], "masteries", []);
+        var facts = FighterAdvancementFacts.CreateMigrated([entry], [mastery], [], [], baseline);
+        var options = new JsonSerializerOptions();
+        var json = FighterMigratedFactsJson.Write(facts, options);
+
+        var restored = FighterMigratedFactsJson.Read(json, options);
+        restored.ClassChoices.Should().ContainSingle().Which.Answers.Should().BeEmpty();
+        restored.MigrationBaseline!.HasSameProvenance(baseline).Should().BeTrue();
+        CharacterAdvancementCapabilityProvider.SameAdvancementIntent(facts, restored).Should().BeTrue();
+
+        var missing = JsonNode.Parse(json.GetRawText())!.AsObject();
+        missing.Remove("MigrationBaseline");
+        var unknown = JsonNode.Parse(json.GetRawText())!.AsObject();
+        unknown["unexpected"] = true;
+        var wrongVersion = JsonNode.Parse(json.GetRawText())!.AsObject();
+        wrongVersion["Version"] = 4;
+        var nullChoices = JsonNode.Parse(json.GetRawText())!.AsObject();
+        nullChoices["ClassChoices"] = null;
+        var invalidBaseline = JsonNode.Parse(json.GetRawText())!.AsObject();
+        invalidBaseline["MigrationBaseline"]!["extra"] = true;
+        var duplicate = json.GetRawText().Replace("\"Version\":5", "\"Version\":5,\"Version\":5",
+            StringComparison.Ordinal);
+        Action readMissing = () => Read(missing.ToJsonString());
+        Action readUnknown = () => Read(unknown.ToJsonString());
+        Action readWrongVersion = () => Read(wrongVersion.ToJsonString());
+        Action readDuplicate = () => Read(duplicate);
+        Action readNullChoices = () => Read(nullChoices.ToJsonString());
+        Action readInvalidBaseline = () => Read(invalidBaseline.ToJsonString());
+        readMissing.Should().Throw<JsonException>();
+        readUnknown.Should().Throw<JsonException>();
+        readWrongVersion.Should().Throw<JsonException>();
+        readDuplicate.Should().Throw<JsonException>();
+        readNullChoices.Should().Throw<InvalidSavedBuildCompositionException>();
+        readInvalidBaseline.Should().Throw<JsonException>();
+
+        void Read(string text)
+        {
+            using var document = JsonDocument.Parse(text);
+            FighterMigratedFactsJson.Read(document.RootElement, options);
+        }
+    }
+
+    [TestMethod]
+    public void MigratedFactsCodec_PreservesResolvedHistoryAndOrderedAnswers()
+    {
+        var operation = Guid.NewGuid();
+        var baseline = Baseline(Approval(), FighterMigrationBaselineStatus.Resolved,
+            [FighterMigrationPendingReason.ConstitutionInputAbsent], Resolution(operation, 8));
+        var entry = new FighterAdvancementFacts.ClassEntry(baseline.EntryId.ToString("D"),
+            _fighter, $"{_root}/class", 0, 2, true);
+        var mastery = new FighterAdvancementFacts.ClassChoice(entry.EntryId,
+            [$"{_root}/class", _fighter], "masteries", ["srd521:mastery:flail", "srd521:mastery:javelin"]);
+        var correction = Guid.NewGuid();
+        var gain = new FighterAdvancementFacts.HitPointGain(Guid.NewGuid().ToString("D"), entry.EntryId, 2,
+            FighterAdvancementFacts.HitPointGainRole.ClassLevelGain,
+            FighterAdvancementFacts.HitPointGainMethod.PhysicalRoll, 7,
+            FighterAdvancementFacts.HitPointGainState.Accepted, 2, 9)
+        {
+            LastCorrectionOperationId = correction
+        };
+        var facts = FighterAdvancementFacts.CreateMigrated([entry], [mastery], [gain], [], baseline);
+        var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+        var saved = FighterMigratedFactsJson.Write(facts, options);
+        var restored = FighterMigratedFactsJson.Read(saved, options);
+
+        restored.ClassChoices.Single().Answers.Should().Equal(mastery.Answers);
+        restored.HitPointGains.Single().Should().Be(gain);
+        restored.MigrationBaseline!.HasSameProvenance(baseline).Should().BeTrue();
+        restored.MigrationBaseline.Resolution!.OperationId.Should().Be(operation);
     }
 
     private static FighterAdvancementReferenceValidator Validator(string version, bool alterBytes = false)
