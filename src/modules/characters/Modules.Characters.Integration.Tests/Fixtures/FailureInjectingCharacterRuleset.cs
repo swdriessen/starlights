@@ -5,7 +5,7 @@ namespace Starlights.Modules.Characters.Integration.Tests.Fixtures;
 
 internal sealed class FailureInjectingCharacterRuleset : ICharacterRuleset,
     IContentBoundCharacterCompositionValidator, IRequiredCompositionContentValidation,
-    IPersistedCharacterCompositionDecoder
+    IPersistedCharacterCompositionDecoder, IRequiredContextualCompositionContentValidation
 {
     private readonly Ruleset _inner = new();
     private int _validationFailureKind;
@@ -23,6 +23,11 @@ internal sealed class FailureInjectingCharacterRuleset : ICharacterRuleset,
     public CharacterCapabilityKey? RequiredValidatorFor(CharacterContentBinding content)
     {
         return _inner.RequiredValidatorFor(content);
+    }
+
+    public CharacterCapabilityKey? RequiredContextualValidatorFor(CharacterContentBinding content)
+    {
+        return _inner.RequiredContextualValidatorFor(content);
     }
 
     public ICharacterComposition Initialize(CharacterContentBinding content)

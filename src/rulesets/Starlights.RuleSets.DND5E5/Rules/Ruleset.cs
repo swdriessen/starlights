@@ -9,7 +9,8 @@ namespace Starlights.RuleSets.DND5E5.Rules;
 /// Owns DND5E5 initialization, structural validation, and persisted composition decoding.
 /// </summary>
 public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositionValidator,
-    IRequiredCompositionContentValidation, IPersistedCharacterCompositionDecoder
+    IRequiredCompositionContentValidation, IPersistedCharacterCompositionDecoder,
+    IRequiredContextualCompositionContentValidation
 {
     private static readonly JsonSerializerOptions _persistedCompositionOptions = CreatePersistedCompositionOptions();
     private static readonly CharacterCapabilityKey _f05AdvancementValidatorKey = new(
@@ -36,6 +37,12 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
 
     /// <inheritdoc />
     public IReadOnlyList<CharacterCapabilityKey> RequiredValidatorKeys => _requiredCompositionValidators;
+
+    /// <inheritdoc />
+    public CharacterCapabilityKey? RequiredContextualValidatorFor(CharacterContentBinding content)
+    {
+        return content == _f05FighterSuccessorValidatorKey.Content ? _f05FighterSuccessorValidatorKey : null;
+    }
 
     /// <inheritdoc />
     public CharacterCapabilityKey? RequiredValidatorFor(CharacterContentBinding content)

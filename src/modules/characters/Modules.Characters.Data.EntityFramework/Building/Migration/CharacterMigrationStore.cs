@@ -298,7 +298,9 @@ internal sealed class CharacterMigrationStore(
         var decoded = decoder.DeserializePersistedComposition(composition);
         _ = new CharacterBuild(ruleset, descriptor.Pair.Target, decoded);
         CharacterReconstitution.ValidatePersistedContent(ruleset, descriptor.Pair.Target, decoded, validators,
-            descriptor.Target.Sha256);
+            descriptor.Target.Sha256, digest => CharacterCompositionValidationContext.Tentative(
+                source.CharacterId, source.OwnerId, descriptor.Pair.RulesetId, descriptor.Pair.Target,
+                digest, EditAcceptanceCandidate.Create(operationId, source.Revision), migrationCandidate: true));
         using var outcomeJson = JsonDocument.Parse(plan.OutcomePayload);
         var outcome = JsonSerializer.Serialize(new
         {

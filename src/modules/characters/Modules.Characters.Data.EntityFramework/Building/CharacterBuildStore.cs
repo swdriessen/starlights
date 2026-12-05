@@ -33,6 +33,13 @@ internal sealed class CharacterBuildStore(
         var build = character.Build ?? throw new InvalidOperationException("Initialized Character state is required.");
         var ruleset = rulesets.GetRequired(build.RulesetId);
         ruleset.Validate(build.Composition);
+        if (ruleset is IRequiredContextualCompositionContentValidation contextualPolicy
+            && contextualPolicy.RequiredContextualValidatorFor(build.Content) is not null)
+        {
+            CharacterReconstitution.ValidatePersistedContent(ruleset, build.Content, build.Composition,
+                contentValidatorResolver, contextualFactory: digest => CharacterCompositionValidationContext.Persisted(
+                    character.Id.Value, character.OwnerId, build.RulesetId, build.Content, 0, digest));
+        }
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
         context.Add(character);
         context.Add(new CharacterBuildRecord

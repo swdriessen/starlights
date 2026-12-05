@@ -2534,7 +2534,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
 
     private sealed class ThrowingCapabilityProvider(
         ICharacterCapabilityProvider inner,
-        Exception failure) : ICharacterCapabilityProvider, IPersistedCompositionContentValidator
+        Exception failure) : ICharacterCapabilityProvider, IContextualPersistedCompositionContentValidator
     {
         public CharacterCapabilityKey Key => inner.Key;
         public string ExpectedRawPackSha256 => inner.ExpectedRawPackSha256;
@@ -2550,6 +2550,12 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         }
 
         public void ValidatePersistedComposition(ICharacterComposition composition)
+        {
+            ValidationCount++;
+            throw failure;
+        }
+
+        public void ValidatePersistedComposition(ICharacterComposition composition, CharacterCompositionValidationContext context)
         {
             ValidationCount++;
             throw failure;

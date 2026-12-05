@@ -122,7 +122,25 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
         }
 
         var build = character.Build!;
+        var ruleset = rulesets.GetRequired(build.RulesetId);
+        if (ruleset is IRequiredContextualCompositionContentValidation contextualPolicy
+            && contextualPolicy.RequiredContextualValidatorFor(build.Content) is not null)
+        {
+            var snapshot = await CharacterReconstitution.ReadOwnedAsync(
+                context, character.Id.Value, character.OwnerId, cancellationToken);
+            if (snapshot is null || snapshot.ReadRevision() != operation.ExpectedRevision)
+            {
+                return false;
+            }
+            var current = CharacterReconstitution.Reconstitute(snapshot, character.Id, character.OwnerId,
+                ruleset, contentValidatorResolver);
+            if (current.Build?.Content != operation.ExpectedContent)
+            {
+                return false;
+            }
+        }
         rulesets.GetRequired(build.RulesetId).Validate(build.Composition);
+        ValidateFinalCandidate(character, acceptance);
         var navigation = character.Navigation
             ?? throw new InvalidOperationException("Accepted Character edits require initialized navigation.");
         var nextRevision = acceptance.AcceptedRevision;
@@ -380,6 +398,14 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
 
         var acceptance = EditAcceptanceCandidate.Create(operation.OperationId, operation.ExpectedRevision);
         var acceptedRevision = acceptance.AcceptedRevision;
+        var currentRuleset = rulesets.GetRequired(current.Character.RulesetId!);
+        if (currentRuleset is IRequiredContextualCompositionContentValidation contextualPolicy
+            && contextualPolicy.RequiredContextualValidatorFor(operation.ExpectedContent) is not null)
+        {
+            var snapshot = await CharacterReconstitution.ReadOwnedAsync(context, character.Id.Value, ownerId, cancellationToken)
+                ?? throw new CharacterOperationConflictException();
+            _ = CharacterReconstitution.Reconstitute(snapshot, character.Id, ownerId, currentRuleset, contentValidatorResolver);
+        }
         var acceptedCharacter = await applyPreparedOperation(
             character, record.CapabilityPayload!, acceptance, cancellationToken);
         ArgumentNullException.ThrowIfNull(acceptedCharacter);
@@ -396,6 +422,7 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
 
         var composition = acceptedCharacter.Build!.Composition;
         rulesets.GetRequired(acceptedCharacter.Build.RulesetId).Validate(composition);
+        ValidateFinalCandidate(acceptedCharacter, acceptance);
         var navigation = acceptedCharacter.Navigation
             ?? throw new InvalidOperationException("Accepted Character edits require initialized navigation.");
         var serializedComposition = JsonSerializer.Serialize(composition, composition.GetType());
@@ -462,6 +489,20 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
         return acceptedRecord is CharacterAcceptedOperationReceipt receipt
             ? receipt
             : throw new InvalidCharacterStateException("The accepted operation receipt is missing.");
+    }
+
+    private void ValidateFinalCandidate(Character character, EditAcceptanceCandidate acceptance)
+    {
+        var build = character.Build!;
+        var ruleset = rulesets.GetRequired(build.RulesetId);
+        if (ruleset is IRequiredContextualCompositionContentValidation contextualPolicy
+            && contextualPolicy.RequiredContextualValidatorFor(build.Content) is not null)
+        {
+            CharacterReconstitution.ValidatePersistedContent(ruleset, build.Content, build.Composition,
+                contentValidatorResolver, contextualFactory: digest => CharacterCompositionValidationContext.Tentative(
+                    character.Id.Value, character.OwnerId, build.RulesetId, build.Content, digest, acceptance,
+                    migrationCandidate: false));
+        }
     }
 
     public async Task<CharacterOperationResult> CancelPreviewAsync(

@@ -819,6 +819,116 @@ public sealed class FighterMigrationRuntimeTests
         AssertClosed(composition);
     }
 
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void TrustedContext_RejectsCopiedCharacterOrOwner(bool wrongOwner)
+    {
+        // arrange
+        var (_, provider, composition) = Fixture([], inactive: true);
+        var approval = BuildRules.Facts(composition).Advancement!.MigrationBaseline!.Approval;
+        var context = CharacterCompositionValidationContext.Persisted(
+            wrongOwner ? approval.CharacterId : Guid.NewGuid(), wrongOwner ? Guid.NewGuid() : approval.OwnerId,
+            "DND5E5", approval.Target.Content, 7, FighterMigrationBaseline.TargetPackDigest);
+
+        // act
+        Action validate = () => provider.ValidatePersistedComposition(composition, context);
+
+        // assert
+        validate.Should().Throw<InvalidSavedBuildCompositionException>();
+        AssertClosed(composition);
+    }
+
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    public void TrustedContext_RejectsWrongBindingDigestOrRevision(int variant)
+    {
+        // arrange
+        var (_, provider, composition) = Fixture([], inactive: true);
+        var approval = BuildRules.Facts(composition).Advancement!.MigrationBaseline!.Approval;
+        var context = CharacterCompositionValidationContext.Persisted(approval.CharacterId, approval.OwnerId,
+            variant == 0 ? "TEST" : "DND5E5",
+            variant == 1 ? approval.Source.Content : approval.Target.Content,
+            variant == 3 ? 6 : 7, variant == 2 ? new string('B', 64) : FighterMigrationBaseline.TargetPackDigest);
+
+        // act
+        Action validate = () => provider.ValidatePersistedComposition(composition, context);
+
+        // assert
+        if (variant == 3)
+        {
+            validate.Should().Throw<InvalidSavedBuildCompositionException>();
+        }
+        else
+        {
+            validate.Should().Throw<CompositionContentValidatorConfigurationException>();
+        }
+    }
+
+    [TestMethod]
+    public void TrustedContext_AcceptsInactivePending_AndBindsOnlyFinalReconciledResolution()
+    {
+        // arrange
+        var (rules, provider, before) = Fixture([], inactive: true);
+        var approval = BuildRules.Facts(before).Advancement!.MigrationBaseline!.Approval;
+        var persisted = CharacterCompositionValidationContext.Persisted(approval.CharacterId, approval.OwnerId,
+            "DND5E5", rules.Content, 7, FighterMigrationBaseline.TargetPackDigest);
+        var operation = EditAcceptanceCandidate.Create(Guid.NewGuid(), 8);
+        var withInput = provider.Reconcile(before, rules.AssignAbilities(before,
+            new Dictionary<string, int> { ["constitution"] = 14 }), Context(CompositionEditKind.AbilityInput, 7));
+        var transient = rules.SetSourceRestrictions(withInput, [_source]);
+        var candidateContext = CharacterCompositionValidationContext.Tentative(approval.CharacterId, approval.OwnerId,
+            "DND5E5", rules.Content, FighterMigrationBaseline.TargetPackDigest, operation, false);
+
+        // act
+        provider.ValidatePersistedComposition(before, persisted);
+        Action premature = () => provider.ValidatePersistedComposition(transient, candidateContext);
+        var resolved = provider.Reconcile(withInput, transient, new(CompositionEditKind.SourceRestriction, null, operation));
+        provider.ValidatePersistedComposition(resolved, candidateContext);
+        var oldRevision = CharacterCompositionValidationContext.Persisted(approval.CharacterId, approval.OwnerId,
+            "DND5E5", rules.Content, 8, FighterMigrationBaseline.TargetPackDigest);
+        Action future = () => provider.ValidatePersistedComposition(resolved, oldRevision);
+        var wrongOperation = CharacterCompositionValidationContext.Tentative(approval.CharacterId, approval.OwnerId,
+            "DND5E5", rules.Content, FighterMigrationBaseline.TargetPackDigest,
+            EditAcceptanceCandidate.Create(Guid.NewGuid(), 8), false);
+        Action mismatch = () => provider.ValidatePersistedComposition(resolved, wrongOperation);
+
+        // assert
+        premature.Should().Throw<InvalidSavedBuildCompositionException>();
+        future.Should().Throw<InvalidSavedBuildCompositionException>();
+        mismatch.Should().Throw<InvalidSavedBuildCompositionException>();
+        BuildRules.Facts(before).Advancement!.MigrationBaseline!.Status.Should().Be(FighterMigrationBaselineStatus.Pending);
+        BuildRules.Facts(resolved).Advancement!.MigrationBaseline!.Resolution!.OperationId.Should().Be(operation.OperationId);
+        AssertClosed(resolved);
+    }
+
+    [TestMethod]
+    public void TrustedMigrationCandidate_RequiresOriginalApprovalIdentity_AndBindingPolicyIsVersionIndependent()
+    {
+        // arrange
+        var (_, provider, before) = Fixture([], inactive: true);
+        var approval = BuildRules.Facts(before).Advancement!.MigrationBaseline!.Approval;
+        var operation = EditAcceptanceCandidate.Create(approval.OperationId, approval.ExpectedSourceRevision);
+        var candidate = CharacterCompositionValidationContext.Tentative(approval.CharacterId, approval.OwnerId,
+            "DND5E5", approval.Target.Content, FighterMigrationBaseline.TargetPackDigest, operation, true);
+        var wrong = CharacterCompositionValidationContext.Tentative(approval.CharacterId, approval.OwnerId,
+            "DND5E5", approval.Target.Content, FighterMigrationBaseline.TargetPackDigest,
+            EditAcceptanceCandidate.Create(Guid.NewGuid(), approval.ExpectedSourceRevision), true);
+
+        // act
+        provider.ValidatePersistedComposition(before, candidate);
+        Action mismatch = () => provider.ValidatePersistedComposition(before, wrong);
+
+        // assert
+        mismatch.Should().Throw<InvalidSavedBuildCompositionException>();
+        new Ruleset().RequiredContextualValidatorFor(approval.Target.Content).Should().Be(provider.Key);
+        new Ruleset().RequiredContextualValidatorFor(approval.Source.Content).Should().BeNull();
+        AssertClosed(before);
+    }
+
     private static CompositionEditContext Context(CompositionEditKind kind, long revision, string? selection = null)
     {
         return new(kind, selection, EditAcceptanceCandidate.Create(Guid.NewGuid(), revision));

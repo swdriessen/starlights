@@ -83,6 +83,13 @@ internal sealed class CharacterCapabilityStartupValidator(
 
         using var stream = descriptor.ResourceAssembly.GetManifestResourceStream(descriptor.ResourceName)
             ?? throw Invalid("The required capability content resource is missing.");
+        var contextualKey = (characterRulesets.GetRequired(descriptor.Key.RulesetId)
+            as IRequiredContextualCompositionContentValidation)?.RequiredContextualValidatorFor(descriptor.Key.Content);
+        if (contextualKey is not null
+            && (contextualKey != descriptor.Key || persistedValidator is not IContextualPersistedCompositionContentValidator))
+        {
+            throw Invalid("The required binding needs contextual validation on its same exact provider.");
+        }
         var document = contentReader.Read(stream);
         if (document.RulesetId != descriptor.Key.RulesetId
             || document.Id != descriptor.Key.PackId

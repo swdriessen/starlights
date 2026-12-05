@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Starlights.Modules.Characters.Domain;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.RuleSets.Core.Content;
+using Starlights.RuleSets.DND5E5.Building.Migration;
 using Starlights.RuleSets.DND5E5.Content;
 
 namespace Starlights.RuleSets.DND5E5.Building;
@@ -10,7 +11,7 @@ namespace Starlights.RuleSets.DND5E5.Building;
 /// Binds the parsed F05 Fighter progression to its exact neutral capability contract.
 /// </summary>
 public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilityProvider,
-    ICharacterCompositionReconciler, IPersistedCompositionContentValidator,
+    ICharacterCompositionReconciler, IContextualPersistedCompositionContentValidator,
     ICharacterCompositionEdit<FighterLevelCommand>, ICharacterCompositionEdit<FighterAbilityIncreaseCommand>,
     ICharacterCompositionEdit<FighterGainEditCommand>,
     ICharacterCompositionEdit<FighterHitPointGainCorrectionCommand>,
@@ -105,6 +106,46 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         }
 
         validator.Validate(facts.Advancement);
+    }
+
+    /// <inheritdoc />
+    public void ValidatePersistedComposition(ICharacterComposition composition, CharacterCompositionValidationContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (context.RulesetId != Key.RulesetId || context.Content != Key.Content
+            || context.RawPackSha256 != ExpectedRawPackSha256
+            || context.RawPackSha256 != ValidatedRawPackSha256)
+        {
+            throw new CompositionContentValidatorConfigurationException("The Fighter context is not bound to its verified provider.");
+        }
+        if (BuildRules.Facts(composition).Advancement is not { Version: 5 } advancement)
+        {
+            ValidatePersistedComposition(composition);
+            return;
+        }
+        ValidateAdvancementBuild(composition);
+        var baseline = advancement.MigrationBaseline!;
+        var approval = baseline.Approval;
+        var (entry, identity) = FighterMigrationIdentity.ForCharacter(context.CharacterId);
+        if (approval.CharacterId != context.CharacterId || approval.OwnerId != context.OwnerId
+            || baseline.EntryId != entry || baseline.BaselineId != identity
+            || approval.Target.RulesetId != context.RulesetId || approval.Target.Content != context.Content
+            || approval.Target.RawPackSha256 != context.RawPackSha256
+            || approval.CommittedTargetRevision > context.Revision
+            || baseline.Resolution is { } resolution && resolution.Revision > context.Revision)
+        {
+            throw new InvalidSavedBuildCompositionException("The Fighter migration provenance does not match the owning row.");
+        }
+        if (context.Acceptance is { } acceptance
+            && (context.IsMigrationCandidate
+                ? approval.OperationId != acceptance.OperationId
+                    || approval.ExpectedSourceRevision != acceptance.ExpectedRevision
+                    || approval.CommittedTargetRevision != acceptance.AcceptedRevision
+                : baseline.Resolution is { } resolved && resolved.Revision == context.Revision
+                    && resolved.OperationId != acceptance.OperationId))
+        {
+            throw new InvalidSavedBuildCompositionException("The final Fighter candidate does not match its atomic operation.");
+        }
     }
 
     /// <inheritdoc />

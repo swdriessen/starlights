@@ -37,11 +37,14 @@ internal static class CharacterReconstitution
         object? OperationId,
         object? Failure,
         object? Sheet,
-        object? SheetRevision)
+        object? SheetRevision,
+        object? CharacterId,
+        object? OwnerId)
     {
         public long ReadRevision()
         {
-            return ReadRequiredValue<long>(Revision, "revision");
+            var revision = ReadRequiredValue<long>(Revision, "revision");
+            return revision >= 0 ? revision : throw Invalid("Character revision");
         }
 
         public string ReadStatus()
@@ -137,7 +140,9 @@ internal static class CharacterReconstitution
             Column(buildType, buildTable, nameof(CharacterBuildRecord.OperationId), "b"),
             Column(buildType, buildTable, nameof(CharacterBuildRecord.Failure), "b"),
             Column(buildType, buildTable, nameof(CharacterBuildRecord.Sheet), "b"),
-            Column(buildType, buildTable, nameof(CharacterBuildRecord.SheetRevision), "b")
+            Column(buildType, buildTable, nameof(CharacterBuildRecord.SheetRevision), "b"),
+            characterIdColumn,
+            ownerIdColumn
         };
         var statement = $"""
             SELECT {string.Join(", ", columns)}
@@ -155,6 +160,7 @@ internal static class CharacterReconstitution
             try
             {
                 await using var command = context.Database.GetDbConnection().CreateCommand();
+                command.Transaction = context.Database.CurrentTransaction?.GetDbTransaction();
                 command.CommandText = statement;
                 AddParameter(command, sql.GenerateParameterName("characterId"), characterId);
                 AddParameter(command, sql.GenerateParameterName("ownerId"), ownerId);
@@ -173,7 +179,11 @@ internal static class CharacterReconstitution
                     state = new SavedState(
                         Value(0), Value(1), Value(2) is not null,
                         Value(3), Value(4), Value(5), Value(6), Value(7),
-                        Value(8), Value(9), Value(10), Value(11), Value(12), Value(13));
+                        Value(8), Value(9), Value(10), Value(11), Value(12), Value(13), Value(14), Value(15));
+                    if (ReadIdentity(state.CharacterId) != characterId || ReadIdentity(state.OwnerId) != ownerId)
+                    {
+                        throw Invalid("Character snapshot identity");
+                    }
                 }
             }
             finally
@@ -229,6 +239,10 @@ internal static class CharacterReconstitution
         ICharacterRuleset ruleset,
         IPersistedCompositionContentValidatorResolver contentValidatorResolver)
     {
+        if (ReadRulesetId(state) != ruleset.Id)
+        {
+            throw Invalid("Character Ruleset identity");
+        }
         var decoder = ruleset as IPersistedCharacterCompositionDecoder
             ?? throw new InvalidOperationException("The selected Ruleset does not provide persisted composition decoding.");
         var binding = ReadBinding(state);
@@ -250,7 +264,16 @@ internal static class CharacterReconstitution
 
         var navigation = ReadNavigation(state.NavigationJson);
         var build = new CharacterBuild(ruleset, binding, composition);
-        ValidatePersistedContent(ruleset, binding, composition, contentValidatorResolver);
+        var characterId = ReadIdentity(state.CharacterId);
+        var actualOwner = ReadIdentity(state.OwnerId);
+        if (characterId != id.Value || actualOwner != ownerId)
+        {
+            throw Invalid("Character snapshot identity");
+        }
+        var revision = state.ReadRevision();
+        ValidatePersistedContent(ruleset, binding, composition, contentValidatorResolver,
+            contextualFactory: digest => CharacterCompositionValidationContext.Persisted(
+                characterId, actualOwner, ruleset.Id, binding, revision, digest));
         return Character.Reconstitute(id, ownerId, ReadName(state), build, navigation);
     }
 
@@ -259,10 +282,17 @@ internal static class CharacterReconstitution
         CharacterContentBinding binding,
         ICharacterComposition composition,
         IPersistedCompositionContentValidatorResolver resolver,
-        string? expectedRawPackSha256 = null)
+        string? expectedRawPackSha256 = null,
+        Func<string, CharacterCompositionValidationContext>? contextualFactory = null)
     {
+        var contextualKey = (ruleset as IRequiredContextualCompositionContentValidation)
+            ?.RequiredContextualValidatorFor(binding);
         if (ruleset is not IRequiredCompositionContentValidation policy)
         {
+            if (contextualKey is not null)
+            {
+                throw new CompositionContentValidatorConfigurationException("Contextual validation has no required validator policy.");
+            }
             return;
         }
 
@@ -274,6 +304,10 @@ internal static class CharacterReconstitution
         }
 
         var key = policy.RequiredValidatorFor(binding);
+        if (contextualKey is not null && contextualKey != key)
+        {
+            throw new CompositionContentValidatorConfigurationException("The contextual validator key does not match the exact required key.");
+        }
         if (key is null)
         {
             if (requiredKeys.Any(required => required.Content == binding))
@@ -306,7 +340,36 @@ internal static class CharacterReconstitution
                 "The resolved persisted-composition validator does not match the exact Ruleset content binding.");
         }
 
-        validator.ValidatePersistedComposition(composition);
+        if (contextualKey is not null)
+        {
+            if (validator is not IContextualPersistedCompositionContentValidator contextual || contextualFactory is null)
+            {
+                throw new CompositionContentValidatorConfigurationException("The exact binding requires contextual validation on its same validator.");
+            }
+            var validationContext = contextualFactory(validator.ValidatedRawPackSha256!)
+                ?? throw new CompositionContentValidatorConfigurationException("The trusted validation context is missing.");
+            if (validationContext.RulesetId != ruleset.Id || validationContext.Content != binding
+                || validationContext.RawPackSha256 != validator.ValidatedRawPackSha256)
+            {
+                throw new CompositionContentValidatorConfigurationException("The trusted context does not match the resolved binding.");
+            }
+            contextual.ValidatePersistedComposition(composition, validationContext);
+        }
+        else
+        {
+            validator.ValidatePersistedComposition(composition);
+        }
+    }
+
+    private static Guid ReadIdentity(object? value)
+    {
+        var identity = value switch
+        {
+            Guid guid => guid,
+            string text when Guid.TryParse(text, out var guid) => guid,
+            _ => Guid.Empty
+        };
+        return identity != Guid.Empty ? identity : throw Invalid("Character snapshot identity");
     }
 
     private static CharacterContentBinding ReadBinding(SavedState state)
