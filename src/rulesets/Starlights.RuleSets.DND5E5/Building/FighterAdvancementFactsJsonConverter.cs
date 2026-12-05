@@ -21,8 +21,28 @@ internal sealed class FighterAdvancementFactsJsonConverter : JsonConverter<Fight
         var root = document.RootElement;
         var versionName = options.PropertyNamingPolicy?.ConvertName(nameof(FighterAdvancementFacts.Version))
             ?? nameof(FighterAdvancementFacts.Version);
-        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty(versionName, out var version)
-            && version.ValueKind == JsonValueKind.Number && version.TryGetInt32(out var number) && number == 5)
+        var versionSeen = false;
+        JsonElement version = default;
+        if (root.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in root.EnumerateObject())
+            {
+                if (!property.NameEquals(versionName))
+                {
+                    continue;
+                }
+                if (versionSeen)
+                {
+                    // Discriminator authority must be unambiguous even under permissive caller options.
+                    // Reject before choosing a codec; last-property lookup could silently discard v5 metadata.
+                    throw new JsonException("Saved Fighter advancement facts repeat the Version member.");
+                }
+                versionSeen = true;
+                version = property.Value;
+            }
+        }
+        if (versionSeen && version.ValueKind == JsonValueKind.Number
+            && version.TryGetInt32(out var number) && number == 5)
         {
             return FighterMigratedFactsJson.Read(root, options);
         }
