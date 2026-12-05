@@ -118,11 +118,11 @@ For review, identify the complete integrated snapshot, including staged,
 unstaged and untracked changes; a commit alone is not approval. Pause writers
 while QA inspects it. Review in the same worktree used for implementation;
 reviewer independence comes from a separate reviewer and paused writers, not a
-separate worktree. Keep QA from editing source, serialize builds/tests and
-reuse matching outputs. If the integrated feature snapshot differs from the
-reviewed implementation snapshot, its owner runs the required focused handoff
-checks on the actual combined snapshot before final QA. An inaccessible or
-changed snapshot is not a pass.
+separate worktree. Keep QA from editing source, serialize checks that share
+mutable resources and reuse matching outputs. If the integrated feature snapshot
+differs from the reviewed implementation snapshot, its owner runs the required
+focused handoff checks on the actual combined snapshot before final QA. An
+inaccessible or changed snapshot is not a pass.
 
 ### Verification resources
 
@@ -136,7 +136,13 @@ Serializing separate build/test commands does not require serializing modules
 within a test invocation. Use the runner's default module parallelism for final
 QA; numeric overrides are explicit diagnostic settings. Use the
 [final .NET QA command](../../README.md#final-net-qa) for the Release solution
-build, full suite and retained evidence.
+build, full suite and retained evidence. Run the default frontend workspace
+tests as part of final QA using the [frontend test command](../../README.md#frontend-tests).
+The frontend tests may run alongside the .NET test phase after relevant builds
+finish when their outputs, caches, ports and fixtures are isolated. Report each
+suite's result and skips separately. Concurrent load affects timing measurements;
+use a distinct benchmark profile for concurrent QA and do not use its timings
+as performance baselines.
 For direct specialist invocation, establish exclusive or isolated resources
 before executing checks; report a blocker when ownership is uncertain.
 For explicit network or download restrictions, apply the
@@ -336,10 +342,10 @@ acceptance.
 
 Run one final independent integrated review and QA on the stable combined
 feature or complete-request snapshot: the reviewer owns the final build and
-full .NET suite, applicable frontend build/lint, and affected acceptance
-browser journeys, subject to the small-change exception above. Run the final
-.NET build and full .NET suite in Release configuration, matching CI; focused
-iteration checks may use Debug. Reuse matching
+full .NET suite, default frontend tests, applicable frontend build/lint, and
+affected acceptance browser journeys, subject to the small-change exception
+above. Run the final .NET build and full .NET suite in Release configuration,
+matching CI; focused iteration checks may use Debug. Reuse matching
 build evidence where the verification resource policy permits it.
 Avoid separate QA runs for every slice when they would only repeat implementer
 checks. If an approved prerequisite gate requires independent story QA before

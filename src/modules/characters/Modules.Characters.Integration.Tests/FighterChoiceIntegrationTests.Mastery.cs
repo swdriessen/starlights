@@ -3,6 +3,9 @@ using System.Net.Http.Json;
 using System.Reflection;
 using System.Text.Json;
 using AwesomeAssertions;
+using Modules.Characters.Integration.Tests;
+using Starlights.Integration;
+using Starlights.Integration.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Starlights.Application.Content;
@@ -75,9 +78,12 @@ public sealed partial class FighterChoiceIntegrationTests
         savedChoice.Answers.Should().Equal(answers);
         var envelope = await ReadMasteryEnvelope(owner, id);
         AssertMasteryAnnotations(envelope, selectionId, entry, answers, "active");
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var reopened = await SignIn("owner");
         var after = await ReadMasteryEnvelope(reopened, id);
         after.Build.Selections.Single(item => item.Id == selectionId).RecordedAnswers.Select(item => item.AnswerId).Should().Equal(answers);
@@ -131,9 +137,12 @@ public sealed partial class FighterChoiceIntegrationTests
         var identities = lowered.ChoiceAnnotations.RetainedAnswers.Where(item => item.DecisionId == selectionId)
             .Select(item => item.AnswerOccurrenceId).ToArray();
         var stored = await ReadStored(id);
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var reopened = await SignIn("owner");
         AssertMasteryAnnotations(await ReadMasteryEnvelope(reopened, id), selectionId, entry, _masteryAnswers, "invalid");
         (await ReadStored(id)).Should().Be(stored);
@@ -223,9 +232,12 @@ public sealed partial class FighterChoiceIntegrationTests
             """{"state":"resolved","effect":"invented","sources":[],"issues":[]}""", wireOptions);
         invalidEnum.Should().Throw<JsonException>();
         AssertMasteryProjectionFailsClosed(MasteryRules(version), composition, sword.ElementId);
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var reopened = await SignIn("owner");
         var after = await ReadMasteryEnvelope(reopened, id);
         after.PartialResults.WeaponAttacks!.Single().Should().BeEquivalentTo(attack);
@@ -344,7 +356,7 @@ public sealed partial class FighterChoiceIntegrationTests
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             (await ReadStored(id)).Should().Be(stored);
         }
-        var validator = _factory.Services.GetRequiredService<IPersistedCompositionContentValidatorResolver>()
+        var validator = _host.Services.GetRequiredService<IPersistedCompositionContentValidatorResolver>()
             .ResolveRequired(F05CharacterAdvancementContent.FighterSuccessorKey, typeof(CharacterComposition));
         var choice = new FighterAdvancementFacts.ClassChoice(entry.EntryId, path, "masteries", [_masteryAnswers[0]]);
         foreach (var invalidChoices in new FighterAdvancementFacts.ClassChoice[][]
@@ -392,7 +404,7 @@ public sealed partial class FighterChoiceIntegrationTests
         var id = await CreateMasteryCharacter(currentOwner, "1.3.0");
         foreach (var status in new[] { "pending", "failed" })
         {
-            await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
                 .CreateDbContextAsync(testContext.CancellationToken))
             {
                 var record = await context.Set<CharacterBuildRecord>().SingleAsync(
@@ -491,14 +503,18 @@ public sealed partial class FighterChoiceIntegrationTests
 
     private async Task UseMasteryHost(string version = "1.3.0")
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory, configure: version switch
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: version switch
         {
             "1.1.0" => AddSuccessorFixture,
             "1.2.0" => AddWeaponFixture,
             _ => null
-        });
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        }))
+            .Build();
     }
 
     private async Task<Guid> CreateMasteryCharacter(HttpClient owner, string version)
@@ -514,7 +530,7 @@ public sealed partial class FighterChoiceIntegrationTests
 
     private BuildRules MasteryRules(string version)
     {
-        return (BuildRules)_factory.Services.GetRequiredService<ICharacterBuildPolicyResolver>()
+        return (BuildRules)_host.Services.GetRequiredService<ICharacterBuildPolicyResolver>()
         .Required("DND5E5", new CharacterContentBinding("srd-5.2.1-f05", version, "srd521:character:default"));
     }
 

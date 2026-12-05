@@ -61,8 +61,10 @@ idle machine before drawing conclusions. Summed test durations are not suite
 wall time, and TRX does not separate setup/body/teardown.
 
 Build/test/report failures return a nonzero exit code and retain available
-diagnostics; failed and all-skipped runs are not successful baselines. Frontend
-Node tests and the script's own reporting checks are separate:
+diagnostics; failed and all-skipped runs are not successful baselines. The
+[frontend workspace tests](../../README.md#frontend-tests) are a separate final
+QA requirement and are not run by this script. The script's own reporting checks
+are also separate:
 
 ```powershell
 pwsh -File .\tools\diagnostics\tests\benchmark-tests.tests.ps1
@@ -75,6 +77,8 @@ solution build and full .NET suite with retained logs, TRX and timing reports.
 This uses the runner's default module parallelism and preserves existing
 SQL/browser opt-ins. It is not a reduced acceptance suite or a runtime limit:
 a slow individual module can still dominate the total run.
+Parallel frontend tests can affect timings; do not use runs with competing
+checks as performance baselines.
 
 ## DND5E5 build projection benchmarks
 

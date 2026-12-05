@@ -24,6 +24,7 @@ public class IntegrationHostBuilder
 {
     private readonly List<Action<IServiceCollection>> _configureServices = [];
     private readonly List<Action<IntegrationHostOptions>> _configureOptionsCollection = [];
+    internal bool UseBrowserEnvironment { get; set; }
 
     /// <summary>
     /// Gets a collection of custom properties associated with the current instance.
@@ -59,6 +60,90 @@ public class IntegrationHostBuilder
     /// </summary>
     public IntegrationHost Build()
     {
+        if (UseBrowserEnvironment)
+        {
+            throw new InvalidOperationException("Use BuildAsync() for WithBrowserEnvironment().");
+        }
+
+        return BuildCore();
+    }
+
+    /// <summary>
+    /// Builds a host, initializing and owning isolated browser resources when opted in.
+    /// Startup cancellation is cooperative; synchronous user configuration cannot be preempted.
+    /// </summary>
+    public async Task<IntegrationHost> BuildAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!UseBrowserEnvironment)
+        {
+            return Build();
+        }
+
+        var copy = new IntegrationHostBuilder();
+        foreach (var configure in _configureServices)
+        {
+            copy._configureServices.Add(services =>
+            {
+                var protectedConfiguration = services.Where(BrowserEnvironment.IsProtectedConfiguration).ToArray();
+                configure(services);
+                if (!protectedConfiguration.SequenceEqual(services.Where(BrowserEnvironment.IsProtectedConfiguration)))
+                {
+                    throw new InvalidOperationException("Browser environments own server and authentication configuration; do not replace these registrations.");
+                }
+            });
+        }
+
+        copy._configureOptionsCollection.Add(options => options.UseTestAuthentication = false);
+        copy._configureOptionsCollection.AddRange(_configureOptionsCollection);
+        foreach (var property in Properties)
+        {
+            copy.Properties.Add(property.Key, property.Value);
+        }
+
+        var environment = new BrowserEnvironment();
+        IntegrationHost? host = null;
+        try
+        {
+            copy.ConfigureOptions(options =>
+            {
+                if (options.DataDirectory is not null || options.UseTestAuthentication)
+                {
+                    throw new InvalidOperationException("Browser environments own storage and require real authentication; do not combine WithTestEnvironment() or test authentication.");
+                }
+            });
+            copy.WithTestEnvironment(environment.Storage);
+            await copy.WithIsolatedApplicationStorageAsync(environment.DataDirectory, cancellationToken);
+            copy.ConfigureServices(services => environment.ConfigureServices(services, cancellationToken));
+            cancellationToken.ThrowIfCancellationRequested();
+            host = copy.BuildCore(environment);
+            await environment.WaitUntilReadyAsync(host, cancellationToken);
+            return host;
+        }
+        catch (Exception setupError)
+        {
+            try
+            {
+                if (host is not null)
+                {
+                    await host.DisposeAsync();
+                }
+                else
+                {
+                    await environment.DisposeAsync();
+                }
+            }
+            catch (Exception cleanupError)
+            {
+                throw new AggregateException("Browser setup and cleanup failed.", setupError, cleanupError);
+            }
+
+            throw;
+        }
+    }
+
+    private IntegrationHost BuildCore(BrowserEnvironment? browserEnvironment = null)
+    {
         var options = new IntegrationHostOptions();
 
         foreach (var configureOptions in _configureOptionsCollection)
@@ -68,7 +153,6 @@ public class IntegrationHostBuilder
 
         ArgumentNullException.ThrowIfNull(options.TelemetryEnvironment);
         options.TelemetryEnvironment.ValidateAspireDashboard();
-
         var properties = new Dictionary<string, object>();
 
         foreach (var (key, value) in Properties)
@@ -90,7 +174,14 @@ public class IntegrationHostBuilder
                 builder.ConfigureAspireDashboard(options.TelemetryEnvironment);
 
                 // preserve the execution context to ensure that the test server can handle async operations correctly
-                builder.UseTestServer(testServerOptions => testServerOptions.PreserveExecutionContext = true);
+                if (browserEnvironment is null)
+                {
+                    builder.UseTestServer(testServerOptions => testServerOptions.PreserveExecutionContext = true);
+                }
+                else
+                {
+                    browserEnvironment.ConfigureWebHost(builder);
+                }
 
                 // configure additional services for integration tests
                 builder.ConfigureTestServices(services =>
@@ -133,10 +224,30 @@ public class IntegrationHostBuilder
                 });
             });
 
-        var host = new IntegrationHost(factory, properties, options.UseTestAuthentication);
-        hostAccessor.Host = host;
+        IntegrationHost? host = null;
+        try
+        {
+            browserEnvironment?.ConfigureFactory(factory);
+            host = new IntegrationHost(factory, properties, options.UseTestAuthentication, browserEnvironment);
+            hostAccessor.Host = host;
+            return host;
+        }
+        catch (Exception setupError)
+        {
+            if (host is null)
+            {
+                try
+                {
+                    factory.Dispose();
+                }
+                catch (Exception cleanupError) when (browserEnvironment is not null)
+                {
+                    throw new AggregateException("Browser startup and factory cleanup failed.", setupError, cleanupError);
+                }
+            }
 
-        return host;
+            throw;
+        }
     }
 
     private sealed class IntegrationHostAccessor

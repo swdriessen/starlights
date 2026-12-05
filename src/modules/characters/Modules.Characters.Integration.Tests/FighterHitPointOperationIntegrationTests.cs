@@ -4,6 +4,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
+using Modules.Characters.Integration.Tests;
+using Starlights.Integration;
+using Starlights.Integration.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Starlights.Modules.Characters.Data.EntityFramework;
@@ -341,9 +344,13 @@ public sealed partial class FighterChoiceIntegrationTests
     [TestMethod]
     public async Task HitPointConfirm_WhenStoredPinChanges_ReturnsDurableStaleWithoutChangingCharacter()
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory, configure: AddWeaponFixture);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: AddWeaponFixture))
+            .Build();
         using var owner = await SignIn("owner");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
         {
@@ -379,7 +386,7 @@ public sealed partial class FighterChoiceIntegrationTests
             wrongPin.StatusCode.Should().Be(HttpStatusCode.Conflict);
         }
 
-        await using (var context = await _factory.Services
+        await using (var context = await _host.Services
             .GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
         {
@@ -403,12 +410,15 @@ public sealed partial class FighterChoiceIntegrationTests
         var beforePinChange = await ReadPinChangeFacts(fixture.CharacterId);
 
         // Reopen with both supported weapon-era packs. This test-only change is not a migration.
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var currentOwner = await SignIn("owner");
         using var other = await SignIn("other");
-        await using (var context = await _factory.Services
+        await using (var context = await _host.Services
             .GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
         {
@@ -839,7 +849,7 @@ public sealed partial class FighterChoiceIntegrationTests
         }
         (await ReadStored(fixture.CharacterId)).Should().Be(before);
 
-        await using var context = await _factory.Services
+        await using var context = await _host.Services
             .GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken);
         (await context.Set<CharacterEditOperationRecord>().AnyAsync(
@@ -884,7 +894,7 @@ public sealed partial class FighterChoiceIntegrationTests
 
     private async Task<CharacterEditOperationRecord> ReadOperation(Guid characterId, Guid operationId)
     {
-        await using var context = await _factory.Services
+        await using var context = await _host.Services
             .GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken);
         return await context.Set<CharacterEditOperationRecord>().AsNoTracking()
@@ -894,7 +904,7 @@ public sealed partial class FighterChoiceIntegrationTests
 
     private async Task<string> ReadPinChangeFacts(Guid characterId)
     {
-        await using var context = await _factory.Services
+        await using var context = await _host.Services
             .GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken);
         var record = await context.Set<CharacterBuildRecord>().AsNoTracking()

@@ -9,6 +9,7 @@
 		<AspireVersion>17.0.0</AspireVersion>
 	</PropertyGroup>
 	<ItemGroup>
+		<PackageVersion Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
 		<PackageVersion Include="FastEndpoints" Version="7.1.1" />
 		<PackageVersion Include="Serilog" Version="4.4.0" />
 		<PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />

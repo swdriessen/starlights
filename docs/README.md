@@ -52,7 +52,7 @@ promise that every check or limitation still describes the current checkout.
 - [Performance investigations and Character build telemetry](reference/PERFORMANCE-INVESTIGATIONS.md)
 - [Typed integration-test notification listeners](reference/INTEGRATION-EVENT-LISTENERS.md)
 - [Ruleset content loading](reference/RULESET-CONTENT-LOADING.md)
-- [Character build API, reliable edits and isolated browser fixture](reference/REFERENCE-BUILD-API.md)
+- [Character build API and reliable edits](reference/REFERENCE-BUILD-API.md)
 - [DND Truesight client compatibility and coordinated rollout](../src/frontend/packages/api-client/TRUESIGHT-COMPATIBILITY.md)
 - [Shared UI package configuration and CLI working directory](../src/frontend/packages/ui-framework/src/README.md)
 - [In-process domain event publishing and handler scopes](../src/platform/components/Starlights.Platform.Eventing.EventPublisher/README.md)

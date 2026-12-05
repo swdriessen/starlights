@@ -174,7 +174,8 @@ pwsh -File .\tools\diagnostics\benchmark-tests.ps1 -Configuration Release -Profi
 This builds the solution once, then runs the full .NET suite without rebuilding,
 using the test runner's default module parallelism. It retains build/test logs,
 TRX reports, counts and timings in a unique Git-ignored output directory.
-SQL/browser checks remain opt-in; report skips separately. See the
+Final QA also requires the [frontend tests](#frontend-tests); this command does
+not run them. SQL/browser checks remain opt-in; report skips separately. See the
 [diagnostics guide](tools/diagnostics/README.md) for output and comparison details.
 
 ### Test timing benchmarks
@@ -191,25 +192,73 @@ comparison rules, retained output and the script's self-tests.
 
 ### Frontend tests
 
-From `src/frontend`, run the builder's Node.js tests separately:
+From `src/frontend`, run all workspace default test scripts:
 
 ```powershell
-npm test -w builder-app
+npm test --workspaces --if-present
 ```
 
-The API client's live OpenAPI contract check requires an exclusively owned,
-running [isolated Character browser fixture](docs/reference/REFERENCE-BUILD-API.md#isolated-browser-fixture).
-Set `STARLIGHTS_SCHEMA_TEST_URL`, `STARLIGHTS_SCHEMA_TEST_USERNAME` and
-`STARLIGHTS_SCHEMA_TEST_PASSWORD` in the test process environment for that
-fixture, then run from `src/frontend`:
+The builder's Node.js suite is currently the only default workspace test script.
+Confirm the expected suites executed and report failures and skips separately.
+Under the [verification resource rules](docs/agentic-workflow/LOCAL-WORKFLOW.md#verification-resources),
+these tests may run alongside the .NET test phase after relevant builds finish.
+For concurrent QA, pass `-Profile final-qa-parallel-frontend` to the .NET QA
+command to keep its measurements separate; do not use those timings as a
+performance baseline. Use an uncontended run for timing comparisons.
+
+The API client's live OpenAPI contract check and the builder's
+[live envelope validator check](src/frontend/apps/builder-app/dnd-envelope-http.test.mjs)
+are not included in the default workspace tests. Both are automated through the
+shared integration harness. With frontend dependencies already installed and
+Node.js 22.18+ on 22.x or 24+, run from the repository root:
 
 ```powershell
-npm run test:openapi-http -w @starlights/api-client
+$previous = $env:STARLIGHTS_RUN_BROWSER_CONTRACTS
+try {
+    $env:STARLIGHTS_RUN_BROWSER_CONTRACTS = '1'
+    dotnet test --project src/tests/integration/Starlights.Integration.Harness.Tests/Starlights.Integration.Harness.Tests.csproj `
+        --configuration Release --no-restore --filter "TestCategory=BrowserContracts"
+} finally {
+    $env:STARLIGHTS_RUN_BROWSER_CONTRACTS = $previous
+}
 ```
 
-This check creates and edits test Characters; do not point it at a shared or
-production environment. It fails when the fixture settings are missing.
-Frontend build and lint remain separate checks described above.
+Each live check owns a separate application host, account and isolated SQLite
+storage, and uses the bundled DND F05 1.3.0 content. The runner passes random
+credentials only in its child Node process environment, runs the existing scripts
+with their real validator/schema assertions, reports failures, and stops the host
+and deletes its storage. The category also exercises child-process failure and
+timeout diagnostics. Missing Node/dependencies fail an opted-in run; without the
+opt-in these .NET tests are skipped. No manually provisioned server is needed.
+
+Harness callers can opt into real loopback HTTP without a separate application:
+
+```csharp
+await using var host = await IntegrationHost.CreateBuilder()
+    .WithDriverAssemblies(typeof(MyTests).Assembly)
+    .WithTestContext(testContext)
+    .WithBrowserEnvironment()
+    .BuildAsync(testContext.CancellationToken);
+var origin = host.BrowserEnvironment!.BaseAddress;
+```
+
+Import `Starlights.Integration` and `Starlights.Integration.Extensions`.
+Default `Build()` remains in-memory. Browser setup requires `BuildAsync()` and
+owns one `http://127.0.0.1` listener with an OS-assigned port; callers cannot
+combine external storage, test authentication or custom server/authentication
+registrations. Test-only cookie settings permit this loopback HTTP transport;
+production authentication and HTTPS settings are unchanged. Startup/readiness
+and Node execution have bounded cooperative cancellation; arbitrary synchronous
+caller configuration cannot be preempted. Dispose the host before touching its
+environment storage. The published origin supports later external browser clients;
+this increment does not launch a UI server or automate a Playwright journey.
+
+The scripts still accept `STARLIGHTS_SCHEMA_TEST_URL`,
+`STARLIGHTS_SCHEMA_TEST_USERNAME` and `STARLIGHTS_SCHEMA_TEST_PASSWORD` for direct
+Node invocation, but those values must refer only to an exclusively owned test
+environment. They create and edit Characters, and fail when settings are missing.
+Never use shared or production data. Frontend build/lint and SQL Server,
+Azurite and UI/browser journeys remain separate checks.
 
 ## Architecture
 

@@ -4,6 +4,9 @@ using System.Reflection;
 using System.Security.Claims;
 using System.Text.Json;
 using AwesomeAssertions;
+using Modules.Characters.Integration.Tests;
+using Starlights.Integration;
+using Starlights.Integration.Extensions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,16 +38,20 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     private const string _selection = "srd521:character:default/class";
     private const string _fighter = "srd521:class:fighter";
     private string _directory = null!;
-    private CharacterApplicationFactory _factory = null!;
+    private IntegrationHost _host = null!;
 
     [TestInitialize]
     public async Task Initialize()
     {
         _directory = CharacterTestStorage.CreateDirectory("FighterChoice");
         // Historical tests create 1.1 through a predecessor catalog, rather than repinning a 1.3 character.
-        _factory = new(_directory, configure: AddSuccessorFixture);
-        await _factory.InitializeAsync(testContext.CancellationToken);
-        using var scope = _factory.Services.CreateScope();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: AddSuccessorFixture))
+            .Build();
+        using var scope = _host.Services.CreateScope();
         var accounts = scope.ServiceProvider.GetRequiredService<IAccountAdministration>();
         await accounts.CreateAsync("owner", _password, testContext.CancellationToken);
         await accounts.CreateAsync("other", _password, testContext.CancellationToken);
@@ -53,7 +60,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [TestCleanup]
     public async Task Cleanup()
     {
-        await _factory.DisposeAsync();
+        await _host.DisposeAsync();
         Directory.Delete(_directory, recursive: true);
     }
 
@@ -62,9 +69,13 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [DataRow("1.3.0")]
     public async Task WeaponSuccessorAdvancementOptionsUseExactPinAndCurrentRevision(string version)
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory, configure: version == "1.2.0" ? AddWeaponFixture : null);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: version == "1.2.0" ? AddWeaponFixture : null))
+            .Build();
         using var owner = await SignIn("owner");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
         {
@@ -101,9 +112,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [TestMethod]
     public async Task DefaultFighterSuccessorNumericEditReplaysAndReopensWithoutRepinning()
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var owner = await SignIn("owner");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
         {
@@ -148,9 +162,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
 
         (await ReadStored(id)).Should().Be(saved);
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var reopened = await SignIn("owner");
         using var read = await reopened.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
         read.StatusCode.Should().Be(HttpStatusCode.OK, await read.Content.ReadAsStringAsync(testContext.CancellationToken));
@@ -160,7 +177,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var envelope = (await read.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!;
         ValidateEnvelope(envelope, valid: true);
         var composition = new Ruleset().DeserializePersistedComposition(saved.Composition);
-        var rules = (BuildRules)_factory.Services.GetRequiredService<ICharacterBuildPolicyResolver>()
+        var rules = (BuildRules)_host.Services.GetRequiredService<ICharacterBuildPolicyResolver>()
             .Required("DND5E5", pin);
         ValidateEnvelopeSources(envelope, rules, composition, valid: true);
         ValidateEnvelopeSources(envelope with { NumericDecisions = [] }, rules, composition, valid: false);
@@ -334,9 +351,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [TestMethod]
     public async Task EpicBoonNumericEffectsRespectEarlierAsiCapAndReplacement()
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var owner = await SignIn("owner");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
         {
@@ -421,9 +441,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
 
         saved = await ReadStored(id);
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var reopened = await SignIn("owner");
         using var read = await reopened.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
         read.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -436,9 +459,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [TestMethod]
     public async Task TruesightIsSourcedIndependentOfNumericChildAndSpellRecallRemainsUnsupported()
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var owner = await SignIn("owner");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
         {
@@ -518,7 +544,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         missing.Build.Sheet.Should().BeNull();
         missing.Build.ReadinessIssues.Should().Contain(item => item.Code == "sense.sheet-projection-unavailable");
         var composition = new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition);
-        using var scope = _factory.Services.CreateScope();
+        using var scope = _host.Services.CreateScope();
         var rules = scope.ServiceProvider.GetRequiredService<ICharacterBuildPolicyResolver>().Required("DND5E5", pin);
         (await new DndCharacterSheetCalculation().CalculateAsync(rules, composition)).Should().BeNull();
         ValidateEnvelopeSources(missing, (BuildRules)rules, composition, true);
@@ -568,7 +594,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         valid.PartialResults.FeatSenses.Should().ContainSingle(item => item.RangeFeet == 60 && item.Sources.Single() == source);
         var saved = await ReadStored(id);
         saved.Sheet.Should().BeNull();
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
                          .CreateDbContextAsync(testContext.CancellationToken))
         {
             var record = await context.Set<CharacterBuildRecord>().SingleAsync(
@@ -583,7 +609,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         (await Current()).Build.Sheet.Should().BeNull();
         foreach (var status in new[] { "pending", "failed" })
         {
-            await using var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            await using var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
                 .CreateDbContextAsync(testContext.CancellationToken);
             var record = await context.Set<CharacterBuildRecord>().SingleAsync(
                 row => row.CharacterId == new CharacterId(id), testContext.CancellationToken);
@@ -602,7 +628,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             rawJson.RootElement.GetProperty("partialResults").GetProperty("featSenses").ValueKind
                 .Should().Be(JsonValueKind.Null);
         }
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
                          .CreateDbContextAsync(testContext.CancellationToken))
         {
             var record = await context.Set<CharacterBuildRecord>().SingleAsync(
@@ -648,7 +674,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             var seeded = new CharacterComposition(original.Build, new BuildFacts(facts.Choices, facts.Inputs,
                 facts.Receipts, facts.ArmorId, facts.WeaponId, facts.AbilityGeneration, facts.OptionOverrides,
                 facts.SourceIds, altered, facts.WieldIntents));
-            await using var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            await using var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
                 .CreateDbContextAsync(testContext.CancellationToken);
             var record = await context.Set<CharacterBuildRecord>().SingleAsync(
                 row => row.CharacterId == new CharacterId(id), testContext.CancellationToken);
@@ -664,7 +690,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             choice.DecisionId == "advancement" && choice.GrantPath.SequenceEqual([_fighter, "class-level:6"])
                 ? choice with { Answers = [feat, "srd521:general-feat:ability-score-improvement"] } : choice).ToArray());
         (await Current()).PartialResults.FeatSenses.Should().BeEmpty();
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
                          .CreateDbContextAsync(testContext.CancellationToken))
         {
             var record = await context.Set<CharacterBuildRecord>().SingleAsync(
@@ -672,9 +698,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             record.Composition = restored.Composition;
             await context.SaveChangesAsync(testContext.CancellationToken);
         }
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var reopened = await SignIn("owner");
         using var reopenedRead = await reopened.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
         reopenedRead.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -685,9 +714,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [TestMethod]
     public async Task GrapplerNumericIntentRequiresIndependentPrerequisiteAndSurvivesLevelChanges()
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var owner = await SignIn("owner");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
         {
@@ -762,7 +794,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             invalid.Build.Sheet.Should().BeNull();
             invalid.PartialResults.Entries!.Should().NotContain(item => item.Sources.Contains(child.AnswerOccurrenceId));
             var invalidComposition = new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition);
-            var invalidRules = (BuildRules)_factory.Services.GetRequiredService<ICharacterBuildPolicyResolver>()
+            var invalidRules = (BuildRules)_host.Services.GetRequiredService<ICharacterBuildPolicyResolver>()
                 .Required("DND5E5", pin);
             ValidateEnvelopeSources(invalid, invalidRules, invalidComposition, true);
             // The very same saved child cannot claim its earlier active result after
@@ -795,7 +827,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             child.State.Should().Be(DndNumericDecisionResponse.DecisionState.Inactive);
             child.Intent!.Increases.Single().Source.Should().Be(validChild.AnswerOccurrenceId);
             var loweredComposition = new Ruleset().DeserializePersistedComposition(lowered.Composition);
-            var loweredRules = (BuildRules)_factory.Services.GetRequiredService<ICharacterBuildPolicyResolver>()
+            var loweredRules = (BuildRules)_host.Services.GetRequiredService<ICharacterBuildPolicyResolver>()
                 .Required("DND5E5", pin);
             ValidateEnvelopeSources(dormant, loweredRules, loweredComposition, true);
             ValidateEnvelopeSources(dormant with { NumericDecisions = [validChild] },
@@ -811,9 +843,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [TestMethod]
     public async Task CompleteFighterSheetRequiresDecisionsAndTracksArmedLevelRestoration()
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var owner = await SignIn("owner");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
         {
@@ -1020,7 +1055,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
         var sensed = await ReadStored(id);
         sensed.Sheet.Should().BeNull();
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
                          .CreateDbContextAsync(testContext.CancellationToken))
         {
             var record = await context.Set<CharacterBuildRecord>().SingleAsync(
@@ -1046,9 +1081,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             sensed.Revision, Guid.NewGuid(), epicSelection, [feat]));
         state.SheetReady.Should().BeTrue();
         complete = await ReadStored(id);
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var reopened = await SignIn("owner");
         using var reopenedRead = await reopened.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
         reopenedRead.StatusCode.Should().Be(HttpStatusCode.OK, await reopenedRead.Content.ReadAsStringAsync(testContext.CancellationToken));
@@ -1137,15 +1175,22 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     {
         if (version == "1.2.0")
         {
-            await _factory.DisposeAsync();
-            _factory = new(_directory, configure: AddWeaponFixture);
-            await _factory.InitializeAsync(testContext.CancellationToken);
+            await _host.DisposeAsync();
+            _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: AddWeaponFixture))
+            .Build();
         }
         else
         {
-            await _factory.DisposeAsync();
-            _factory = new(_directory);
-            await _factory.InitializeAsync(testContext.CancellationToken);
+            await _host.DisposeAsync();
+            _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         }
         using var owner = await SignIn("owner");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
@@ -1288,7 +1333,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
                 .GetProperty("value").GetInt32().Should().Be(17);
             var envelope = (await response.Content.ReadFromJsonAsync<DndF05BuildResponse>(testContext.CancellationToken))!;
             var composition = new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition);
-            var rules = (BuildRules)_factory.Services.GetRequiredService<ICharacterBuildPolicyResolver>()
+            var rules = (BuildRules)_host.Services.GetRequiredService<ICharacterBuildPolicyResolver>()
                 .Required("DND5E5", pin);
             ValidateEnvelope(envelope, valid: true);
             ValidateEnvelopeSources(envelope, rules, composition, valid: true);
@@ -1521,7 +1566,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         saved = await ReadStored(id);
         foreach (var status in new[] { "pending", "failed" })
         {
-            await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
                 .CreateDbContextAsync(testContext.CancellationToken))
             {
                 var record = await context.Set<CharacterBuildRecord>().SingleAsync(
@@ -1543,7 +1588,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             ValidateEnvelope(envelope, valid: true);
             ValidateEnvelope(envelope with { PartialResults = envelope.PartialResults with { WieldOffers = [] } }, valid: false);
         }
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
         {
             var record = await context.Set<CharacterBuildRecord>().SingleAsync(
@@ -1552,9 +1597,13 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             record.SheetRevision = saved.Revision;
             await context.SaveChangesAsync(testContext.CancellationToken);
         }
-        await _factory.DisposeAsync();
-        _factory = new(_directory, configure: version == "1.2.0" ? AddWeaponFixture : null);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: version == "1.2.0" ? AddWeaponFixture : null))
+            .Build();
         using (var reopened = await SignIn("owner"))
         using (var response = await reopened.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
         {
@@ -1564,9 +1613,13 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
                 .Should().Be(version == "1.3.0" ? 5 : 4);
         }
         (await ReadStored(id)).Should().Be(saved);
-        await _factory.DisposeAsync();
+        await _host.DisposeAsync();
         _gate = new AcceptanceGate(false);
-        _factory = new(_directory, configure: services =>
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: services =>
         {
             if (version == "1.2.0")
             {
@@ -1576,8 +1629,8 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             services.RemoveAll<ICharacterEditStore>();
             services.AddScoped<ICharacterEditStore>(provider =>
                 new GatedStore(ActivatorUtilities.CreateInstance<CharacterEditStore>(provider), _gate));
-        });
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        }))
+            .Build();
         using (var first = await SignIn("owner"))
         using (var second = await SignIn("owner"))
         {
@@ -1596,11 +1649,14 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             raced.ReceiptCount.Should().Be(saved.ReceiptCount + 1);
             saved = raced;
         }
-        await _factory.DisposeAsync();
+        await _host.DisposeAsync();
         // Reopen the exact predecessor or successor pin under the full production catalog.
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
-        _factory.Services.GetRequiredService<CharacterContentCatalog>().AvailableOptions
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
+        _host.Services.GetRequiredService<CharacterContentCatalog>().AvailableOptions
             .Should().Contain(option => option.Content == pin);
         (await ReadStored(id)).Should().Be(saved);
         using var finalOwner = await SignIn("owner");
@@ -1630,7 +1686,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
                 facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, facts.Advancement,
                 facts.WieldIntents!.Concat([new WieldIntent("removed-owned-item", ["left"])]).ToArray()));
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
         {
             var record = await context.Set<CharacterBuildRecord>().SingleAsync(
@@ -1652,9 +1708,13 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [DataRow("1.3.0")]
     public async Task IsolatedWeaponPinPersistsFixedThresholdCountsAndRecalculatesAfterReopen(string version)
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory, configure: version == "1.2.0" ? AddWeaponFixture : null);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: version == "1.2.0" ? AddWeaponFixture : null))
+            .Build();
         using var owner = await SignIn("owner");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
         {
@@ -1879,9 +1939,13 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             .Advancement!.HitPointGains.ToArray();
         originalGains.Should().HaveCount(20);
         originalGains.Should().OnlyContain(gain => gain.ConstitutionModifierAtGain == 2);
-        await _factory.DisposeAsync();
-        _factory = new(_directory, configure: version == "1.2.0" ? AddWeaponFixture : null);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: version == "1.2.0" ? AddWeaponFixture : null))
+            .Build();
         using var reopened = await SignIn("owner");
         using (var read = await reopened.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
         {
@@ -1939,9 +2003,13 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [DataRow("1.3.0")]
     public async Task TwoWeaponStartingStyleIsRejectedAsUnsupported(string version)
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory, configure: version == "1.2.0" ? AddWeaponFixture : null);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: version == "1.2.0" ? AddWeaponFixture : null))
+            .Build();
         using var owner = await SignIn("owner");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
         {
@@ -1984,9 +2052,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [TestMethod]
     public async Task TwoWeaponClassChoiceIsRejectedWithoutChangingTheSupportedWeaponJourney()
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var owner = await SignIn("owner");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
         {
@@ -2099,9 +2170,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
 
         (await ReadStored(id)).Should().Be(saved);
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var reopened = await SignIn("owner");
         await AssertCurrent(reopened);
         using (var lower = await Write(reopened, $"/api/characters/{id}/advancement",
@@ -2133,9 +2207,13 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [DataRow("1.3.0")]
     public async Task IsolatedWeaponPinPersistsConditionalClassFeatRemindersWithoutDormantEffects(string version)
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory, configure: version == "1.2.0" ? AddWeaponFixture : null);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: version == "1.2.0" ? AddWeaponFixture : null))
+            .Build();
         using var owner = await SignIn("owner");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
         {
@@ -2168,9 +2246,13 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         selected = await Action(owner, id, "choices", new RecordCharacterChoiceRequest(
             selected.Revision, Guid.NewGuid(), style, ["srd521:fighting-style:great-weapon-fighting"]));
         saved = await ReadStored(id);
-        await _factory.DisposeAsync();
-        _factory = new(_directory, configure: version == "1.2.0" ? AddWeaponFixture : null);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: version == "1.2.0" ? AddWeaponFixture : null))
+            .Build();
         using var reopened = await SignIn("owner");
         using (var read = await reopened.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
         {
@@ -2210,9 +2292,13 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [DataRow("1.3.0")]
     public async Task IsolatedWeaponPinPersistsQualifiedClassStatisticsAndRepeatedSkilledChoices(string version)
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory, configure: version == "1.2.0" ? AddWeaponFixture : null);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: version == "1.2.0" ? AddWeaponFixture : null))
+            .Build();
         using var owner = await SignIn("owner");
         using var other = await SignIn("other");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
@@ -2279,9 +2365,13 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         }
 
         (await ReadStored(id)).Should().Be(saved);
-        await _factory.DisposeAsync();
-        _factory = new(_directory, configure: version == "1.2.0" ? AddWeaponFixture : null);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: version == "1.2.0" ? AddWeaponFixture : null))
+            .Build();
         using var reopened = await SignIn("owner");
         using (var read = await reopened.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
         {
@@ -2329,9 +2419,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [TestMethod]
     public async Task FixedLevelReplayReturnsCurrentEnvelopeAndOriginalReceiptAfterRestart()
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var owner = await SignIn("owner");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
         {
@@ -2390,7 +2483,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         await AssertReplay(owner);
         foreach (var status in new[] { "pending", "failed" })
         {
-            await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
                 .CreateDbContextAsync(testContext.CancellationToken))
             {
                 var record = await context.Set<CharacterBuildRecord>().SingleAsync(
@@ -2423,7 +2516,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
 
             (await ReadStored(id)).Should().Be(before);
         }
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
         {
             var record = await context.Set<CharacterBuildRecord>().SingleAsync(
@@ -2433,15 +2526,18 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             await context.SaveChangesAsync(testContext.CancellationToken);
         }
         (await ReadStored(id)).Should().Be(saved);
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var reopened = await SignIn("owner");
         await AssertReplay(reopened);
 
         // Simulate process interruption after the real level edit's atomic accept:
         // retain its actual receipt/fingerprint/facts, but leave processing pending.
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
         {
             var characterId = new CharacterId(id);
@@ -2455,9 +2551,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             operation.Status = "pending";
             await context.SaveChangesAsync(testContext.CancellationToken);
         }
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var recoveredOwner = await SignIn("owner");
         using (var recovered = await recoveredOwner.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
         {
@@ -2474,7 +2573,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var afterRecovery = await ReadStored(id);
         afterRecovery.Composition.Should().Be(saved.Composition);
         afterRecovery.ReceiptCount.Should().Be(saved.ReceiptCount);
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
         {
             var characterId = new CharacterId(id);
@@ -2611,7 +2710,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         {
             response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         }
-        using (var anonymous = _factory.Browser())
+        using (var anonymous = _host.CreateBrowserClient())
         using (var response = await anonymous.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
         {
             response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -2640,9 +2739,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var restoredGains = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(restored.Composition)).Advancement!.HitPointGains;
         restoredGains.Should().BeEquivalentTo(savedGains);
 
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var reopened = await SignIn("owner");
         using var reopenedResponse = await reopened.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
         reopenedResponse.StatusCode.Should().Be(HttpStatusCode.OK, await reopenedResponse.Content.ReadAsStringAsync(testContext.CancellationToken));
@@ -2763,7 +2865,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var composition = new CharacterComposition(original.Build,
             new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
                 facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, synthetic));
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
         {
             var record = await context.Set<CharacterBuildRecord>().SingleAsync(
@@ -2863,7 +2965,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         (await ReadStored(id)).Should().Be(afterRestore);
         foreach (var status in new[] { "pending", "failed", "ready" })
         {
-            await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
                 .CreateDbContextAsync(testContext.CancellationToken))
             {
                 var record = await context.Set<CharacterBuildRecord>().SingleAsync(
@@ -2891,7 +2993,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             }
             (await ReadStored(id)).Should().Be(current);
         }
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
         {
             var record = await context.Set<CharacterBuildRecord>().SingleAsync(
@@ -2900,9 +3002,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             await context.SaveChangesAsync(testContext.CancellationToken);
         }
         var saved = await ReadStored(id);
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var reopened = await SignIn("owner");
         using (var response = await reopened.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken))
         {
@@ -2918,17 +3023,21 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [TestMethod]
     public async Task AdvancementBuildUsesOneOwnerReadAndPreservesEarlierRevisionDuringRace()
     {
-        await _factory.DisposeAsync();
+        await _host.DisposeAsync();
         var counter = new ReadCounter();
         var gate = new SnapshotGate();
-        _factory = new(_directory, configure: services =>
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: services =>
         {
             AddSuccessorFixture(services);
             services.RemoveAll<ICharacterEditStore>();
             services.AddScoped<ICharacterEditStore>(provider => new SnapshotGatedStore(
                 new CountingStore(ActivatorUtilities.CreateInstance<CharacterEditStore>(provider), counter), gate));
-        });
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        }))
+            .Build();
         using var owner = await SignIn("owner");
         var id = await CreateSuccessor(owner);
         await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
@@ -2978,7 +3087,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             var composition = new CharacterComposition(original.Build,
                 new BuildFacts(variant.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
                     facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, advancement));
-            await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
                 .CreateDbContextAsync(testContext.CancellationToken))
             {
                 var record = await context.Set<CharacterBuildRecord>().SingleAsync(
@@ -3013,7 +3122,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var composition = new CharacterComposition(original.Build,
             new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
                 facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, historical));
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
         {
             var record = await context.Set<CharacterBuildRecord>().SingleAsync(
@@ -3022,16 +3131,20 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             await context.SaveChangesAsync(testContext.CancellationToken);
         }
 
-        await _factory.DisposeAsync();
+        await _host.DisposeAsync();
         var counter = new ReadCounter();
         var gate = new SnapshotGate();
-        _factory = new(_directory, configure: services =>
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: services =>
         {
             services.RemoveAll<ICharacterEditStore>();
             services.AddScoped<ICharacterEditStore>(provider => new SnapshotGatedStore(
                 new CountingStore(ActivatorUtilities.CreateInstance<CharacterEditStore>(provider), counter), gate));
-        });
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        }))
+            .Build();
         using var reopened = await SignIn("owner");
         var before = counter.Reads;
         gate.Arm();
@@ -3080,7 +3193,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var composition = new CharacterComposition(original.Build,
             new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
                 facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, synthetic));
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
         {
             var record = await context.Set<CharacterBuildRecord>().SingleAsync(
@@ -3100,7 +3213,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             ValidateEnvelope(oldEnvelope, valid: true);
             ValidateEnvelope(oldEnvelope with { PartialResults = oldEnvelope.PartialResults with { WieldOffers = [] } }, valid: false);
             var currentComposition = new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition);
-            var currentRules = (BuildRules)_factory.Services.GetRequiredService<ICharacterBuildPolicyResolver>()
+            var currentRules = (BuildRules)_host.Services.GetRequiredService<ICharacterBuildPolicyResolver>()
                 .Required("DND5E5", pin);
             ValidateEnvelopeSources(oldEnvelope, currentRules, currentComposition, valid: true);
             if (state == "inactive")
@@ -3145,7 +3258,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var overCapacityComposition = new CharacterComposition(original.Build,
             new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
                 facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, overCapacity));
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
         {
             var record = await context.Set<CharacterBuildRecord>().SingleAsync(
@@ -3165,7 +3278,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             item.GetProperty("parentEligibility").ValueKind.Should().Be(JsonValueKind.Null);
             item.GetProperty("intent").GetProperty("increases")[0].GetProperty("applied").ValueKind.Should().Be(JsonValueKind.Null);
         }
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
         {
             var record = await context.Set<CharacterBuildRecord>().SingleAsync(
@@ -3316,7 +3429,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         (await ReadStored(id)).Should().Be(saved);
         foreach (var status in new[] { "pending", "failed" })
         {
-            await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
                 .CreateDbContextAsync(testContext.CancellationToken))
             {
                 var record = await context.Set<CharacterBuildRecord>().SingleAsync(
@@ -3332,7 +3445,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             item.GetProperty("availability").GetProperty("state").GetString().Should().Be("unresolved");
             item.GetProperty("intent").GetProperty("increases")[0].GetProperty("applied").ValueKind.Should().Be(JsonValueKind.Null);
         }
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
         {
             var record = await context.Set<CharacterBuildRecord>().SingleAsync(
@@ -3378,9 +3491,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(testContext.CancellationToken));
             json.RootElement.GetProperty("numericDecisions")[0].GetProperty("state").GetString().Should().Be("valid");
         }
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var reopened = await SignIn("owner");
         using var reopenedResponse = await reopened.GetAsync($"/api/characters/{id}/advancement/build", testContext.CancellationToken);
         reopenedResponse.StatusCode.Should().Be(HttpStatusCode.OK, await reopenedResponse.Content.ReadAsStringAsync(testContext.CancellationToken));
@@ -3405,7 +3521,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         foreach (var status in new[] { "pending", "failed", "ready" })
         {
-            await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+            await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
                 .CreateDbContextAsync(testContext.CancellationToken))
             {
                 var record = await context.Set<CharacterBuildRecord>().SingleAsync(
@@ -3447,7 +3563,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             }
             (await ReadStored(id)).Should().Be(before);
         }
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
         {
             var record = await context.Set<CharacterBuildRecord>().SingleAsync(
@@ -3467,10 +3583,14 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [TestMethod]
     public async Task OneReadEnvelopeDoesNotPublishLateCompletionOverNewerRevision()
     {
-        await _factory.DisposeAsync();
+        await _host.DisposeAsync();
         var calculation = new DelayedFirstCalculation();
-        _factory = new(_directory, configure: services => services.AddSingleton<ICharacterSheetCalculation>(calculation));
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: services => services.AddSingleton<ICharacterSheetCalculation>(calculation)))
+            .Build();
         using var owner = await SignIn("owner");
         using var second = await SignIn("owner");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
@@ -3538,7 +3658,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [TestMethod]
     public async Task AdvancementBuildOpenApiKeepsGenericSchemasAndRequiresDndEnvelope()
     {
-        using var client = _factory.Browser();
+        using var client = _host.CreateBrowserClient();
         using var json = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json", testContext.CancellationToken));
         var paths = json.RootElement.GetProperty("paths");
         foreach (var (path, method) in new[]
@@ -3745,9 +3865,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             .Advancement!.Version.Should().Be(4);
         var oldBefore = await ReadStored(oldId);
 
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var reopened = await SignIn("owner");
         using var oldResponse = await reopened.GetAsync($"/api/characters/{oldId}/build", testContext.CancellationToken);
         using var newResponse = await reopened.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
@@ -3799,13 +3922,13 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             options.RootElement.GetProperty("requiredNewGains").GetArrayLength().Should().Be(2);
         }
         Guid ownerId;
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
         {
             ownerId = (await context.Set<Character>().SingleAsync(
                 character => character.Id == new CharacterId(id), testContext.CancellationToken)).OwnerId;
         }
-        using var scope = _factory.Services.CreateScope();
+        using var scope = _host.Services.CreateScope();
         var accessor = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>();
         var previous = accessor.HttpContext;
         accessor.HttpContext = OwnedContext(ownerId);
@@ -3936,9 +4059,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             .Advancement!.HitPointGains.Single();
         retained.Should().Be(resolvedGain);
 
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var reopened = await SignIn("owner");
         using var response = await reopened.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -3981,15 +4107,19 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [DataRow("1.3.0")]
     public async Task CommonBuildProjection_UsesOneOwnerScopedReadForTheReturnedRevision(string version)
     {
-        await _factory.DisposeAsync();
+        await _host.DisposeAsync();
         var counter = new ReadCounter();
-        _factory = new(_directory, configure: services =>
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: services =>
         {
             services.RemoveAll<ICharacterEditStore>();
             services.AddScoped<ICharacterEditStore>(provider =>
                 new CountingStore(ActivatorUtilities.CreateInstance<CharacterEditStore>(provider), counter));
-        });
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        }))
+            .Build();
         using var owner = await SignIn("owner");
         var id = await CreateForPin(owner, version);
         await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
@@ -4012,7 +4142,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(initial.Composition));
         var entryId = Guid.Parse(facts.Advancement!.Entries.Single().EntryId);
         Guid ownerId;
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
         {
             var characterId = new CharacterId(id);
@@ -4020,7 +4150,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
                 testContext.CancellationToken)).OwnerId;
         }
 
-        using var scope = _factory.Services.CreateScope();
+        using var scope = _host.Services.CreateScope();
         var accessor = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>();
         var previousContext = accessor.HttpContext;
         accessor.HttpContext = OwnedContext(ownerId);
@@ -4116,17 +4246,21 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [DataRow("1.3.0")]
     public async Task CapabilityReplay_ValidatesTheFreshReturnedSnapshotBeforeReportingTheReceipt(string version)
     {
-        await _factory.DisposeAsync();
+        await _host.DisposeAsync();
         var guard = new PolicyValidationGuard();
-        _factory = new(_directory, configure: services =>
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: services =>
         {
             var descriptor = services.Single(service => service.ServiceType == typeof(ICharacterBuildPolicyResolver));
             var implementation = descriptor.ImplementationType!;
             services.Remove(descriptor);
             services.AddSingleton<ICharacterBuildPolicyResolver>(provider => new GuardedPolicyResolver(
                 (ICharacterBuildPolicyResolver)ActivatorUtilities.CreateInstance(provider, implementation), guard));
-        });
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        }))
+            .Build();
         using var owner = await SignIn("owner");
         var id = await CreateForPin(owner, version);
         await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
@@ -4134,7 +4268,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var entryId = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(initial.Composition))
             .Advancement!.Entries.Single().EntryId);
         Guid ownerId;
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
         {
             var characterId = new CharacterId(id);
@@ -4142,7 +4276,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
                 testContext.CancellationToken)).OwnerId;
         }
 
-        using var scope = _factory.Services.CreateScope();
+        using var scope = _host.Services.CreateScope();
         scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = OwnedContext(ownerId);
         var coordinator = scope.ServiceProvider.GetRequiredService<ICharacterCapabilityEditCoordinator>();
         var request = new SyntheticLevelRequest(1, Guid.NewGuid(),
@@ -4173,7 +4307,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var entryId = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(initial.Composition))
             .Advancement!.Entries.Single().EntryId);
         Guid ownerId;
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
         {
             var characterId = new CharacterId(id);
@@ -4199,7 +4333,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         async Task<(CharacterCapabilityEditResult? Result, CharacterCapabilityEditConflictException? Conflict)> Run(
             SyntheticLevelRequest request)
         {
-            using var scope = _factory.Services.CreateScope();
+            using var scope = _host.Services.CreateScope();
             scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = OwnedContext(ownerId);
             var coordinator = scope.ServiceProvider.GetRequiredService<ICharacterCapabilityEditCoordinator>();
             try
@@ -4269,9 +4403,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     {
         if (version == "1.3.0")
         {
-            await _factory.DisposeAsync();
-            _factory = new(_directory);
-            await _factory.InitializeAsync(testContext.CancellationToken);
+            await _host.DisposeAsync();
+            _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         }
         using var owner = await SignIn("owner");
         using var other = await SignIn("other");
@@ -4286,7 +4423,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
 
         (await ReadStored(id)).Should().Be(before);
         (await ReadReceipts(id)).Should().BeEquivalentTo(beforeReceipts);
-        using (var anonymous = _factory.Browser())
+        using (var anonymous = _host.CreateBrowserClient())
         using (var unauthenticated = await anonymous.PostAsJsonAsync($"/api/characters/{id}/choices", valid, testContext.CancellationToken))
         {
             unauthenticated.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -4459,11 +4596,15 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [DataRow("1.3.0")]
     public async Task AcceptanceTransactionFailure_RollsBackChoiceEntryGainAndReceipt(string version)
     {
-        await _factory.DisposeAsync();
+        await _host.DisposeAsync();
         var failure = new CharacterPersistenceTests.FailingInsertInterceptor();
-        _factory = new(_directory, configure: services =>
-            services.ConfigureDbContext<CharactersContext>((_, options) => options.AddInterceptors(failure)));
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: services =>
+            services.ConfigureDbContext<CharactersContext>((_, options) => options.AddInterceptors(failure))))
+            .Build();
         using var owner = await SignIn("owner");
         var id = await CreateForPin(owner, version);
         var before = await ReadStored(id);
@@ -4499,11 +4640,15 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [DataRow("1.3.0")]
     public async Task CalculationFailure_LeavesAcceptedChoiceAndReceiptDurable(string version)
     {
-        await _factory.DisposeAsync();
+        await _host.DisposeAsync();
         var calculation = new ControlledCharacterCalculation(fail: true);
         calculation.Release.TrySetResult();
-        _factory = new(_directory, configure: services => services.AddSingleton<ICharacterSheetCalculation>(calculation));
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: services => services.AddSingleton<ICharacterSheetCalculation>(calculation)))
+            .Build();
         using var owner = await SignIn("owner");
         var id = await CreateForPin(owner, version);
         var before = await ReadStored(id);
@@ -4539,9 +4684,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     {
         if (version == "1.3.0")
         {
-            await _factory.DisposeAsync();
-            _factory = new(_directory);
-            await _factory.InitializeAsync(testContext.CancellationToken);
+            await _host.DisposeAsync();
+            _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         }
 
         using var owner = await SignIn("owner");
@@ -4606,15 +4754,19 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [TestMethod]
     public async Task SuccessorLevelCalculationFailureRemainsDurableAcrossRestartAndReplay()
     {
-        await _factory.DisposeAsync();
+        await _host.DisposeAsync();
         var calculation = new ControlledCharacterCalculation(fail: true);
         calculation.Release.TrySetResult();
-        _factory = new(_directory, configure: services =>
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: services =>
         {
             AddSuccessorFixture(services);
             services.AddSingleton<ICharacterSheetCalculation>(calculation);
-        });
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        }))
+            .Build();
         using var owner = await SignIn("owner");
         var id = await CreateSuccessor(owner);
         await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
@@ -4622,7 +4774,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var entryId = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(initial.Composition))
             .Advancement!.Entries.Single().EntryId);
         Guid ownerId;
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
         {
             ownerId = (await context.Set<Character>().SingleAsync(
@@ -4633,7 +4785,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             new("srd-5.2.1-f05", "1.1.0", "srd521:character:default"), entryId, 3,
             [new(2, FighterAdvancementFacts.HitPointGainMethod.Fixed),
              new(3, FighterAdvancementFacts.HitPointGainMethod.Fixed)]);
-        using (var scope = _factory.Services.CreateScope())
+        using (var scope = _host.Services.CreateScope())
         {
             scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = OwnedContext(ownerId);
             var coordinator = scope.ServiceProvider.GetRequiredService<ICharacterCapabilityEditCoordinator>();
@@ -4651,9 +4803,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         facts.Entries.Single().ClassLevel.Should().Be(3);
         facts.HitPointGains.Should().HaveCount(3);
 
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var reopened = await SignIn("owner");
         using var response = await reopened.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
         var view = await response.Content.ReadFromJsonAsync<CharacterBuildResponse>(testContext.CancellationToken);
@@ -4669,7 +4824,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             json.RootElement.GetProperty("partialResults").GetProperty("calculationStatus").GetString().Should().Be("failed");
             json.RootElement.GetProperty("partialResults").GetProperty("statistics").ValueKind.Should().Be(JsonValueKind.Null);
         }
-        using (var scope = _factory.Services.CreateScope())
+        using (var scope = _host.Services.CreateScope())
         {
             scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = OwnedContext(ownerId);
             var coordinator = scope.ServiceProvider.GetRequiredService<ICharacterCapabilityEditCoordinator>();
@@ -4684,9 +4839,13 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [TestMethod]
     public async Task OldPinnedChoice_RetainsExistingFactsWithoutAdvancement()
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory, configure: AddSuccessorAndReferenceFixture);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: AddSuccessorAndReferenceFixture))
+            .Build();
         using var owner = await SignIn("owner");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
         {
@@ -4704,9 +4863,13 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         facts.Choices[_selection].Should().Equal(_fighter);
         facts.Advancement.Should().BeNull();
         stored.ReceiptCount.Should().Be(1);
-        await _factory.DisposeAsync();
-        _factory = new(_directory, configure: AddSuccessorAndReferenceFixture);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: AddSuccessorAndReferenceFixture))
+            .Build();
         using var reopened = await SignIn("owner");
         using var read = await reopened.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
         read.StatusCode.Should().Be(HttpStatusCode.OK, await read.Content.ReadAsStringAsync(testContext.CancellationToken));
@@ -4723,13 +4886,16 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     {
         if (version == "1.3.0")
         {
-            await _factory.DisposeAsync();
-            _factory = new(_directory);
-            await _factory.InitializeAsync(testContext.CancellationToken);
+            await _host.DisposeAsync();
+            _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         }
         using var owner = await SignIn("owner");
         using var other = await SignIn("other");
-        using var anonymous = _factory.Browser();
+        using var anonymous = _host.CreateBrowserClient();
         var id = await CreateForPin(owner, version);
         await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
         var before = await ReadStored(id);
@@ -4799,7 +4965,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         using var owner = await SignIn("owner");
         var id = await Create(owner);
         await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
-        await using var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken);
         var record = await context.Set<CharacterBuildRecord>().SingleAsync(row => row.CharacterId == new CharacterId(id),
             testContext.CancellationToken);
@@ -4841,7 +5007,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [TestMethod]
     public async Task AdvancementOptions_OpenApiDeclaresRequiredTypedParametersAndResponse()
     {
-        using var client = _factory.Browser();
+        using var client = _host.CreateBrowserClient();
         using var json = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json", testContext.CancellationToken));
         var operation = json.RootElement.GetProperty("paths")
             .GetProperty("/api/characters/{characterId}/advancement/options").GetProperty("get");
@@ -4896,9 +5062,13 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [TestMethod]
     public async Task AdvancementOptions_OldPinAndInvalidSavedHistoryFailWithoutChangingState()
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory, configure: AddSuccessorAndReferenceFixture);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: AddSuccessorAndReferenceFixture))
+            .Build();
         using var owner = await SignIn("owner");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
         {
@@ -4919,7 +5089,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var original = await ReadStored(id);
         var entry = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(original.Composition))
             .Advancement!.Entries.Single();
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
         {
             var record = await context.Set<CharacterBuildRecord>().SingleAsync(row => row.CharacterId == new CharacterId(id),
@@ -4940,7 +5110,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
             .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
         var conflicting = new BuildFacts(choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
             facts.AbilityGeneration, facts.OptionOverrides, facts.SourceIds, facts.Advancement);
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken))
         {
             var record = await context.Set<CharacterBuildRecord>().SingleAsync(row => row.CharacterId == new CharacterId(id),
@@ -4958,9 +5128,13 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [TestMethod]
     public async Task AdvancementOptions_TestRulesetHasNoDndCapability()
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory, testRuleset: true);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, testRuleset: true))
+            .Build();
         using var owner = await SignIn("owner");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
         {
@@ -4984,15 +5158,19 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     [DataRow("1.3.0")]
     public async Task AdvancementOptions_ReadEditRaceReturnsTheOriginalSnapshotRevision(string version)
     {
-        await _factory.DisposeAsync();
+        await _host.DisposeAsync();
         var gate = new SnapshotGate();
-        _factory = new(_directory, configure: services =>
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: services =>
         {
             services.RemoveAll<ICharacterEditStore>();
             services.AddScoped<ICharacterEditStore>(provider =>
                 new SnapshotGatedStore(ActivatorUtilities.CreateInstance<CharacterEditStore>(provider), gate));
-        });
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        }))
+            .Build();
         using var owner = await SignIn("owner");
         var id = await CreateForPin(owner, version);
         await Action(owner, id, "choices", new RecordCharacterChoiceRequest(0, Guid.NewGuid(), _selection, [_fighter]));
@@ -5210,15 +5388,19 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
 
     private async Task UseGatedStore(bool fail = false)
     {
-        await _factory.DisposeAsync();
+        await _host.DisposeAsync();
         _gate = new AcceptanceGate(fail);
-        _factory = new(_directory, configure: services =>
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: services =>
         {
             services.RemoveAll<ICharacterEditStore>();
             services.AddScoped<ICharacterEditStore>(provider =>
                 new GatedStore(ActivatorUtilities.CreateInstance<CharacterEditStore>(provider), _gate));
-        });
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        }))
+            .Build();
     }
 
     private sealed class AcceptanceGate(bool fail)
@@ -5356,7 +5538,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
 
     private async Task<HttpClient> SignIn(string username)
     {
-        var browser = _factory.Browser();
+        var browser = _host.CreateBrowserClient();
         using var response = await Write(browser, "/api/identity/sign-in",
             new SignInRequest { Username = username, Password = _password });
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
@@ -5390,9 +5572,13 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     {
         // Create through an actual predecessor catalog; the current host then reopens
         // the saved 1.0 binding without rewriting its pin or composition.
-        await using var predecessor = new CharacterApplicationFactory(_directory, configure: AddOriginalFixture);
-        await predecessor.InitializeAsync(testContext.CancellationToken);
-        using var predecessorBrowser = predecessor.Browser();
+        await using var predecessor = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: AddOriginalFixture))
+            .Build();
+        using var predecessorBrowser = predecessor.CreateBrowserClient();
         using (var signIn = await Write(predecessorBrowser, "/api/identity/sign-in",
                    new SignInRequest { Username = "owner", Password = _password }))
         {
@@ -5448,7 +5634,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
 
     private async Task<Stored> ReadStored(Guid id)
     {
-        await using var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken);
         var characterId = new CharacterId(id);
         var record = await context.Set<CharacterBuildRecord>().SingleAsync(row => row.CharacterId == characterId,
@@ -5460,7 +5646,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
 
     private async Task<Receipt[]> ReadReceipts(Guid id)
     {
-        await using var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken);
         var characterId = new CharacterId(id);
         var rows = await context.Set<CharacterEditOperationRecord>().AsNoTracking()
@@ -5504,7 +5690,7 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
 
     private async Task<CharacterContentBinding> ReadContentBinding(Guid id)
     {
-        await using var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken);
         var record = await context.Set<CharacterBuildRecord>().SingleAsync(
             row => row.CharacterId == new CharacterId(id), testContext.CancellationToken);

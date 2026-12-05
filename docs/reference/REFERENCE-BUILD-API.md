@@ -9,7 +9,6 @@
 - [Reliable shared edits](#reliable-shared-edits)
   - [Ability generation](#ability-generation)
   - [Notifications](#notifications)
-- [Isolated browser fixture](#isolated-browser-fixture)
 
 This is a navigation and client-behavior guide, not a fixed-version content
 specification or a replacement for the API schema. Use the running backend's
@@ -180,31 +179,3 @@ groups derive exclusively from trusted current-user identity; no client group
 or owner commands exist. `CharacterChanged` carries only
 `{ characterId, revision, status }`; HTTP remains authoritative. Negotiation and
 transport POSTs require the standard antiforgery header.
-
-## Isolated browser fixture
-
-Set `STARLIGHTS_BROWSER_FIXTURE_DIRECTORY` to a new descendant directory such as
-`.agent-work\browser-fixture`, `STARLIGHTS_BROWSER_FIXTURE_PORT`,
-`STARLIGHTS_BROWSER_FIXTURE_USERNAME`, and `STARLIGHTS_BROWSER_FIXTURE_PASSWORD`
-in the process environment. Credentials are not command arguments or files.
-
-```powershell
-dotnet test --project src\modules\characters\Modules.Characters.Integration.Tests\Modules.Characters.Integration.Tests.csproj --filter "FullyQualifiedName~RunIsolatedBrowserFixture"
-```
-
-The opt-in test starts Kestrel at `http://localhost:<port>` with isolated SQLite
-Character, Identity and file-metadata databases. It exports `openapi.json` and
-creates a `ready` sentinel after successful HTTP readiness. Create the `stop`
-sentinel in that same directory to end it. Normal test runs skip the fixture.
-Restart with the same directory and username to reuse the existing account,
-Character facts, sessions and protection keys. Startup removes stale `ready`
-and `stop` sentinels before initialization; it writes a fresh `ready` only after
-successful HTTP and antiforgery checks. An existing username is looked up with
-the scoped Identity `UserManager` and is not recreated, renamed, re-enabled or
-assigned a new password/security stamp. The password environment variable
-remains required for creating a missing account, but does not reset an existing
-account; use its original credentials when signing in again. Stop the previous
-fixture before restarting in its directory.
-The fixture neither migrates shared SQL nor creates containers. Blob upload
-verification requires a separately isolated blob service; this Character fixture
-does not provide one.

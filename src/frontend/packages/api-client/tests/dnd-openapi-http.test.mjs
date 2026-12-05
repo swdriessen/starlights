@@ -4,8 +4,7 @@ import test from "node:test";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 
-// Run against an exclusively owned CharacterBrowserFixtureTests Kestrel instance.
-// The fixture creates the supplied local-only account and isolates its SQLite stores.
+// Run against an exclusively owned, browser-accessible test server and test account.
 test("real populated DND envelopes conform to their complete emitted schema", async () => {
   const { STARLIGHTS_SCHEMA_TEST_URL: base, STARLIGHTS_SCHEMA_TEST_USERNAME: username,
     STARLIGHTS_SCHEMA_TEST_PASSWORD: password } = process.env;

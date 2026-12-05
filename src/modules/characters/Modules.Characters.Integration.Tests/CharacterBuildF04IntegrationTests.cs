@@ -4,6 +4,9 @@ using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AwesomeAssertions;
+using Modules.Characters.Integration.Tests;
+using Starlights.Integration;
+using Starlights.Integration.Extensions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,29 +33,33 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     private const string _fixtureVersion = "1.0.0";
     private const string _characterElementId = "fixture:character:root";
     private string _directory = null!;
-    private CharacterApplicationFactory _factory = null!;
+    private IntegrationHost _host = null!;
 
     [TestInitialize]
     public async Task Initialize()
     {
         _directory = CharacterTestStorage.CreateDirectory("CharacterBuildF04");
-        _factory = new(_directory, f04Fixture: true);
-        await _factory.InitializeAsync(testContext.CancellationToken);
-        await CreateAccount(_factory, "owner");
-        await CreateAccount(_factory, "other");
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, f04Fixture: true))
+            .Build();
+        await CreateAccount(_host, "owner");
+        await CreateAccount(_host, "other");
     }
 
     [TestCleanup]
     public async Task Cleanup()
     {
-        await _factory.DisposeAsync();
+        await _host.DisposeAsync();
         Directory.Delete(_directory, recursive: true);
     }
 
     [TestMethod]
     public async Task NavigationDetailsSourceAndOptionEdits_AreAtomicPinnedAndDurableAcrossRestart()
     {
-        using var owner = await SignIn(_factory, "owner");
+        using var owner = await SignIn(_host, "owner");
         var id = await CreateFixture(owner);
         var initial = await Build(owner, id);
 
@@ -107,7 +114,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
         beforeRestart.PackVersion.Should().Be(_fixtureVersion);
 
         await Restart(withFixture: true);
-        using var reopened = await SignIn(_factory, "owner");
+        using var reopened = await SignIn(_host, "owner");
         var restored = await Build(reopened, id);
         restored.Content.Should().Be(new CharacterBuildContentResponse(_fixturePackId, _fixtureVersion, _characterElementId));
         restored.Navigation.Should().Be(unchanged.Navigation);
@@ -119,7 +126,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     [TestMethod]
     public async Task RejectedWritesAndConflicts_KeepFactsNavigationRevisionAndReceiptsUnchanged()
     {
-        using var owner = await SignIn(_factory, "owner");
+        using var owner = await SignIn(_host, "owner");
         var id = await CreateFixture(owner);
         var start = await Build(owner, id);
         var acceptedRequest = new SaveCharacterDetailsRequest(start.Revision, Guid.NewGuid(),
@@ -157,12 +164,12 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
             "urn:starlights:character:revision-conflict", "secret player detail");
         (await StoredState(id)).Should().Be(expected);
 
-        using var anonymous = _factory.Browser();
+        using var anonymous = _host.CreateBrowserClient();
         using var unauthorized = await anonymous.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
         unauthorized.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         using var missing = await owner.GetAsync($"/api/characters/{Guid.NewGuid()}/build", testContext.CancellationToken);
         missing.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        using var other = await SignIn(_factory, "other");
+        using var other = await SignIn(_host, "other");
         using var hiddenRead = await other.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
         hiddenRead.StatusCode.Should().Be(HttpStatusCode.NotFound);
         using var hiddenWrite = await Write(other, $"/api/characters/{id}/navigation",
@@ -179,13 +186,13 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     [DataRow("null-option-overrides")]
     public async Task MissingPin_ReturnsOwnerVisibleContentConflictWithoutMutation(string invalidState)
     {
-        using var owner = await SignIn(_factory, "owner");
+        using var owner = await SignIn(_host, "owner");
         var id = await CreateFixture(owner);
         await SetSourceState(id, invalidState);
         var before = await StoredState(id);
 
         await Restart(withFixture: false);
-        using var reopened = await SignIn(_factory, "owner");
+        using var reopened = await SignIn(_host, "owner");
         using var missingDetails = await reopened.GetAsync($"/api/characters/{id}", testContext.CancellationToken);
         await AssertConflict(missingDetails, "character.content-unavailable",
             "urn:starlights:character:content-unavailable", "Synthetic");
@@ -197,7 +204,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
         await AssertConflict(missingEdit, "character.content-unavailable",
             "urn:starlights:character:content-unavailable", "private-detail");
         (await StoredState(id)).Should().Be(before);
-        using var other = await SignIn(_factory, "other");
+        using var other = await SignIn(_host, "other");
         using var hiddenDetails = await other.GetAsync($"/api/characters/{id}", testContext.CancellationToken);
         hiddenDetails.StatusCode.Should().Be(HttpStatusCode.NotFound);
         using var hidden = await other.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
@@ -208,10 +215,14 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     [TestMethod]
     public async Task UnsupportedBinding_ReturnsOwnerVisibleBuildConflictWithoutMutation()
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory, testRuleset: true);
-        await _factory.InitializeAsync(testContext.CancellationToken);
-        using var testOwner = await SignIn(_factory, "owner");
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, testRuleset: true))
+            .Build();
+        using var testOwner = await SignIn(_host, "owner");
         var unsupportedId = await Create(testOwner, new() { RulesetId = "TEST", Name = "Private Unsupported" });
         var unsupportedBefore = await StoredState(unsupportedId);
         using var unsupported = await testOwner.GetAsync($"/api/characters/{unsupportedId}/build", testContext.CancellationToken);
@@ -238,13 +249,13 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     [DataRow("""{"version":1,"lastStageId":"origin","details":{"concept":42,"appearance":null,"personality":null,"backstory":null}}""")]
     public async Task InvalidNavigationJson_IsNotRepairedAndReturnsSafeSavedStateConflict(string json)
     {
-        using var owner = await SignIn(_factory, "owner");
+        using var owner = await SignIn(_host, "owner");
         var id = await CreateFixture(owner);
         var starting = await Build(owner, id);
         var acceptedRequest = new SaveCharacterDetailsRequest(starting.Revision, Guid.NewGuid(),
             "persisted navigation detail", null, null, null);
         await Action(owner, id, "details", acceptedRequest);
-        var database = _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
+        var database = _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
         await using (var context = await database.CreateDbContextAsync(testContext.CancellationToken))
         {
             var record = await context.Set<CharacterBuildRecord>().SingleAsync(testContext.CancellationToken);
@@ -253,7 +264,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
         }
 
         var corrupted = await CaptureRawState(id);
-        using var other = await SignIn(_factory, "other");
+        using var other = await SignIn(_host, "other");
         using var hidden = await other.GetAsync($"/api/characters/{id}", testContext.CancellationToken);
         hidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
         using var response = await owner.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
@@ -278,8 +289,8 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     [TestMethod]
     public async Task NonTextNavigationStorage_IsSafeOwnerConflictWithoutMutation()
     {
-        using var owner = await SignIn(_factory, "owner");
-        using var other = await SignIn(_factory, "other");
+        using var owner = await SignIn(_host, "owner");
+        using var other = await SignIn(_host, "other");
         var id = await CreateFixture(owner);
         var initial = await Build(owner, id);
         var replay = new SaveCharacterDetailsRequest(initial.Revision, Guid.NewGuid(),
@@ -301,8 +312,8 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     [DataRow("composition-wrong-facts-type")]
     public async Task MalformedCompositionJson_IsSafeOwnerConflictWithoutMutation(string invalidState)
     {
-        using var owner = await SignIn(_factory, "owner");
-        using var other = await SignIn(_factory, "other");
+        using var owner = await SignIn(_host, "owner");
+        using var other = await SignIn(_host, "other");
         var id = await CreateFixture(owner);
         var initial = await Build(owner, id);
         var replay = new SaveCharacterDetailsRequest(initial.Revision, Guid.NewGuid(),
@@ -372,8 +383,8 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     [DataRow("root-ruleset-nontext")]
     public async Task InvalidPersistedBindingOrRoot_IsSafeOwnerConflictWithoutMutation(string invalidState)
     {
-        using var owner = await SignIn(_factory, "owner");
-        using var other = await SignIn(_factory, "other");
+        using var owner = await SignIn(_host, "owner");
+        using var other = await SignIn(_host, "other");
         var id = await CreateFixture(owner);
         var initial = await Build(owner, id);
         var replay = new SaveCharacterDetailsRequest(initial.Revision, Guid.NewGuid(),
@@ -426,10 +437,10 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     [TestMethod]
     public async Task WellFormedUnknownLegacyStage_IsRetainedAndReportedUnavailable()
     {
-        using var owner = await SignIn(_factory, "owner");
+        using var owner = await SignIn(_host, "owner");
         var id = await CreateFixture(owner);
         const string navigation = """{"version":1,"lastStageId":"retired-stage","details":{"concept":null,"appearance":null,"personality":null,"backstory":null}}""";
-        var database = _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
+        var database = _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
         await using (var context = await database.CreateDbContextAsync(testContext.CancellationToken))
         {
             var record = await context.Set<CharacterBuildRecord>().SingleAsync(testContext.CancellationToken);
@@ -447,7 +458,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     [TestMethod]
     public async Task ExcessivePersistedDetail_IsRejectedWithoutRepair()
     {
-        using var owner = await SignIn(_factory, "owner");
+        using var owner = await SignIn(_host, "owner");
         var id = await CreateFixture(owner);
         var excessive = new string('x', 4001);
         var json = JsonSerializer.Serialize(new
@@ -456,7 +467,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
             lastStageId = "origin",
             details = new { concept = excessive, appearance = (string?)null, personality = (string?)null, backstory = (string?)null }
         });
-        var database = _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
+        var database = _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
         await using (var context = await database.CreateDbContextAsync(testContext.CancellationToken))
         {
             var record = await context.Set<CharacterBuildRecord>().SingleAsync(testContext.CancellationToken);
@@ -498,7 +509,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     [DataRow("unsupported-stage")]
     public async Task InvalidPinnedComposition_BlocksOwnerReadsReceiptReplayAndEditsWithoutMutation(string invalidState)
     {
-        using var owner = await SignIn(_factory, "owner");
+        using var owner = await SignIn(_host, "owner");
         var id = await CreateFixture(owner);
         var initial = await Build(owner, id);
         var acceptedRequest = new SaveCharacterDetailsRequest(initial.Revision, Guid.NewGuid(),
@@ -531,7 +542,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
             "urn:starlights:character:saved-state-invalid", "persisted private detail");
         (await CaptureRawState(id)).Should().Be(corrupted);
 
-        using var other = await SignIn(_factory, "other");
+        using var other = await SignIn(_host, "other");
         using var hiddenDetails = await other.GetAsync($"/api/characters/{id}", testContext.CancellationToken);
         hiddenDetails.StatusCode.Should().Be(HttpStatusCode.NotFound);
         using var hidden = await other.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
@@ -548,11 +559,15 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     [TestMethod]
     public async Task UnexpectedEvaluatorFailure_RemainsServerErrorAndDoesNotAcceptAnEdit()
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory, f04Fixture: true, deepEvaluationFixture: true);
-        await _factory.InitializeAsync(testContext.CancellationToken);
-        using var owner = await SignIn(_factory, "owner");
-        using var other = await SignIn(_factory, "other");
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, f04Fixture: true, deepEvaluationFixture: true))
+            .Build();
+        using var owner = await SignIn(_host, "owner");
+        using var other = await SignIn(_host, "other");
         var id = await CreateFixture(owner);
         var initial = await Build(owner, id);
         var acceptedRequest = new SaveCharacterDetailsRequest(initial.Revision, Guid.NewGuid(),
@@ -593,18 +608,22 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     [DataRow("decoder-incompatible")]
     public async Task UnexpectedRulesetReconstitutionFailure_RemainsGenericServerErrorWithoutWrites(string failure)
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory, f04Fixture: true, reconstitutionFailure: true);
-        await _factory.InitializeAsync(testContext.CancellationToken);
-        using var owner = await SignIn(_factory, "owner");
-        using var other = await SignIn(_factory, "other");
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, f04Fixture: true, reconstitutionFailure: true))
+            .Build();
+        using var owner = await SignIn(_host, "owner");
+        using var other = await SignIn(_host, "other");
         var id = await CreateFixture(owner);
         var initial = await Build(owner, id);
         var acceptedRequest = new SaveCharacterDetailsRequest(initial.Revision, Guid.NewGuid(),
             "persisted validator detail", null, null, null);
         await Action(owner, id, "details", acceptedRequest);
         var before = await CaptureRawState(id);
-        var failingRuleset = _factory.Services.GetRequiredService<FailureInjectingCharacterRuleset>();
+        var failingRuleset = _host.Services.GetRequiredService<FailureInjectingCharacterRuleset>();
         switch (failure)
         {
             case "argument":
@@ -662,8 +681,8 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     [DataRow("inconsistent-total")]
     public async Task MalformedPersistedApplicationRollTotals_AreSafeOwnerConflictsWithoutMutation(string invalidTotal)
     {
-        using var owner = await SignIn(_factory, "owner");
-        using var other = await SignIn(_factory, "other");
+        using var owner = await SignIn(_host, "owner");
+        using var other = await SignIn(_host, "other");
         var id = await CreateFixture(owner);
         var initial = await Build(owner, id);
         var generate = new ChangeCharacterAbilityGenerationRequest(
@@ -710,7 +729,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     [DataRow("null")]
     public async Task ExactLegacyBinding_SourceFallbackIsReadOnlyAndSurvivesRestart(string sourceState)
     {
-        using var owner = await SignIn(_factory, "owner");
+        using var owner = await SignIn(_host, "owner");
         var id = await Create(owner, new()
         {
             Name = "Legacy reference",
@@ -729,7 +748,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
         (await StoredState(id)).Should().Be(beforeRead);
 
         await Restart(withFixture: true);
-        using var reopened = await SignIn(_factory, "owner");
+        using var reopened = await SignIn(_host, "owner");
         var afterRestart = await Build(reopened, id);
         afterRestart.Content.PackVersion.Should().Be("0.2.0");
         afterRestart.Sources.Should().ContainSingle(source => source.Id == "source:srd-5.2.1" && source.Selected);
@@ -739,9 +758,12 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     [TestMethod]
     public async Task FactsNullInitializationOnlyState_ReconstitutesWithoutWritingOrSubstitution()
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         var ownerId = Guid.NewGuid();
         var ruleset = new Starlights.RuleSets.DND5E5.Rules.Ruleset();
         var binding = new CharacterContentBinding(
@@ -749,35 +771,40 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
         var character = Character.Create(ownerId, "Initialization only",
             new CharacterBuild(ruleset, binding, ruleset.Initialize(binding)));
         ((CharacterComposition)character.Build!.Composition).Facts.Should().BeNull();
-        var store = _factory.Services.GetRequiredService<ICharacterBuildStore>();
-        var accessor = _factory.Services.GetRequiredService<IHttpContextAccessor>();
-        var previousContext = accessor.HttpContext;
-        accessor.HttpContext = new DefaultHttpContext
-        {
-            User = new ClaimsPrincipal(new ClaimsIdentity(
-                [new Claim(ClaimTypes.NameIdentifier, ownerId.ToString())], "test"))
-        };
-        try
-        {
-            await store.CreateAsync(character, testContext.CancellationToken);
-        }
-        finally
-        {
-            accessor.HttpContext = previousContext;
-        }
-
         var id = character.Id.Value;
-        var before = await CaptureRawState(id);
+        string before;
+        using (var scope = _host.Services.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<ICharacterBuildStore>();
+            var accessor = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>();
+            var previousContext = accessor.HttpContext;
+            accessor.HttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity(
+                    [new Claim(ClaimTypes.NameIdentifier, ownerId.ToString())], "test"))
+            };
+            try
+            {
+                await store.CreateAsync(character, testContext.CancellationToken);
+            }
+            finally
+            {
+                accessor.HttpContext = previousContext;
+            }
 
-        var restored = await store.GetAsync(id, ownerId, testContext.CancellationToken);
+            before = await CaptureRawState(id);
 
-        restored.Should().NotBeNull();
-        ((CharacterComposition)restored!.Build!.Composition).Facts.Should().BeNull();
-        restored.Build.Content.Should().Be(binding);
-        (await CaptureRawState(id)).Should().Be(before);
+            var restored = await store.GetAsync(id, ownerId, testContext.CancellationToken);
+
+            restored.Should().NotBeNull();
+            ((CharacterComposition)restored!.Build!.Composition).Facts.Should().BeNull();
+            restored.Build.Content.Should().Be(binding);
+            (await CaptureRawState(id)).Should().Be(before);
+        }
 
         await Restart(withFixture: true);
-        var reopenedStore = _factory.Services.GetRequiredService<ICharacterBuildStore>();
+        using var reopenedScope = _host.Services.CreateScope();
+        var reopenedStore = reopenedScope.ServiceProvider.GetRequiredService<ICharacterBuildStore>();
         var reopened = await reopenedStore.GetAsync(id, ownerId, testContext.CancellationToken);
 
         reopened.Should().NotBeNull();
@@ -788,7 +815,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     [TestMethod]
     public async Task ExplicitEmptySourceRestriction_RemainsEmptyAcrossRestart()
     {
-        using var owner = await SignIn(_factory, "owner");
+        using var owner = await SignIn(_host, "owner");
         var id = await CreateFixture(owner);
         var initial = await Build(owner, id);
         var empty = await Action(owner, id, "sources",
@@ -806,7 +833,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
 
         var beforeRestart = await StoredState(id);
         await Restart(withFixture: true);
-        using var reopened = await SignIn(_factory, "owner");
+        using var reopened = await SignIn(_host, "owner");
         var restored = await Build(reopened, id);
         restored.Sources.Should().NotBeEmpty().And.OnlyContain(source => !source.Selected);
         restored.Selections.Single(selection => selection.Id.EndsWith("/browse", StringComparison.Ordinal))
@@ -817,7 +844,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     [TestMethod]
     public async Task OpenApi_DeclaresConcreteFourWayProblemSchemaForBuildReadsAndEdits()
     {
-        using var client = _factory.Browser();
+        using var client = _host.CreateBrowserClient();
         using var response = await client.GetAsync("/openapi/v1.json", testContext.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(testContext.CancellationToken));
@@ -929,7 +956,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
         AssertArrayProperty(schemas.GetProperty(nameof(CharacterAbilityResponse)), "issues");
         AssertArrayProperty(schemas.GetProperty(nameof(CharacterStatisticResponse)), "issues");
 
-        using var owner = await SignIn(_factory, "owner");
+        using var owner = await SignIn(_host, "owner");
         var id = await CreateFixture(owner);
         var startingBuild = await Build(owner, id);
         await Action(owner, id, "ability-scores", new AssignCharacterAbilitiesRequest(
@@ -1036,9 +1063,9 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
         return (await response.Content.ReadFromJsonAsync<CharacterBuildResponse>(testContext.CancellationToken))!;
     }
 
-    private async Task<HttpClient> SignIn(CharacterApplicationFactory factory, string username)
+    private async Task<HttpClient> SignIn(IntegrationHost factory, string username)
     {
-        var browser = factory.Browser();
+        var browser = factory.CreateBrowserClient();
         using var response = await Write(browser, "/api/identity/sign-in",
             new SignInRequest { Username = username, Password = _password });
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
@@ -1202,7 +1229,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     private async Task CorruptColumn(Guid id, string table, string column, object? value)
     {
         var keyColumn = table == "character" ? "id" : "character_id";
-        await using var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken);
         await context.Database.OpenConnectionAsync(testContext.CancellationToken);
         try
@@ -1221,7 +1248,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
 
     private async Task<string> CaptureRawState(Guid id)
     {
-        await using var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+        await using var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
             .CreateDbContextAsync(testContext.CancellationToken);
         await context.Database.OpenConnectionAsync(testContext.CancellationToken);
         try
@@ -1301,12 +1328,16 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
 
     private async Task Restart(bool withFixture)
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory, f04Fixture: withFixture);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, f04Fixture: withFixture))
+            .Build();
     }
 
-    private async Task<Guid> CreateAccount(CharacterApplicationFactory factory, string username)
+    private async Task<Guid> CreateAccount(IntegrationHost factory, string username)
     {
         using var scope = factory.Services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<IAccountAdministration>()
@@ -1315,7 +1346,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
 
     private async Task SetSourceState(Guid id, string sourceState)
     {
-        var factory = _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
+        var factory = _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
         await using var context = await factory.CreateDbContextAsync(testContext.CancellationToken);
         var record = await context.Set<CharacterBuildRecord>().SingleAsync(
             item => item.CharacterId == new CharacterId(id), testContext.CancellationToken);
@@ -1463,7 +1494,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
 
     private async Task<StoredBuild> StoredState(Guid id)
     {
-        var factory = _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
+        var factory = _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
         await using var context = await factory.CreateDbContextAsync(testContext.CancellationToken);
         var record = await context.Set<CharacterBuildRecord>().SingleAsync(
             item => item.CharacterId == new CharacterId(id), testContext.CancellationToken);

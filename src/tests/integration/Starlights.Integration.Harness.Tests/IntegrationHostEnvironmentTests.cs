@@ -92,6 +92,70 @@ public sealed class IntegrationHostEnvironmentTests : IntegrationTestBase
     }
 
     [TestMethod]
+    public async Task IsolatedStorage_OverlappingHostsRemainUsableAndPreserveIdentityAfterRestart()
+    {
+        // arrange
+        await using var environment = new IntegrationTestEnvironment();
+        var directory = Directory.CreateDirectory(Path.Combine(environment.DataDirectory, "storage;isolated")).FullName;
+        var builder = new IntegrationHostBuilder()
+            .WithDriverAssemblies(typeof(IntegrationHostEnvironmentTests).Assembly)
+            .WithTestContext(TestContext)
+            .WithTestEnvironment(environment)
+            .WithRealAuthentication();
+        await builder.WithIsolatedApplicationStorageAsync(directory, TestContext.CancellationToken);
+        Guid ownerId;
+        await using (var first = builder.Build())
+        {
+            using (var scope = first.Services.CreateScope())
+            {
+                ownerId = await scope.ServiceProvider.GetRequiredService<IAccountAdministration>()
+                    .CreateAsync("owner", _password, first.CancellationToken);
+            }
+
+            await using var second = builder.Build();
+            using var firstBrowser = first.CreateBrowserClient();
+            using var secondBrowser = second.CreateBrowserClient();
+            using var firstLogin = await SignIn(firstBrowser, first.CancellationToken);
+            firstLogin.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+            // act
+            await first.DisposeAsync();
+            using var login = await SignIn(secondBrowser, second.CancellationToken);
+            var session = await secondBrowser.GetFromJsonAsync<SessionResponse>(
+                "/api/identity/session", second.CancellationToken);
+
+            // assert
+            login.StatusCode.Should().Be(HttpStatusCode.NoContent);
+            session.Should().NotBeNull();
+            session!.UserId.Should().Be(ownerId);
+        }
+
+        await builder.WithIsolatedApplicationStorageAsync(directory, TestContext.CancellationToken);
+        await using var reopened = builder.Build();
+        using var browser = reopened.CreateBrowserClient();
+        using var reopenedLogin = await SignIn(browser, reopened.CancellationToken);
+        reopenedLogin.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var reopenedSession = await browser.GetFromJsonAsync<SessionResponse>(
+            "/api/identity/session", reopened.CancellationToken);
+        reopenedSession.Should().NotBeNull();
+        reopenedSession!.UserId.Should().Be(ownerId);
+    }
+
+    [TestMethod]
+    public async Task IsolatedStorage_RejectsCancellationAndMissingDirectory()
+    {
+        // arrange
+        await using var environment = new IntegrationTestEnvironment();
+        var builder = new IntegrationHostBuilder();
+
+        // act
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(() =>
+            builder.WithIsolatedApplicationStorageAsync(environment.DataDirectory, new CancellationToken(true)));
+        await Assert.ThrowsExactlyAsync<DirectoryNotFoundException>(() =>
+            builder.WithIsolatedApplicationStorageAsync(Path.Combine(environment.DataDirectory, "missing"), TestContext.CancellationToken));
+    }
+
+    [TestMethod]
     [DoNotParallelize] // Mutates process-wide OTEL environment variables.
     [DataRow("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT")]
     [DataRow("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL")]

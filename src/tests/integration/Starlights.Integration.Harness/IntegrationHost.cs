@@ -20,9 +20,11 @@ public class IntegrationHost : IIntegrationHost, IDisposable, IAsyncDisposable
     internal IntegrationHost(
         WebApplicationFactory<Program> factory,
         Dictionary<string, object> properties,
-        bool useTestAuthentication)
+        bool useTestAuthentication,
+        BrowserEnvironment? browserEnvironment = null)
     {
         _factory = factory;
+        BrowserEnvironment = browserEnvironment;
         Properties = properties;
         _scope = _factory.Services.CreateAsyncScope();
         _useTestAuthentication = useTestAuthentication;
@@ -40,12 +42,17 @@ public class IntegrationHost : IIntegrationHost, IDisposable, IAsyncDisposable
     public IServiceProvider Services { get; }
 
     /// <summary>
+    /// Gets the host-owned loopback environment, or null for the default in-memory host.
+    /// </summary>
+    public BrowserEnvironment? BrowserEnvironment { get; }
+
+    /// <summary>
     /// Creates a new HTTP client for making requests to the application, allowing for end-to-end testing of API endpoints and application behavior during integration tests.
     /// </summary>
     /// <returns>A new <see cref="HttpClient"/> instance for making requests to the application.</returns>
     public HttpClient CreateClient()
     {
-        var address = new Uri("https://localhost");
+        var address = BrowserEnvironment?.BaseAddress ?? new Uri("https://localhost");
         var tokensClient = _factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = address, HandleCookies = false });
         return _factory.CreateDefaultClient(address, new IntegrationAntiforgeryHandler(tokensClient));
     }
@@ -63,7 +70,7 @@ public class IntegrationHost : IIntegrationHost, IDisposable, IAsyncDisposable
                 "A browser client requires a host configured with real authentication.");
         }
 
-        var origin = new Uri("https://localhost");
+        var origin = BrowserEnvironment?.BaseAddress ?? new Uri("https://localhost");
         var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             BaseAddress = origin,
@@ -92,7 +99,14 @@ public class IntegrationHost : IIntegrationHost, IDisposable, IAsyncDisposable
             }
             finally
             {
-                _factory.Dispose();
+                try
+                {
+                    _factory.Dispose();
+                }
+                finally
+                {
+                    BrowserEnvironment?.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                }
             }
         }
     }
@@ -119,8 +133,19 @@ public class IntegrationHost : IIntegrationHost, IDisposable, IAsyncDisposable
         }
         finally
         {
-            await _factory.DisposeAsync();
-            GC.SuppressFinalize(this);
+            try
+            {
+                await _factory.DisposeAsync();
+            }
+            finally
+            {
+                if (BrowserEnvironment is not null)
+                {
+                    await BrowserEnvironment.DisposeAsync();
+                }
+
+                GC.SuppressFinalize(this);
+            }
         }
     }
 

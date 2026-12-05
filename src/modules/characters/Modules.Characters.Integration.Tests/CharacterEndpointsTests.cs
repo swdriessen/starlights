@@ -5,6 +5,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
+using Modules.Characters.Integration.Tests;
+using Starlights.Integration;
+using Starlights.Integration.Extensions;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,16 +38,19 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
 {
     private const string _password = "Character-fixture-only-42!";
     private string _directory = null!;
-    private CharacterApplicationFactory _factory = null!;
+    private IntegrationHost _host = null!;
     private Guid _ownerId;
 
     [TestInitialize]
     public async Task Initialize()
     {
         _directory = CharacterTestStorage.CreateDirectory("CharacterEndpoints");
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
-        using var scope = _factory.Services.CreateScope();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
+        using var scope = _host.Services.CreateScope();
         var accounts = scope.ServiceProvider.GetRequiredService<IAccountAdministration>();
         _ownerId = await accounts.CreateAsync("owner", _password, testContext.CancellationToken);
         await accounts.CreateAsync("other", _password, testContext.CancellationToken);
@@ -53,7 +59,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     [TestCleanup]
     public async Task Cleanup()
     {
-        await _factory.DisposeAsync();
+        await _host.DisposeAsync();
         Directory.Delete(_directory, recursive: true);
     }
 
@@ -73,9 +79,12 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         var list = await browser.GetFromJsonAsync<GetCharactersResponse>("/api/characters", testContext.CancellationToken);
         list!.Characters.Select(character => character.CharacterId).Should().BeEquivalentTo([first, second]);
 
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var reopened = await SignIn("owner");
         var restored = await reopened.GetFromJsonAsync<GetCharacterDetailsResponse>($"/api/characters/{first}", testContext.CancellationToken);
         restored!.Character.Should().BeEquivalentTo(details.Character);
@@ -120,7 +129,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
 
         var list = await browser.GetFromJsonAsync<GetCharactersResponse>("/api/characters", testContext.CancellationToken);
         list!.Characters.Should().BeEmpty();
-        _factory.Services.GetRequiredService<CharacterRulesets>().Contains("TEST").Should().BeFalse();
+        _host.Services.GetRequiredService<CharacterRulesets>().Contains("TEST").Should().BeFalse();
     }
 
     [TestMethod]
@@ -148,7 +157,11 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     [DataRow("duplicate-pair")]
     public async Task Startup_RejectsMissingOrAmbiguousTypedContentRegistration(string failure)
     {
-        await using var invalidFactory = new CharacterApplicationFactory(_directory, configure: services =>
+        var builder = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(services =>
         {
             switch (failure)
             {
@@ -178,7 +191,11 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
             }
         });
 
-        var resolveCatalog = () => invalidFactory.Services.GetRequiredService<CharacterContentCatalog>();
+        Action resolveCatalog = () =>
+        {
+            using var invalidHost = builder.Build();
+            invalidHost.Services.GetRequiredService<CharacterContentCatalog>();
+        };
 
         resolveCatalog.Should().Throw<InvalidOperationException>();
     }
@@ -192,7 +209,11 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         var contentRulesets = new RulesetContentRegistry([interpreter]);
         var characterRulesets = new CharacterRulesets([new Starlights.RuleSets.DND5E5.Rules.Ruleset()]);
         var pair = new CharacterContentRegistration<ContentPack>([interpreter], contentRulesets, characterRulesets);
-        await using var invalidFactory = new CharacterApplicationFactory(_directory, configure: services =>
+        var builder = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(services =>
         {
             services.RemoveAll<IRulesetContentInterpreter<ContentPack>>();
             services.RemoveAll<IRulesetContentRegistration>();
@@ -201,7 +222,10 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
             services.AddSingleton<CharacterContentRegistration>(pair);
         });
 
-        var startHost = () => invalidFactory.Services;
+        Action startHost = () =>
+        {
+            using var invalidHost = builder.Build();
+        };
 
         startHost.Should().Throw<InvalidOperationException>();
     }
@@ -209,7 +233,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     [TestMethod]
     public async Task OwnershipAuthenticationAntiforgeryAndLegacyGuards_AreEnforced()
     {
-        using var anonymous = _factory.Browser();
+        using var anonymous = _host.CreateBrowserClient();
         using var unauthorized = await anonymous.GetAsync("/api/characters", testContext.CancellationToken);
         unauthorized.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         unauthorized.Headers.Location.Should().BeNull();
@@ -239,7 +263,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     {
         using var browser = await SignIn("owner");
         var id = await Create(browser, ReferenceContent("Private Character"));
-        var factory = _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
+        var factory = _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
         await using (var context = await factory.CreateDbContextAsync(testContext.CancellationToken))
         {
             var state = await context.Set<CharacterBuildRecord>().SingleAsync(testContext.CancellationToken);
@@ -323,7 +347,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
             .Which.Content.PackVersion.Should().Be("0.2.0");
         options.Should().ContainSingle(option => option.Content.PackId == "srd-5.2.1-f05")
             .Which.Content.PackVersion.Should().Be("1.3.0");
-        var routes = _factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+        var routes = _host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .SelectMany(endpoint => endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods
                 .Select(method => $"{method} {endpoint.RoutePattern.RawText}") ?? [])
             .Where(route => route.Contains("/api/characters", StringComparison.Ordinal));
@@ -333,9 +357,13 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     [TestMethod]
     public async Task ExplicitTestHost_CreatesAndReopensSyntheticStateThroughTheSameApi()
     {
-        await _factory.DisposeAsync();
-        _factory = new(_directory, testRuleset: true);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, testRuleset: true))
+            .Build();
         var browser = await SignIn("owner");
         var id = await Create(browser, new() { RulesetId = "test", Name = "Synthetic" });
         var details = await browser.GetFromJsonAsync<GetCharacterDetailsResponse>(
@@ -356,7 +384,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
 
         async Task<string> StoredComposition()
         {
-            var contexts = _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
+            var contexts = _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
             await using var context = await contexts.CreateDbContextAsync(testContext.CancellationToken);
             return (await context.Set<CharacterBuildRecord>().SingleAsync(
                 record => record.CharacterId == new CharacterId(id), testContext.CancellationToken)).Composition;
@@ -370,9 +398,13 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
 
         browser.Dispose();
         other.Dispose();
-        await _factory.DisposeAsync();
-        _factory = new(_directory, testRuleset: true);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, testRuleset: true))
+            .Build();
         using var reopened = await SignIn("owner");
         using var reopenedDetails = await reopened.GetAsync($"/api/characters/{id}", testContext.CancellationToken);
         reopenedDetails.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -470,7 +502,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     [TestMethod]
     public async Task OpenApi_ContainsModernAndRetainedCharacterContracts()
     {
-        using var browser = _factory.Browser();
+        using var browser = _host.CreateBrowserClient();
         var json = await browser.GetStringAsync("/openapi/v1.json", testContext.CancellationToken);
         using var document = JsonDocument.Parse(json);
         var paths = document.RootElement.GetProperty("paths");
@@ -486,7 +518,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
 
     private async Task<HttpClient> SignIn(string username)
     {
-        var browser = _factory.Browser();
+        var browser = _host.CreateBrowserClient();
         using var response = await Write(browser, "/api/identity/sign-in", new SignInRequest { Username = username, Password = _password });
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         return browser;
@@ -563,9 +595,12 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         state = await Action(browser, id, "equipment-claims", new ClaimCharacterEquipmentRequest(state.Revision, Guid.NewGuid(), packages[0].Id));
         state.OwnedItems.Should().BeEquivalentTo(before.OwnedItems);
         state.Sheet!.Gold.Should().Be(18);
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var reopened = await SignIn("owner");
         (await Build(reopened, id)).Should().BeEquivalentTo(state, options => options.Excluding(snapshot => snapshot.AcceptedRevision));
     }
@@ -580,8 +615,12 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         var chosen = await Action(browser, id, "choices", new RecordCharacterChoiceRequest(
             before.Revision, Guid.NewGuid(), selection.Id, ["srd521:species:human"]));
 
-        await _factory.DisposeAsync();
-        _factory = new(_directory, configure: services =>
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: services =>
         {
             services.RemoveAll<CharacterContentCatalog>();
             services.AddSingleton(provider =>
@@ -602,8 +641,8 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
                 catalog.AddPack(newer);
                 return catalog;
             });
-        });
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        }))
+            .Build();
         using var reopened = await SignIn("owner");
         var available = await reopened.GetFromJsonAsync<RulesetOptionResponse[]>(
             "/api/characters/rulesets", testContext.CancellationToken);
@@ -632,7 +671,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         var original = new NameCharacterRequest(0, Guid.NewGuid(), "First");
         var first = await Action(browser, id, "name", original);
         first.Revision.Should().Be(1);
-        var contexts = _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
+        var contexts = _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
         await using (var context = await contexts.CreateDbContextAsync(testContext.CancellationToken))
         {
             var receipt = await context.Set<CharacterEditOperationRecord>().SingleAsync(
@@ -693,7 +732,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         var first = await Action(browser, id, "name", original);
         first.Revision.Should().Be(1);
 
-        var contexts = _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
+        var contexts = _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
         await using (var context = await contexts.CreateDbContextAsync(testContext.CancellationToken))
         {
             var receipt = await context.Set<CharacterEditOperationRecord>().SingleAsync(
@@ -735,9 +774,12 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
             Assert.Inconclusive("Set F05_US02_T03_SQL_CONNECTION to run legacy replay on SQL Server.");
         }
 
-        await _factory.DisposeAsync();
-        _factory = new(_directory, sqlCharactersConnectionString: connectionString);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken, sqlCharactersConnectionString: connectionString))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
 
         using var browser = await SignIn("owner");
         var id = await Create(browser, ReferenceContent());
@@ -745,7 +787,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         var first = await Action(browser, id, "name", original);
         first.Revision.Should().Be(1);
 
-        var contexts = _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
+        var contexts = _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>();
         await using (var context = await contexts.CreateDbContextAsync(testContext.CancellationToken))
         {
             var receipt = await context.Set<CharacterEditOperationRecord>().SingleAsync(
@@ -766,9 +808,12 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
             new NameCharacterRequest(1, Guid.NewGuid(), "Current SQL revision"));
         current.Revision.Should().Be(2);
         browser.Dispose();
-        await _factory.DisposeAsync();
-        _factory = new(_directory, sqlCharactersConnectionString: connectionString);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken, sqlCharactersConnectionString: connectionString))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
 
         using var restartedBrowser = await SignIn("owner");
         var replay = await Action(restartedBrowser, id, "name", original);
@@ -799,7 +844,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         }
         var state = await Build(browser, id);
         state.Revision.Should().Be(1);
-        await using var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>().CreateDbContextAsync(testContext.CancellationToken);
+        await using var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>().CreateDbContextAsync(testContext.CancellationToken);
         (await context.Set<CharacterEditOperationRecord>().CountAsync(testContext.CancellationToken)).Should().Be(1);
     }
 
@@ -808,9 +853,14 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     [DataRow(true)]
     public async Task AcceptedWork_AfterRequestCancellation_PersistsOutcomeAndNeverShowsAnOldSheet(bool fail)
     {
-        await _factory.DisposeAsync();
+        await _host.DisposeAsync();
         var controlled = new ControlledCharacterCalculation(fail);
-        _factory = new(_directory, configure: services => services.AddSingleton<ICharacterSheetCalculation>(controlled));
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, configure: services => services.AddSingleton<ICharacterSheetCalculation>(controlled)))
+            .Build();
         using var browser = await SignIn("owner");
         var id = await Create(browser, ReferenceContent());
         using var cancellation = new CancellationTokenSource();
@@ -849,7 +899,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     {
         using var browser = await SignIn("owner");
         var id = await Create(browser, ReferenceContent());
-        await using (var context = await _factory.Services.GetRequiredService<IDbContextFactory<CharactersContext>>().CreateDbContextAsync(testContext.CancellationToken))
+        await using (var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>().CreateDbContextAsync(testContext.CancellationToken))
         {
             var state = await context.Set<CharacterBuildRecord>().Include(record => record.Character).SingleAsync(testContext.CancellationToken);
             state.Revision = 1;
@@ -859,8 +909,12 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
             context.Add(new CharacterEditOperationRecord { CharacterId = state.CharacterId, OperationId = state.OperationId.Value, Revision = 1, Fingerprint = "restart" });
             await context.SaveChangesAsync(testContext.CancellationToken);
         }
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var reopened = await SignIn("owner");
         var restored = await Build(reopened, id);
         restored.Name.Should().Be("Durably accepted");
@@ -925,9 +979,12 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         rerollReplay.Revision.Should().Be(5);
         rerollReplay.AbilityGeneration.Should().BeEquivalentTo(rerolled.AbilityGeneration);
         await Action(browser, id, "name", new NameCharacterRequest(5, Guid.NewGuid(), "Unrelated edit"));
-        await _factory.DisposeAsync();
-        _factory = new(_directory);
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
         using var reopened = await SignIn("owner");
         var restored = await Build(reopened, id);
         restored.Revision.Should().Be(6);
