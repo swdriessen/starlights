@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Starlights.Modules.Characters.Data.ContentMigration;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Building.Migration;
@@ -19,6 +20,7 @@ internal sealed class CharacterMigrationStore(
     IPersistedCompositionContentValidatorResolver validators,
     IEnumerable<CharacterMigrationDescriptor> descriptors,
     IEnumerable<ICharacterMigrationPlanner> planners,
+    IServiceProvider services,
     IDataProtectionProvider protection,
     TimeProvider clock) : ICharacterMigrationStore
 {
@@ -58,11 +60,11 @@ internal sealed class CharacterMigrationStore(
         {
             return Blocked("source-or-operation-unresolved");
         }
-        if (!TryResolve(pair, out var descriptor, out var planner))
+        if (!TryResolve(pair, out var descriptor, out var planner, out var detailValidator))
         {
             return Blocked("migration-planner-unavailable");
         }
-        var prepared = await PlanAsync(source, operationId, descriptor!, planner!, cancellationToken);
+        var prepared = await PlanAsync(source, operationId, descriptor!, planner!, detailValidator!, cancellationToken);
         if (prepared is null)
         {
             return Blocked("migration-candidate-unresolved");
@@ -130,11 +132,11 @@ internal sealed class CharacterMigrationStore(
                 || source.Content != approval.Pair.Source || source.RulesetId != approval.Pair.RulesetId
                 || approval.ExpiresAt <= clock.GetUtcNow()
                 || SourceHash(source) != approval.SourceHash
-                || !TryResolve(approval.Pair, out var descriptor, out var planner))
+                || !TryResolve(approval.Pair, out var descriptor, out var planner, out var detailValidator))
             {
                 throw new CharacterOperationConflictException();
             }
-            var prepared = await PlanAsync(source, operationId, descriptor!, planner!, cancellationToken);
+            var prepared = await PlanAsync(source, operationId, descriptor!, planner!, detailValidator!, cancellationToken);
             if (prepared is null || prepared.Value.Approval is null
                 || prepared.Value.Approval.Fingerprint != approval.Fingerprint
                 || prepared.Value.Approval.SourceDigest != approval.SourceDigest
@@ -235,20 +237,24 @@ internal sealed class CharacterMigrationStore(
     }
 
     private bool TryResolve(CharacterMigrationPair pair, out CharacterMigrationDescriptor? descriptor,
-        out ICharacterMigrationPlanner? planner)
+        out ICharacterMigrationPlanner? planner, out ICharacterMigrationPreviewDetailValidator? detailValidator)
     {
         var matches = _descriptors.Where(value => value.Pair == pair).ToArray();
         var providers = _planners.Where(value => value.Pair == pair).ToArray();
+        var detailProviders = services.GetServices<ICharacterMigrationPreviewDetailValidator>()
+            .Where(value => value.Pair == pair).ToArray();
         descriptor = matches.Length == 1 ? matches[0] : null;
         planner = providers.Length == 1 ? providers[0] : null;
-        return descriptor is not null && planner is not null && pair.Source != pair.Target
+        detailValidator = detailProviders.Length == 1 ? detailProviders[0] : null;
+        return descriptor is not null && planner is not null && detailValidator is not null && pair.Source != pair.Target
             && !string.IsNullOrWhiteSpace(pair.RulesetId) && !string.IsNullOrWhiteSpace(pair.PolicyVersion)
             && pair.SchemaVersion > 0;
     }
 
     private async Task<(MigrationApproval? Approval, string Composition, string Outcome,
         IReadOnlyList<CharacterMigrationIssue> Issues, CharacterMigrationPreviewInfo Preview)?> PlanAsync(CharacterMigrationSource source, Guid operationId,
-        CharacterMigrationDescriptor descriptor, ICharacterMigrationPlanner planner, CancellationToken cancellationToken)
+        CharacterMigrationDescriptor descriptor, ICharacterMigrationPlanner planner,
+        ICharacterMigrationPreviewDetailValidator detailValidator, CancellationToken cancellationToken)
     {
         var sourceBytes = await ArtifactAsync(descriptor.Source, cancellationToken);
         var targetBytes = await ArtifactAsync(descriptor.Target, cancellationToken);
@@ -269,6 +275,10 @@ internal sealed class CharacterMigrationStore(
             return null;
         }
         var safePreview = preview with { Detail = preview.Detail.Clone() };
+        if (!detailValidator.IsAllowed(safePreview))
+        {
+            return null;
+        }
         if (plan.Composition is null || plan.Issues.Any(value => value.Blocking)
             || preview.SourceClassification != "applicable" || preview.TargetValidation != "valid")
         {

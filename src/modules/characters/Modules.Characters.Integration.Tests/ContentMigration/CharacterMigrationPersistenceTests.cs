@@ -106,6 +106,133 @@ public sealed class CharacterMigrationPersistenceTests(TestContext testContext)
     }
 
     [TestMethod]
+    [DataRow("other", 1, "{\"Label\":\"ok\"}", false)]
+    [DataRow("test-neutral", 2, "{\"Label\":\"ok\"}", false)]
+    [DataRow("test-neutral", 1, "{\"Label\":\"ok\",\"Composition\":{}}", false)]
+    [DataRow("test-neutral", 1, "{\"Label\":\"ok\",\"extra\":1}", false)]
+    [DataRow("test-neutral", 1, "{\"Label\":\"a\",\"Label\":\"b\"}", false)]
+    [DataRow("test-neutral", 1, "{\"Label\":42}", false)]
+    [DataRow("test-neutral", 1, "{\"Composition\":{}}", true)]
+    public async Task UnsupportedPreviewDetail_IsNotExposedOrApproved(string kind, int version, string detail, bool blocking)
+    {
+        // arrange
+        await using var fixture = await MigrationFixture.CreateAsync(false, testContext.CancellationToken);
+        fixture.Planner.PreviewKind = kind;
+        fixture.Planner.PreviewVersion = version;
+        fixture.Planner.PreviewJson = detail;
+        fixture.Planner.Blocking = blocking;
+        var before = await fixture.SnapshotAsync(testContext.CancellationToken);
+
+        // act
+        var preview = await fixture.Store().PreviewAsync(fixture.CharacterId, fixture.Owner, fixture.Operation,
+            fixture.Pair, testContext.CancellationToken);
+
+        // assert
+        preview.ApprovalToken.Should().BeNull();
+        preview.Context.Should().BeNull();
+        preview.Issues.Should().ContainSingle(issue => issue.Blocking);
+        (await fixture.SnapshotAsync(testContext.CancellationToken)).Should().Be(before);
+    }
+
+    [TestMethod]
+    public async Task ValidatorRegistrations_RequireOneExactPairThroughDependencyInjection()
+    {
+        // arrange
+        await using var fixture = await MigrationFixture.CreateAsync(false, testContext.CancellationToken);
+        var before = await fixture.SnapshotAsync(testContext.CancellationToken);
+        ICharacterMigrationPreviewDetailValidator[][] registrations =
+        [
+            [], [fixture.DetailValidator, fixture.DetailValidator],
+            [new NeutralMigrationPreviewDetailValidator(fixture.Pair with { PolicyVersion = "other-policy" })]
+        ];
+
+        // act
+        foreach (var validators in registrations)
+        {
+            await using var services = fixture.Services(validators);
+            var preview = await services.GetRequiredService<CharacterMigrationStore>().PreviewAsync(fixture.CharacterId,
+                fixture.Owner, fixture.Operation, fixture.Pair, testContext.CancellationToken);
+
+            // assert
+            preview.ApprovalToken.Should().BeNull();
+            preview.Context.Should().BeNull();
+            preview.Issues.Should().ContainSingle(issue => issue.Blocking);
+        }
+        (await fixture.SnapshotAsync(testContext.CancellationToken)).Should().Be(before);
+    }
+
+    [TestMethod]
+    public async Task InvalidDetailDuringConfirmation_RejectsWithoutWriting()
+    {
+        // arrange
+        await using var fixture = await MigrationFixture.CreateAsync(false, testContext.CancellationToken);
+        var token = await fixture.PreviewAsync(testContext.CancellationToken);
+        var before = await fixture.SnapshotAsync(testContext.CancellationToken);
+        fixture.Planner.PreviewJson = "{\"Label\":\"ok\",\"Composition\":{}}";
+
+        // act
+        Func<Task> confirm = () => fixture.Store().ConfirmAsync(fixture.CharacterId, fixture.Owner,
+            fixture.Operation, token, testContext.CancellationToken);
+
+        // assert
+        await confirm.Should().ThrowAsync<CharacterOperationConflictException>();
+        (await fixture.SnapshotAsync(testContext.CancellationToken)).Should().Be(before);
+    }
+
+    [TestMethod]
+    public async Task AcceptedReceipt_ReplaysThroughDependencyInjectionWithoutValidator()
+    {
+        // arrange
+        await using var fixture = await MigrationFixture.CreateAsync(false, testContext.CancellationToken);
+        var token = await fixture.PreviewAsync(testContext.CancellationToken);
+        var receipt = await fixture.Store().ConfirmAsync(fixture.CharacterId, fixture.Owner, fixture.Operation,
+            token, testContext.CancellationToken);
+        var before = await fixture.SnapshotAsync(testContext.CancellationToken);
+        await using var services = fixture.Services([]);
+
+        // act
+        var replay = await services.GetRequiredService<CharacterMigrationStore>().ConfirmAsync(fixture.CharacterId,
+            fixture.Owner, fixture.Operation, token, testContext.CancellationToken);
+
+        // assert
+        replay.Should().Be(receipt);
+        fixture.Planner.Calls.Should().Be(2);
+        (await fixture.SnapshotAsync(testContext.CancellationToken)).Should().Be(before);
+    }
+
+    [TestMethod]
+    public async Task AcceptedReceipt_ReplaysWithoutConstructingBrokenValidator()
+    {
+        // arrange
+        await using var fixture = await MigrationFixture.CreateAsync(false, testContext.CancellationToken);
+        var token = await fixture.PreviewAsync(testContext.CancellationToken);
+        var receipt = await fixture.Store().ConfirmAsync(fixture.CharacterId, fixture.Owner, fixture.Operation,
+            token, testContext.CancellationToken);
+        var before = await fixture.SnapshotAsync(testContext.CancellationToken);
+        var registrations = new ServiceCollection();
+        registrations.AddSingleton<IDbContextFactory<CharactersContext>>(fixture.Factory);
+        registrations.AddSingleton(fixture.Rulesets);
+        registrations.AddSingleton(fixture.Validators);
+        registrations.AddSingleton(fixture.Descriptor);
+        registrations.AddSingleton<ICharacterMigrationPlanner>(fixture.Planner);
+        registrations.AddSingleton<ICharacterMigrationPreviewDetailValidator>(_ =>
+            throw new InvalidOperationException("Validator construction should not occur during replay."));
+        registrations.AddSingleton(fixture.Protection);
+        registrations.AddSingleton<TimeProvider>(fixture.Clock);
+        registrations.AddTransient<CharacterMigrationStore>();
+        await using var services = registrations.BuildServiceProvider();
+
+        // act
+        var replay = await services.GetRequiredService<CharacterMigrationStore>().ConfirmAsync(fixture.CharacterId,
+            fixture.Owner, fixture.Operation, token, testContext.CancellationToken);
+
+        // assert
+        replay.Should().Be(receipt);
+        fixture.Planner.Calls.Should().Be(2);
+        (await fixture.SnapshotAsync(testContext.CancellationToken)).Should().Be(before);
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public async Task PreviewDeclineBlockingAndFailure_WriteNoCharacterOrOperationState(bool sqlServer)

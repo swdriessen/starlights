@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
@@ -34,6 +35,7 @@ internal sealed class MigrationFixture : IAsyncDisposable
     internal readonly CharacterRulesets Rulesets = new([new TestRuleset()]);
     internal readonly IPersistedCompositionContentValidatorResolver Validators = new Mock<IPersistedCompositionContentValidatorResolver>().Object;
     internal NeutralMigrationPlanner Planner { get; private set; } = null!;
+    internal NeutralMigrationPreviewDetailValidator DetailValidator { get; private set; } = null!;
     internal CharacterMigrationDescriptor Descriptor { get; private set; } = null!;
     internal PooledDbContextFactory<CharactersContext> Factory { get; private set; } = null!;
     internal DbContextOptions<CharactersContext> Options { get; private set; } = null!;
@@ -42,6 +44,7 @@ internal sealed class MigrationFixture : IAsyncDisposable
     internal string? OwnedSqlDatabase { get; private set; }
     internal IDataProtectionProvider Protection { get; private set; } = null!;
     internal ServiceProvider KeyServices { get; private set; } = null!;
+    private readonly ConcurrentBag<ServiceProvider> _storeServices = [];
 
     internal static async Task<MigrationFixture> CreateAsync(bool sqlServer, CancellationToken cancellationToken,
         bool migrationUpgrade = false)
@@ -53,6 +56,7 @@ internal sealed class MigrationFixture : IAsyncDisposable
         fixture.KeyServices = services.BuildServiceProvider();
         fixture.Protection = fixture.KeyServices.GetRequiredService<IDataProtectionProvider>();
         fixture.Planner = new(fixture.Pair);
+        fixture.DetailValidator = new(fixture.Pair);
         fixture.Descriptor = new(fixture.Pair, Artifact("neutral-source"), Artifact("neutral-target"));
         var builder = new DbContextOptionsBuilder<CharactersContext>();
         try
@@ -121,16 +125,43 @@ internal sealed class MigrationFixture : IAsyncDisposable
     internal CharacterMigrationStore Store(IEnumerable<ICharacterMigrationPlanner>? planners = null,
         IEnumerable<CharacterMigrationDescriptor>? descriptors = null,
         IDataProtectionProvider? protection = null, DbContextOptions<CharactersContext>? options = null,
-        CharacterRulesets? rulesets = null, IPersistedCompositionContentValidatorResolver? validators = null)
+        CharacterRulesets? rulesets = null, IPersistedCompositionContentValidatorResolver? validators = null,
+        IEnumerable<ICharacterMigrationPreviewDetailValidator>? detailValidators = null)
     {
+        var services = new ServiceCollection();
+        foreach (var validator in detailValidators ?? [DetailValidator])
+        {
+            services.AddSingleton(validator);
+        }
+        var provider = services.BuildServiceProvider();
+        _storeServices.Add(provider);
         return new(options is null ? Factory : new PooledDbContextFactory<CharactersContext>(options),
-            rulesets ?? Rulesets, validators ?? Validators, descriptors ?? [Descriptor], planners ?? [Planner], protection ?? Protection, Clock);
+            rulesets ?? Rulesets, validators ?? Validators, descriptors ?? [Descriptor], planners ?? [Planner],
+            provider, protection ?? Protection, Clock);
     }
 
     internal async Task<string> PreviewAsync(CancellationToken cancellationToken)
     {
         var preview = await Store().PreviewAsync(CharacterId, Owner, Operation, Pair, cancellationToken);
         return preview.ApprovalToken ?? throw new InvalidOperationException("The neutral fixture did not produce a token.");
+    }
+
+    internal ServiceProvider Services(IEnumerable<ICharacterMigrationPreviewDetailValidator> detailValidators)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IDbContextFactory<CharactersContext>>(Factory);
+        services.AddSingleton(Rulesets);
+        services.AddSingleton(Validators);
+        services.AddSingleton(Descriptor);
+        services.AddSingleton<ICharacterMigrationPlanner>(Planner);
+        foreach (var validator in detailValidators)
+        {
+            services.AddSingleton(validator);
+        }
+        services.AddSingleton(Protection);
+        services.AddSingleton<TimeProvider>(Clock);
+        services.AddTransient<CharacterMigrationStore>();
+        return services.BuildServiceProvider();
     }
 
     internal async Task<string> SnapshotAsync(CancellationToken cancellationToken)
@@ -173,6 +204,10 @@ internal sealed class MigrationFixture : IAsyncDisposable
         if (KeyServices is not null)
         {
             await KeyServices.DisposeAsync();
+        }
+        foreach (var services in _storeServices)
+        {
+            await services.DisposeAsync();
         }
     }
 }

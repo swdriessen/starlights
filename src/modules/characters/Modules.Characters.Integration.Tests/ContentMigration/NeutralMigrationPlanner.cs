@@ -15,6 +15,9 @@ internal sealed class NeutralMigrationPlanner(CharacterMigrationPair pair) : ICh
     internal bool Fail { get; set; }
     internal bool OmitPreview { get; set; }
     internal string PreviewLabel { get; set; } = "neutral preview";
+    internal string PreviewKind { get; set; } = "test-neutral";
+    internal int PreviewVersion { get; set; } = 1;
+    internal string? PreviewJson { get; set; }
     internal string Classification { get; set; } = "applicable";
     internal string Validation { get; set; } = "valid";
     internal Func<CancellationToken, Task>? OnPlan { get; set; }
@@ -44,8 +47,10 @@ internal sealed class NeutralMigrationPlanner(CharacterMigrationPair pair) : ICh
             "neutral-entry:" + context.Source.CharacterId.ToString("D"),
             JsonSerializer.Serialize(new { Version = 1, context.OperationId, context.SourceStateSha256 }))
         {
-            Preview = OmitPreview ? null : new(Classification, Validation, "test-neutral", 1,
-                JsonSerializer.SerializeToElement(new { Label = PreviewLabel }))
+            Preview = OmitPreview ? null : new(Classification, Validation, PreviewKind, PreviewVersion,
+                PreviewJson is null
+                    ? JsonSerializer.SerializeToElement(new { Label = PreviewLabel })
+                    : JsonSerializer.Deserialize<JsonElement>(PreviewJson))
         };
     }
 }
