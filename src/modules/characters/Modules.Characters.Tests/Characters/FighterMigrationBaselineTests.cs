@@ -445,6 +445,33 @@ public sealed class FighterMigrationBaselineTests
         wrongDigest.Should().Throw<InvalidSavedBuildCompositionException>();
     }
 
+    [TestMethod]
+    public void AdvancementIntentComparison_PreservesMigrationProvenanceAcrossCopies()
+    {
+        var approval = Approval();
+        var operation = Guid.NewGuid();
+        var reasons = new[] { FighterMigrationPendingReason.ConstitutionInputAbsent };
+        var baseline = Baseline(approval, FighterMigrationBaselineStatus.Resolved, reasons,
+            Resolution(operation, 8));
+        var options = new JsonSerializerOptions();
+        var equivalent = FighterMigrationBaselineJson.Read(FighterMigrationBaselineJson.Write(baseline, options), options);
+        var changedApproval = Baseline(approval with { OwnerId = Guid.NewGuid() },
+            FighterMigrationBaselineStatus.Resolved, reasons, Resolution(operation, 8));
+        var changedResolution = Baseline(approval, FighterMigrationBaselineStatus.Resolved, reasons,
+            Resolution(Guid.NewGuid(), 8));
+        var pending = Baseline(approval, FighterMigrationBaselineStatus.Pending, reasons, null);
+        var entry = new FighterAdvancementFacts.ClassEntry(baseline.EntryId.ToString("D"),
+            _fighter, $"{_root}/class", 0, 1, true);
+        FighterAdvancementFacts Facts(FighterMigrationBaseline value) =>
+            FighterAdvancementFacts.CreateMigrated([entry], [], [], [], value);
+
+        var original = Facts(baseline);
+        CharacterAdvancementCapabilityProvider.SameAdvancementIntent(original, Facts(equivalent)).Should().BeTrue();
+        CharacterAdvancementCapabilityProvider.SameAdvancementIntent(original, Facts(changedApproval)).Should().BeFalse();
+        CharacterAdvancementCapabilityProvider.SameAdvancementIntent(original, Facts(changedResolution)).Should().BeFalse();
+        CharacterAdvancementCapabilityProvider.SameAdvancementIntent(original, Facts(pending)).Should().BeFalse();
+    }
+
     private static FighterAdvancementReferenceValidator Validator(string version, bool alterBytes = false)
     {
         var pack = LoadTargetPack(version, alterBytes);

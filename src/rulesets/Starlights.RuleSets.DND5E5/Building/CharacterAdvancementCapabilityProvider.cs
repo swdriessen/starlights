@@ -589,6 +589,11 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         var advancementFacts = candidateFacts.Advancement
             ?? throw new InvalidSavedBuildCompositionException("The pinned F05 advancement facts are missing.");
 
+        if (!SameMigrationProvenance(beforeFacts.Advancement, candidateFacts.Advancement))
+        {
+            throw new InvalidOperationException("A composition edit cannot replace Fighter migration provenance.");
+        }
+
         if (context.Kind != CompositionEditKind.CapabilityEdit
             && !SameAdvancementIntent(beforeFacts.Advancement, candidateFacts.Advancement)
             && !(context.Kind == CompositionEditKind.Choice
@@ -693,6 +698,7 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         }
 
         return left.Version == right.Version
+            && SameMigrationProvenance(left, right)
             && left.Entries.SequenceEqual(right.Entries)
             && left.HitPointGains.SequenceEqual(right.HitPointGains)
             && left.ClassChoices.Count == right.ClassChoices.Count
@@ -704,11 +710,21 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
             && SameAbilityIncreases(left.AbilityIncreases, right.AbilityIncreases);
     }
 
+    private static bool SameMigrationProvenance(FighterAdvancementFacts? left, FighterAdvancementFacts? right)
+    {
+        var leftBaseline = left?.MigrationBaseline;
+        var rightBaseline = right?.MigrationBaseline;
+        return leftBaseline is null || rightBaseline is null
+            ? leftBaseline is null && rightBaseline is null
+            : leftBaseline.HasSameProvenance(rightBaseline);
+    }
+
     private bool IsSingleClassChoiceEdit(FighterAdvancementFacts? before, FighterAdvancementFacts? after,
         string selectionId)
     {
         if (before is null || after is null || !IsSuccessorFacts(before) || !IsSuccessorFacts(after)
             || !FighterChoiceIdentity.TryReadSelection(selectionId, out var origin) || origin is null
+            || !SameMigrationProvenance(before, after)
             || !before.Entries.SequenceEqual(after.Entries)
             || !before.HitPointGains.SequenceEqual(after.HitPointGains)
             || !SameAbilityIncreases(before.AbilityIncreases, after.AbilityIncreases))

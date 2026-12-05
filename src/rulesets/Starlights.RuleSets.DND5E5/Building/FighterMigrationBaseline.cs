@@ -187,6 +187,36 @@ internal sealed record FighterMigrationBaseline
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     internal FighterMigrationResolution? Resolution { get; }
 
+    internal bool HasSameProvenance(FighterMigrationBaseline other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return EntryId == other.EntryId
+            && BaselineId == other.BaselineId
+            && Method == other.Method
+            && RuleInput == other.RuleInput
+            && HistoricalGainTimeModifier == other.HistoricalGainTimeModifier
+            && HistoricalPlayerRawInput == other.HistoricalPlayerRawInput
+            && Status == other.Status
+            && Approval == other.Approval
+            && PendingReasonsAtApproval.SequenceEqual(other.PendingReasonsAtApproval)
+            && SameResolution(Resolution, other.Resolution);
+    }
+
+    private static bool SameResolution(FighterMigrationResolution? left, FighterMigrationResolution? right)
+    {
+        return left is null || right is null
+            ? left is null && right is null
+            : left.OperationId == right.OperationId
+                && left.Revision == right.Revision
+                && left.ConstitutionInput == right.ConstitutionInput
+                && left.EffectiveConstitutionScore == right.EffectiveConstitutionScore
+                && left.EffectiveConstitutionModifier == right.EffectiveConstitutionModifier
+                && left.BaselineBase == right.BaselineBase
+                && left.InputContextSha256 == right.InputContextSha256
+                && left.AbilitySources.SequenceEqual(right.AbilitySources, StringComparer.Ordinal)
+                && left.ActiveSources.SequenceEqual(right.ActiveSources, StringComparer.Ordinal);
+    }
+
     internal FighterMigrationBaseline Resolve(
         FighterMigrationResolution resolution, EditAcceptanceCandidate candidate)
     {
