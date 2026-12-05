@@ -92,6 +92,7 @@ public sealed class IntegrationHostEnvironmentTests : IntegrationTestBase
     }
 
     [TestMethod]
+    [DoNotParallelize] // Mutates process-wide OTEL environment variables.
     [DataRow("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT")]
     [DataRow("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL")]
     [DataRow("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT")]
@@ -105,7 +106,8 @@ public sealed class IntegrationHostEnvironmentTests : IntegrationTestBase
         Environment.SetEnvironmentVariable(setting, "conflict");
         try
         {
-            var builder = new IntegrationHostBuilder().WithAspireDashboard();
+            var builder = new IntegrationHostBuilder()
+                .WithTelemetryEnvironment(telemetry => telemetry.WithAspireDashboard());
 
             // act
             var exception = Assert.ThrowsExactly<InvalidOperationException>(() => builder.Build());

@@ -26,10 +26,55 @@ also expose `character.revision`.
 
 ## Integration-test output
 
-Integration hosts may opt into `.WithConsoleMetricExporter()` alongside
-`.WithConsoleActivityProcessor()`. The exporter writes cumulative revision
+Integration hosts configure test telemetry separately from their disk/storage
+environment:
+
+```csharp
+var host = new IntegrationHostBuilder()
+    .WithTestEnvironment(environment)
+    .WithDriverAssemblies(typeof(MyDriver).Assembly)
+    .WithTelemetryEnvironment(telemetry => telemetry
+        .WithConsoleActivityProcessor()
+        .WithConsoleMetricExporter()
+        .WithAspireDashboard())
+    .Build();
+```
+
+The callback builds an immutable `IntegrationTelemetryEnvironment`. It may
+also be built once with `IntegrationTelemetryEnvironmentBuilder.Build()` and
+passed to multiple builders through `.WithTelemetryEnvironment(environment)`.
+Each call replaces the previous snapshot; combine controls in one callback.
+Only settings are shared: each host owns its tracing provider, console
+processor and metric reader. `IntegrationTestEnvironment` continues to own
+isolated disk storage and has no telemetry responsibilities.
+
+The metric exporter writes cumulative revision
 counts once per second and at provider shutdown, with only the approved
 `direct`/`preview` origin dimension. It does not print unrelated metrics or
 points containing additional attributes. The long refactored Fighter-sheet
 scenario enables this through its host setup; `Demo2` needs no metric listener
 or scenario-specific metric output.
+
+EF command instrumentation is disabled by default in the test telemetry
+environment. This mode replaces the host's public tracing-provider registration
+before startup with test tracing for application, ASP.NET and HTTP operations;
+it does not claim parity with production tracing configuration. Production
+logging and metrics remain registered. To verify actual production EF tracing,
+opt into `.WithEntityFrameworkCoreInstrumentation()` on the telemetry builder.
+That mode retains the production provider and its original
+`EnrichWithIDbCommand` callback unchanged.
+
+EF diagnostic subscriptions are process-wide. Every application host in a
+parallel test process must omit EF instrumentation to avoid competing
+subscriptions; the retained Character factory uses the same harness attachment
+for this reason. Tests explicitly enabling EF must run exclusively with one EF
+subscriber, or in separate processes. `Demo2` retains all production trace
+privacy and parentage assertions and is method-exclusive; the other Fighter
+journeys remain method-parallel.
+
+Activity sources, meters and console output are also process-wide. Separate
+provider ownership does not make their observations host-local. Correlate trace
+assertions by trace ID, and retain narrowly exclusive tests that capture console
+output or assert global metric streams. Aspire settings are applied per host
+without changing process environment; signal-specific conflicting OTLP
+environment variables are rejected.

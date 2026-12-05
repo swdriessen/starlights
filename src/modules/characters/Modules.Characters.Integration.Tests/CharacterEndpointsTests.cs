@@ -31,7 +31,6 @@ using Starlights.RuleSets.DND5E5.Content;
 namespace Starlights.Modules.Characters.Integration.Tests;
 
 [TestClass]
-[DoNotParallelize]
 public sealed class CharacterEndpointsTests(TestContext testContext)
 {
     private const string _password = "Character-fixture-only-42!";

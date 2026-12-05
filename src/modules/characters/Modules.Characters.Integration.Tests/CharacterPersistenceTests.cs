@@ -22,8 +22,6 @@ using Starlights.RuleSets.DND5E5.Content;
 using Starlights.RuleSets.DND5E5.Rules;
 using Starlights.RuleSets.TEST;
 
-[assembly: DoNotParallelize]
-
 namespace Starlights.Modules.Characters.Integration.Tests;
 
 [TestClass]
@@ -327,7 +325,11 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         await characterStore.CreateAsync(character, testContext.CancellationToken);
         var editStore = EditStore(registry);
         var request = CreateOperation(character.Id.Value, content, 0,
-            "dnd-advancement-level-edit", new { level = 2, method = "application-roll" });
+            "dnd-advancement-level-edit", new
+            {
+                level = 2,
+                method = "application-roll"
+            });
         var generated = 0;
         Task<string> Generate(CancellationToken _)
         {
@@ -353,11 +355,18 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             character.Id.Value, owner, testContext.CancellationToken))!.Character;
         directCharacter.Rename("Must not accept");
         var direct = CreateOperation(character.Id.Value, content, 0,
-            "character-build-edit:NameCharacterRequest", new { name = "Must not accept" }, request.OperationId);
+            "character-build-edit:NameCharacterRequest", new
+            {
+                name = "Must not accept"
+            }, request.OperationId);
         (await editStore.AcceptAsync(directCharacter, direct, testContext.CancellationToken)).Should().BeFalse();
 
         var altered = CreateOperation(character.Id.Value, content, 0,
-            request.OperationKind, new { level = 3, method = "application-roll" }, request.OperationId);
+            request.OperationKind, new
+            {
+                level = 3,
+                method = "application-roll"
+            }, request.OperationId);
         Func<Task> reuse = () => editStore.PreparePreviewAsync(
             character.Id.Value, owner, altered, Generate, testContext.CancellationToken);
         await reuse.Should().ThrowAsync<CharacterOperationConflictException>();
@@ -389,7 +398,12 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         var edits = EditStore(registry);
 
         var confirmRequest = CreateOperation(acceptedCharacter.Id.Value, content, 0,
-            "dnd-advancement-level-edit", new { level = 2, method = "physical-roll", die = 7 });
+            "dnd-advancement-level-edit", new
+            {
+                level = 2,
+                method = "physical-roll",
+                die = 7
+            });
         await edits.PreparePreviewAsync(acceptedCharacter.Id.Value, owner, confirmRequest,
             _ => Task.FromResult("{\"accepted\":\"payload\"}"), testContext.CancellationToken);
         var edited = (await edits.ReadAsync(
@@ -402,7 +416,12 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         }
 
         var alteredConfirm = CreateOperation(acceptedCharacter.Id.Value, content, 0,
-            "dnd-advancement-level-edit", new { level = 3, method = "physical-roll", die = 7 },
+            "dnd-advancement-level-edit", new
+            {
+                level = 3,
+                method = "physical-roll",
+                die = 7
+            },
             confirmRequest.OperationId);
         Func<Task> mismatch = () => edits.ConfirmPreviewAsync(
             edited, owner, alteredConfirm,
@@ -442,11 +461,21 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         cancelledCharacter.EnsureNavigation("concept");
         await characters.CreateAsync(cancelledCharacter, testContext.CancellationToken);
         var cancelRequest = CreateOperation(cancelledCharacter.Id.Value, content, 0,
-            "dnd-advancement-level-edit", new { level = 2, method = "physical-roll", die = 4 });
+            "dnd-advancement-level-edit", new
+            {
+                level = 2,
+                method = "physical-roll",
+                die = 4
+            });
         await edits.PreparePreviewAsync(cancelledCharacter.Id.Value, owner, cancelRequest,
             _ => Task.FromResult("{\"cancel\":\"payload\"}"), testContext.CancellationToken);
         var alteredCancel = CreateOperation(cancelledCharacter.Id.Value, content, 0,
-            cancelRequest.OperationKind, new { level = 3, method = "physical-roll", die = 4 },
+            cancelRequest.OperationKind, new
+            {
+                level = 3,
+                method = "physical-roll",
+                die = 4
+            },
             cancelRequest.OperationId);
         Func<Task> cancelMismatch = () => edits.CancelPreviewAsync(
             cancelledCharacter.Id.Value, owner, alteredCancel, testContext.CancellationToken);
@@ -471,17 +500,28 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         staleCharacter.EnsureNavigation("concept");
         await characters.CreateAsync(staleCharacter, testContext.CancellationToken);
         var staleRequest = CreateOperation(staleCharacter.Id.Value, content, 0,
-            "dnd-advancement-level-edit", new { level = 2, method = "application-roll" });
+            "dnd-advancement-level-edit", new
+            {
+                level = 2,
+                method = "application-roll"
+            });
         await edits.PreparePreviewAsync(staleCharacter.Id.Value, owner, staleRequest,
             _ => Task.FromResult("{\"stale\":\"payload\"}"), testContext.CancellationToken);
         var unrelated = (await edits.ReadAsync(
             staleCharacter.Id.Value, owner, testContext.CancellationToken))!.Character;
         unrelated.Rename("Unrelated accepted edit");
         var direct = CreateOperation(staleCharacter.Id.Value, content, 0,
-            "character-build-edit:NameCharacterRequest", new { name = "Unrelated accepted edit" });
+            "character-build-edit:NameCharacterRequest", new
+            {
+                name = "Unrelated accepted edit"
+            });
         (await edits.AcceptAsync(unrelated, direct, testContext.CancellationToken)).Should().BeTrue();
         var collision = CreateOperation(staleCharacter.Id.Value, content, 0,
-            "dnd-advancement-level-edit", new { level = 2, method = "application-roll" }, direct.OperationId);
+            "dnd-advancement-level-edit", new
+            {
+                level = 2,
+                method = "application-roll"
+            }, direct.OperationId);
         var generationAfterDirectWrite = 0;
         Func<Task> prepareCollision = async () => await edits.PreparePreviewAsync(
             staleCharacter.Id.Value, owner, collision, _ =>
@@ -527,7 +567,11 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
 
         var edits = EditStore(registry);
         var operation = CreateOperation(character.Id.Value, expectedContent, 0,
-            "dnd-advancement-level-edit", new { level = 2, method = "application-roll" });
+            "dnd-advancement-level-edit", new
+            {
+                level = 2,
+                method = "application-roll"
+            });
         var generations = 0;
         var preview = await edits.PreparePreviewAsync(
             character.Id.Value, owner, operation,
@@ -654,7 +698,11 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         await Store(registry).CreateAsync(character, testContext.CancellationToken);
         var edits = EditStore(registry);
         var request = CreateOperation(character.Id.Value, content, 0,
-            "dnd-advancement-level-edit", new { level = 2, method = "application-roll" });
+            "dnd-advancement-level-edit", new
+            {
+                level = 2,
+                method = "application-roll"
+            });
         var fail = () => edits.PreparePreviewAsync(character.Id.Value, owner, request,
             _ => throw new InvalidOperationException("generation failed"), testContext.CancellationToken);
         await fail.Should().ThrowAsync<InvalidOperationException>().WithMessage("generation failed");
@@ -679,7 +727,12 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         await Store(registry).CreateAsync(character, testContext.CancellationToken);
         var edits = EditStore(registry);
         var operation = CreateOperation(character.Id.Value, content, 0,
-            "dnd-hp-gain-correction", new { gainId = Guid.NewGuid(), method = "physical-roll", die = 5 });
+            "dnd-hp-gain-correction", new
+            {
+                gainId = Guid.NewGuid(),
+                method = "physical-roll",
+                die = 5
+            });
         const string payload = "{\"target\":\"opaque\"}";
 
         (await edits.AcceptAsync(character, operation, testContext.CancellationToken, payload)).Should().BeTrue();
@@ -710,7 +763,11 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             fixture.Binding,
             expectedRevision: 0,
             "dnd-hp-gain-correction",
-            new { gainId = initialGain.GainId, method = "application-roll" },
+            new
+            {
+                gainId = initialGain.GainId,
+                method = "application-roll"
+            },
             operationId);
         var generated = 0;
         var prepared = await edits.PreparePreviewAsync(
@@ -815,28 +872,58 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         var characterId = Guid.NewGuid();
         var content = new CharacterContentBinding("srd-5.2.1-f05", "1.0.0", "srd521:character:default");
         var first = CharacterOperationFingerprint.Create(
-            characterId, "dnd-advancement-level-edit", content, 4, new { alpha = 1, beta = 2 });
+            characterId, "dnd-advancement-level-edit", content, 4, new
+            {
+                alpha = 1,
+                beta = 2
+            });
         var reordered = CharacterOperationFingerprint.Create(
-            characterId, "dnd-advancement-level-edit", content, 4, new { beta = 2, alpha = 1 });
+            characterId, "dnd-advancement-level-edit", content, 4, new
+            {
+                beta = 2,
+                alpha = 1
+            });
         first.Should().Be(reordered);
 
         CharacterOperationFingerprint.Create(
-            characterId, "dnd-hp-gain-correction", content, 4, new { alpha = 1, beta = 2 })
+            characterId, "dnd-hp-gain-correction", content, 4, new
+            {
+                alpha = 1,
+                beta = 2
+            })
             .Should().NotBe(first);
         CharacterOperationFingerprint.Create(
-            characterId, "dnd-advancement-level-edit", content, 5, new { alpha = 1, beta = 2 })
+            characterId, "dnd-advancement-level-edit", content, 5, new
+            {
+                alpha = 1,
+                beta = 2
+            })
             .Should().NotBe(first);
         CharacterOperationFingerprint.Create(
             characterId, "dnd-advancement-level-edit",
             new CharacterContentBinding("srd-5.2.1-f05", "1.1.0", "srd521:character:default"),
-            4, new { alpha = 1, beta = 2 }).Should().NotBe(first);
+            4, new
+            {
+                alpha = 1,
+                beta = 2
+            }).Should().NotBe(first);
         CharacterOperationFingerprint.Create(
-            Guid.NewGuid(), "dnd-advancement-level-edit", content, 4, new { alpha = 1, beta = 2 })
+            Guid.NewGuid(), "dnd-advancement-level-edit", content, 4, new
+            {
+                alpha = 1,
+                beta = 2
+            })
             .Should().NotBe(first);
         CharacterOperationFingerprint.Create(
-            characterId, "dnd-advancement-level-edit", content, 4, new { values = new[] { 1, 2 } })
+            characterId, "dnd-advancement-level-edit", content, 4, new
+            {
+                values = new[] { 1, 2 }
+            })
             .Should().NotBe(CharacterOperationFingerprint.Create(
-                characterId, "dnd-advancement-level-edit", content, 4, new { values = new[] { 2, 1 } }));
+                characterId, "dnd-advancement-level-edit", content, 4, new
+                {
+                    values = new[] { 2, 1 }
+                }));
     }
 
     [TestMethod]
@@ -1801,14 +1888,14 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         foreach (var fault in Enum.GetValues<ResolverFault>())
         {
             foreach (var useEditStore in new[] { false, true })
-        {
-            var resolver = new FaultInjectingPersistedCompositionContentValidatorResolver(
-                _productionResolver, fault);
-            var read = () => ReadPersistedCharacterAsync(registry, character, useEditStore, resolver);
-            await read.Should().ThrowAsync<CompositionContentValidatorConfigurationException>();
-            resolver.ResolutionCount.Should().Be(1);
-            await AssertCompositionUnchangedAsync(character, original);
-        }
+            {
+                var resolver = new FaultInjectingPersistedCompositionContentValidatorResolver(
+                    _productionResolver, fault);
+                var read = () => ReadPersistedCharacterAsync(registry, character, useEditStore, resolver);
+                await read.Should().ThrowAsync<CompositionContentValidatorConfigurationException>();
+                resolver.ResolutionCount.Should().Be(1);
+                await AssertCompositionUnchangedAsync(character, original);
+            }
         }
     }
 
@@ -1896,51 +1983,51 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
             foreach (var (name, json, expectedFailure) in cases)
             {
                 foreach (var useEditStore in new[] { false, true })
-            {
-                await SetPersistedComposition(character.Id, json);
-                var resolver = CreateF05Resolver();
-                if (useEditStore)
                 {
-                    var read = () => EditStore(registry, resolver).ReadAsync(
-                        character.Id, character.OwnerId, testContext.CancellationToken);
-                    if (expectedFailure is null)
+                    await SetPersistedComposition(character.Id, json);
+                    var resolver = CreateF05Resolver();
+                    if (useEditStore)
                     {
-                        (await read()).Should().NotBeNull(name);
-                    }
-                    else if (expectedFailure == typeof(InvalidSavedBuildCompositionException))
-                    {
-                        await read.Should().ThrowAsync<InvalidSavedBuildCompositionException>(name);
+                        var read = () => EditStore(registry, resolver).ReadAsync(
+                            character.Id, character.OwnerId, testContext.CancellationToken);
+                        if (expectedFailure is null)
+                        {
+                            (await read()).Should().NotBeNull(name);
+                        }
+                        else if (expectedFailure == typeof(InvalidSavedBuildCompositionException))
+                        {
+                            await read.Should().ThrowAsync<InvalidSavedBuildCompositionException>(name);
+                        }
+                        else
+                        {
+                            await read.Should().ThrowAsync<InvalidCharacterStateException>(name);
+                        }
                     }
                     else
                     {
-                        await read.Should().ThrowAsync<InvalidCharacterStateException>(name);
+                        var read = () => Store(registry, resolver).GetAsync(
+                            character.Id, character.OwnerId, testContext.CancellationToken);
+                        if (expectedFailure is null)
+                        {
+                            (await read()).Should().NotBeNull(name);
+                        }
+                        else if (expectedFailure == typeof(InvalidSavedBuildCompositionException))
+                        {
+                            await read.Should().ThrowAsync<InvalidSavedBuildCompositionException>(name);
+                        }
+                        else
+                        {
+                            await read.Should().ThrowAsync<InvalidCharacterStateException>(name);
+                        }
                     }
-                }
-                else
-                {
-                    var read = () => Store(registry, resolver).GetAsync(
-                        character.Id, character.OwnerId, testContext.CancellationToken);
-                    if (expectedFailure is null)
-                    {
-                        (await read()).Should().NotBeNull(name);
-                    }
-                    else if (expectedFailure == typeof(InvalidSavedBuildCompositionException))
-                    {
-                        await read.Should().ThrowAsync<InvalidSavedBuildCompositionException>(name);
-                    }
-                    else
-                    {
-                        await read.Should().ThrowAsync<InvalidCharacterStateException>(name);
-                    }
-                }
 
-                resolver.ResolutionCount.Should().Be(0, $"{binding.PackVersion}: {name}");
-                await using var unchanged = new CharactersContext(_options);
-                var record = await unchanged.Set<CharacterBuildRecord>().SingleAsync(
-                    row => row.CharacterId == character.Id, testContext.CancellationToken);
-                record.Composition.Should().Be(json, $"{binding.PackVersion}: {name}");
-                record.Revision.Should().Be(0, $"{binding.PackVersion}: {name}");
-            }
+                    resolver.ResolutionCount.Should().Be(0, $"{binding.PackVersion}: {name}");
+                    await using var unchanged = new CharactersContext(_options);
+                    var record = await unchanged.Set<CharacterBuildRecord>().SingleAsync(
+                        row => row.CharacterId == character.Id, testContext.CancellationToken);
+                    record.Composition.Should().Be(json, $"{binding.PackVersion}: {name}");
+                    record.Revision.Should().Be(0, $"{binding.PackVersion}: {name}");
+                }
             }
         }
     }
@@ -2319,7 +2406,10 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
     private sealed class CountingPersistedCompositionContentValidatorResolver(
         IPersistedCompositionContentValidatorResolver inner) : IPersistedCompositionContentValidatorResolver
     {
-        public int ResolutionCount { get; private set; }
+        public int ResolutionCount
+        {
+            get; private set;
+        }
 
         public IPersistedCompositionContentValidator ResolveRequired(
             CharacterCapabilityKey key,
@@ -2340,7 +2430,10 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         IPersistedCompositionContentValidatorResolver inner,
         ResolverFault fault) : IPersistedCompositionContentValidatorResolver
     {
-        public int ResolutionCount { get; private set; }
+        public int ResolutionCount
+        {
+            get; private set;
+        }
 
         public IPersistedCompositionContentValidator ResolveRequired(
             CharacterCapabilityKey key,
@@ -2372,7 +2465,10 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         public ICharacterCompositionReconciler Reconciler => inner.Reconciler;
         public string? ValidatedRawPackSha256
             => ((IPersistedCompositionContentValidator)inner).ValidatedRawPackSha256;
-        public int ValidationCount { get; private set; }
+        public int ValidationCount
+        {
+            get; private set;
+        }
 
         public void ValidatePersistedComposition(ICharacterComposition composition)
         {
@@ -2384,7 +2480,10 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
     private sealed class FailingPersistedCompositionContentValidatorResolver(Exception failure)
         : IPersistedCompositionContentValidatorResolver
     {
-        public int ResolutionCount { get; private set; }
+        public int ResolutionCount
+        {
+            get; private set;
+        }
 
         public IPersistedCompositionContentValidator ResolveRequired(
             CharacterCapabilityKey key,
@@ -2485,8 +2584,14 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
 
     internal sealed class FailingInsertInterceptor : DbCommandInterceptor
     {
-        public bool FailNextInsert { get; set; }
-        public int InsertsObserved { get; private set; }
+        public bool FailNextInsert
+        {
+            get; set;
+        }
+        public int InsertsObserved
+        {
+            get; private set;
+        }
 
         public override ValueTask<DbDataReader> ReaderExecutedAsync(
             DbCommand command, CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)

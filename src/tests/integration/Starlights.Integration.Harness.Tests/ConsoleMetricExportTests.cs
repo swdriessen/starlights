@@ -8,7 +8,7 @@ using Starlights.Integration.Extensions;
 namespace Starlights.Integration.Harness.Tests;
 
 [TestClass]
-[DoNotParallelize]
+[DoNotParallelize] // Captures process-wide console output and metric streams.
 public sealed class ConsoleMetricExportTests(TestContext testContext)
 {
     [TestMethod]
@@ -29,7 +29,7 @@ public sealed class ConsoleMetricExportTests(TestContext testContext)
                     .WithMetrics(metrics => metrics.AddMeter("Starlights.Private")));
             if (enabled)
             {
-                builder.WithConsoleMetricExporter();
+                builder.WithTelemetryEnvironment(telemetry => telemetry.WithConsoleMetricExporter());
             }
 
             await using var host = builder.Build();
@@ -56,7 +56,7 @@ public sealed class ConsoleMetricExportTests(TestContext testContext)
             provider.ForceFlush().Should().BeTrue();
 
             // assert
-            host.Services.GetRequiredService<IntegrationHostOptions>().UseConsoleMetricExporter.Should().Be(enabled);
+            host.Services.GetRequiredService<IntegrationTelemetryEnvironment>().UseConsoleMetricExporter.Should().Be(enabled);
             if (enabled)
             {
                 firstCollection.Should().Contain("cumulative_count=3 character.edit.origin=direct");
@@ -95,7 +95,7 @@ public sealed class ConsoleMetricExportTests(TestContext testContext)
             var builder = new IntegrationHostBuilder()
                 .WithDriverAssemblies(typeof(ConsoleMetricExportTests).Assembly)
                 .WithTestContext(testContext)
-                .WithConsoleMetricExporter();
+                .WithTelemetryEnvironment(telemetry => telemetry.WithConsoleMetricExporter());
             await using var host = builder.Build();
             var provider = host.Services.GetRequiredService<MeterProvider>();
             using var meter = new Meter("Starlights.Modules.Characters");

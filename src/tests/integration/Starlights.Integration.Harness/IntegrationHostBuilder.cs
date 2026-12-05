@@ -7,8 +7,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using OpenTelemetry.Trace;
-using OpenTelemetry.Metrics;
 using Starlights.Application;
 using Starlights.Integration.Eventing;
 using Starlights.Integration.Authentication;
@@ -68,7 +66,8 @@ public class IntegrationHostBuilder
             configureOptions(options);
         }
 
-        options.ValidateAspireDashboard();
+        ArgumentNullException.ThrowIfNull(options.TelemetryEnvironment);
+        options.TelemetryEnvironment.ValidateAspireDashboard();
 
         var properties = new Dictionary<string, object>();
 
@@ -88,7 +87,7 @@ public class IntegrationHostBuilder
                 // custom integration environment configuration
                 builder.UseSetting("INTEGRATION_ENVIRONMENT_UNIQUE_NAME", options.UniqueIntegrationIdentifier);
 
-                builder.ConfigureAspireDashboard(options);
+                builder.ConfigureAspireDashboard(options.TelemetryEnvironment);
 
                 // preserve the execution context to ensure that the test server can handle async operations correctly
                 builder.UseTestServer(testServerOptions => testServerOptions.PreserveExecutionContext = true);
@@ -96,8 +95,6 @@ public class IntegrationHostBuilder
                 // configure additional services for integration tests
                 builder.ConfigureTestServices(services =>
                 {
-                    services.ConfigureAspireDashboard(options);
-
                     if (options.UseTestAuthentication)
                     {
                         services.RemoveAll<DbContextOptions<IdentityContext>>();
@@ -127,26 +124,12 @@ public class IntegrationHostBuilder
 
                     services.AddSingleton(_ => hostAccessor.Host ?? throw new InvalidOperationException("IntegrationHost is not initialized."));
 
-                    if (options.UseConsoleActivityProcessor) // show instrumentation in the console logging
-                    {
-                        services.AddOpenTelemetry()
-                            .WithTracing(tracing => tracing.AddProcessor<CustomConsoleActivityProcessor>());
-                    }
-
-                    if (options.UseConsoleMetricExporter)
-                    {
-                        services.AddOpenTelemetry()
-                            .WithMetrics(metrics => metrics.AddReader(new PeriodicExportingMetricReader(
-                                new CustomConsoleMetricExporter(), exportIntervalMilliseconds: 1000)
-                            {
-                                TemporalityPreference = MetricReaderTemporalityPreference.Cumulative
-                            }));
-                    }
-
                     foreach (var configureServices in _configureServices)
                     {
                         configureServices(services);
                     }
+
+                    services.ConfigureIntegrationTelemetry(options.TelemetryEnvironment);
                 });
             });
 

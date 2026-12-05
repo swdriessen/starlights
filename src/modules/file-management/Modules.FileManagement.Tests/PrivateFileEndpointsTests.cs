@@ -8,8 +8,6 @@ using SkiaSharp;
 using Starlights.Modules.FileManagement.Data;
 using Starlights.Modules.FileManagement.Features;
 
-[assembly: DoNotParallelize]
-
 namespace Starlights.Modules.FileManagement.Tests;
 
 [TestClass]

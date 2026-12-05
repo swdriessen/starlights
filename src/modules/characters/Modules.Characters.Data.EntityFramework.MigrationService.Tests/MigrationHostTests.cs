@@ -6,8 +6,6 @@ using Starlights.Modules.Characters.Data.EntityFramework;
 using Starlights.Platform.Hosting;
 using MigrationProgram = Modules.Characters.Data.EntityFramework.MigrationService.Program;
 
-[assembly: DoNotParallelize]
-
 namespace Starlights.Modules.Characters.Data.EntityFramework.MigrationService.Tests;
 
 [TestClass]

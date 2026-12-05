@@ -44,6 +44,15 @@ not waive current-increment safety or acceptance.
 Use MSTest, AwesomeAssertions and Moq for .NET tests. Use Reqnroll and C#
 Playwright for selected end-to-end journeys.
 
+.NET test assemblies must declare
+`[assembly: Parallelize(Scope = ExecutionScope.MethodLevel)]` in their own
+`MSTestSettings.cs`; referencing the integration harness does not inherit its
+assembly configuration. Each test must own its mutable fixtures and storage.
+Assembly-wide `DoNotParallelize` must not be used. A test class or method may
+use `DoNotParallelize` only for a documented shared-state constraint that
+cannot be isolated, such as process-wide telemetry or environment mutation,
+or shared SQL schema migration. Use the narrowest applicable scope.
+
 Before designing, adding, changing or reviewing integration tests, read the
 [integration-testing standard](./INTEGRATION-TESTING.md). It owns mandatory
 harness reuse, prerequisite improvements, reusable drivers, isolation and

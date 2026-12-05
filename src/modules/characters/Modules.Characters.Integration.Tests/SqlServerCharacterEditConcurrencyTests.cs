@@ -18,7 +18,7 @@ namespace Starlights.Modules.Characters.Integration.Tests;
 
 /// <summary>Focused SQL Server provider checks for durable Character edit operations.</summary>
 [TestClass]
-[DoNotParallelize]
+[DoNotParallelize] // Uses the same opt-in SQL database as the migration lifecycle checks.
 public sealed class SqlServerCharacterEditConcurrencyTests(TestContext testContext)
 {
     [TestMethod]

@@ -119,14 +119,35 @@ try {
             $global:LASTEXITCODE = if ($script:fakeMode -eq 'build-failure') { 37 } else { 0 }
             return 'Fixture build output'
         }
-        if ($script:fakeMode -eq 'test-failure') {
+        $script:testArguments = @($args)
+        if ($script:fakeMode -in @('success', 'test-failure')) {
             $index = [Array]::IndexOf($args, '--results-directory')
-            Write-TrxFixture (Join-Path $args[$index + 1] 'failed.trx') -Outcome 'Failed'
-            $global:LASTEXITCODE = 5
+            $outcome = if ($script:fakeMode -eq 'test-failure') { 'Failed' } else { 'Passed' }
+            Write-TrxFixture (Join-Path $args[$index + 1] 'fixture.trx') -Outcome $outcome
+            $global:LASTEXITCODE = if ($script:fakeMode -eq 'test-failure') { 5 } else { 0 }
         } else {
             $global:LASTEXITCODE = 0
         }
     }
+    $script:fakeMode = 'success'
+    $output = Join-Path $folder 'default-parallelism'
+    $code = Invoke-TestBenchmark -Configuration Release -Profile final-qa -OutputDirectory $output
+    Assert-Equal 'final QA command succeeds with default parallelism' $code 0
+    Assert-Equal 'default command omits the module parallelism override' ($script:testArguments -contains '--max-parallel-test-modules') $false
+    $record = Get-ChildItem -Path (Join-Path $output '*\run.json') | Get-Content -Raw | ConvertFrom-Json
+    Assert-Equal 'default parallelism is recorded explicitly' $record.Settings.MaxParallelTestModules 'default'
+    Assert-Equal 'final QA uses Release configuration' $record.Settings.Configuration 'Release'
+    Assert-Equal 'final QA selects the full solution' $record.Settings.TargetKind 'solution'
+
+    $output = Join-Path $folder 'explicit-parallelism'
+    $code = Invoke-TestBenchmark -MaxParallelTestModules 3 -OutputDirectory $output
+    Assert-Equal 'explicit diagnostic override succeeds' $code 0
+    $index = [Array]::IndexOf($script:testArguments, '--max-parallel-test-modules')
+    Assert-Equal 'explicit override includes the module parallelism flag' ($index -ge 0) $true
+    Assert-Equal 'explicit override forwards the requested value' $script:testArguments[$index + 1] '3'
+    $record = Get-ChildItem -Path (Join-Path $output '*\run.json') | Get-Content -Raw | ConvertFrom-Json
+    Assert-Equal 'explicit parallelism remains distinguishable in history' $record.Settings.MaxParallelTestModules 3
+
     foreach ($case in @(
         @{ Mode = 'build-failure'; Code = 37; Text = 'Build/restore failed' },
         @{ Mode = 'test-failure'; Code = 5; Text = 'Test execution failed' },

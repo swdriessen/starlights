@@ -132,6 +132,11 @@ session, and cleanup owner as applicable. Separate worktrees do not isolate
 ports, services or explicitly shared outputs. Serialize checks sharing these
 resources and wait for completion and cleanup before transferring ownership.
 Independent checks may run in parallel only when their resources are isolated.
+Serializing separate build/test commands does not require serializing modules
+within a test invocation. Use the runner's default module parallelism for final
+QA; numeric overrides are explicit diagnostic settings. Use the
+[final .NET QA command](../../README.md#final-net-qa) for the Release solution
+build, full suite and retained evidence.
 For direct specialist invocation, establish exclusive or isolated resources
 before executing checks; report a blocker when ownership is uncertain.
 For explicit network or download restrictions, apply the

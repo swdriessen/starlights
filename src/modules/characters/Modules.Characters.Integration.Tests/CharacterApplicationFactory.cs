@@ -6,6 +6,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Starlights.Integration;
+using Starlights.Integration.Extensions;
 using Starlights.Application;
 using Starlights.Application.Content;
 using Starlights.Modules.Characters.Building;
@@ -140,6 +142,7 @@ internal sealed class CharacterApplicationFactory(string directory, bool testRul
                 });
             }
             configure?.Invoke(services);
+            services.ConfigureIntegrationTelemetry(new IntegrationTelemetryEnvironment());
         });
     }
 

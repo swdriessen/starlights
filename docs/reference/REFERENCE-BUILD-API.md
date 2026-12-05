@@ -1,5 +1,16 @@
 # Character build API and reliable edits
 
+## Contents
+
+- [Content bindings](#content-bindings)
+- [HTTP entry points](#http-entry-points)
+  - [Shared build actions](#shared-build-actions)
+  - [DND advancement actions](#dnd-advancement-actions)
+- [Reliable shared edits](#reliable-shared-edits)
+  - [Ability generation](#ability-generation)
+  - [Notifications](#notifications)
+- [Isolated browser fixture](#isolated-browser-fixture)
+
 This is a navigation and client-behavior guide, not a fixed-version content
 specification or a replacement for the API schema. Use the running backend's
 `/openapi/v1.json` document and Scalar UI for request bodies and response types.
@@ -53,8 +64,12 @@ The [refactored Fighter tests](../../src/modules/characters/Modules.Characters.I
 enable the harness console activity processor, which prints safe operation
 labels, trace/span/parent identifiers, durations and statuses. Separate
 `[TIMING]` entries measure fixture setup, the Demo2 body and cleanup, including
-work outside the application telemetry provider lifetime. Demo2 also opts in
-to `.WithAspireDashboard()`, which enables OTLP export to `http://localhost:4317`
+work outside the application telemetry provider lifetime. The
+[test telemetry environment](./PERFORMANCE-INVESTIGATIONS.md#integration-test-output)
+owns console, metrics, EF instrumentation and Aspire controls through
+`.WithTelemetryEnvironment(telemetry => ...)`. Demo2 explicitly enables
+production EF instrumentation and opts into `.WithAspireDashboard()` on that
+telemetry builder, which enables OTLP export to `http://localhost:4317`
 over gRPC for that host, without changing process environment variables. Any
 nonempty signal-specific OTLP endpoint or protocol environment variable must
 be removed before using this opt-in; otherwise host creation fails. The

@@ -9,7 +9,7 @@ param(
     [ValidateSet('Debug', 'Release')]
     [string] $Configuration = 'Debug',
     [ValidateRange(1, 64)]
-    [int] $MaxParallelTestModules = 1,
+    [Nullable[int]] $MaxParallelTestModules,
     [ValidateNotNullOrEmpty()]
     [string] $Profile = 'default',
     [string] $OutputDirectory
@@ -259,7 +259,9 @@ function Write-BenchmarkSummary {
 function Invoke-TestBenchmark {
     param(
         [string] $Solution = 'Starlights.slnx', [string] $Project, [string] $Filter = '',
-        [string] $Configuration = 'Debug', [int] $MaxParallelTestModules = 1,
+        [string] $Configuration = 'Debug',
+        [ValidateRange(1, 64)]
+        [Nullable[int]] $MaxParallelTestModules,
         [string] $Profile = 'default', [string] $OutputDirectory
     )
     $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
@@ -285,7 +287,7 @@ function Invoke-TestBenchmark {
             Target = [IO.Path]::GetRelativePath($root, $targetPath)
             TargetKind = $(if ($Project) { 'project' } else { 'solution' })
             Filter = $Filter; Configuration = $Configuration; Profile = $Profile
-            MaxParallelTestModules = $MaxParallelTestModules
+            MaxParallelTestModules = $(if ($null -eq $MaxParallelTestModules) { 'default' } else { $MaxParallelTestModules })
             Machine = [Environment]::MachineName; OS = [Environment]::OSVersion.VersionString
             Architecture = [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString()
             LogicalProcessors = [Environment]::ProcessorCount; Sdk = $sdk
@@ -314,8 +316,9 @@ function Invoke-TestBenchmark {
             $results = Join-Path $directory 'results'
             New-Item -ItemType Directory -Path $results | Out-Null
             $arguments = @('test', "--$($settings.TargetKind)", $targetPath, '--no-build', '--configuration', $Configuration,
-                '--max-parallel-test-modules', "$MaxParallelTestModules", '--report-trx', '--results-directory', $results,
+                '--report-trx', '--results-directory', $results,
                 '--results-directory-layout', 'per-module', '--no-artifact-post-processing', '--output', 'Minimal')
+            if ($null -ne $MaxParallelTestModules) { $arguments += @('--max-parallel-test-modules', "$MaxParallelTestModules") }
             if ($Filter) { $arguments += @('--filter', $Filter) }
             $run.Test = Invoke-BenchmarkProcess $arguments (Join-Path $directory 'test.log')
             $data = Read-BenchmarkTrx $results

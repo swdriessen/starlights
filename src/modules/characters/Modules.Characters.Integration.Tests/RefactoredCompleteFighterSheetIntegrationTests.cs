@@ -53,9 +53,10 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
             .WithTestContext(testContext, TimeSpan.FromMinutes(10))
             .WithTestEnvironment(_environment)
             .WithRealAuthentication()
-            .WithConsoleActivityProcessor()
-            .WithConsoleMetricExporter()
-            .WithAspireDashboard()
+            .WithTelemetryEnvironment(telemetry => telemetry
+                .WithConsoleActivityProcessor()
+                .WithConsoleMetricExporter()
+                .WithAspireDashboard())
             .ConfigureServices(services =>
             {
                 services.AddSingleton(testContext);
@@ -161,17 +162,34 @@ public sealed class RefactoredCompleteFighterSheetIntegrationTests(TestContext t
     }
 
     [TestMethod]
+    [DoNotParallelize] // Production EF diagnostic instrumentation observes all hosts in this process.
     public async Task Demo2()
     {
         using var timing = new TimingScope(testContext, "Demo2.Body");
         // arrange
-        _host.Services.GetRequiredService<IntegrationHostOptions>().UseAspireDashboard.Should().BeTrue();
+        _userClient.Dispose();
+        await _host.DisposeAsync();
+        _host = _builder.WithTelemetryEnvironment(telemetry => telemetry
+            .WithConsoleActivityProcessor()
+            .WithConsoleMetricExporter()
+            .WithAspireDashboard()
+            .WithEntityFrameworkCoreInstrumentation()).Build();
+        _userClient = await SignIn("owner");
+        _host.Services.GetRequiredService<IntegrationTelemetryEnvironment>().UseAspireDashboard.Should().BeTrue();
+        var traceId = ActivityTraceId.CreateRandom();
+        _userClient.DefaultRequestHeaders.Add("traceparent", $"00-{traceId}-{ActivitySpanId.CreateRandom()}-01");
         var spans = new ConcurrentQueue<Activity>();
         using var listener = new ActivityListener
         {
             ShouldListenTo = source => source.Name is "Starlights.Modules.Characters"
                 or "Microsoft.AspNetCore" or "OpenTelemetry.Instrumentation.EntityFrameworkCore",
-            ActivityStopped = spans.Enqueue
+            ActivityStopped = activity =>
+            {
+                if (activity.TraceId == traceId)
+                {
+                    spans.Enqueue(activity);
+                }
+            }
         };
         ActivitySource.AddActivityListener(listener);
         var characters = _host.GetDriver<CharacterCreationDriver>();

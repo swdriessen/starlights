@@ -17,7 +17,7 @@ namespace Starlights.Modules.Characters.Integration.Tests;
 
 /// <summary>Exercises both SQL Server upgrade paths for grandfathered previews.</summary>
 [TestClass]
-[DoNotParallelize]
+[DoNotParallelize] // Moves shared opt-in SQL databases between historical schemas.
 public sealed class SqlServerUnknownPreviewMigrationTests(TestContext testContext)
 {
     private const string _lifecycleMigration = "20261201071831_CharacterEditOperationLifecycleCompatibility";

@@ -22,6 +22,12 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         IReadOnlyDictionary<string, IReadOnlyList<string>> Choices,
         IReadOnlySet<AnswerIdentity> Cycles);
 
+    private sealed record FeatQualificationContext(
+        int? CharacterLevel,
+        IReadOnlyDictionary<string, int?> Abilities,
+        IReadOnlyDictionary<string, bool?> Features,
+        IReadOnlyList<FighterFeatQualification.AcquiredFeat> OtherFeats);
+
     /// <summary>
     /// Reads the pinned, validated definition for a retained possession.
     /// </summary>
@@ -446,7 +452,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var storedFacts = Facts(composition);
         activity?.SetTag("build.choice_count", storedFacts.Choices.Count);
         activity?.SetTag("build.class_choice_count", storedFacts.Advancement?.ClassChoices.Count ?? 0);
-        var persistedFacts = WithFacts(storedFacts, sourceIds: ResolveSourceIds(storedFacts));
+        var sourceIds = ResolveSourceIds(storedFacts);
+        var persistedFacts = WithFacts(storedFacts, sourceIds: sourceIds);
         IReadOnlyList<(string Path, ContentElement Element)> classFeats;
         using (CharactersInstrumentation.StartActivity("Character.Build.DND5E5.QualifyClassFeats"))
         {
@@ -485,9 +492,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             foreach (var selection in evaluation.Selections)
             {
                 var originalAnswers = facts.Choices.GetValueOrDefault(selection.Id) ?? [];
-                var decisionPreviewFacts = WithoutDecisionAnswers(activeFacts, selection.Id);
-                var decisionPreview = EvaluateSnapshot(Compose(decisionPreviewFacts), decisionPreviewFacts, classFeatOverrides: classFeats);
-                var ruleEligibility = EvaluateRequirement(selection.RuleRequirement, decisionPreview, decisionPreviewFacts,
+                var decisionPreview = EvaluateDecisionPreview((activeFacts, evaluation), selection.Id, classFeats);
+                var ruleEligibility = EvaluateRequirement(selection.RuleRequirement, decisionPreview.View, decisionPreview.Facts,
                     new("selection", selection.Id, selection.OriginId));
                 if (ruleEligibility.State != EligibilityState.Eligible)
                 {
@@ -495,19 +501,18 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 }
 
                 var replacingSelection = selection.Answers.Count >= selection.Count;
-                var previewFacts = replacingSelection ? decisionPreviewFacts : activeFacts;
-                var preview = replacingSelection
-                    ? decisionPreview
-                    : EvaluateSnapshot(Compose(previewFacts), previewFacts, classFeatOverrides: classFeats);
+                var previewFacts = replacingSelection ? decisionPreview.Facts : activeFacts;
+                var preview = replacingSelection ? decisionPreview.View : evaluation;
                 var candidates = _pack.Elements.Values
                     .Where(candidate => ContentPack.Matches(selection.SelectionRule!, candidate)
                         && candidate.SourceId is not null
-                        && ResolveSourceIds(facts).Contains(candidate.SourceId, StringComparer.Ordinal))
+                        && sourceIds.Contains(candidate.SourceId, StringComparer.Ordinal))
                     .Select(candidate => new CandidateEvaluation(candidate,
                         EvaluateCandidate(candidate, selection, preview, previewFacts, ruleEligibility, includeAlreadyApplied: true)))
                     .ToArray();
 
-                var statuses = ProjectAnswerStatuses(selection, originalAnswers, ruleEligibility, activeFacts, cycleAnswers, classFeats);
+                var statuses = ProjectAnswerStatuses(selection, originalAnswers, ruleEligibility,
+                    (activeFacts, evaluation), decisionPreview, cycleAnswers, classFeats);
                 var selectable = candidates.Where(candidate => candidate.Eligibility.State == EligibilityState.Eligible)
                     .Select(candidate => candidate.Element).ToArray();
                 projectedSelections.Add(selection with
@@ -557,7 +562,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         }
         var sources = _pack.Sources.Values.OrderBy(source => source.Id, StringComparer.Ordinal)
             .Select(source => new SourceView(source.Id, source.Name,
-                ResolveSourceIds(facts).Contains(source.Id, StringComparer.Ordinal))).ToArray();
+                sourceIds.Contains(source.Id, StringComparer.Ordinal))).ToArray();
         var optionGroups = ProjectCharacterOptions(facts, projectedSelections);
         var stages = ProjectStages(projectedSelections, evaluation.Abilities, completionIssues, readinessIssues);
         var unmappedRequired = stages.SelectMany(stage => stage.Reasons)
@@ -777,14 +782,13 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             foreach (var selection in evaluation.Selections)
             {
                 var storedAnswers = facts.Choices.GetValueOrDefault(selection.Id) ?? [];
-                if (storedAnswers.Count > selection.Count)
+                if (storedAnswers.Count == 0 || storedAnswers.Count > selection.Count)
                 {
                     continue;
                 }
 
-                var decisionPreviewFacts = WithoutDecisionAnswers(activeFacts, selection.Id);
-                var decisionPreview = EvaluateSnapshot(Compose(decisionPreviewFacts), decisionPreviewFacts, classFeatOverrides: classFeats);
-                var ruleEligibility = EvaluateRequirement(selection.RuleRequirement, decisionPreview, decisionPreviewFacts,
+                var decisionPreview = EvaluateDecisionPreview((activeFacts, evaluation), selection.Id, classFeats);
+                var ruleEligibility = EvaluateRequirement(selection.RuleRequirement, decisionPreview.View, decisionPreview.Facts,
                     new("selection", selection.Id, selection.OriginId));
                 if (ruleEligibility.State != EligibilityState.Eligible)
                 {
@@ -806,9 +810,9 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                         continue;
                     }
 
-                    var answerPreviewFacts = WithoutAnswer(activeFacts, selection.Id, answerId);
-                    var answerPreview = EvaluateSnapshot(Compose(answerPreviewFacts), answerPreviewFacts, classFeatOverrides: classFeats);
-                    var candidateEligibility = EvaluateCandidate(option, selection, answerPreview, answerPreviewFacts,
+                    var answerPreview = EvaluateAnswerPreview((activeFacts, evaluation), decisionPreview,
+                        selection.Id, answerId, classFeats);
+                    var candidateEligibility = EvaluateCandidate(option, selection, answerPreview.View, answerPreview.Facts,
                         ruleEligibility, includeAlreadyApplied: true);
                     if (candidateEligibility.State == EligibilityState.Eligible
                         && (F05FactVersion != 2 || option.Property<FeatDefinitionProperty>() is null
@@ -966,6 +970,20 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         ContentElement candidate, FeatDefinitionProperty feat, string categoryScope,
         BuildView preview, BuildFacts facts)
     {
+        return QualifySuccessorFeatCandidate(candidate, feat, categoryScope,
+            CreateFeatQualificationContext(preview, facts));
+    }
+
+    private static FighterFeatQualification.Result QualifySuccessorFeatCandidate(
+        ContentElement candidate, FeatDefinitionProperty feat, string categoryScope,
+        FeatQualificationContext context)
+    {
+        return FighterFeatQualification.Evaluate(candidate.Id, feat, categoryScope, context.CharacterLevel,
+            context.Abilities, context.Features, context.OtherFeats);
+    }
+
+    private FeatQualificationContext CreateFeatQualificationContext(BuildView preview, BuildFacts facts)
+    {
         var characterLevel = CharacterLevel(facts, preview);
         var abilities = _pack.Elements.Values.Where(element => element.Property<AbilityProperty>() is not null)
             .ToDictionary(element => element.Id, element =>
@@ -1007,8 +1025,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             }
         }
 
-        return FighterFeatQualification.Evaluate(candidate.Id, feat, categoryScope, characterLevel,
-            abilities, features, otherFeats);
+        return new(characterLevel, abilities, features, otherFeats);
     }
 
     internal int? CharacterLevel(BuildFacts facts, BuildView view)
@@ -1163,7 +1180,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
     private FighterFeatQualification.Result? QualifyClassAdvancementCandidate(
         ICharacterComposition composition, string selectionId, string candidateId,
-        Dictionary<string, (BuildView View, BuildFacts Facts)>? previews)
+        Dictionary<string, FeatQualificationContext>? previews)
     {
         ArgumentNullException.ThrowIfNull(composition);
         ArgumentException.ThrowIfNullOrWhiteSpace(selectionId);
@@ -1215,11 +1232,11 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             var previewFacts = new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts,
                 facts.ArmorId, facts.WeaponId, facts.AbilityGeneration, facts.OptionOverrides,
                 facts.SourceIds, previewAdvancement, facts.WieldIntents);
-            cached = (ViewInternal(Compose(previewFacts), includeClassChoices: false, includeClassFeatOccurrences: false),
-                previewFacts);
+            var preview = ViewInternal(Compose(previewFacts), includeClassChoices: false, includeClassFeatOccurrences: false);
+            cached = CreateFeatQualificationContext(preview, previewFacts);
             previews?.Add(selectionId, cached);
         }
-        return QualifySuccessorFeatCandidate(candidate, feat, opportunity.FeatCategoryScope!, cached.View, cached.Facts);
+        return QualifySuccessorFeatCandidate(candidate, feat, opportunity.FeatCategoryScope!, cached);
     }
 
     private EligibilityResult EvaluateRequirement(RequirementDeclaration? requirement, BuildView view,
@@ -1264,7 +1281,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     }
 
     private IReadOnlyList<RecordedAnswer> ProjectAnswerStatuses(Selection selection,
-        IReadOnlyList<string> answers, EligibilityResult decisionEligibility, BuildFacts activeFacts,
+        IReadOnlyList<string> answers, EligibilityResult decisionEligibility,
+        (BuildFacts Facts, BuildView View) active, (BuildFacts Facts, BuildView View) decisionPreview,
         IReadOnlySet<AnswerIdentity> cycleAnswers, IReadOnlyList<(string Path, ContentElement Element)> classFeats)
     {
         var result = new List<RecordedAnswer>(answers.Count);
@@ -1304,9 +1322,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             var definition = _pack.Elements.GetValueOrDefault(answerId);
             if (definition is not null && ContentPack.Matches(selection.SelectionRule!, definition))
             {
-                var answerPreviewFacts = WithoutAnswer(activeFacts, selection.Id, answerId);
-                var answerPreview = EvaluateSnapshot(Compose(answerPreviewFacts), answerPreviewFacts, classFeatOverrides: classFeats);
-                var eligibility = EvaluateCandidate(definition, selection, answerPreview, answerPreviewFacts,
+                var answerPreview = EvaluateAnswerPreview(active, decisionPreview, selection.Id, answerId, classFeats);
+                var eligibility = EvaluateCandidate(definition, selection, answerPreview.View, answerPreview.Facts,
                     decisionEligibility, includeAlreadyApplied: true);
                 if (eligibility.State != EligibilityState.Eligible)
                 {
@@ -1362,7 +1379,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var sourceIds = ResolveSourceIds(facts);
         var retained = lifecycle.RevalidateClassChoices(advancement);
         var projected = new List<RecordedAnswer>();
-        var previews = new Dictionary<string, (BuildView View, BuildFacts Facts)>(StringComparer.Ordinal);
+        var previews = new Dictionary<string, FeatQualificationContext>(StringComparer.Ordinal);
         foreach (var opportunity in lifecycle.ProjectClassOpportunities(advancement))
         {
             if (opportunity.ParentRequiringQualification is { } parentId
@@ -1771,6 +1788,39 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         return new(choices ?? facts.Choices, inputs ?? facts.Inputs, receipts ?? facts.Receipts,
             armorId ?? facts.ArmorId, weaponId ?? facts.WeaponId, abilityGeneration ?? facts.AbilityGeneration,
             optionOverrides ?? facts.OptionOverrides, sourceIds ?? facts.SourceIds, facts.Advancement, facts.WieldIntents);
+    }
+
+    private (BuildFacts Facts, BuildView View) EvaluateDecisionPreview(
+        (BuildFacts Facts, BuildView View) active, string decisionId,
+        IReadOnlyList<(string Path, ContentElement Element)> classFeats)
+    {
+        if (!active.Facts.Choices.ContainsKey(decisionId))
+        {
+            return active;
+        }
+
+        var facts = WithoutDecisionAnswers(active.Facts, decisionId);
+        return (facts, EvaluateSnapshot(Compose(facts), facts, classFeatOverrides: classFeats));
+    }
+
+    private (BuildFacts Facts, BuildView View) EvaluateAnswerPreview(
+        (BuildFacts Facts, BuildView View) active, (BuildFacts Facts, BuildView View) decisionPreview,
+        string decisionId, string answerId,
+        IReadOnlyList<(string Path, ContentElement Element)> classFeats)
+    {
+        if (!active.Facts.Choices.TryGetValue(decisionId, out var answers)
+            || !answers.Contains(answerId, StringComparer.Ordinal))
+        {
+            return active;
+        }
+
+        if (answers.Count == 1)
+        {
+            return decisionPreview;
+        }
+
+        var facts = WithoutAnswer(active.Facts, decisionId, answerId);
+        return (facts, EvaluateSnapshot(Compose(facts), facts, classFeatOverrides: classFeats));
     }
 
     private static BuildFacts WithoutDecisionAnswers(BuildFacts facts, string decisionId)

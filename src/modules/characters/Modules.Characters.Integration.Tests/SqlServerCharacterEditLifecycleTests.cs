@@ -18,7 +18,7 @@ namespace Starlights.Modules.Characters.Integration.Tests;
 
 /// <summary>Exercises Character edit lifecycle and failure paths against the SQL Server provider.</summary>
 [TestClass]
-[DoNotParallelize]
+[DoNotParallelize] // Migrates the shared opt-in SQL database and retains class-wide fixtures.
 public sealed class SqlServerCharacterEditLifecycleTests(TestContext testContext)
 {
     private const string _migrationBaseline = "20261128150000_AddCharacterNavigation";

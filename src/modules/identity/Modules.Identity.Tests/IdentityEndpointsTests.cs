@@ -17,8 +17,6 @@ using Starlights.Modules.Identity.Features.Antiforgery;
 using Starlights.Modules.Identity.Features.Session;
 using Starlights.Modules.Identity.Features.SignIn;
 
-[assembly: DoNotParallelize]
-
 namespace Starlights.Modules.Identity.Tests;
 
 [TestClass]

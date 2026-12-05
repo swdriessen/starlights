@@ -29,7 +29,6 @@ using Starlights.RuleSets.DND5E5.Rules;
 namespace Starlights.Modules.Characters.Integration.Tests;
 
 [TestClass]
-[DoNotParallelize]
 public sealed partial class FighterChoiceIntegrationTests(TestContext testContext)
 {
     private const string _password = "Character-fixture-only-42!";

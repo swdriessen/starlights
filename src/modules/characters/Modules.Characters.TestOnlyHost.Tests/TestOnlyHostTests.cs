@@ -7,8 +7,6 @@ using Starlights.Modules.Characters.Domain.Characters;
 using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.TEST;
 
-[assembly: DoNotParallelize]
-
 namespace Starlights.Modules.Characters.TestOnlyHost.Tests;
 
 [TestClass]
@@ -87,8 +85,10 @@ public sealed class TestOnlyHostTests(TestContext testContext)
         public IPersistedCompositionContentValidator ResolveRequired(
             CharacterCapabilityKey key,
             Type expectedCompositionType)
-            => throw new CompositionContentValidatorConfigurationException(
+        {
+            throw new CompositionContentValidatorConfigurationException(
                 "The policy-free TestOnlyHost has no production persisted-content providers.");
+        }
     }
 
     private sealed class StartupCatalog(CharacterContentCatalog catalog) : IHostedService
@@ -99,6 +99,9 @@ public sealed class TestOnlyHostTests(TestContext testContext)
             return Task.CompletedTask;
         }
 
-        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task StopAsync(CancellationToken cancellationToken)
+        {
+            return Task.CompletedTask;
+        }
     }
 }

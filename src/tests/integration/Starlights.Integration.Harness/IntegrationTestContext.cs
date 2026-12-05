@@ -25,6 +25,14 @@ public sealed class IntegrationTestContext : IDisposable
     /// </summary>
     public CancellationToken CancellationToken => _cancellationSource.Token;
 
+    /// <summary>
+    /// Cancels the integration test context, triggering the cancellation token and signaling any ongoing asynchronous operations to stop.
+    /// </summary>
+    public void Cancel()
+    {
+        _cancellationSource.Cancel();
+    }
+
     private void Dispose(bool disposing)
     {
         if (!_disposedValue)

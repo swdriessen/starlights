@@ -35,20 +35,28 @@ public static partial class IntegrationHostBuilderExtensions
     }
 
     /// <summary>
-    /// Configures the integration host to use a console activity processor for OpenTelemetry tracing.
+    /// Configures telemetry independently from the host's storage and authentication environment.
     /// </summary>
-    public static IntegrationHostBuilder WithConsoleActivityProcessor(this IntegrationHostBuilder builder)
+    public static IntegrationHostBuilder WithTelemetryEnvironment(
+        this IntegrationHostBuilder builder,
+        Action<IntegrationTelemetryEnvironmentBuilder> configure)
     {
-        builder.ConfigureOptions(o => o.UseConsoleActivityProcessor = true);
-        return builder;
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentNullException.ThrowIfNull(configure);
+        var telemetry = new IntegrationTelemetryEnvironmentBuilder();
+        configure(telemetry);
+        return builder.WithTelemetryEnvironment(telemetry.Build());
     }
 
     /// <summary>
-    /// Configures the integration host to export approved Character revision metrics to the console.
+    /// Shares immutable telemetry settings while retaining independently owned providers in each host.
     /// </summary>
-    public static IntegrationHostBuilder WithConsoleMetricExporter(this IntegrationHostBuilder builder)
+    public static IntegrationHostBuilder WithTelemetryEnvironment(
+        this IntegrationHostBuilder builder,
+        IntegrationTelemetryEnvironment environment)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        return builder.ConfigureOptions(options => options.UseConsoleMetricExporter = true);
+        ArgumentNullException.ThrowIfNull(environment);
+        return builder.ConfigureOptions(options => options.TelemetryEnvironment = environment);
     }
 }

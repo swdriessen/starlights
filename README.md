@@ -21,6 +21,7 @@ current delivery status and implementation references.
 - [Running Tests](#running-tests)
   - [Using Visual Studio 2026](#using-visual-studio-2026)
   - [.NET CLI](#net-cli)
+  - [Final .NET QA](#final-net-qa)
   - [Test timing benchmarks](#test-timing-benchmarks)
   - [Frontend tests](#frontend-tests)
 - [Architecture](#architecture)
@@ -161,6 +162,20 @@ Character API integration fixtures use local console logging instead of the
 production Serilog OTLP exporter, avoiding collector connection and flush waits
 during host disposal. Authentication, background workers and isolated databases
 remain enabled.
+
+### Final .NET QA
+
+From the repository root, use PowerShell 7.2 or newer:
+
+```powershell
+pwsh -File .\tools\diagnostics\benchmark-tests.ps1 -Configuration Release -Profile final-qa
+```
+
+This builds the solution once, then runs the full .NET suite without rebuilding,
+using the test runner's default module parallelism. It retains build/test logs,
+TRX reports, counts and timings in a unique Git-ignored output directory.
+SQL/browser checks remain opt-in; report skips separately. See the
+[diagnostics guide](tools/diagnostics/README.md) for output and comparison details.
 
 ### Test timing benchmarks
 

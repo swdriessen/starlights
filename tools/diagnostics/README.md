@@ -1,5 +1,11 @@
 # Repository Diagnostics
 
+## Contents
+
+- [Test timing benchmarks](#test-timing-benchmarks)
+  - [Final .NET QA](#final-net-qa)
+- [DND5E5 build projection benchmarks](#dnd5e5-build-projection-benchmarks)
+
 ## Test timing benchmarks
 
 Use PowerShell 7.2 or newer to build once and benchmark the full .NET solution.
@@ -30,8 +36,11 @@ pwsh -File .\tools\diagnostics\benchmark-tests.ps1 `
   -Filter "FullyQualifiedName~FeatAbilityIncreaseCalculatorTests"
 ```
 
-Defaults are `-Configuration Debug`, `-MaxParallelTestModules 1` and
-`-Profile default`. Module parallelism does not override parallelization within
+Defaults are `-Configuration Debug`, `-Profile default` and the test runner's
+module parallelism. The script omits `--max-parallel-test-modules` unless
+`-MaxParallelTestModules` is explicitly supplied for a diagnostic run.
+History records omitted parallelism as `default`, separately from numeric
+overrides. Module parallelism does not override parallelization within
 each test assembly. Use `-OutputDirectory` to choose another retained location;
 an output directory inside the checkout must be Git-ignored.
 
@@ -58,3 +67,44 @@ Node tests and the script's own reporting checks are separate:
 ```powershell
 pwsh -File .\tools\diagnostics\tests\benchmark-tests.tests.ps1
 ```
+
+### Final .NET QA
+
+Use the [final .NET QA command](../../README.md#final-net-qa) for a Release
+solution build and full .NET suite with retained logs, TRX and timing reports.
+This uses the runner's default module parallelism and preserves existing
+SQL/browser opt-ins. It is not a reduced acceptance suite or a runtime limit:
+a slow individual module can still dominate the total run.
+
+## DND5E5 build projection benchmarks
+
+The opt-in BenchmarkDotNet harness prepares Fighter compositions using the
+pinned F05 1.3.0 content and public Character domain operations, then measures
+`BuildRules.View` for level 1, level 4, and an armed level-20 build. Fixture
+construction is outside the timed methods; the measurements exclude HTTP,
+database, host startup, and test cleanup. This provides a comparable
+Ruleset-projection baseline, not a replacement for the integration test.
+
+Run the complete benchmark from the repository root:
+
+```powershell
+dotnet run --project .\tools\benchmarks\Starlights.DND5E5.BuildBenchmarks\Starlights.DND5E5.BuildBenchmarks.csproj `
+  --configuration Release -- --filter "*FighterBuildRulesBenchmarks*" --job Short --join
+```
+
+For a quick discovery and execution smoke check, add `--job Dry` after the
+filter instead of `--job Short --join`. ShortRun uses three measured iterations;
+use BenchmarkDotNet's default job when a more stable estimate is needed.
+BenchmarkDotNet reports timing and allocations; its environment and content
+state should be recorded with results when comparing refactors.
+Generated reports are written under the Git-ignored `BenchmarkDotNet.Artifacts/`.
+
+For before/after comparisons, keep the same fixture, runtime, configuration
+and job, and run sequentially without competing builds or tests. Pass a distinct
+`--artifacts` directory for each run, such as
+`--artifacts artifacts\build-performance\before`, to preserve the reports.
+Compare each method with its own earlier result: the report's `Ratio` column
+compares against the level-1 method in that run, not against an earlier revision.
+`Allocated` is cumulative managed allocation per projection, not retained heap
+size. A faster individual projection does not establish an equal speedup for
+the complete integration journey; rerun that journey separately.

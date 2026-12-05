@@ -10,19 +10,9 @@ public class IntegrationHostOptions
     public TimeSpan TestTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
     /// <summary>
-    /// Gets or sets a value indicating whether to use the console activity processor.
+    /// Gets or sets the immutable telemetry settings applied independently to each host.
     /// </summary>
-    public bool UseConsoleActivityProcessor { get; set; }
-
-    /// <summary>
-    /// Gets or sets whether to write approved cumulative metrics to the console.
-    /// </summary>
-    public bool UseConsoleMetricExporter { get; set; }
-
-    /// <summary>
-    /// Gets or sets whether to export application telemetry to the local Aspire dashboard.
-    /// </summary>
-    public bool UseAspireDashboard { get; set; }
+    public IntegrationTelemetryEnvironment TelemetryEnvironment { get; set; } = new();
 
     /// <summary>
     /// Gets or sets a unique identifier for the integration environment to be used for uniqueness of individual tests.

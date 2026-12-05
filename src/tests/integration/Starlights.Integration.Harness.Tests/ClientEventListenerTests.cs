@@ -241,10 +241,10 @@ public sealed class ClientEventListenerTests(TestContext testContext)
         var timeout = await Assert.ThrowsExactlyAsync<TimeoutException>(() =>
             listener.WaitForEventsAsync(item => item.CharacterId == characterId, count: 2,
                 timeout: TimeSpan.FromMilliseconds(100)));
-        using var cancellation = new CancellationTokenSource();
         var pending = listener.WaitForEventsAsync(item => item.Status == CharacterChangeStatus.Ready);
         var clear = Assert.ThrowsExactly<InvalidOperationException>(listener.ClearInvocations);
-        cancellation.Cancel();
+
+        _host.IntegrationContext.Cancel();
 
         // assert
         timeout.Message.Should().Contain(nameof(CharacterChangedNotification)).And.Contain("matched 1 of 2").And.Contain("received 1");
