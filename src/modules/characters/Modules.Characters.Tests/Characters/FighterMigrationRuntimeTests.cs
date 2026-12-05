@@ -787,6 +787,38 @@ public sealed class FighterMigrationRuntimeTests
         JsonSerializer.Serialize(cleared, cleared.GetType()).Should().NotBeNullOrWhiteSpace();
     }
 
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ContentOnlyValidation_CannotBindProvenanceToOwningCharacter_AndPersistenceMustStayClosed(bool wrongOwner)
+    {
+        // arrange
+        var (rules, provider, composition) = Fixture(["srd521:mastery:flail"]);
+        var baseline = BuildRules.Facts(composition).Advancement!.MigrationBaseline!;
+        var characterId = wrongOwner ? baseline.Approval.CharacterId : Guid.NewGuid();
+        var ownerId = wrongOwner ? Guid.NewGuid() : baseline.Approval.OwnerId;
+
+        // act
+        // This is a prerequisite probe, not an accepted save. These existing
+        // contracts validate payload/content but cannot receive the owning row's
+        // identity or revision. Enabling serialization is unsafe until that
+        // separate trusted boundary has been specified and independently reviewed.
+        provider.ValidateAdvancementBuild(composition);
+        var character = Character.Reconstitute(new CharacterId(characterId), ownerId,
+            "Unbound migration probe", new(new Ruleset(), rules.Content, composition));
+        Action save = () => JsonSerializer.Serialize(character.Build!.Composition, character.Build.Composition.GetType());
+        Action persistedValidation = () => provider.ValidatePersistedComposition(character.Build!.Composition);
+
+        // assert
+        character.Build!.Composition.Should().BeSameAs(composition);
+        var sameCharacter = characterId == baseline.Approval.CharacterId;
+        var sameOwner = character.OwnerId == baseline.Approval.OwnerId;
+        (sameCharacter && sameOwner).Should().BeFalse();
+        save.Should().Throw<InvalidSavedBuildCompositionException>();
+        persistedValidation.Should().Throw<InvalidSavedBuildCompositionException>();
+        AssertClosed(composition);
+    }
+
     private static CompositionEditContext Context(CompositionEditKind kind, long revision, string? selection = null)
     {
         return new(kind, selection, EditAcceptanceCandidate.Create(Guid.NewGuid(), revision));
