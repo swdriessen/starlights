@@ -6,7 +6,7 @@ namespace Starlights.RuleSets.DND5E5.Building;
 /// <summary>
 /// Versioned, DND-owned advancement facts persisted separately from recalculable Character views.
 /// </summary>
-public sealed record FighterAdvancementFacts
+public sealed record FighterAdvancementFacts : IJsonOnSerializing
 {
     /// <summary>
     /// Creates an immutable snapshot of the versioned Fighter advancement facts.
@@ -59,6 +59,9 @@ public sealed record FighterAdvancementFacts
     [JsonIgnore]
     internal int SourceVersion { get; private init; }
 
+    [JsonIgnore]
+    internal FighterMigrationBaseline? MigrationBaseline { get; private init; }
+
     /// <summary>Gets class-entry identities and their current active levels.</summary>
     public IReadOnlyList<ClassEntry> Entries { get; }
 
@@ -85,13 +88,46 @@ public sealed record FighterAdvancementFacts
         IReadOnlyList<AbilityIncreaseDecision>? abilityIncreases = null)
     {
         return new FighterAdvancementFacts(Version, entries ?? Entries, classChoices ?? ClassChoices,
-            hitPointGains ?? HitPointGains, abilityIncreases ?? AbilityIncreases);
+            hitPointGains ?? HitPointGains, abilityIncreases ?? AbilityIncreases)
+        {
+            MigrationBaseline = MigrationBaseline
+        };
+    }
+
+    internal static FighterAdvancementFacts CreateMigrated(
+        IReadOnlyList<ClassEntry> entries,
+        IReadOnlyList<ClassChoice> classChoices,
+        IReadOnlyList<HitPointGain> hitPointGains,
+        IReadOnlyList<AbilityIncreaseDecision> abilityIncreases,
+        FighterMigrationBaseline migrationBaseline)
+    {
+        var result = new FighterAdvancementFacts(5, entries, classChoices, hitPointGains, abilityIncreases)
+        {
+            MigrationBaseline = migrationBaseline
+        };
+        result.ValidateStructure();
+        return result;
+    }
+
+    void IJsonOnSerializing.OnSerializing()
+    {
+        if (Version == 5)
+        {
+            throw new InvalidSavedBuildCompositionException(
+                "Fighter migration advancement facts are not yet supported for persistence.");
+        }
     }
 
     /// <summary>Maps a structurally valid legacy payload to the current DND advancement schema.</summary>
     internal FighterAdvancementFacts UpcastPersisted()
     {
         ValidateStructure();
+        if (Version == 5)
+        {
+            throw new InvalidSavedBuildCompositionException(
+                "Fighter migration advancement facts are not yet supported for persistence.");
+        }
+
         if (Version == 4)
         {
             return this;
@@ -125,9 +161,22 @@ public sealed record FighterAdvancementFacts
     /// </summary>
     public void ValidateStructure()
     {
-        if (Version is not (1 or 2 or 3 or 4) || Entries is null || ClassChoices is null || HitPointGains is null
+        if (Version is not (1 or 2 or 3 or 4 or 5) || Entries is null || ClassChoices is null || HitPointGains is null
             || (Version == 1 && AbilityIncreases is not null)
-            || (Version is 2 or 3 or 4 && AbilityIncreases is null))
+            || (Version is 2 or 3 or 4 or 5 && AbilityIncreases is null)
+            || (Version == 5 ? MigrationBaseline is null : MigrationBaseline is not null))
+        {
+            throw Invalid();
+        }
+
+        MigrationBaseline?.Validate();
+        if (Version == 5
+            && (Entries.Count != 1
+                || Entries[0] is null
+                || Entries[0].EntryId != MigrationBaseline!.EntryId.ToString("D")
+                || Entries[0].ClassElementId != "srd521:class:fighter"
+                || Entries[0].GrantOccurrence != "srd521:character:default/class"
+                || Entries[0].Order != 0))
         {
             throw Invalid();
         }
@@ -166,7 +215,7 @@ public sealed record FighterAdvancementFacts
                 || choice.GrantPath.Count == 0
                 || choice.GrantPath.Any(string.IsNullOrWhiteSpace)
                 || choice.Answers is null
-                || choice.Answers.Count == 0
+                || (choice.Answers.Count == 0 && !IsEmptyMigratedRootMastery(choice))
                 || choice.Answers.Any(string.IsNullOrWhiteSpace)
                 || choice.Answers.Distinct(StringComparer.Ordinal).Count() != choice.Answers.Count)
             {
@@ -274,14 +323,26 @@ public sealed record FighterAdvancementFacts
         {
             var entryId = Guid.Parse(entry.EntryId);
             var entryGains = HitPointGains.Where(gain => Guid.Parse(gain.EntryId) == entryId).ToArray();
-            if (entryGains.Length == 0
-                || entryGains.Count(gain => gain.ClassLevel == 1 && gain.Role == HitPointGainRole.PrimaryStarting) != 1
-                || Enumerable.Range(2, Math.Max(entry.ClassLevel, entryGains.Max(gain => gain.ClassLevel)) - 1)
+            if ((Version == 5
+                    ? entryGains.Any(gain => gain.ClassLevel == 1)
+                    : entryGains.Count(gain => gain.ClassLevel == 1 && gain.Role == HitPointGainRole.PrimaryStarting) != 1)
+                || Enumerable.Range(2, Math.Max(entry.ClassLevel, entryGains.Select(gain => gain.ClassLevel)
+                        .DefaultIfEmpty(1).Max()) - 1)
                     .Any(level => entryGains.Count(gain => gain.ClassLevel == level) != 1))
             {
                 throw Invalid();
             }
         }
+    }
+
+    private bool IsEmptyMigratedRootMastery(ClassChoice choice)
+    {
+        return Version == 5
+            && MigrationBaseline is not null
+            && choice.EntryId == MigrationBaseline.EntryId.ToString("D")
+            && choice.DecisionId == "masteries"
+            && choice.GrantPath.SequenceEqual(
+                ["srd521:character:default/class", "srd521:class:fighter"], StringComparer.Ordinal);
     }
 
     private static bool TryReadStableIdentity(string? value, out Guid identity)

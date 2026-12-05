@@ -177,6 +177,47 @@ public sealed class FighterMigrationBaselineTests
         }
     }
 
+    [TestMethod]
+    public void MigratedFacts_PreserveBaselineAndExactEmptyMasteryInCopies()
+    {
+        var baseline = Baseline(Approval(), FighterMigrationBaselineStatus.Pending,
+            [FighterMigrationPendingReason.ConstitutionInputAbsent], null);
+        var entry = new FighterAdvancementFacts.ClassEntry(baseline.EntryId.ToString("D"),
+            _fighter, $"{_root}/class", 0, 1, true);
+        var mastery = new FighterAdvancementFacts.ClassChoice(entry.EntryId,
+            [$"{_root}/class", _fighter], "masteries", []);
+        var facts = FighterAdvancementFacts.CreateMigrated([entry], [mastery], [], [], baseline);
+
+        var copy = facts.With(entries: [entry with { Active = false }]);
+        copy.ValidateStructure();
+        copy.MigrationBaseline.Should().BeSameAs(baseline);
+        copy.ClassChoices.Should().ContainSingle().Which.Answers.Should().BeEmpty();
+        Action upcast = () => copy.UpcastPersisted();
+        upcast.Should().Throw<InvalidSavedBuildCompositionException>();
+        Action serialize = () => JsonSerializer.Serialize(copy);
+        serialize.Should().Throw<InvalidSavedBuildCompositionException>();
+    }
+
+    [TestMethod]
+    public void MigratedFacts_RejectOtherEmptyChoicesAndFabricatedStartingGain()
+    {
+        var baseline = Baseline(Approval(), FighterMigrationBaselineStatus.Pending,
+            [FighterMigrationPendingReason.ConstitutionInputAbsent], null);
+        var entry = new FighterAdvancementFacts.ClassEntry(baseline.EntryId.ToString("D"),
+            _fighter, $"{_root}/class", 0, 1, true);
+        var choice = new FighterAdvancementFacts.ClassChoice(entry.EntryId,
+            [$"{_root}/class", _fighter], "skills", []);
+        var starting = new FighterAdvancementFacts.HitPointGain(Guid.NewGuid().ToString("D"),
+            entry.EntryId, 1, FighterAdvancementFacts.HitPointGainRole.PrimaryStarting,
+            FighterAdvancementFacts.HitPointGainMethod.Starting, 10,
+            FighterAdvancementFacts.HitPointGainState.Pending, null, null);
+
+        Action wrongChoice = () => FighterAdvancementFacts.CreateMigrated([entry], [choice], [], [], baseline);
+        Action fabricatedGain = () => FighterAdvancementFacts.CreateMigrated([entry], [], [starting], [], baseline);
+        wrongChoice.Should().Throw<InvalidSavedBuildCompositionException>();
+        fabricatedGain.Should().Throw<InvalidSavedBuildCompositionException>();
+    }
+
     private static FighterMigrationApproval Approval()
     {
         var (entry, _) = FighterMigrationIdentity.ForCharacter(_character);
