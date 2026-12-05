@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Starlights.Modules.Characters.Domain;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
+using Starlights.Modules.Characters.Data.EntityFramework.Building.Migration;
 
 namespace Starlights.Modules.Characters.Data.EntityFramework.Building;
 
@@ -76,6 +77,10 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
 
         operation.ValidateLifecycle();
         ValidatePayloadDigest(operation);
+        if (operation.FingerprintVersion == 3 && operation.OwnerIdAtAcceptance != ownerId)
+        {
+            return null;
+        }
         if (operation.FingerprintVersion == 1)
         {
             return new CharacterLegacyOperationReceipt(
@@ -763,6 +768,10 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
     {
         record.ValidateLifecycle();
         ValidatePayloadDigest(record);
+        if (record.FingerprintVersion == 3)
+        {
+            return CharacterMigrationStore.Receipt(record);
+        }
         if (record.FingerprintVersion == 1)
         {
             return new CharacterLegacyOperationReceipt(

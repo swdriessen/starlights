@@ -19,6 +19,7 @@ internal sealed class CharacterEditOperationRecord
     public string? CapabilityPayloadDigest { get; set; }
     public string? Failure { get; set; }
     public string? Sheet { get; set; }
+    public Guid? OwnerIdAtAcceptance { get; set; }
 
     public void ValidateLifecycle()
     {
@@ -42,6 +43,26 @@ internal sealed class CharacterEditOperationRecord
                 throw InvalidLifecycle();
             }
 
+            if (FingerprintVersion == 3)
+            {
+                if (OperationOrigin != CharacterEditOperationOrigins.Preview
+                    || OperationKind != "character-content-migration:us04-v1"
+                    || OwnerIdAtAcceptance is null || OwnerIdAtAcceptance == Guid.Empty
+                    || ExpectedRevision is null || ExpectedRevision < 0 || ExpectedRevision == long.MaxValue
+                    || Revision != ExpectedRevision + 1
+                    || Fingerprint.Length != 64 || !Fingerprint.All(Uri.IsHexDigit)
+                    || string.IsNullOrWhiteSpace(CapabilityPayload)
+                    || CapabilityPayloadDigest != CharacterOperationPayload.Digest(CapabilityPayload))
+                {
+                    throw InvalidLifecycle();
+                }
+                return;
+            }
+            if (OwnerIdAtAcceptance is not null)
+            {
+                throw InvalidLifecycle();
+            }
+
             if (FingerprintVersion == 1)
             {
                 if (OperationOrigin != CharacterEditOperationOrigins.Unknown
@@ -55,6 +76,7 @@ internal sealed class CharacterEditOperationRecord
             }
 
             if (FingerprintVersion != 2
+                || OwnerIdAtAcceptance is not null
                 || OperationOrigin is not (
                     CharacterEditOperationOrigins.Unknown
                     or CharacterEditOperationOrigins.Direct

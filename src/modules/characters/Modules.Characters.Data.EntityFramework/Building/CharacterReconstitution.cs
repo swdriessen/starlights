@@ -105,10 +105,14 @@ internal static class CharacterReconstitution
         var sql = context.GetService<ISqlGenerationHelper>();
 
         string Column(IEntityType entityType, StoreObjectIdentifier table, string property, string alias)
-            => $"{sql.DelimitIdentifier(alias)}.{sql.DelimitIdentifier(entityType.FindProperty(property)!.GetColumnName(table)!)}";
+        {
+            return $"{sql.DelimitIdentifier(alias)}.{sql.DelimitIdentifier(entityType.FindProperty(property)!.GetColumnName(table)!)}";
+        }
 
         string Table(IEntityType entityType)
-            => sql.DelimitIdentifier(entityType.GetTableName()!, entityType.GetSchema());
+        {
+            return sql.DelimitIdentifier(entityType.GetTableName()!, entityType.GetSchema());
+        }
 
         var characterIdColumn = Column(characterType, characterTable, nameof(Character.Id), "c");
         var ownerIdColumn = Column(characterType, characterTable, nameof(Character.OwnerId), "c");
@@ -161,7 +165,10 @@ internal static class CharacterReconstitution
                 }
                 else
                 {
-                    object? Value(int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetValue(ordinal);
+                    object? Value(int ordinal)
+                    {
+                        return reader.IsDBNull(ordinal) ? null : reader.GetValue(ordinal);
+                    }
 
                     state = new SavedState(
                         Value(0), Value(1), Value(2) is not null,
@@ -247,11 +254,12 @@ internal static class CharacterReconstitution
         return Character.Reconstitute(id, ownerId, ReadName(state), build, navigation);
     }
 
-    private static void ValidatePersistedContent(
+    internal static void ValidatePersistedContent(
         ICharacterRuleset ruleset,
         CharacterContentBinding binding,
         ICharacterComposition composition,
-        IPersistedCompositionContentValidatorResolver resolver)
+        IPersistedCompositionContentValidatorResolver resolver,
+        string? expectedRawPackSha256 = null)
     {
         if (ruleset is not IRequiredCompositionContentValidation policy)
         {
@@ -288,6 +296,8 @@ internal static class CharacterReconstitution
         var validator = resolver.ResolveRequired(key, ruleset.CompositionType);
         if (validator.Key != key
             || validator.CompositionType != ruleset.CompositionType
+            || expectedRawPackSha256 is not null
+                && validator.ExpectedRawPackSha256 != expectedRawPackSha256
             || !StringComparer.Ordinal.Equals(
                 validator.ValidatedRawPackSha256,
                 validator.ExpectedRawPackSha256))

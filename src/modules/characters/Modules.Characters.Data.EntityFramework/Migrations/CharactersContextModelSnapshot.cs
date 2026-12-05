@@ -16,7 +16,7 @@ partial class CharactersContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261202132642_CharacterEditOperationUnknownPreview";
+    public override string LastMigrationId => "20261205202510_CharacterContentMigration";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -159,6 +159,10 @@ partial class CharactersContextModelSnapshot : ModelSnapshot
                     .HasDefaultValue("unknown")
                     .HasColumnName("operation_origin");
 
+                b.Property<Guid?>("OwnerIdAtAcceptance")
+                    .HasColumnType("uniqueidentifier")
+                    .HasColumnName("owner_id_at_acceptance");
+
                 b.Property<long?>("Revision")
                     .HasColumnType("bigint")
                     .HasColumnName("revision");
@@ -182,9 +186,11 @@ partial class CharactersContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("character_edit_operations", "characters", t =>
                     {
-                        t.HasCheckConstraint("CK_character_edit_operations_fingerprint_version", "[fingerprint_version] IN (1, 2)");
+                        t.HasCheckConstraint("CK_character_edit_operations_fingerprint_version", "[fingerprint_version] IN (1, 2, 3)");
 
-                        t.HasCheckConstraint("CK_character_edit_operations_lifecycle", "(\r\n    [lifecycle_state] = 'Accepted'\r\n    AND [revision] IS NOT NULL\r\n    AND [status] IS NOT NULL\r\n    AND [status] IN ('pending', 'ready', 'failed')\r\n    AND (\r\n        (\r\n            [fingerprint_version] = 1\r\n            AND [operation_origin] = 'unknown'\r\n            AND [operation_kind] IS NULL\r\n            AND [expected_revision] IS NULL\r\n            AND [capability_payload] IS NULL\r\n            AND [capability_payload_digest] IS NULL\r\n        )\r\n        OR\r\n        (\r\n            [fingerprint_version] = 2\r\n            AND [operation_origin] IN ('unknown', 'direct', 'preview')\r\n            AND [operation_kind] IS NOT NULL\r\n            AND [expected_revision] IS NOT NULL\r\n            AND [expected_revision] >= 0\r\n            AND [revision] = [expected_revision] + 1\r\n            AND (\r\n                ([capability_payload] IS NULL AND [capability_payload_digest] IS NULL)\r\n                OR ([capability_payload] IS NOT NULL AND [capability_payload_digest] IS NOT NULL)\r\n            )\r\n        )\r\n    )\r\n)\r\nOR\r\n(\r\n    [lifecycle_state] IN ('PreviewReady', 'PreviewStale', 'PreviewCancelled')\r\n    AND [fingerprint_version] = 2\r\n    AND [operation_origin] IN ('unknown', 'preview')\r\n    AND [operation_kind] IS NOT NULL\r\n    AND [expected_revision] IS NOT NULL\r\n    AND [expected_revision] >= 0\r\n    AND [revision] IS NULL\r\n    AND [status] IS NULL\r\n    AND [capability_payload] IS NOT NULL\r\n    AND [capability_payload_digest] IS NOT NULL\r\n)");
+                        t.HasCheckConstraint("CK_character_edit_operations_lifecycle", "(\r\n    [lifecycle_state] = 'Accepted'\r\n    AND [revision] IS NOT NULL\r\n    AND [status] IS NOT NULL\r\n    AND [status] IN ('pending', 'ready', 'failed')\r\n    AND (\r\n        (\r\n            [fingerprint_version] = 1\r\n            AND [operation_origin] = 'unknown'\r\n            AND [operation_kind] IS NULL\r\n            AND [expected_revision] IS NULL\r\n            AND [capability_payload] IS NULL\r\n            AND [capability_payload_digest] IS NULL\r\n        )\r\n        OR\r\n        (\r\n            [fingerprint_version] = 2\r\n            AND [operation_origin] IN ('unknown', 'direct', 'preview')\r\n            AND [operation_kind] IS NOT NULL\r\n            AND [expected_revision] IS NOT NULL\r\n            AND [expected_revision] >= 0\r\n            AND [revision] = [expected_revision] + 1\r\n            AND (\r\n                ([capability_payload] IS NULL AND [capability_payload_digest] IS NULL)\r\n                OR ([capability_payload] IS NOT NULL AND [capability_payload_digest] IS NOT NULL)\r\n            )\r\n        )\r\n        OR\r\n        (\r\n            [fingerprint_version] = 3\r\n            AND [operation_origin] = 'preview'\r\n            AND [operation_kind] = 'character-content-migration:us04-v1'\r\n            AND [owner_id_at_acceptance] IS NOT NULL\r\n            AND [expected_revision] IS NOT NULL\r\n            AND [expected_revision] >= 0\r\n            AND [revision] = [expected_revision] + 1\r\n            AND [capability_payload] IS NOT NULL\r\n            AND [capability_payload_digest] IS NOT NULL\r\n        )\r\n    )\r\n)\r\nOR\r\n(\r\n    [lifecycle_state] IN ('PreviewReady', 'PreviewStale', 'PreviewCancelled')\r\n    AND [fingerprint_version] = 2\r\n    AND [operation_origin] IN ('unknown', 'preview')\r\n    AND [operation_kind] IS NOT NULL\r\n    AND [expected_revision] IS NOT NULL\r\n    AND [expected_revision] >= 0\r\n    AND [revision] IS NULL\r\n    AND [status] IS NULL\r\n    AND [capability_payload] IS NOT NULL\r\n    AND [capability_payload_digest] IS NOT NULL\r\n)");
+
+                        t.HasCheckConstraint("CK_character_edit_operations_owner", "([fingerprint_version] IN (1, 2) AND [owner_id_at_acceptance] IS NULL) OR ([fingerprint_version] = 3 AND [owner_id_at_acceptance] IS NOT NULL)");
                     });
             });
 

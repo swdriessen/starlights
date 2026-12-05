@@ -8,6 +8,8 @@ using Starlights.Platform.Components.Data.EntityFramework;
 using Starlights.Platform.Hosting;
 using Starlights.Modules.Characters.Data.EntityFramework.Building;
 using Starlights.Modules.Characters.Domain.Building;
+using Starlights.Modules.Characters.Data.ContentMigration;
+using Starlights.Modules.Characters.Data.EntityFramework.Building.Migration;
 
 namespace Starlights.Modules.Characters.Data.EntityFramework;
 
@@ -25,6 +27,8 @@ internal class EntityFrameworkComponent : IPlatformServiceComponent, IPlatformAp
         builder.Services.AddScoped<ICharacterOwnership, CharacterOwnership>();
         builder.Services.AddScoped<ICharacterBuildStore, CharacterBuildStore>();
         builder.Services.AddScoped<ICharacterEditStore, CharacterEditStore>();
+        builder.Services.AddScoped<ICharacterMigrationStore, CharacterMigrationStore>();
+        builder.Services.TryAddSingleton(TimeProvider.System);
         builder.Services.TryAddSingleton<CharacterRulesets>();
         builder.Services.AddSingleton<CharacterOwnershipInterceptor>();
 

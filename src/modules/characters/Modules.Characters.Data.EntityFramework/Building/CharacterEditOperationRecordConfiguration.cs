@@ -12,7 +12,9 @@ internal sealed class CharacterEditOperationRecordConfiguration : IEntityTypeCon
         builder.ToTable("character_edit_operations", table =>
         {
             table.HasCheckConstraint("CK_character_edit_operations_fingerprint_version",
-                "[fingerprint_version] IN (1, 2)");
+                "[fingerprint_version] IN (1, 2, 3)");
+            table.HasCheckConstraint("CK_character_edit_operations_owner",
+                "([fingerprint_version] IN (1, 2) AND [owner_id_at_acceptance] IS NULL) OR ([fingerprint_version] = 3 AND [owner_id_at_acceptance] IS NOT NULL)");
             table.HasCheckConstraint("CK_character_edit_operations_lifecycle",
                 """
                 (
@@ -41,6 +43,18 @@ internal sealed class CharacterEditOperationRecordConfiguration : IEntityTypeCon
                                 ([capability_payload] IS NULL AND [capability_payload_digest] IS NULL)
                                 OR ([capability_payload] IS NOT NULL AND [capability_payload_digest] IS NOT NULL)
                             )
+                        )
+                        OR
+                        (
+                            [fingerprint_version] = 3
+                            AND [operation_origin] = 'preview'
+                            AND [operation_kind] = 'character-content-migration:us04-v1'
+                            AND [owner_id_at_acceptance] IS NOT NULL
+                            AND [expected_revision] IS NOT NULL
+                            AND [expected_revision] >= 0
+                            AND [revision] = [expected_revision] + 1
+                            AND [capability_payload] IS NOT NULL
+                            AND [capability_payload_digest] IS NOT NULL
                         )
                     )
                 )
@@ -78,6 +92,7 @@ internal sealed class CharacterEditOperationRecordConfiguration : IEntityTypeCon
         builder.Property(record => record.CapabilityPayloadDigest).HasColumnName("capability_payload_digest").HasMaxLength(64);
         builder.Property(record => record.Failure).HasColumnName("failure").HasMaxLength(200);
         builder.Property(record => record.Sheet).HasColumnName("sheet");
+        builder.Property(record => record.OwnerIdAtAcceptance).HasColumnName("owner_id_at_acceptance");
         builder.HasIndex(record => record.Status);
         builder.HasIndex(record => new { record.CharacterId, record.Revision }).IsUnique()
             .HasFilter("[revision] IS NOT NULL");
