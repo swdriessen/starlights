@@ -366,26 +366,62 @@ public sealed class FighterMigrationBaselineTests
         wrongDigest.Should().Throw<InvalidSavedBuildCompositionException>();
         unsupportedAnswer.Should().Throw<InvalidSavedBuildCompositionException>();
         normalPersistedPath.Should().Throw<InvalidSavedBuildCompositionException>();
+    }
 
-        static FighterAdvancementReferenceValidator Validator(string version, bool alterBytes = false)
+    [TestMethod]
+    public void ClassifiedCurrentSource_MapsToTargetVerifiedReferencesWithoutWriting()
+    {
+        var interpreter = new ContentPackInterpreter();
+        var reader = new ContentPackReader(new RulesetContentRegistry([interpreter]));
+        using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
+            "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json")!;
+        var document = reader.Read(stream);
+        var binding = new CharacterContentBinding("srd-5.2.1", "0.2.0", _root);
+        var rules = new BuildRules(interpreter.Interpret(document), binding);
+        var source = rules.ChangeAbilityGeneration(rules.Initialize(binding), "physical-dice", false);
+        source = rules.RecordChoice(source, $"{_root}/class", [_fighter]);
+        source = rules.RecordChoice(source, $"{_root}/class/{_fighter}/masteries",
+            ["srd521:mastery:javelin", "srd521:mastery:flail"]);
+        var json = JsonSerializer.Serialize(source, source.GetType());
+        var owner = Guid.NewGuid();
+
+        var classified = FighterSourceClassifier.Classify(owner, _character,
+            new SourceClassAuthority(owner, _character, SourceClassOrigin.CompositionOnly),
+            binding, document, json, FighterSourceClassifier.PolicyVersion, "DND5E5");
+
+        classified.Disposition.Should().Be(FighterSourceDisposition.WriterCompatible);
+        var approval = Approval() with
         {
-            using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
-                $"Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05-{version}.json")!;
-            using var content = new MemoryStream();
-            stream.CopyTo(content);
-            if (alterBytes)
-            {
-                content.WriteByte((byte)' ');
-            }
-            content.Position = 0;
-            var interpreter = new ContentPackInterpreter();
-            var reader = new ContentPackReader(new RulesetContentRegistry([interpreter]));
-            var pack = interpreter.Interpret(reader.Read(content));
-            var key = new CharacterCapabilityKey("DND5E5", pack.PackId, pack.Version,
-                _root, "character-advancement", 1);
-            return new FighterAdvancementReferenceValidator(key, pack.RawPackSha256, pack,
-                pack.Elements[_fighter].Property<FighterAdvancementProperty>()!);
+            OwnerId = owner,
+            SourceSetAtApproval = FighterMigrationSourceSetState.ExplicitSingleton
+        };
+        var baseline = Baseline(approval, FighterMigrationBaselineStatus.Pending,
+            [FighterMigrationPendingReason.ConstitutionInputAbsent], null);
+        var mapped = FighterMigrationFactMapper.MapKnownSourceFacts(classified.Facts!, baseline);
+        Validator("1.3.0").ValidateMigratedReferences(mapped.Advancement!);
+        mapped.Advancement!.ClassChoices.Should().ContainSingle().Which.Answers
+            .Should().Equal("srd521:mastery:javelin", "srd521:mastery:flail");
+        JsonSerializer.Serialize(source, source.GetType()).Should().Be(json);
+    }
+
+    private static FighterAdvancementReferenceValidator Validator(string version, bool alterBytes = false)
+    {
+        using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
+            $"Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05-{version}.json")!;
+        using var content = new MemoryStream();
+        stream.CopyTo(content);
+        if (alterBytes)
+        {
+            content.WriteByte((byte)' ');
         }
+        content.Position = 0;
+        var interpreter = new ContentPackInterpreter();
+        var reader = new ContentPackReader(new RulesetContentRegistry([interpreter]));
+        var pack = interpreter.Interpret(reader.Read(content));
+        var key = new CharacterCapabilityKey("DND5E5", pack.PackId, pack.Version,
+            _root, "character-advancement", 1);
+        return new FighterAdvancementReferenceValidator(key, pack.RawPackSha256, pack,
+            pack.Elements[_fighter].Property<FighterAdvancementProperty>()!);
     }
 
     private static FighterMigrationApproval Approval()
