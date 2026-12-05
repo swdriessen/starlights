@@ -48,6 +48,14 @@ internal enum FighterMigrationInputState
     Present
 }
 
+[JsonConverter(typeof(StrictMigrationEnumConverter<FighterMigrationSourceSetState>))]
+internal enum FighterMigrationSourceSetState
+{
+    Defaulted = 1,
+    ExplicitEmpty,
+    ExplicitSingleton
+}
+
 [JsonConverter(typeof(StrictMigrationEnumConverter<FighterMigrationContextState>))]
 internal enum FighterMigrationContextState
 {
@@ -97,6 +105,7 @@ internal sealed record FighterMigrationApproval(
     FighterMigrationSourceInput ConstitutionAtApproval,
     FighterMigrationSourceContext FighterContextAtApproval,
     FighterMigrationSourceContext MasteryContextAtApproval,
+    FighterMigrationSourceSetState SourceSetAtApproval,
     bool MasteryPresentAtApproval,
     string SourceMasterySelectionId,
     string TargetMasterySelectionId);
@@ -218,6 +227,9 @@ internal sealed record FighterMigrationBaseline
             || Approval.FighterContextAtApproval.State is not (FighterMigrationContextState.Active
                 or FighterMigrationContextState.Inactive or FighterMigrationContextState.Invalid)
             || !ValidContext(Approval.MasteryContextAtApproval)
+            || !Enum.IsDefined(Approval.SourceSetAtApproval)
+            || (Approval.SourceSetAtApproval == FighterMigrationSourceSetState.ExplicitEmpty
+                && Approval.FighterContextAtApproval.State == FighterMigrationContextState.Active)
             || Approval.SourceMasterySelectionId != $"{_root}/class/{_fighter}/masteries")
         {
             throw Invalid();

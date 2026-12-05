@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.RuleSets.DND5E5.Building;
+using Starlights.RuleSets.DND5E5.Building.Migration;
 
 namespace Starlights.Modules.Characters.Tests.Characters;
 
@@ -123,11 +124,14 @@ public sealed class FighterMigrationBaselineTests
             FighterMigrationBaselineStatus.Pending, [FighterMigrationPendingReason.ConstitutionInputAbsent], null).Validate();
         Action contradictoryReason = () => Baseline(approval with { ConstitutionAtApproval = new(FighterMigrationInputState.Present, 14) },
             FighterMigrationBaselineStatus.Pending, [FighterMigrationPendingReason.ConstitutionInputAbsent], null).Validate();
+        Action excludedButActive = () => Baseline(approval with { SourceSetAtApproval = FighterMigrationSourceSetState.ExplicitEmpty },
+            FighterMigrationBaselineStatus.Pending, [FighterMigrationPendingReason.ConstitutionInputAbsent], null).Validate();
         wrongPin.Should().Throw<InvalidSavedBuildCompositionException>();
         noReason.Should().Throw<InvalidSavedBuildCompositionException>();
         wrongSelection.Should().Throw<InvalidSavedBuildCompositionException>();
         omittedTag.Should().Throw<InvalidSavedBuildCompositionException>();
         contradictoryReason.Should().Throw<InvalidSavedBuildCompositionException>();
+        excludedButActive.Should().Throw<InvalidSavedBuildCompositionException>();
     }
 
     [TestMethod]
@@ -164,6 +168,7 @@ public sealed class FighterMigrationBaselineTests
         var readPending = FighterMigrationBaselineJson.Read(pendingJson, options);
         readPending.Status.Should().Be(FighterMigrationBaselineStatus.Pending);
         readPending.Resolution.Should().BeNull();
+        readPending.Approval.SourceSetAtApproval.Should().Be(FighterMigrationSourceSetState.Defaulted);
 
         var operation = Guid.NewGuid();
         var resolved = Baseline(Approval(), FighterMigrationBaselineStatus.Resolved,
@@ -257,6 +262,77 @@ public sealed class FighterMigrationBaselineTests
         fabricatedGain.Should().Throw<InvalidSavedBuildCompositionException>();
     }
 
+    [TestMethod]
+    public void FactMapping_PreservesAbsentAndOrderedMasteryWithOneTargetAuthority()
+    {
+        var sourceKey = $"{_root}/class/{_fighter}/masteries";
+        foreach (var answers in new IReadOnlyList<string>?[]
+            { null, [], ["srd521:mastery:flail", "srd521:mastery:greatsword"] })
+        {
+            var choices = new Dictionary<string, IReadOnlyList<string>>
+            {
+                [$"{_root}/class"] = [_fighter],
+                [$"{_root}/languages"] = ["srd521:language:elvish"]
+            };
+            if (answers is not null)
+            {
+                choices[sourceKey] = answers;
+            }
+
+            var receipt = new EquipmentReceipt($"{_root}/class/{_fighter}/equipment",
+                "srd521:fighter-package:c", 155, []);
+            var source = new BuildFacts(choices, new Dictionary<string, int>(), [receipt], null, null);
+            var approval = Approval() with { MasteryPresentAtApproval = answers is not null };
+            var baseline = Baseline(approval, FighterMigrationBaselineStatus.Pending,
+                [FighterMigrationPendingReason.ConstitutionInputAbsent], null);
+
+            var mapped = FighterMigrationFactMapper.MapKnownSourceFacts(source, baseline);
+
+            mapped.Choices.Should().NotContainKey(sourceKey);
+            mapped.Choices[$"{_root}/languages"].Should().Equal("srd521:language:elvish");
+            mapped.Receipts.Should().ContainSingle().Which.Should().Be(receipt);
+            mapped.SourceIds.Should().Equal("source:srd-5.2.1");
+            mapped.WieldIntents.Should().BeEmpty();
+            if (answers is null)
+            {
+                mapped.Advancement!.ClassChoices.Should().BeEmpty();
+            }
+            else
+            {
+                mapped.Advancement!.ClassChoices.Should().ContainSingle().Which.Answers.Should().Equal(answers);
+            }
+        }
+    }
+
+    [TestMethod]
+    public void FactMapping_PreservesExplicitEmptySourcesAndRejectsMismatchedProvenance()
+    {
+        var sourceKey = $"{_root}/class/{_fighter}/masteries";
+        var source = new BuildFacts(new Dictionary<string, IReadOnlyList<string>>
+        {
+            [$"{_root}/class"] = [_fighter],
+            [sourceKey] = []
+        }, new Dictionary<string, int>(), [], null, null, sourceIds: []);
+        var approval = Approval() with
+        {
+            SourceSetAtApproval = FighterMigrationSourceSetState.ExplicitEmpty,
+            FighterContextAtApproval = new(FighterMigrationContextState.Invalid, "candidate.source-excluded"),
+            MasteryContextAtApproval = new(FighterMigrationContextState.Dormant, "decision.unavailable")
+        };
+        var baseline = Baseline(approval, FighterMigrationBaselineStatus.Pending,
+            [FighterMigrationPendingReason.ConstitutionInputAbsent, FighterMigrationPendingReason.FighterContextUnavailable],
+            null);
+        var mapped = FighterMigrationFactMapper.MapKnownSourceFacts(source, baseline);
+
+        mapped.SourceIds.Should().BeEmpty();
+        mapped.Advancement!.Entries.Should().ContainSingle().Which.Active.Should().BeFalse();
+        mapped.Advancement.ClassChoices.Should().ContainSingle().Which.Answers.Should().BeEmpty();
+        Action wrongProvenance = () => FighterMigrationFactMapper.MapKnownSourceFacts(source,
+            Baseline(Approval(), FighterMigrationBaselineStatus.Pending,
+                [FighterMigrationPendingReason.ConstitutionInputAbsent], null));
+        wrongProvenance.Should().Throw<InvalidSavedBuildCompositionException>();
+    }
+
     private static FighterMigrationApproval Approval()
     {
         var (entry, _) = FighterMigrationIdentity.ForCharacter(_character);
@@ -267,7 +343,7 @@ public sealed class FighterMigrationBaselineTests
                 FighterMigrationBaseline.TargetPackDigest),
             _hash, 1, 1, new(FighterMigrationInputState.Absent, null),
             new(FighterMigrationContextState.Active, null),
-            new(FighterMigrationContextState.Offered, null), true,
+            new(FighterMigrationContextState.Offered, null), FighterMigrationSourceSetState.Defaulted, true,
             $"{_root}/class/{_fighter}/masteries",
             FighterChoiceIdentity.Selection(entry, [$"{_root}/class", _fighter], "masteries"));
     }
