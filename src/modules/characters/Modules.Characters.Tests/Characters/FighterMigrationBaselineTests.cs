@@ -1,0 +1,213 @@
+using AwesomeAssertions;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Starlights.Modules.Characters.Domain.Building;
+using Starlights.RuleSets.DND5E5.Building;
+
+namespace Starlights.Modules.Characters.Tests.Characters;
+
+[TestClass]
+public sealed class FighterMigrationBaselineTests
+{
+    private const string _root = "srd521:character:default";
+    private const string _fighter = "srd521:class:fighter";
+    private static readonly Guid _character = Guid.Parse("12345678-1234-5678-9abc-def012345678");
+    private static readonly Guid _approvalOperation = Guid.Parse("1cda8fe3-d126-4a07-9c89-904b4847a339");
+    private static readonly string _hash = new('A', 64);
+
+    [TestMethod]
+    public void PendingBaseline_KeepsAbsentInputAndStableIdentities()
+    {
+        var approval = Approval();
+        var baseline = Baseline(approval, FighterMigrationBaselineStatus.Pending,
+            [FighterMigrationPendingReason.ConstitutionInputAbsent], null);
+
+        baseline.Validate();
+
+        baseline.Resolution.Should().BeNull();
+        baseline.RuleInput.Should().Be(new FighterMigrationRuleInput(
+            FighterMigrationRuleInputKind.RuleConstant, 10, FighterMigrationRuleInputOrigin.Ruleset));
+        baseline.HistoricalGainTimeModifier.State.Should().Be(FighterMigrationHistoricalModifierState.Unknown);
+        baseline.HistoricalPlayerRawInput.State.Should().Be(FighterMigrationHistoricalPlayerInputState.NotRecorded);
+        baseline.Approval.ConstitutionAtApproval.State.Should().Be(FighterMigrationInputState.Absent);
+    }
+
+    [TestMethod]
+    public void ResolvedBaseline_BindsFirstResolutionToAcceptedOperationAndRevision()
+    {
+        var approval = Approval();
+        var operation = Guid.NewGuid();
+        var resolution = Resolution(operation, 8);
+        var baseline = Baseline(approval, FighterMigrationBaselineStatus.Resolved,
+            [FighterMigrationPendingReason.ConstitutionInputAbsent], resolution);
+
+        baseline.Validate();
+
+        baseline.Resolution.Should().Be(resolution);
+        baseline.Approval.Should().Be(approval);
+        Action wrongBase = () => Baseline(approval, FighterMigrationBaselineStatus.Resolved,
+            [FighterMigrationPendingReason.ConstitutionInputAbsent], Resolution(operation, 8, baselineBase: 10)).Validate();
+        Action wrongRevision = () => Baseline(approval, FighterMigrationBaselineStatus.Resolved,
+            [FighterMigrationPendingReason.ConstitutionInputAbsent], Resolution(operation, 6)).Validate();
+        Action reusedOperation = () => Baseline(approval, FighterMigrationBaselineStatus.Resolved,
+            [FighterMigrationPendingReason.ConstitutionInputAbsent],
+            Resolution(_approvalOperation, 8)).Validate();
+        wrongBase.Should().Throw<InvalidSavedBuildCompositionException>();
+        wrongRevision.Should().Throw<InvalidSavedBuildCompositionException>();
+        reusedOperation.Should().Throw<InvalidSavedBuildCompositionException>();
+    }
+
+    [TestMethod]
+    public void ApprovalTimeResolution_RequiresKnownInputAndActiveContext()
+    {
+        var approval = Approval() with
+        {
+            ConstitutionAtApproval = new(FighterMigrationInputState.Present, 14)
+        };
+        var resolution = Resolution(_approvalOperation, 7);
+        Baseline(approval, FighterMigrationBaselineStatus.Resolved, [], resolution).Validate();
+
+        Action missingInput = () => Baseline(Approval(), FighterMigrationBaselineStatus.Resolved, [], resolution).Validate();
+        Action inactive = () => Baseline(approval with
+        {
+            FighterContextAtApproval = new(FighterMigrationContextState.Invalid, "candidate.source-excluded")
+        }, FighterMigrationBaselineStatus.Resolved, [FighterMigrationPendingReason.FighterContextUnavailable],
+            resolution).Validate();
+        missingInput.Should().Throw<InvalidSavedBuildCompositionException>();
+        inactive.Should().Throw<InvalidSavedBuildCompositionException>();
+    }
+
+    [TestMethod]
+    public void Baseline_RejectsWrongPinIdentityOrUnexplainedPendingState()
+    {
+        var approval = Approval();
+        Action wrongPin = () => Baseline(approval with
+        {
+            Target = approval.Target with { RawPackSha256 = _hash }
+        }, FighterMigrationBaselineStatus.Pending,
+            [FighterMigrationPendingReason.ConstitutionInputAbsent], null).Validate();
+        Action noReason = () => Baseline(approval, FighterMigrationBaselineStatus.Pending, [], null).Validate();
+        Action wrongSelection = () => Baseline(approval with { TargetMasterySelectionId = "other" },
+            FighterMigrationBaselineStatus.Pending, [FighterMigrationPendingReason.ConstitutionInputAbsent], null).Validate();
+        Action omittedTag = () => Baseline(approval with { ConstitutionAtApproval = new(default, 14) },
+            FighterMigrationBaselineStatus.Pending, [FighterMigrationPendingReason.ConstitutionInputAbsent], null).Validate();
+        Action contradictoryReason = () => Baseline(approval with { ConstitutionAtApproval = new(FighterMigrationInputState.Present, 14) },
+            FighterMigrationBaselineStatus.Pending, [FighterMigrationPendingReason.ConstitutionInputAbsent], null).Validate();
+        wrongPin.Should().Throw<InvalidSavedBuildCompositionException>();
+        noReason.Should().Throw<InvalidSavedBuildCompositionException>();
+        wrongSelection.Should().Throw<InvalidSavedBuildCompositionException>();
+        omittedTag.Should().Throw<InvalidSavedBuildCompositionException>();
+        contradictoryReason.Should().Throw<InvalidSavedBuildCompositionException>();
+    }
+
+    [TestMethod]
+    public void Resolution_CapturesImmutableSourcesAndChecksEffectiveScore()
+    {
+        var abilitySources = new List<string> { "ability:constitution" };
+        var activeSources = new List<string> { "source:srd-5.2.1" };
+        var resolution = new FighterMigrationResolution(_approvalOperation, 7, 14, 14, 2, 12, _hash,
+            abilitySources, activeSources);
+        abilitySources.Clear();
+        activeSources.Clear();
+        var approval = Approval() with { ConstitutionAtApproval = new(FighterMigrationInputState.Present, 14) };
+
+        Baseline(approval, FighterMigrationBaselineStatus.Resolved, [], resolution).Validate();
+        resolution.AbilitySources.Should().Equal("ability:constitution");
+        resolution.ActiveSources.Should().Equal("source:srd-5.2.1");
+
+        var inconsistent = new FighterMigrationResolution(_approvalOperation, 7, 14, 13, 2, 12, _hash,
+            ["ability:constitution"], ["source:srd-5.2.1"]);
+        Action action = () => Baseline(approval, FighterMigrationBaselineStatus.Resolved, [], inconsistent).Validate();
+        action.Should().Throw<InvalidSavedBuildCompositionException>();
+    }
+
+    [TestMethod]
+    public void Json_RoundTripsPendingAndResolvedWithoutFabricatingHistory()
+    {
+        var options = new JsonSerializerOptions();
+        var pending = Baseline(Approval(), FighterMigrationBaselineStatus.Pending,
+            [FighterMigrationPendingReason.ConstitutionInputAbsent], null);
+        var pendingJson = FighterMigrationBaselineJson.Write(pending, options);
+        pendingJson.TryGetProperty("Resolution", out _).Should().BeFalse();
+        pendingJson.GetProperty("HistoricalGainTimeModifier").GetProperty("State").GetString().Should().Be("unknown");
+        pendingJson.GetProperty("HistoricalPlayerRawInput").GetProperty("State").GetString().Should().Be("not-recorded");
+        var readPending = FighterMigrationBaselineJson.Read(pendingJson, options);
+        readPending.Status.Should().Be(FighterMigrationBaselineStatus.Pending);
+        readPending.Resolution.Should().BeNull();
+
+        var operation = Guid.NewGuid();
+        var resolved = Baseline(Approval(), FighterMigrationBaselineStatus.Resolved,
+            [FighterMigrationPendingReason.ConstitutionInputAbsent], Resolution(operation, 8));
+        var readResolved = FighterMigrationBaselineJson.Read(FighterMigrationBaselineJson.Write(resolved, options), options);
+        readResolved.Resolution!.OperationId.Should().Be(operation);
+        readResolved.Resolution.Revision.Should().Be(8);
+        readResolved.Resolution.AbilitySources.Should().Equal("ability:constitution");
+    }
+
+    [TestMethod]
+    public void Json_RejectsMissingTagsDuplicatesNumericEnumsAndExplicitNullResolution()
+    {
+        var options = new JsonSerializerOptions();
+        var baseline = Baseline(Approval(), FighterMigrationBaselineStatus.Pending,
+            [FighterMigrationPendingReason.ConstitutionInputAbsent], null);
+        var json = FighterMigrationBaselineJson.Write(baseline, options).GetRawText();
+        var missing = JsonNode.Parse(json)!.AsObject();
+        missing["HistoricalGainTimeModifier"]!.AsObject().Remove("State");
+        var numeric = JsonNode.Parse(json)!.AsObject();
+        numeric["Status"] = 1;
+        var explicitNull = JsonNode.Parse(json)!.AsObject();
+        explicitNull["Resolution"] = null;
+        var duplicate = json.Replace("\"Status\":\"pending\"", "\"Status\":\"pending\",\"Status\":\"pending\"",
+            StringComparison.Ordinal);
+        duplicate.Should().NotBe(json);
+
+        Action readMissing = () => Read(missing.ToJsonString());
+        Action readNumeric = () => Read(numeric.ToJsonString());
+        Action readNull = () => Read(explicitNull.ToJsonString());
+        Action readDuplicate = () => Read(duplicate);
+        readMissing.Should().Throw<JsonException>();
+        readNumeric.Should().Throw<JsonException>();
+        readNull.Should().Throw<JsonException>();
+        readDuplicate.Should().Throw<JsonException>();
+
+        void Read(string value)
+        {
+            using var document = JsonDocument.Parse(value);
+            FighterMigrationBaselineJson.Read(document.RootElement, options);
+        }
+    }
+
+    private static FighterMigrationApproval Approval()
+    {
+        var (entry, _) = FighterMigrationIdentity.ForCharacter(_character);
+        return new(_character, Guid.NewGuid(), _approvalOperation, 6, 7,
+            new("DND5E5", new CharacterContentBinding("srd-5.2.1", "0.2.0", _root),
+                FighterMigrationBaseline.SourcePackDigest),
+            new("DND5E5", new CharacterContentBinding("srd-5.2.1-f05", "1.3.0", _root),
+                FighterMigrationBaseline.TargetPackDigest),
+            _hash, 1, 1, new(FighterMigrationInputState.Absent, null),
+            new(FighterMigrationContextState.Active, null),
+            new(FighterMigrationContextState.Offered, null), true,
+            $"{_root}/class/{_fighter}/masteries",
+            FighterChoiceIdentity.Selection(entry, [$"{_root}/class", _fighter], "masteries"));
+    }
+
+    private static FighterMigrationBaseline Baseline(
+        FighterMigrationApproval approval,
+        FighterMigrationBaselineStatus status,
+        IReadOnlyList<FighterMigrationPendingReason> reasons,
+        FighterMigrationResolution? resolution)
+    {
+        var (entry, baseline) = FighterMigrationIdentity.ForCharacter(approval.CharacterId);
+        return new(entry, baseline, FighterMigrationBaselineMethod.StartingMigrationBaseline,
+            new(FighterMigrationRuleInputKind.RuleConstant, 10, FighterMigrationRuleInputOrigin.Ruleset),
+            new(FighterMigrationHistoricalModifierState.Unknown),
+            new(FighterMigrationHistoricalPlayerInputState.NotRecorded), status, approval, reasons, resolution);
+    }
+
+    private static FighterMigrationResolution Resolution(Guid operationId, long revision, int baselineBase = 12)
+    {
+        return new(operationId, revision, 14, 14, 2, baselineBase, _hash,
+            ["ability:constitution"], ["source:srd-5.2.1"]);
+    }
+}
