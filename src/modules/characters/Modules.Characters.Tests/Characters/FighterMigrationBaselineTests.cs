@@ -404,7 +404,57 @@ public sealed class FighterMigrationBaselineTests
         JsonSerializer.Serialize(source, source.GetType()).Should().Be(json);
     }
 
+    [TestMethod]
+    public void MigratedHitPointProjection_IncludesBaselineWithoutInventingStartingGain()
+    {
+        var baseline = Baseline(Approval(), FighterMigrationBaselineStatus.Pending,
+            [FighterMigrationPendingReason.ConstitutionInputAbsent], null);
+        var entry = new FighterAdvancementFacts.ClassEntry(baseline.EntryId.ToString("D"),
+            _fighter, $"{_root}/class", 0, 1, true);
+        var pending = FighterAdvancementFacts.CreateMigrated([entry], [], [], [], baseline);
+        var operation = Guid.NewGuid();
+        var resolved = pending.ResolveMigrationBaseline(Resolution(operation, 8),
+            EditAcceptanceCandidate.Create(operation, 7));
+        var pack = LoadTargetPack("1.3.0");
+        var lifecycle = new FighterAdvancementLifecycle(pack,
+            pack.Elements[_fighter].Property<FighterAdvancementProperty>()!);
+
+        var pendingProjection = lifecycle.ProjectHitPoints(pending, null);
+        pendingProjection.MaximumHitPoints.Should().BeNull();
+        var projection = lifecycle.ProjectHitPoints(resolved, 3);
+        projection.MaximumHitPoints.Should().Be(13);
+        projection.Gains.Should().BeEmpty();
+        projection.MigrationBaseline!.Value.Adjustment.Should().Be(1);
+        var gain = new FighterAdvancementFacts.HitPointGain(Guid.NewGuid().ToString("D"),
+            entry.EntryId, 2, FighterAdvancementFacts.HitPointGainRole.ClassLevelGain,
+            FighterAdvancementFacts.HitPointGainMethod.Fixed, 6,
+            FighterAdvancementFacts.HitPointGainState.Accepted, 2, 8);
+        var levelTwo = resolved.With(entries: [entry with { ClassLevel = 2 }], hitPointGains: [gain]);
+        var levelTwoProjection = lifecycle.ProjectHitPoints(levelTwo, 3);
+        levelTwoProjection.MaximumHitPoints.Should().Be(22);
+        levelTwoProjection.Gains.Should().ContainSingle().Which.CurrentContribution.Should().Be(9);
+        lifecycle.ProjectHitPoints(resolved, null).MaximumHitPoints.Should().BeNull();
+        lifecycle.ProjectHitPoints(resolved.With(entries: [entry with { Active = false }]), 3)
+            .MaximumHitPoints.Should().BeNull();
+        Action overdue = () => lifecycle.ProjectHitPoints(pending, 2);
+        var wrongPack = LoadTargetPack("1.3.0", alterBytes: true);
+        var wrongLifecycle = new FighterAdvancementLifecycle(wrongPack,
+            wrongPack.Elements[_fighter].Property<FighterAdvancementProperty>()!);
+        Action wrongDigest = () => wrongLifecycle.ProjectHitPoints(resolved, 3);
+        overdue.Should().Throw<InvalidSavedBuildCompositionException>();
+        wrongDigest.Should().Throw<InvalidSavedBuildCompositionException>();
+    }
+
     private static FighterAdvancementReferenceValidator Validator(string version, bool alterBytes = false)
+    {
+        var pack = LoadTargetPack(version, alterBytes);
+        var key = new CharacterCapabilityKey("DND5E5", pack.PackId, pack.Version,
+            _root, "character-advancement", 1);
+        return new FighterAdvancementReferenceValidator(key, pack.RawPackSha256, pack,
+            pack.Elements[_fighter].Property<FighterAdvancementProperty>()!);
+    }
+
+    private static ContentPack LoadTargetPack(string version, bool alterBytes = false)
     {
         using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
             $"Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05-{version}.json")!;
@@ -417,11 +467,7 @@ public sealed class FighterMigrationBaselineTests
         content.Position = 0;
         var interpreter = new ContentPackInterpreter();
         var reader = new ContentPackReader(new RulesetContentRegistry([interpreter]));
-        var pack = interpreter.Interpret(reader.Read(content));
-        var key = new CharacterCapabilityKey("DND5E5", pack.PackId, pack.Version,
-            _root, "character-advancement", 1);
-        return new FighterAdvancementReferenceValidator(key, pack.RawPackSha256, pack,
-            pack.Elements[_fighter].Property<FighterAdvancementProperty>()!);
+        return interpreter.Interpret(reader.Read(content));
     }
 
     private static FighterMigrationApproval Approval()

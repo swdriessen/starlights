@@ -547,14 +547,22 @@ public sealed class FighterAdvancementLifecycle
 
         var activeEntries = facts.Entries.Where(entry => entry.Active).ToArray();
         var activeGains = gainProjections.Where(gain => gain.IsActive).ToArray();
+        (int? Adjustment, int? Contribution)? migration = facts.Version == 5
+            ? ProjectMigrationBaseline(facts, currentConstitutionModifier)
+            : null;
         var resolved = currentConstitutionModifier is not null
             && activeEntries.Length > 0
-            && activeGains.All(gain => gain.Gain.State == FighterAdvancementFacts.HitPointGainState.Accepted);
+            && activeGains.All(gain => gain.Gain.State == FighterAdvancementFacts.HitPointGainState.Accepted)
+            && (migration is null || migration.Value.Contribution is not null);
         int? maximum = resolved
-            ? Math.Max(1, activeGains.Sum(gain => gain.CurrentContribution!.Value))
+            ? Math.Max(1, checked(activeGains.Sum(gain => gain.CurrentContribution!.Value)
+                + (migration?.Contribution ?? 0)))
             : null;
         return new HitPointProjection(activeEntries.Sum(entry => entry.ClassLevel), maximum,
-            currentConstitutionModifier is not null, Array.AsReadOnly(gainProjections));
+            currentConstitutionModifier is not null, Array.AsReadOnly(gainProjections))
+        {
+            MigrationBaseline = migration
+        };
     }
 
     // The modifier must come from valid, non-fallback input in the active Fighter context.
@@ -770,7 +778,9 @@ public sealed class FighterAdvancementLifecycle
     private void ValidateVersion(FighterAdvancementFacts facts)
     {
         facts.ValidateStructure();
-        if (!facts.MatchesPinnedFactVersion(_factVersion))
+        var exactMigratedFacts = facts.Version == 5 && _pack.Version == "1.3.0"
+            && _pack.RawPackSha256 == FighterMigrationBaseline.TargetPackDigest;
+        if (!facts.MatchesPinnedFactVersion(_factVersion) && !exactMigratedFacts)
         {
             throw new InvalidSavedBuildCompositionException(
                 "The Fighter lifecycle cannot process facts from another content version.");
@@ -958,7 +968,10 @@ public sealed class FighterAdvancementLifecycle
         int CharacterLevel,
         int? MaximumHitPoints,
         bool ConstitutionResolved,
-        IReadOnlyList<HitPointGainProjection> Gains);
+        IReadOnlyList<HitPointGainProjection> Gains)
+    {
+        internal (int? Adjustment, int? Contribution)? MigrationBaseline { get; init; }
+    }
 
     /// <summary>An automatic feature and the first Fighter level that grants it.</summary>
     public sealed record FighterProgressionGrant(string ElementId, int GrantingClassLevel);
