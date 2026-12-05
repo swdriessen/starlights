@@ -1,18 +1,311 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
 using Starlights.Integration;
 using Starlights.Integration.Extensions;
+using Starlights.Modules.Characters.Building;
+using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter;
+using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.DND5E5.Building;
+using Starlights.RuleSets.DND5E5.Content;
 using Starlights.RuleSets.DND5E5.Rules;
 
 namespace Starlights.Modules.Characters.Integration.Tests;
 
 public sealed partial class FighterChoiceIntegrationTests
 {
+    [TestMethod]
+    public async Task PreF05Catalog_EnumeratesEveryBindingAndValidatesOnlyTheProduction020Fighter()
+    {
+        await UseReferenceHost();
+        var catalog = _host.Services.GetRequiredService<CharacterContentCatalog>();
+        var resolver = _host.Services.GetRequiredService<ICharacterBuildPolicyResolver>();
+        var ruleset = (Ruleset)_host.Services.GetRequiredService<CharacterRulesets>().GetRequired("DND5E5");
+        var interpreter = _host.Services.GetServices<IRulesetContentInterpreter<ContentPack>>()
+            .Should().ContainSingle().Which;
+        var bindings = catalog.AvailableOptions
+            .Where(option => option.RulesetId == "DND5E5" && option.Content.PackId == "srd-5.2.1")
+            .Select(option => option.Content)
+            .OrderBy(binding => binding.PackVersion, StringComparer.Ordinal)
+            .ToArray();
+
+        // arrange - enumerate exact catalog bindings, including versions not selected for new Characters
+        bindings.Should().Equal(
+            new CharacterContentBinding("srd-5.2.1", "0.1.0", "srd521:character:default"),
+            new CharacterContentBinding("srd-5.2.1", "0.2.0", "srd521:character:default"));
+
+        // act - validate each exact binding through production content interpretation and initialization
+        var results = bindings.Select(binding =>
+        {
+            var composition = ruleset.Initialize(binding);
+            ruleset.Validate(binding, composition);
+            var pack = interpreter.Interpret(catalog.GetContentPackDocument(binding));
+            var root = pack.Elements[binding.CharacterElementId];
+
+            if (binding.PackVersion == "0.1.0")
+            {
+                ((CharacterComposition)composition).Facts.Should().BeNull();
+                root.Rules.Should().BeEmpty();
+                resolver.Supports(binding).Should().BeFalse();
+                return (binding.PackVersion, HasValidFighter: false);
+            }
+
+            var buildRules = (BuildRules)resolver.Required("DND5E5", binding);
+            var initialized = buildRules.Initialize(binding);
+            ruleset.Validate(binding, initialized);
+            var selection = buildRules.View(initialized).Selections
+                .Single(item => item.Id == "srd521:character:default/class");
+            selection.CandidateResults.Single(candidate => candidate.Element.Id == _fighter)
+                .Eligibility.State.Should().Be(EligibilityState.Eligible);
+            var withFighter = buildRules.RecordChoice(initialized, selection.Id, [_fighter]);
+            buildRules.Validate(withFighter);
+            ruleset.Validate(binding, withFighter);
+            BuildRules.Facts(withFighter).Choices[selection.Id].Should().Equal(_fighter);
+            return (binding.PackVersion, HasValidFighter: true);
+        }).ToArray();
+
+        // assert
+        results.Should().Equal(("0.1.0", false), ("0.2.0", true));
+    }
+
+    [TestMethod]
+    public async Task Legacy020ToF05130_RepresentativeSourceFactsAndAnswerIdentitiesValidateAtTarget()
+    {
+        async Task<Guid> CreateCharacter(HttpClient owner, string packId, string version)
+        {
+            using var response = await Write(owner, "/api/characters", new CreateCharacterRequest
+            {
+                RulesetId = "DND5E5",
+                PackId = packId,
+                PackVersion = version,
+                CharacterElementId = "srd521:character:default",
+                Name = "G04 source-to-target boundary"
+            });
+            response.StatusCode.Should().Be(HttpStatusCode.Created,
+                await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+            return (await response.Content.ReadFromJsonAsync<CreateCharacterResponse>(
+                testContext.CancellationToken))!.Id;
+        }
+
+        async Task<(CharacterBuildResponse State, string Composition, string EmptyMasteryComposition,
+            string MasterySelectionId)> RecordRepresentativeJourney(HttpClient owner, Guid id, bool target)
+        {
+            var state = await ReadG04Build(owner, id);
+
+            async Task Choose(string suffix, params string[] answers)
+            {
+                var selection = state.Selections.Single(item =>
+                    item.Id.EndsWith(suffix, StringComparison.Ordinal));
+                state = await Action(owner, id, "choices",
+                    new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), selection.Id, answers));
+            }
+
+            // arrange - one production-valid answer from each of the 14 legacy Choice families
+            await Choose("/class", _fighter);
+            await Choose("/species", "srd521:species:human");
+            await Choose("/background", "srd521:background:soldier");
+            await Choose("/size", "srd521:size:medium");
+            state = await Action(owner, id, "ability-scores",
+                new AssignCharacterAbilitiesRequest(state.Revision, Guid.NewGuid(), new Dictionary<string, int>
+                {
+                    ["strength"] = 15, ["dexterity"] = 14, ["constitution"] = 13,
+                    ["intelligence"] = 8, ["wisdom"] = 10, ["charisma"] = 12
+                }));
+            await Choose("/ability-increases", "srd521:soldier-increases:str-con");
+            await Choose("/skills", "srd521:skill:insight", "srd521:skill:survival");
+            await Choose("/skillful", "srd521:skill:perception");
+            await Choose("/gaming-set", "srd521:gaming-set:dice");
+            await Choose("/versatile", "srd521:origin-feat:alert");
+            await Choose("/fighting-style", "srd521:fighting-style:defense");
+
+            string masterySelectionId;
+            if (target)
+            {
+                var facts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(
+                    (await ReadStored(id)).Composition));
+                var entry = facts.Advancement!.Entries.Single();
+                masterySelectionId = FighterChoiceIdentity.Selection(Guid.Parse(entry.EntryId),
+                    [entry.GrantOccurrence, entry.ClassElementId], "masteries");
+            }
+            else
+            {
+                masterySelectionId = state.Selections.Single(item =>
+                    item.Id.EndsWith("/masteries", StringComparison.Ordinal)).Id;
+            }
+            state = await Action(owner, id, "choices",
+                new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), masterySelectionId, []));
+            var emptyMasteryComposition = (await ReadStored(id)).Composition;
+
+            var masteryAnswers = new[]
+            {
+                "srd521:mastery:greatsword", "srd521:mastery:flail", "srd521:mastery:javelin"
+            };
+            state = await Action(owner, id, "choices",
+                new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), masterySelectionId, masteryAnswers));
+            await Choose("/languages", "srd521:language:dwarvish", "srd521:language:elvish");
+
+            var packages = state.Selections.Where(item =>
+                item.Id.EndsWith("/equipment", StringComparison.Ordinal)).ToArray();
+            foreach (var package in packages)
+            {
+                state = await Action(owner, id, "choices",
+                    new RecordCharacterChoiceRequest(state.Revision, Guid.NewGuid(), package.Id,
+                        [package.Options.Single(option => option.Id.EndsWith(":a", StringComparison.Ordinal)).Id]));
+            }
+
+            foreach (var package in packages)
+            {
+                state = await Action(owner, id, "equipment-claims",
+                    new ClaimCharacterEquipmentRequest(state.Revision, Guid.NewGuid(), package.Id));
+            }
+
+            return (state, (await ReadStored(id)).Composition, emptyMasteryComposition, masterySelectionId);
+        }
+
+        // arrange - create and persist an ordinary source-pin Fighter through production HTTP workflows
+        await UseReferenceHost();
+        using var sourceOwner = await SignIn("owner");
+        var sourceId = await CreateCharacter(sourceOwner, "srd-5.2.1", "0.2.0");
+        var sourceJourney = await RecordRepresentativeJourney(sourceOwner, sourceId, target: false);
+        var sourceComposition = new Ruleset().DeserializePersistedComposition(sourceJourney.Composition);
+        var sourceFacts = BuildRules.Facts(sourceComposition);
+        var sourcePin = new CharacterContentBinding("srd-5.2.1", "0.2.0", "srd521:character:default");
+        var sourceRules = (BuildRules)_host.Services.GetRequiredService<ICharacterBuildPolicyResolver>()
+            .Required("DND5E5", sourcePin);
+        sourceRules.Validate(sourceComposition);
+        var sourceMasteryKey = sourceJourney.MasterySelectionId;
+        sourceFacts.Choices.Keys.Should().HaveCount(14);
+        sourceFacts.Choices.Keys.Should().Contain(sourceMasteryKey);
+        sourceFacts.Advancement.Should().BeNull();
+        sourceFacts.WieldIntents.Should().BeNull();
+        var sourceJsonFacts = JsonNode.Parse(sourceJourney.Composition)!["Facts"]!.AsObject();
+        sourceJsonFacts.Select(property => property.Key).Should().BeEquivalentTo(
+        [
+            "Choices", "Inputs", "Receipts", "ArmorId", "WeaponId",
+            "AbilityGeneration", "OptionOverrides", "SourceIds"
+        ]);
+        var sourceEmptyFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(
+            sourceJourney.EmptyMasteryComposition));
+        sourceEmptyFacts.Choices.Should().ContainKey(sourceMasteryKey);
+        sourceEmptyFacts.Choices[sourceMasteryKey].Should().BeEmpty();
+
+        // act - exercise optional-field decoding, source-default identity and explicit-empty Source semantics
+        var absentExtensions = JsonNode.Parse(sourceJourney.Composition)!.AsObject();
+        var absentFacts = absentExtensions["Facts"]!.AsObject();
+        absentFacts.Remove("AbilityGeneration");
+        absentFacts.Remove("OptionOverrides");
+        absentFacts.Remove("SourceIds");
+        var decodedLegacyShape = new Ruleset().DeserializePersistedComposition(absentExtensions.ToJsonString());
+        sourceRules.Validate(decodedLegacyShape);
+        var decodedFacts = BuildRules.Facts(decodedLegacyShape);
+        decodedFacts.AbilityGeneration.Method.Should().Be("standard-array");
+        decodedFacts.OptionOverrides.Should().BeEmpty();
+        decodedFacts.SourceIds.Should().BeNull();
+        sourceRules.View(decodedLegacyShape).Sources.Should().ContainSingle(source =>
+            source.Id == "source:srd-5.2.1" && source.Selected);
+
+        var explicitNullSources = JsonNode.Parse(sourceJourney.Composition)!.AsObject();
+        explicitNullSources["Facts"]!["SourceIds"] = null;
+        var decodedNullSources = new Ruleset().DeserializePersistedComposition(explicitNullSources.ToJsonString());
+        sourceRules.Validate(decodedNullSources);
+        BuildRules.Facts(decodedNullSources).SourceIds.Should().BeNull();
+        sourceRules.View(decodedNullSources).Sources.Should().ContainSingle(source =>
+            source.Id == "source:srd-5.2.1" && source.Selected);
+
+        var emptySources = JsonNode.Parse(sourceJourney.Composition)!.AsObject();
+        emptySources["Facts"]!["SourceIds"] = new JsonArray();
+        var decodedEmptySources = new Ruleset().DeserializePersistedComposition(emptySources.ToJsonString());
+        sourceRules.Validate(decodedEmptySources);
+        sourceRules.View(decodedEmptySources).Sources.Should().ContainSingle(source =>
+            source.Id == "source:srd-5.2.1" && !source.Selected);
+        var explicitNullWield = JsonNode.Parse(sourceJourney.Composition)!.AsObject();
+        explicitNullWield["Facts"]!["WieldIntents"] = null;
+        Action invalidNullWield = () => new Ruleset().DeserializePersistedComposition(
+            explicitNullWield.ToJsonString());
+        invalidNullWield.Should().Throw<JsonException>();
+        var explicitNullAdvancement = JsonNode.Parse(sourceJourney.Composition)!.AsObject();
+        explicitNullAdvancement["Facts"]!["Advancement"] = null;
+        Action invalidNullAdvancement = () => new Ruleset().DeserializePersistedComposition(
+            explicitNullAdvancement.ToJsonString());
+        invalidNullAdvancement.Should().Throw<JsonException>();
+        var inventedOverride = JsonNode.Parse(sourceJourney.Composition)!.AsObject();
+        inventedOverride["Facts"]!["OptionOverrides"] = new JsonObject { ["not-a-root-offer"] = true };
+        var decodedOverride = new Ruleset().DeserializePersistedComposition(inventedOverride.ToJsonString());
+        Action invalidOverride = () => sourceRules.Validate(decodedOverride);
+        invalidOverride.Should().Throw<InvalidSavedBuildCompositionException>();
+
+        var catalog = _host.Services.GetRequiredService<CharacterContentCatalog>();
+        var interpreter = _host.Services.GetRequiredService<IRulesetContentInterpreter<ContentPack>>();
+        var sourceContent = interpreter.Interpret(catalog.GetContentPackDocument(sourcePin));
+        sourceContent.Elements[sourcePin.CharacterElementId].CharacterOptions.Should().BeEmpty();
+
+        // act - repeat the same answer-family and receipt journey under the exact 1.3.0 target binding
+        await UseMasteryHost("1.3.0");
+        using var targetOwner = await SignIn("owner");
+        var targetId = await CreateCharacter(targetOwner, "srd-5.2.1-f05", "1.3.0");
+        var targetJourney = await RecordRepresentativeJourney(targetOwner, targetId, target: true);
+        var targetComposition = new Ruleset().DeserializePersistedComposition(targetJourney.Composition);
+        var targetFacts = BuildRules.Facts(targetComposition);
+        var targetPin = new CharacterContentBinding("srd-5.2.1-f05", "1.3.0", "srd521:character:default");
+        var targetRules = MasteryRules("1.3.0");
+
+        // assert - target revalidation preserves each selected non-mastery identity and both receipts
+        targetRules.Validate(targetComposition);
+        new Ruleset().Validate(targetPin, targetComposition);
+        targetFacts.Choices.Keys.Should().HaveCount(13);
+        targetFacts.Choices.Should().NotContainKey(sourceMasteryKey);
+        targetFacts.Advancement!.Entries.Should().ContainSingle(entry =>
+            entry.ClassElementId == _fighter && entry.GrantOccurrence == "srd521:character:default/class"
+            && entry.ClassLevel == 1 && entry.Active);
+        var targetEntry = targetFacts.Advancement.Entries.Single();
+        FighterChoiceIdentity.Selection(Guid.Parse(targetEntry.EntryId),
+            [targetEntry.GrantOccurrence, targetEntry.ClassElementId], "masteries")
+            .Should().Be(targetJourney.MasterySelectionId);
+        targetFacts.Advancement.ClassChoices.Should().ContainSingle(choice =>
+            choice.EntryId == targetEntry.EntryId
+                && choice.DecisionId == "masteries"
+                && choice.GrantPath.SequenceEqual(new[] { "srd521:character:default/class", _fighter },
+                    StringComparer.Ordinal)
+                && choice.Answers.SequenceEqual(sourceFacts.Choices[sourceMasteryKey], StringComparer.Ordinal));
+        targetFacts.Choices.Should().BeEquivalentTo(sourceFacts.Choices
+            .Where(pair => pair.Key != sourceMasteryKey)
+            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal));
+        targetFacts.Receipts.Should().BeEquivalentTo(sourceFacts.Receipts, options => options.WithStrictOrdering());
+        targetFacts.Inputs.Should().BeEquivalentTo(sourceFacts.Inputs);
+        targetFacts.SourceIds.Should().Equal(sourceFacts.SourceIds!);
+        sourceRules.View(sourceComposition).Abilities.Select(ability => ability.Score)
+            .Should().Equal(17, 14, 14, 8, 10, 12);
+        targetRules.View(targetComposition).Abilities.Select(ability => ability.Score)
+            .Should().Equal(17, 14, 14, 8, 10, 12);
+
+        var targetEmptyFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(
+            targetJourney.EmptyMasteryComposition));
+        targetEmptyFacts.Advancement!.ClassChoices.Should().BeEmpty();
+        targetFacts.AbilityGeneration.Method.Should().Be(sourceFacts.AbilityGeneration.Method);
+        targetFacts.AbilityGeneration.Rolls.Should().BeEmpty();
+
+        var targetContent = interpreter.Interpret(catalog.GetContentPackDocument(targetPin));
+        foreach (var answer in sourceFacts.Choices.Values.SelectMany(answers => answers))
+        {
+            targetContent.Elements.Should().ContainKey(answer);
+        }
+
+        sourceContent.Elements["srd521:gaming-set:dice"].Type.Should().Be("gaming-set");
+        targetContent.Elements["srd521:gaming-set:dice"].Type.Should().Be("tool");
+        sourceContent.Elements["srd521:item:greatsword"].Property<WeaponProperty>().Should().NotBeNull();
+        targetContent.Elements["srd521:item:greatsword"].Property<WeaponProfileProperty>().Should().NotBeNull();
+        sourceContent.Elements["srd521:origin-feat:alert"].Property<FeatDefinitionProperty>().Should().BeNull();
+        targetContent.Elements["srd521:origin-feat:alert"].Property<FeatDefinitionProperty>().Should().NotBeNull();
+        sourceContent.Elements["srd521:fighting-style:defense"].Property<FeatDefinitionProperty>().Should().BeNull();
+        targetContent.Elements["srd521:fighting-style:defense"].Property<FeatDefinitionProperty>().Should().NotBeNull();
+    }
+
     [TestMethod]
     public async Task Legacy020FighterChoices_RetainEmptyPartialEditedAndDormantMasteries()
     {
