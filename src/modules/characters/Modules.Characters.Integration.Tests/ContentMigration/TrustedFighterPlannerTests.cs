@@ -88,6 +88,8 @@ public sealed class TrustedFighterPlannerTests(TestContext testContext)
     [DataRow("member", "source.contract-invalid", "Source.Composition#/Facts/Private")]
     [DataRow("duplicate", "source.member-duplicate", "Source.Composition#/Facts/Inputs")]
     [DataRow("allocation", "source.contract-invalid", "Source.Composition#/Facts/WeaponId")]
+    [DataRow("Advancement", "source.contract-invalid", "Source.Composition#/Facts/Advancement")]
+    [DataRow("WieldIntents", "source.contract-invalid", "Source.Composition#/Facts/WieldIntents")]
     public async Task GenuineBlockedPreview_ReportsExactOwnerIssueAndWritesNothing(string mutation, string code, string path)
     {
         await using var fixture = await TrustedFighterPlannerFixture.CreateAsync(false, testContext.CancellationToken, input: 14);
@@ -101,6 +103,8 @@ public sealed class TrustedFighterPlannerTests(TestContext testContext)
                 case "origin": node["Facts"]!["Choices"]!["private/a~b[é]#x"] = new JsonArray(); break;
                 case "member": node["Facts"]!["Private"] = "secret"; break;
                 case "allocation": node["Facts"]!["WeaponId"] = "missing-owned"; break;
+                case "Advancement":
+                case "WieldIntents": node["Facts"]![mutation] = null; break;
             }
             var json = mutation == "duplicate"
                 ? row.Composition.Replace("\"Inputs\":", "\"Inputs\":{},\"\\u0049nputs\":", StringComparison.Ordinal)
@@ -112,10 +116,48 @@ public sealed class TrustedFighterPlannerTests(TestContext testContext)
         var preview = await fixture.Store().PreviewAsync(storage.CharacterId, storage.Owner, storage.Operation,
             fixture.Planner.Pair, testContext.CancellationToken);
         preview.ApprovalToken.Should().BeNull();
+        if (mutation is "Advancement" or "WieldIntents")
+        {
+            preview.Issues.Should().Contain(issue => issue.Code == "source-validation-invalid" && issue.Path == path && issue.Blocking);
+            preview.Issues.Should().NotContain(issue => issue.Code == "source-classification-unresolved");
+        }
         preview.Issues.Should().Contain(issue => issue.Code == code && issue.Path == path && issue.Blocking);
         fixture.DetailValidator.IsAllowed(preview.Context!.Information).Should().BeTrue();
         preview.Context.Information.Detail.GetRawText().Should().NotContain("private").And.NotContain("secret");
         (await storage.SnapshotAsync(testContext.CancellationToken)).Should().Be(before);
+    }
+
+    [TestMethod]
+    public async Task KnownPreviewToActuallyUnknownSource_RecomputedPendingCannotUseOldApprovalOrWriteTarget()
+    {
+        await using var fixture = await TrustedFighterPlannerFixture.CreateAsync(false, testContext.CancellationToken, input: 14);
+        var storage = fixture.Storage;
+        var store = fixture.Store();
+        var known = await store.PreviewAsync(storage.CharacterId, storage.Owner, storage.Operation,
+            fixture.Planner.Pair, testContext.CancellationToken);
+        known.ApprovalToken.Should().NotBeNull();
+        known.Context!.Information.Detail.GetProperty("Migration").GetProperty("HP").GetProperty("State").GetString().Should().Be("resolved");
+        await using (var context = new CharactersContext(storage.Options))
+        {
+            var row = await context.Set<CharacterBuildRecord>().SingleAsync(testContext.CancellationToken);
+            var node = JsonNode.Parse(row.Composition)!;
+            node["Facts"]!["Inputs"] = new JsonObject();
+            var json = node.ToJsonString();
+            // Genuine source decoder remains valid; raw absence is not supplied zero.
+            fixture.Ruleset.DeserializePersistedComposition(json).Should().NotBeNull();
+            await context.Set<CharacterBuildRecord>().ExecuteUpdateAsync(setters => setters.SetProperty(build => build.Composition, json),
+                testContext.CancellationToken);
+        }
+        var before = await storage.SnapshotAsync(testContext.CancellationToken);
+        var pending = await store.PreviewAsync(storage.CharacterId, storage.Owner, storage.Operation,
+            fixture.Planner.Pair, testContext.CancellationToken);
+        pending.Context!.Information.Detail.GetProperty("Migration").GetProperty("HP").GetProperty("State").GetString().Should().Be("pending");
+        pending.Context.Information.Detail.GetProperty("Migration").GetProperty("HP").TryGetProperty("Evaluation", out _).Should().BeFalse();
+        Func<Task> confirm = () => store.ConfirmAsync(storage.CharacterId, storage.Owner, storage.Operation,
+            known.ApprovalToken!, testContext.CancellationToken);
+        await confirm.Should().ThrowAsync<CharacterOperationConflictException>();
+        (await storage.SnapshotAsync(testContext.CancellationToken)).Should().Be(before);
+        (await store.FindReceiptAsync(storage.CharacterId, storage.Owner, storage.Operation, testContext.CancellationToken)).Should().BeNull();
     }
 
     [TestMethod]

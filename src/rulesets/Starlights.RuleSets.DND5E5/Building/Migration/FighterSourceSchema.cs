@@ -26,6 +26,17 @@ internal static class FighterSourceSchema
                 ["Choices", "Inputs", "Receipts", "ArmorId", "WeaponId"]);
             foreach (var member in new[] { "Advancement", "WieldIntents" })
             {
+                // Known malformed extensions take precedence over unknown origin
+                // classification, regardless of which extension appears first.
+                // Keep the production decoder's explicit-null rejection at its
+                // exact field; do not report corrupt null as merely unsupported.
+                if (facts.TryGetValue(member, out var extension) && extension.ValueKind == JsonValueKind.Null)
+                {
+                    Invalid("/Facts/" + member);
+                }
+            }
+            foreach (var member in new[] { "Advancement", "WieldIntents" })
+            {
                 if (facts.ContainsKey(member))
                 {
                     throw new Failure(member == "Advancement" ? "source.advancement-origin-unsupported" : "source.wield-origin-unsupported",

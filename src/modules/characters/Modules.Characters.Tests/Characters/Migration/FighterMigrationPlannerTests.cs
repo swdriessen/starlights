@@ -158,6 +158,54 @@ public sealed class FighterMigrationPlannerTests
     }
 
     [TestMethod]
+    [DataRow("Advancement")]
+    [DataRow("WieldIntents")]
+    public async Task ExplicitNullExtension_MatchesProductionDecoderInvalidContractAtExactField(string field)
+    {
+        var context = Context(14);
+        var node = JsonNode.Parse(context.Source.Composition)!;
+        node["Facts"]![field] = null;
+        var json = node.ToJsonString();
+        Action decode = () => new Ruleset().DeserializePersistedComposition(json);
+        decode.Should().Throw<JsonException>();
+
+        var plan = await Plan(WithJson(context, json));
+
+        AssertBlocked(plan, "source.contract-invalid", "Source.Composition#/Facts/" + field, "invalid");
+        plan.Issues[0].Code.Should().Be("source-validation-invalid");
+    }
+
+    [TestMethod]
+    [DataRow("Advancement", "source.advancement-origin-unsupported")]
+    [DataRow("WieldIntents", "source.wield-origin-unsupported")]
+    public async Task DecoderValidUnsupportedExtensions_RemainUnresolvedWithoutMigration(string field, string reason)
+    {
+        var context = Context(14);
+        var node = JsonNode.Parse(context.Source.Composition)!;
+        var candidate = Candidate(context);
+        var target = JsonNode.Parse(JsonSerializer.Serialize(candidate.Composition, candidate.Composition.GetType()))!;
+        node["Facts"]![field] = target["Facts"]![field]!.DeepClone();
+        var json = node.ToJsonString();
+        new Ruleset().DeserializePersistedComposition(json).Should().NotBeNull();
+
+        AssertBlocked(await Plan(WithJson(context, json)), reason, "Source.Composition#/Facts/" + field, "unresolved");
+    }
+
+    [TestMethod]
+    public async Task InvalidNullTakesPrecedenceOverEarlierDecoderValidUnsupportedExtension()
+    {
+        var context = Context(14);
+        var node = JsonNode.Parse(context.Source.Composition)!;
+        var candidate = Candidate(context);
+        var target = JsonNode.Parse(JsonSerializer.Serialize(candidate.Composition, candidate.Composition.GetType()))!;
+        node["Facts"]!["Advancement"] = target["Facts"]!["Advancement"]!.DeepClone();
+        node["Facts"]!["WieldIntents"] = null;
+
+        AssertBlocked(await Plan(WithJson(context, node.ToJsonString())), "source.contract-invalid",
+            "Source.Composition#/Facts/WieldIntents", "invalid");
+    }
+
+    [TestMethod]
     [DataRow("duplicate", "source.member-duplicate", "/Facts/Inputs")]
     [DataRow("escaped-duplicate", "source.member-duplicate", "/Facts/Inputs")]
     [DataRow("unknown", "source.contract-invalid", "/Facts/Private")]
@@ -253,6 +301,46 @@ public sealed class FighterMigrationPlannerTests
         target.SameEvaluation(target with { InputState = "indeterminate", EffectiveState = "indeterminate", Score = null, Modifier = null })
             .Should().BeFalse();
         target.SameEvaluation(target with { ContributingSources = ["fabricated"] }).Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task InitialKnownFinalUnknown_UsesRealPlannerEvaluatorStrictDecoderAndValidateCompleted_RejectsChangedBinding()
+    {
+        var context = Context(14);
+        var plan = await Plan(context);
+        plan.Composition.Should().NotBeNull();
+        var candidate = Candidate(context);
+        JsonSerializer.Serialize(plan.Composition, plan.Composition!.GetType())
+            .Should().Be(JsonSerializer.Serialize(candidate.Composition, candidate.Composition.GetType()));
+        candidate.Calculation.Evaluation.Eligible.Should().BeTrue();
+        candidate.Calculation.Evaluation.Score.Should().Be(14);
+        var rules = new BuildRules(Artifacts.Target, FighterMigrationArtifacts.TargetBinding);
+        // A real supported edit clears the raw input. No fabricated evaluator record,
+        // alternate decoder, modified artifact or calculation override participates.
+        var changed = rules.AssignAbilities(plan.Composition, new Dictionary<string, int>());
+        var decoded = new Ruleset().DeserializePersistedComposition(JsonSerializer.Serialize(changed, changed.GetType()));
+        rules.Validate(decoded);
+        var facts = BuildRules.Facts(decoded);
+        var view = rules.View(decoded);
+        var evaluated = ConstitutionEvaluation.FromView(candidate.Calculation.Root,
+            BuildEvaluationIntent.FromCompositionFacts(facts, facts.SourceIds!), view,
+            FighterMigrationCandidateBuilder.Provider(Artifacts).UnresolvedConstitutionDependencies(facts));
+        evaluated.IsFallback.Should().BeTrue();
+        evaluated.RawInput.Should().BeNull();
+        evaluated.EffectiveState.Should().Be("indeterminate");
+        evaluated.Eligible.Should().BeFalse();
+        candidate.Baseline.HasSameProvenance(facts.Advancement!.MigrationBaseline!).Should().BeTrue();
+
+        Action validate = () => FighterMigrationCandidateBuilder.ValidateCompleted(context, Artifacts,
+            candidate.Calculation, candidate.Baseline, decoded);
+
+        var failure = validate.Should().Throw<FighterMigrationPlanRejectedException>().Which.Diagnostic;
+        // Canonical raw preservation is checked before evaluation equality. Do not
+        // reorder/disable this stronger guard merely to hit a later mismatch branch.
+        failure.Reason.Should().Be("target.input-binding-mismatch");
+        failure.Path.Should().Be("Target.Composition#/Facts/Inputs/constitution");
+        BuildRules.Facts(candidate.Composition).Inputs["constitution"].Should().Be(14);
+        candidate.Baseline.Resolution!.BaselineBase.Should().Be(12);
     }
 
     [TestMethod]
