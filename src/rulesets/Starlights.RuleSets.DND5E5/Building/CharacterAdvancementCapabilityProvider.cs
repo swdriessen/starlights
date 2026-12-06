@@ -754,6 +754,11 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
 
     private bool HasUnresolvedConstitutionDependencies(BuildFacts facts)
     {
+        return UnresolvedConstitutionDependencies(facts).Count != 0;
+    }
+
+    internal IReadOnlyList<DiagnosticSubject> UnresolvedConstitutionDependencies(BuildFacts facts)
+    {
         var advancement = facts.Advancement!;
         var lifecycle = _lifecycle ?? throw new InvalidOperationException("The F05 provider has no Fighter lifecycle.");
         var unverified = lifecycle.RevalidateClassChoices(advancement)
@@ -762,19 +767,24 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
         if (Key.PackVersion == "1.0.0")
         {
             // Historical class answers have no successor feat declaration to establish independence.
-            return unverified.Length != 0;
+            return Array.AsReadOnly(unverified.Select(projection => new DiagnosticSubject("selection",
+                FighterChoiceIdentity.Selection(Guid.Parse(projection.Choice.EntryId),
+                    projection.Choice.GrantPath, projection.Choice.DecisionId), null)).ToArray());
         }
 
         var pack = _pack ?? throw new InvalidOperationException("The F05 provider has no interpreted pinned content.");
         var rules = new BuildRules(pack, Key.Content);
         // Retained selected children and unqualified Constitution-capable feats may change the
         // modifier. Do not treat either as a current baseline before qualification/calculation.
-        return unverified.Any(projection =>
+        return Array.AsReadOnly(unverified.Where(projection =>
             !(projection.Choice.Answers.Count == 1
                 && rules.IsContributingNumericFeat(facts, projection, projection.Choice.Answers[0]))
             && projection.Choice.Answers.Any(answer => pack.Elements.TryGetValue(answer, out var feat)
                 && feat.Property<FeatDefinitionProperty>()?.AbilityIncrease?.AbilityIds
-                    .Contains("srd521:ability:constitution", StringComparer.Ordinal) == true));
+                    .Contains("srd521:ability:constitution", StringComparer.Ordinal) == true))
+            .Select(projection => new DiagnosticSubject("selection",
+                FighterChoiceIdentity.Selection(Guid.Parse(projection.Choice.EntryId),
+                    projection.Choice.GrantPath, projection.Choice.DecisionId), null)).ToArray());
     }
 
     internal static bool SameAdvancementIntent(

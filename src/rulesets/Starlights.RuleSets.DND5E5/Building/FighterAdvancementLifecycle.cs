@@ -612,6 +612,20 @@ public sealed class FighterAdvancementLifecycle
             throw new InvalidSavedBuildCompositionException("The active class entry is not the pinned Fighter.");
         }
 
+        return ProjectEntryProgression(entry);
+    }
+
+    internal FighterProgressionProjection? ProjectFighterProgression(Migration.ValidatedFighterRootContext root)
+    {
+        if (!ReferenceEquals(root.Pack, _pack))
+        {
+            throw new InvalidSavedBuildCompositionException("The Fighter root proof belongs to different target declarations.");
+        }
+        return root.Active ? ProjectEntryProgression(root.Entry) : null;
+    }
+
+    private FighterProgressionProjection ProjectEntryProgression(FighterAdvancementFacts.ClassEntry entry)
+    {
         var levels = _advancement.ClassLevels.Where(level => level.Level <= entry.ClassLevel)
             .OrderBy(level => level.Level).ToArray();
         var current = levels.Single(level => level.Level == entry.ClassLevel);
@@ -732,7 +746,7 @@ public sealed class FighterAdvancementLifecycle
         var activeLevel = facts.Entries.SingleOrDefault(entry => entry.EntryId == origin.EntryId.ToString("D") && entry.Active)
             ?.ClassLevel;
         if (choice is null || activeLevel is null || classContext is null
-            || !ReferenceEquals(classContext.Advancement, facts)
+            || !ReferenceEquals(classContext.Entries, facts.Entries)
             || qualification.CharacterLevel != classContext.CharacterLevel
             || choice.Answers.Count != 1 || choice.Answers[0] != featId
             || !ReferenceEquals(parent.Choice, choice) || parent.State != ClassChoiceState.Active

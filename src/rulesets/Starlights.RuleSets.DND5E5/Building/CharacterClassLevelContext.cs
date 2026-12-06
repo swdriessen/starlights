@@ -1,5 +1,6 @@
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.RuleSets.DND5E5.Content;
+using Starlights.RuleSets.DND5E5.Building.Migration;
 
 namespace Starlights.RuleSets.DND5E5.Building;
 
@@ -7,14 +8,19 @@ namespace Starlights.RuleSets.DND5E5.Building;
 // a production context. The sum itself deliberately does not assume one class.
 internal sealed class CharacterClassLevelContext
 {
-    private CharacterClassLevelContext(FighterAdvancementFacts advancement, int level)
+    private CharacterClassLevelContext(IReadOnlyList<FighterAdvancementFacts.ClassEntry> entries, int level)
     {
-        Advancement = advancement;
+        Entries = entries;
         CharacterLevel = level;
     }
 
-    internal FighterAdvancementFacts Advancement { get; }
+    internal IReadOnlyList<FighterAdvancementFacts.ClassEntry> Entries { get; }
     internal int CharacterLevel { get; }
+
+    internal static CharacterClassLevelContext? Resolve(ValidatedFighterRootContext root)
+    {
+        return root.Active ? new(root.Entries, Sum(root.Entries, complete: true)!.Value) : null;
+    }
 
     internal static CharacterClassLevelContext? Resolve(BuildFacts facts, ContentPack pack, string classSelection)
     {
@@ -36,7 +42,7 @@ internal sealed class CharacterClassLevelContext
             return null;
         }
 
-        return new(advancement, Sum(advancement.Entries, complete: true)!.Value);
+        return new(advancement.Entries, Sum(advancement.Entries, complete: true)!.Value);
     }
 
     // `complete` must be independently established by the caller; unknown is not

@@ -4,6 +4,7 @@ using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.DND5E5.Abilities;
 using Starlights.RuleSets.DND5E5.Content;
 using Starlights.RuleSets.DND5E5.Rules;
+using AnswerIdentity = Starlights.RuleSets.DND5E5.Building.ChoiceQualificationEngine.AnswerIdentity;
 
 namespace Starlights.RuleSets.DND5E5.Building;
 
@@ -12,11 +13,9 @@ namespace Starlights.RuleSets.DND5E5.Building;
 /// </summary>
 /// <param name="pack">The typed DND5E5 interpretation.</param>
 /// <param name="content">The exact Character-owned content binding.</param>
-public sealed class BuildRules(ContentPack pack, CharacterContentBinding content) : ICharacterAbilityGenerationRules
+public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding content) : ICharacterAbilityGenerationRules
 {
     private readonly ContentPack _pack = ValidatePack(pack, content);
-
-    private readonly record struct AnswerIdentity(string DecisionId, string AnswerId);
 
     private sealed record QualificationRun(
         IReadOnlyDictionary<string, IReadOnlyList<string>> Choices,
@@ -486,30 +485,15 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
             classFeats = includeClassFeatOccurrences ? QualifiedClassFeatOccurrences(persistedFacts) : [];
         }
         var facts = RootMasteryEvaluationFacts(persistedFacts);
-        var cycleAnswers = new HashSet<AnswerIdentity>();
-        var noChoices = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-        var activeChoices = facts.Choices;
-        var answerCount = facts.Choices.Values.Sum(answers => (long)answers.Count);
-        for (var resolution = 0L; resolution <= answerCount; resolution++)
-        {
-            activity?.SetTag("build.qualification_resolution_count", resolution + 1);
-            var fromRecorded = SolveQualifications(facts, facts.Choices, cycleAnswers, classFeats);
-            var fromIndependent = SolveQualifications(facts, noChoices, cycleAnswers, classFeats);
-            var newlyCyclic = fromRecorded.Cycles.Concat(fromIndependent.Cycles)
-                .Concat(SymmetricDifference(ChoiceIdentities(fromRecorded.Choices), ChoiceIdentities(fromIndependent.Choices)))
-                .Where(answer => !cycleAnswers.Contains(answer))
-                .ToHashSet();
-            if (newlyCyclic.Count == 0)
+        var resolvedChoices = ChoiceQualificationEngine.Resolve(facts.Choices,
+            (initial, excluded) =>
             {
-                activeChoices = fromRecorded.Choices;
-                break;
-            }
-
-            cycleAnswers.UnionWith(newlyCyclic);
-            activeChoices = WithoutAnswers(fromRecorded.Choices, cycleAnswers);
-        }
-
-        activeChoices = WithoutAnswers(activeChoices, cycleAnswers);
+                var run = SolveQualifications(facts, initial, excluded, classFeats);
+                return new(run.Choices, run.Cycles);
+            },
+            count => activity?.SetTag("build.qualification_resolution_count", count));
+        var cycleAnswers = resolvedChoices.Cycles;
+        var activeChoices = resolvedChoices.Choices;
         var activeFacts = WithFacts(facts, choices: activeChoices);
         BuildView evaluation = EvaluateSnapshot(Compose(activeFacts), activeFacts, classFeatOverrides: classFeats);
         var projectedSelections = new List<Selection>();
@@ -715,24 +699,8 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         IReadOnlyList<(string Path, ContentElement Element)>? classFeatOverrides = null)
     {
         var classFeats = classFeatOverrides ?? (includeClassFeatOccurrences ? QualifiedClassFeatOccurrences(facts) : []);
-        var baseline = EvaluateCore(composition, facts, classFeats: classFeats);
-        var disabledRules = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var (path, element) in baseline.Occurrences)
-        {
-            foreach (var rule in element.Rules.Where(rule => rule.Kind == "grant" && rule.Requirement is not null))
-            {
-                var rulePath = $"{path}/{rule.Id}";
-                var preview = EvaluateCore(composition, facts, new HashSet<string>([rulePath], StringComparer.Ordinal), classFeats);
-                var result = EvaluateRequirement(rule.Requirement, preview, facts,
-                    new("occurrence", element.Id, path));
-                if (result.State != EligibilityState.Eligible)
-                {
-                    disabledRules.Add(rulePath);
-                }
-            }
-        }
-
-        return disabledRules.Count == 0 ? baseline : EvaluateCore(composition, facts, disabledRules, classFeats);
+        return BuildSnapshotQualification.Evaluate(BuildEvaluationIntent.FromCompositionFacts(facts, ResolveSourceIds(facts)),
+            disabled => EvaluateCore(composition, facts, disabled, classFeats));
     }
 
     // Class parents are qualified against a candidate-excluding snapshot that does not
@@ -800,113 +768,23 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         IReadOnlySet<AnswerIdentity> cycleAnswers, IReadOnlyList<(string Path, ContentElement Element)> classFeats)
     {
         using var activity = CharactersInstrumentation.StartActivity("Character.Build.DND5E5.SolveQualifications");
-        var choices = WithoutAnswers(initialChoices, cycleAnswers);
-        var answerCount = facts.Choices.Values.Sum(answers => (long)answers.Count);
-        var history = new List<IReadOnlyDictionary<string, IReadOnlyList<string>>>();
-
-        for (var pass = 0L; pass <= answerCount; pass++)
+        BuildFacts SnapshotFacts(IReadOnlyDictionary<string, IReadOnlyList<string>> choices)
         {
-            activity?.SetTag("build.qualification_pass_count", pass + 1);
-            history.Add(choices);
-            var activeFacts = WithFacts(facts, choices: choices);
-            var evaluation = EvaluateSnapshot(Compose(activeFacts), activeFacts, classFeatOverrides: classFeats);
-            var nextChoices = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-            foreach (var selection in evaluation.Selections)
-            {
-                var storedAnswers = facts.Choices.GetValueOrDefault(selection.Id) ?? [];
-                if (storedAnswers.Count == 0 || storedAnswers.Count > selection.Count)
-                {
-                    continue;
-                }
-
-                var decisionPreview = EvaluateDecisionPreview((activeFacts, evaluation), selection.Id, classFeats);
-                var ruleEligibility = EvaluateRequirement(selection.RuleRequirement, decisionPreview.View, decisionPreview.Facts,
-                    new("selection", selection.Id, selection.OriginId));
-                if (ruleEligibility.State != EligibilityState.Eligible)
-                {
-                    continue;
-                }
-
-                var accepted = new List<string>();
-                foreach (var answerId in storedAnswers)
-                {
-                    if (cycleAnswers.Contains(new(selection.Id, answerId)))
-                    {
-                        continue;
-                    }
-
-                    var option = _pack.Elements.GetValueOrDefault(answerId);
-                    if (option is null || !ContentPack.Matches(selection.SelectionRule!, option)
-                        || accepted.Contains(answerId, StringComparer.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    var answerPreview = EvaluateAnswerPreview((activeFacts, evaluation), decisionPreview,
-                        selection.Id, answerId, classFeats);
-                    var candidateEligibility = EvaluateCandidate(option, selection, answerPreview.View, answerPreview.Facts,
-                        ruleEligibility, includeAlreadyApplied: true);
-                    if (candidateEligibility.State == EligibilityState.Eligible
-                        && (F05FactVersion != 2 || option.Property<FeatDefinitionProperty>() is null
-                            || HasImplementedFeat(option)))
-                    {
-                        accepted.Add(answerId);
-                    }
-                }
-
-                if (accepted.Count > 0)
-                {
-                    nextChoices[selection.Id] = Array.AsReadOnly(accepted.ToArray());
-                }
-            }
-
-            if (ChoicesEqual(choices, nextChoices))
-            {
-                return new(nextChoices, new HashSet<AnswerIdentity>());
-            }
-
-            var repeatedAt = history.FindIndex(previous => ChoicesEqual(previous, nextChoices));
-            if (repeatedAt >= 0)
-            {
-                var cycleStates = history.Skip(repeatedAt).Append(nextChoices);
-                return new(nextChoices, ChangingAnswers(cycleStates));
-            }
-
-            choices = nextChoices;
+            return WithFacts(facts, choices: choices);
         }
-
-        var unresolved = ChangingAnswers(history.Append(choices));
-        return new(choices, unresolved);
-    }
-
-    private static HashSet<AnswerIdentity> ChangingAnswers(
-        IEnumerable<IReadOnlyDictionary<string, IReadOnlyList<string>>> states)
-    {
-        var snapshots = states.ToArray();
-        if (snapshots.Length < 2)
-        {
-            return [];
-        }
-
-        var identities = snapshots.Select(ChoiceIdentities).ToArray();
-        return identities.SelectMany(state => state).Distinct()
-            .Where(answer => identities.Any(state => state.Contains(answer))
-                && identities.Any(state => !state.Contains(answer)))
-            .ToHashSet();
-    }
-
-    private static HashSet<AnswerIdentity> ChoiceIdentities(
-        IReadOnlyDictionary<string, IReadOnlyList<string>> choices)
-    {
-        return choices.SelectMany(pair => pair.Value.Select(answer => new AnswerIdentity(pair.Key, answer))).ToHashSet();
-    }
-
-    private static HashSet<AnswerIdentity> SymmetricDifference(
-        IReadOnlySet<AnswerIdentity> left, IReadOnlySet<AnswerIdentity> right)
-    {
-        var result = left.ToHashSet();
-        result.SymmetricExceptWith(right);
-        return result;
+        var run = ChoiceQualificationEngine.Solve(facts.Choices, initialChoices, cycleAnswers,
+            choices =>
+            {
+                var snapshot = SnapshotFacts(choices);
+                return EvaluateSnapshot(Compose(snapshot), snapshot, classFeatOverrides: classFeats);
+            },
+            (selection, view, choices) => EvaluateRequirement(selection.RuleRequirement, view, SnapshotFacts(choices),
+                new("selection", selection.Id, selection.OriginId)),
+            (candidate, selection, view, choices, eligibility) => EvaluateCandidate(candidate, selection, view,
+                SnapshotFacts(choices), eligibility, includeAlreadyApplied: true),
+            candidate => F05FactVersion != 2 || candidate.Property<FeatDefinitionProperty>() is null || HasImplementedFeat(candidate),
+            id => _pack.Elements.GetValueOrDefault(id));
+        return new(run.Choices, run.Cycles);
     }
 
     private static IReadOnlyDictionary<string, IReadOnlyList<string>> WithoutAnswers(
@@ -942,42 +820,10 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     private EligibilityResult EvaluateCandidate(ContentElement candidate, Selection selection, BuildView preview,
         BuildFacts facts, EligibilityResult ruleEligibility, bool includeAlreadyApplied)
     {
-        if (ruleEligibility.State != EligibilityState.Eligible)
-        {
-            return ruleEligibility;
-        }
-
-        var sourceIds = ResolveSourceIds(facts);
-        if (candidate.SourceId is null || !sourceIds.Contains(candidate.SourceId, StringComparer.Ordinal))
-        {
-            var sourceId = candidate.SourceId ?? "unknown";
-            return Result(EligibilityState.Unmet, Reason("candidate.source-excluded",
-                "The candidate's Source is not selected for optional choices.",
-                new("source", sourceId, null)));
-        }
-
-        var existing = preview.Occurrences.FirstOrDefault(occurrence => occurrence.Element.Id == candidate.Id
-            && !(F05FactVersion == 2 && candidate.Type == "skill"
-                && (selection.SelectionRule?.IsProficiencyChoice == true || IsProficiencyChoiceOccurrence(occurrence.Path))));
-        if (includeAlreadyApplied && candidate.Property<ToolProficiencyProperty>() is null
-            && !IsRepeatableTrainingFeat(candidate)
-            && !(F05FactVersion == 2 && candidate.Property<FeatDefinitionProperty>() is not null)
-            && existing.Element is not null)
-        {
-            return Result(EligibilityState.Unmet, Reason("candidate.already-applied",
-                "The candidate is already applied through another origin.",
-                new("element", candidate.Id, existing.Path)));
-        }
-
-        var requirement = EvaluateRequirement(candidate.Requirement, preview, facts,
-            new("element", candidate.Id, null));
-        if (requirement.State != EligibilityState.Eligible
-            || F05FactVersion != 2 || candidate.Property<FeatDefinitionProperty>() is not { } feat)
-        {
-            return requirement;
-        }
-
-        return QualifySuccessorFeat(candidate, feat, preview, facts);
+        return BuildCandidateQualification.Evaluate(candidate, selection, preview,
+            BuildEvaluationIntent.FromCompositionFacts(facts, ResolveSourceIds(facts)), F05FactVersion == 2, ruleEligibility,
+            (element, feat, snapshot, _) => QualifySuccessorFeat(element, feat, snapshot, facts),
+            IsRepeatableTrainingFeat, includeAlreadyApplied);
     }
 
     private EligibilityResult QualifySuccessorFeat(ContentElement candidate, FeatDefinitionProperty feat,
@@ -1063,7 +909,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     internal int? CharacterLevel(BuildFacts facts, BuildView view)
     {
         var context = CharacterClassLevelContext.Resolve(facts, _pack, $"{Content.CharacterElementId}/class");
-        var entry = context?.Advancement.Entries.Single(entry => entry.Active);
+        var entry = context?.Entries.Single(entry => entry.Active);
         return entry is not null && view.Occurrences.Any(occurrence => occurrence.Element.Id == entry.ClassElementId
             && occurrence.Path == $"{entry.GrantOccurrence}/{entry.ClassElementId}")
                 ? context!.CharacterLevel : null;
@@ -1272,42 +1118,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
     private EligibilityResult EvaluateRequirement(RequirementDeclaration? requirement, BuildView view,
         BuildFacts facts, DiagnosticSubject subject)
     {
-        switch (requirement)
-        {
-            case null:
-                return EligibilityResult.Eligible;
-            case AbilityInputRequirement ability:
-                if (!facts.Inputs.TryGetValue(ability.AbilityPrefix, out var input))
-                {
-                    return Result(EligibilityState.Unresolved, Reason("requirement.input-missing",
-                        "The required explicit ability input has not been assigned.",
-                        new("ability-input", ability.AbilityPrefix, null)));
-                }
-
-                return input >= ability.AtLeast
-                    ? EligibilityResult.Eligible
-                    : Result(EligibilityState.Unmet, Reason("requirement.unmet",
-                        $"The required ability input is at least {ability.AtLeast}.", subject,
-                        [new("ability-input", ability.AbilityPrefix, null)]));
-            case StatisticValueRequirement statistic:
-                var result = view.Statistics.SingleOrDefault(value => value.Id == statistic.StatisticId);
-                if (result?.Value is null)
-                {
-                    var cycle = result?.CalculationIssues.FirstOrDefault(issue => issue.Code == "calculation.cycle");
-                    var dependencies = cycle?.Dependencies ?? [new("statistic", statistic.StatisticId, null)];
-                    var code = cycle is null ? "requirement.dependency-unresolved" : "requirement.cycle";
-                    return Result(EligibilityState.Unresolved, Reason(code,
-                        "A required statistic dependency is unresolved.", subject, dependencies));
-                }
-
-                return result.Value.Value >= statistic.AtLeast
-                    ? EligibilityResult.Eligible
-                    : Result(EligibilityState.Unmet, Reason("requirement.unmet",
-                        $"The required statistic is at least {statistic.AtLeast}.", subject,
-                        [new("statistic", statistic.StatisticId, null)]));
-            default:
-                throw new InvalidOperationException("The typed Requirement is not supported by this Ruleset.");
-        }
+        return BuildRequirementEvaluation.Evaluate(requirement, view, facts.Inputs, subject);
     }
 
     private IReadOnlyList<RecordedAnswer> ProjectAnswerStatuses(Selection selection,
@@ -1943,89 +1754,15 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
         var fighterEntry = progression is null ? null
             : facts.Advancement!.Entries.Single(entry => entry.EntryId == progression.EntryId);
         var fighterPath = fighterEntry is null ? null : $"{fighterEntry.GrantOccurrence}/{fighterEntry.ClassElementId}";
-        var occurrences = new List<(string Path, ContentElement Element, string? Decision)>();
-        var decisions = new List<(string Id, ContentElement Element, ContentRule Rule, string OriginId)>();
-        var excluded = new HashSet<string>(StringComparer.Ordinal);
+        var graph = new BuildOccurrenceGraph(_pack,
+            BuildEvaluationIntent.FromCompositionFacts(facts, ResolveSourceIds(facts)),
+            F05FactVersion, fighterEntry, progression, disabledRules, IsRepeatableTrainingFeat);
+        var occurrences = graph.Occurrences;
+        var decisions = graph.Decisions;
+        var excluded = graph.Excluded;
         void Apply(string id, string path, int depth, string? decision = null)
         {
-            if (excluded.Contains(path))
-            {
-                return;
-            }
-
-            if (depth > 30 || occurrences.Count > 500)
-            {
-                throw new InvalidOperationException("The content graph exceeds supported limits.");
-            }
-
-            var element = _pack.Elements[id];
-            occurrences.Add((path, element, decision));
-            foreach (var declaredRule in element.Rules)
-            {
-                if (F05FactVersion == 2 && element.Id == "srd521:class:fighter"
-                    && declaredRule.Id == "masteries" && declaredRule.Kind == "selection"
-                    && (fighterEntry is null || path != fighterPath))
-                {
-                    // A dormant or inconsistent class host must not expose a raw-path alternative.
-                    continue;
-                }
-
-                var rule = progression is not null && path == fighterPath && declaredRule.Id == "masteries"
-                    && declaredRule.Kind == "selection"
-                    ? declaredRule with { Count = progression.WeaponMasteryChoices }
-                    : declaredRule;
-                var origin = progression is not null && path == fighterPath && rule.Id == "masteries"
-                    && rule.Kind == "selection"
-                    ? FighterChoiceIdentity.Selection(Guid.Parse(fighterEntry!.EntryId),
-                        [fighterEntry.GrantOccurrence, fighterEntry.ClassElementId], rule.Id)
-                    : $"{path}/{rule.Id}";
-                if (rule.Kind == "grant" && disabledRules?.Contains(origin) != true
-                    && RuleInputRequirementIsSatisfied(rule.Requirement, facts))
-                {
-                    Apply(rule.Target!, origin, depth + 1);
-                }
-
-                if (rule.Kind == "selection")
-                {
-                    decisions.Add((origin, element, rule, path));
-                    if (facts.Choices.TryGetValue(origin, out var answers))
-                    {
-                        foreach (var answer in (answers.Count <= rule.Count ? answers : [])
-                            .Where(answer => _pack.Elements.TryGetValue(answer, out var candidate) && ContentPack.Matches(rule, candidate)))
-                        {
-                            var answerPath = FighterChoiceIdentity.TryReadSelection(origin, out var classOrigin) && classOrigin is not null
-                                ? FighterChoiceIdentity.Answer(classOrigin.EntryId, classOrigin.GrantPath, classOrigin.DecisionId, answer)
-                                : $"{origin}/{answer}";
-                            Apply(answer, answerPath, depth + 1, origin);
-                        }
-                    }
-                }
-            }
-            if (element.Property<FeatDefinitionProperty>() is { Prerequisite.Kind: "none", AbilityIncrease: null } feat
-                && feat.Effects.All(effect => effect is FeatDefinitionProperty.ProficiencyChoice))
-            {
-                foreach (var effect in feat.Effects.OfType<FeatDefinitionProperty.ProficiencyChoice>())
-                {
-                    var origin = ProficiencyChoiceIdentity(path, effect.Id);
-                    var optionIds = _pack.Elements.Values.Where(candidate =>
-                            (effect.Types.Contains("skill", StringComparer.Ordinal) && candidate.Type == "skill")
-                            || (effect.Types.Contains("tool", StringComparer.Ordinal)
-                                && candidate.Property<ToolProficiencyProperty>() is not null))
-                        .Select(candidate => candidate.Id).ToArray();
-                    var rule = new ContentRule(effect.Id, "selection", null, null,
-                        Array.AsReadOnly(optionIds), effect.Count, null, false) { IsProficiencyChoice = true };
-                    decisions.Add((origin, element, rule, path));
-                    if (facts.Choices.TryGetValue(origin, out var answers))
-                    {
-                        foreach (var answer in (answers.Count <= rule.Count ? answers : [])
-                            .Where(answer => _pack.Elements.TryGetValue(answer, out var candidate)
-                                && ContentPack.Matches(rule, candidate)))
-                        {
-                            Apply(answer, $"{origin}/{answer}", depth + 1, origin);
-                        }
-                    }
-                }
-            }
+            graph.Apply(id, path, depth, decision);
         }
 
         void ApplyFighterProgression()
@@ -2093,17 +1830,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 Apply(offer.Offer.TargetElementId, origin, 1);
             }
         }
-        foreach (var occurrence in occurrences.Where(occurrence => occurrence.Decision is not null))
-        {
-            if (occurrence.Element.Property<ToolProficiencyProperty>() is null
-                && !IsRepeatableTrainingFeat(occurrence.Element)
-                && occurrences.Any(other => other.Element.Id == occurrence.Element.Id && other.Path != occurrence.Path
-                    && !(F05FactVersion == 2 && occurrence.Element.Type == "skill"
-                        && (IsProficiencyChoiceOccurrence(occurrence.Path) || IsProficiencyChoiceOccurrence(other.Path)))))
-            {
-                excluded.Add(occurrence.Path);
-            }
-        }
+        graph.ExcludeDuplicateOccurrences();
 
         if (excluded.Count > 0)
         {
@@ -2119,117 +1846,16 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 }
             }
         }
-        var selectedSources = ResolveSourceIds(facts).ToHashSet(StringComparer.Ordinal);
-        var selections = decisions.Select(decision =>
-        {
-            var answers = facts.Choices.GetValueOrDefault(decision.Id) ?? [];
-            var options = _pack.Elements.Values.Where(candidate => ContentPack.Matches(decision.Rule, candidate)
-                && candidate.SourceId is not null && selectedSources.Contains(candidate.SourceId)
-                && (candidate.Property<ToolProficiencyProperty>() is not null || IsRepeatableTrainingFeat(candidate)
-                    || !occurrences.Any(occurrence => occurrence.Element.Id == candidate.Id
-                        && !occurrence.Path.StartsWith(decision.Id + "/", StringComparison.Ordinal)
-                        && !(F05FactVersion == 2 && candidate.Type == "skill"
-                            && (decision.Rule.IsProficiencyChoice || IsProficiencyChoiceOccurrence(occurrence.Path)))))).ToArray();
-            return new Selection(decision.Id, $"{decision.Element.Name}: {decision.Rule.Id.Replace('-', ' ')}",
-                decision.Rule.Count, answers, Array.AsReadOnly(options), options.Any(option => option.Property<PackageProperty>() is not null),
-                decision.OriginId)
-            {
-                Declaration = decision.Rule
-            };
-        }).ToArray();
-        var contributions = new Dictionary<string, List<(string Value, string Source)>>(StringComparer.Ordinal);
-        void Add(string target, string value, string source)
-        {
-            if (!contributions.TryGetValue(target, out var existing))
-            {
-                contributions[target] = existing = [];
-            }
-
-            existing.Add((value, source));
-        }
-        var abilityDefinitions = occurrences.Where(occurrence => occurrence.Element.Property<AbilityProperty>() is not null).ToArray();
+        var selections = BuildSelectionProjection.Project(
+            BuildEvaluationIntent.FromCompositionFacts(facts, ResolveSourceIds(facts)), _pack, graph, F05FactVersion, IsRepeatableTrainingFeat);
         var inputIssue = InputIssue(facts.AbilityGeneration, facts.Inputs,
-            abilityDefinitions.Select(occurrence => occurrence.Element.Property<AbilityProperty>()!.Prefix).ToArray());
-        var abilityLimits = abilityDefinitions.ToDictionary(occurrence => occurrence.Element.Property<AbilityProperty>()!.Prefix + ".score",
-            occurrence => occurrence.Element.Property<AbilityProperty>()!.Maximum, StringComparer.Ordinal);
-        foreach (var occurrence in abilityDefinitions)
-        {
-            var ability = occurrence.Element.Property<AbilityProperty>()!;
-            var assigned = facts.Inputs.TryGetValue(ability.Prefix, out var input);
-            Add($"{ability.Prefix}.score", inputIssue is not null ? "invalid.input"
-                : (assigned ? input : ability.DefaultInput ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture),
-                assigned ? $"{occurrence.Path}/input/{facts.AbilityGeneration.Method}"
-                    : $"{occurrence.Path}/fallback/{(ability.DefaultInput.HasValue ? "declared-default" : "zero")}");
-            Add($"{ability.Prefix}.modifier", ability.Modifier, $"{occurrence.Path}/modifier");
-        }
-        var appliedSkillRules = new HashSet<(string ElementId, string RuleId)>();
-        foreach (var occurrence in occurrences)
-        {
-            foreach (var rule in occurrence.Element.Rules.Where(rule => rule.Kind == "statistic" && (!rule.RequiresArmor || facts.ArmorId is not null)))
-            {
-                var duplicateSkill = F05FactVersion == 2 && occurrence.Element.Type == "skill"
-                    && !appliedSkillRules.Add((occurrence.Element.Id, rule.Id));
-                var value = rule.Value!;
-                if (progression is not null && occurrence.Path == fighterPath)
-                {
-                    if (rule.Id == "level")
-                    {
-                        value = progression.ClassLevel.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    }
-                    else if (rule.Id == "proficiency")
-                    {
-                        value = (2 + (progression.ClassLevel - 1) / 4)
-                            .ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    }
-                }
-                else if (progression is not null && occurrence.Path == $"{fighterPath}/second-wind"
-                    && rule.Id == "uses")
-                {
-                    value = progression.SecondWindUses.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                }
-                Add(rule.Target!, duplicateSkill ? "0" : value, $"{occurrence.Path}/{rule.Id}");
-            }
-        }
+            occurrences.Where(occurrence => occurrence.Element.Property<AbilityProperty>() is not null)
+                .Select(occurrence => occurrence.Element.Property<AbilityProperty>()!.Prefix).ToArray());
+        var collected = BuildContributionSet.Collect(BuildEvaluationIntent.FromCompositionFacts(facts, ResolveSourceIds(facts)),
+            _pack, occurrences, F05FactVersion, progression, fighterEntry, inputIssue);
+        var contributions = collected.Contributions;
+        var abilityDefinitions = collected.AbilityDefinitions;
 
-        if (Content.PackVersion is "1.2.0" or "1.3.0" && progression is not null && fighterEntry is not null
-            && occurrences.Any(occurrence => occurrence.Path == fighterPath
-                && occurrence.Element.Id == fighterEntry.ClassElementId))
-        {
-            var levels = _pack.Elements[fighterEntry.ClassElementId]
-                .Property<FighterAdvancementProperty>()!.ClassLevels
-                .Where(level => level.Level <= progression.ClassLevel).ToArray();
-            void AddProgressionCount(string statistic, string field,
-                Func<FighterAdvancementProperty.FighterClassLevelDeclaration, int?> select)
-            {
-                var declaration = levels.LastOrDefault(level => select(level).HasValue);
-                if (declaration is not null)
-                {
-                    Add(statistic, select(declaration)!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                        $"{fighterPath}/progression/{progression.EntryId}/class-level:{declaration.Level}/{field}");
-                }
-            }
-
-            AddProgressionCount("fighter-attack-action-on-own-turn-attacks", "extraAttackCount", level => level.ExtraAttackCount);
-            AddProgressionCount("fighter-action-surge-uses", "actionSurgeUses", level => level.ActionSurgeUses);
-            AddProgressionCount("fighter-indomitable-uses", "indomitableUses", level => level.IndomitableUses);
-        }
-
-        var armorItem = facts.Receipts.SelectMany(receipt => receipt.Items).SingleOrDefault(item => item.Id == facts.ArmorId);
-        if (armorItem is not null)
-        {
-            var armor = _pack.Elements[armorItem.ElementId].Property<ArmorProperty>()!;
-            Add("armor-class", armor.ArmorClass.ToString(System.Globalization.CultureInfo.InvariantCulture), $"{armorItem.Id}/armor");
-        }
-        else
-        {
-            Add("armor-class", "10 + dexterity.modifier", "unarmored");
-        }
-
-        var evaluated = new Dictionary<string, int?>(StringComparer.Ordinal);
-        var ordinaryScores = new Dictionary<string, int?>(StringComparer.Ordinal);
-        var visiting = new HashSet<string>(StringComparer.Ordinal);
-        var evaluationStack = new List<string>();
-        var cycleStatistics = new HashSet<string>(StringComparer.Ordinal);
         var numericIncreases = new List<FeatAbilityIncreaseCalculator.Increase>();
         var unresolvedAbilities = new HashSet<string>(StringComparer.Ordinal);
         if (progression is not null && IsSuccessorAdvancement(facts.Advancement)
@@ -2267,139 +1893,49 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
                 }
             }
         }
-        var numericContributions = new List<FeatAbilityContribution>();
+        BuildStatisticCalculation.Override OverrideContribution(
+            string id, string source, Func<string, int?> calculate)
+        {
+            if (progression is not null && id == "hit-points" && source == $"{fighterPath}/hit-points")
+            {
+                var constitution = inputIssue is null
+                    && facts.Inputs.ContainsKey("constitution") ? calculate("constitution.modifier") : null;
+                if (facts.Advancement!.MigrationBaseline is { Status: FighterMigrationBaselineStatus.Pending })
+                {
+                    return new(true, null);
+                }
+                var hitPoints = AdvancementLifecycle().ProjectHitPoints(facts.Advancement!, constitution);
+                return new(true, hitPoints.MaximumHitPoints is null
+                    ? null
+                    : hitPoints.Gains.Where(gain => gain.IsActive).Sum(gain => gain.CurrentContribution!.Value)
+                        + (hitPoints.MigrationBaseline?.Contribution ?? 0));
+            }
+            return default;
+        }
+        var calculation = new BuildStatisticCalculation(contributions,
+            abilityDefinitions.Select(occurrence => new BuildStatisticCalculation.Ability(
+                occurrence.Element.Id, occurrence.Element.Property<AbilityProperty>()!.Prefix,
+                occurrence.Element.Property<AbilityProperty>()!.Maximum,
+                inputIssue is null && facts.Inputs.ContainsKey(occurrence.Element.Property<AbilityProperty>()!.Prefix))).ToArray(),
+            numericIncreases, unresolvedAbilities,
+            progression is null ? new HashSet<string>() : new HashSet<string>(["hit-points"]), OverrideContribution);
         int? Calculate(string id)
         {
-            if (evaluated.TryGetValue(id, out var value))
-            {
-                return value;
-            }
-
-            if (!contributions.TryGetValue(id, out var sources))
-            {
-                return null;
-            }
-
-            if (!visiting.Add(id))
-            {
-                var cycleStart = evaluationStack.IndexOf(id);
-                foreach (var cycleId in evaluationStack.Skip(Math.Max(0, cycleStart)))
-                {
-                    cycleStatistics.Add(cycleId);
-                }
-
-                cycleStatistics.Add(id);
-                return null;
-            }
-
-            evaluationStack.Add(id);
-            int? total = 0;
-            foreach (var source in sources)
-            {
-                if (progression is not null && id == "hit-points" && source.Source == $"{fighterPath}/hit-points")
-                {
-                    var constitution = inputIssue is null
-                        && facts.Inputs.ContainsKey("constitution") ? Calculate("constitution.modifier") : null;
-                    // A temporary eligible-pending candidate must reach Reconcile without
-                    // being resolved by a read or rejected by its calculation preview.
-                    if (facts.Advancement!.MigrationBaseline is { Status: FighterMigrationBaselineStatus.Pending })
-                    {
-                        total = null;
-                    }
-                    else
-                    {
-                        var hitPoints = AdvancementLifecycle().ProjectHitPoints(facts.Advancement!, constitution);
-                        total += hitPoints.MaximumHitPoints is null
-                            ? null
-                            : hitPoints.Gains.Where(gain => gain.IsActive).Sum(gain => gain.CurrentContribution!.Value)
-                                + (hitPoints.MigrationBaseline?.Contribution ?? 0);
-                    }
-                }
-                else
-                {
-                    total += NumericExpression.Parse(source.Value).Evaluate(name => Calculate(name));
-                }
-            }
-
-            visiting.Remove(id);
-            evaluationStack.RemoveAt(evaluationStack.Count - 1);
-            if (progression is not null && id == "hit-points" && total is not null)
-            {
-                total = Math.Max(1, total.Value);
-            }
-            if (abilityLimits.TryGetValue(id, out var maximum))
-            {
-                ordinaryScores[id] = total;
-                total = total.HasValue ? Math.Min(total.Value, maximum) : null;
-                var definition = abilityDefinitions.Single(occurrence =>
-                    occurrence.Element.Property<AbilityProperty>()!.Prefix + ".score" == id);
-                var abilityId = definition.Element.Id;
-                var affecting = numericIncreases.Where(increase =>
-                    increase.Abilities.Any(ability => ability.AbilityElementId == abilityId)).ToArray();
-                if (unresolvedAbilities.Contains(abilityId))
-                {
-                    total = null;
-                }
-                if (affecting.Length > 0)
-                {
-                    var prefix = definition.Element.Property<AbilityProperty>()!.Prefix;
-                    var baseline = inputIssue is null && facts.Inputs.ContainsKey(prefix) ? total : null;
-                    var calculated = FeatAbilityIncreaseCalculator.Calculate(
-                        new Dictionary<string, int?> { [abilityId] = baseline }, affecting);
-                    total = calculated.Scores[abilityId];
-                    numericContributions.AddRange(calculated.Contributions
-                        .Where(contribution => contribution.AbilityElementId == abilityId)
-                        .Select(contribution => new FeatAbilityContribution(contribution.SourceOccurrenceId,
-                            contribution.AbilityElementId, contribution.Requested, contribution.Applied, contribution.Suppressed)));
-                }
-            }
-            evaluated[id] = total;
-            return total;
+            return calculation.Calculate(id);
         }
-        var statistics = contributions.Select(pair =>
+        var numericContributions = calculation.NumericContributions;
+        IEnumerable<string> ProjectStatisticSource(string statistic, string source)
         {
-            var value = Calculate(pair.Key);
-            var issues = new List<EligibilityReason>();
-            if (value is null)
-            {
-                var dependencies = cycleStatistics.Contains(pair.Key)
-                    ? cycleStatistics.Order(StringComparer.Ordinal)
-                        .Select(id => new DiagnosticSubject("statistic", id, null)).ToArray()
-                    : pair.Value.SelectMany(source => NumericExpression.References(source.Value))
-                        .Where(reference => Calculate(reference) is null)
-                        .Distinct(StringComparer.Ordinal)
-                        .Select(id => new DiagnosticSubject("statistic", id, null)).ToArray();
-                issues.Add(Reason(cycleStatistics.Contains(pair.Key) ? "calculation.cycle" : "calculation.unresolved",
-                    "The statistic could not be calculated from the current independent inputs.",
-                    new("statistic", pair.Key, null), dependencies));
-            }
-
-            var statisticSources = pair.Value.SelectMany(source =>
-                progression is not null && pair.Key == "hit-points" && source.Source == $"{fighterPath}/hit-points"
-                    ? facts.Advancement!.HitPointGains.Where(gain => gain.EntryId == progression.EntryId
-                        && gain.ClassLevel <= progression.ClassLevel).Select(gain => gain.GainId)
-                    : [source.Source]).Concat(abilityLimits.ContainsKey(pair.Key)
-                        ? numericContributions.Where(item =>
-                            _pack.Elements[item.AbilityElementId].Property<AbilityProperty>()!.Prefix + ".score" == pair.Key)
-                            .Select(item => item.SourceOccurrenceId)
-                        : []);
-            return new Statistic(pair.Key, pair.Key.Replace('.', ' ').Replace('-', ' '), value,
-                Array.AsReadOnly(statisticSources
-                    .Concat(abilityLimits.TryGetValue(pair.Key, out var maximum) ? [$"DND5E5/maximum/{maximum}"] : Array.Empty<string>()).ToArray()),
-                Array.AsReadOnly(issues.ToArray()));
-        }).ToArray();
-        var abilities = abilityDefinitions.Select(occurrence =>
-        {
-            var ability = occurrence.Element.Property<AbilityProperty>()!;
-            var scoreStatistic = statistics.Single(statistic => statistic.Id == $"{ability.Prefix}.score");
-            var modifierStatistic = statistics.Single(statistic => statistic.Id == $"{ability.Prefix}.modifier");
-            return new AbilityResult(ability.Prefix, occurrence.Element.Name, facts.Inputs.TryGetValue(ability.Prefix, out var input) ? input : null,
-                Calculate($"{ability.Prefix}.score"), Calculate($"{ability.Prefix}.modifier"),
-                ordinaryScores.GetValueOrDefault($"{ability.Prefix}.score"), ability.Maximum, !facts.Inputs.ContainsKey(ability.Prefix),
-                inputIssue ?? (facts.Inputs.ContainsKey(ability.Prefix) ? null : "Required ability assignment is missing; fallback is not an answer."),
-                scoreStatistic.Sources,
-                Array.AsReadOnly(scoreStatistic.CalculationIssues.Concat(modifierStatistic.CalculationIssues).Distinct().ToArray()));
-        }).ToArray();
+            return progression is not null && statistic == "hit-points" && source == $"{fighterPath}/hit-points"
+                ? facts.Advancement!.HitPointGains.Where(gain => gain.EntryId == progression.EntryId
+                    && gain.ClassLevel <= progression.ClassLevel).Select(gain => gain.GainId)
+                : [source];
+        }
+        var projectedCalculation = BuildCalculationProjection.Project(
+            BuildEvaluationIntent.FromCompositionFacts(facts, ResolveSourceIds(facts)), collected,
+            calculation, _pack, inputIssue, ProjectStatisticSource);
+        var statistics = projectedCalculation.Statistics.ToArray();
+        var abilities = projectedCalculation.Abilities.ToArray();
         var attacks = new List<Attack>();
         var weaponItem = facts.Receipts.SelectMany(receipt => receipt.Items).SingleOrDefault(item => item.Id == facts.WeaponId);
         var unresolvedWeaponProfile = weaponItem is not null
@@ -2516,12 +2052,7 @@ public sealed class BuildRules(ContentPack pack, CharacterContentBinding content
 
     private static string ProficiencyChoiceIdentity(string occurrencePath, string effectId)
     {
-        static string Encode(string value)
-        {
-            return Convert.ToBase64String(new System.Text.UTF8Encoding(false, true).GetBytes(value))
-                .TrimEnd('=').Replace('+', '-').Replace('/', '_');
-        }
-        return $"dnd5e5-p1.{Encode(occurrencePath)}.{Encode(effectId)}";
+        return BuildOccurrenceGraph.ProficiencyChoiceIdentity(occurrencePath, effectId);
     }
 
     private static bool IsProficiencyChoiceOccurrence(string path)

@@ -132,6 +132,12 @@ public sealed class FighterMigrationRuntimeTests
         if (answers is null)
         {
             advancement.ClassChoices.Should().BeEmpty();
+            var activeView = rules.View(before);
+            var mastery = activeView.Selections.Single(item => item.Id == selection);
+            mastery.Answers.Should().BeEmpty();
+            mastery.Count.Should().Be(3);
+            activeView.CompletionIssues.Should().Contain(issue => issue.Code == "decision.missing"
+                && issue.Subject.Id == selection);
         }
         else
         {

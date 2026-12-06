@@ -76,38 +76,47 @@ internal sealed class FighterAdvancementReferenceValidator
 
     private void ValidateReferences(FighterAdvancementFacts facts)
     {
-        var classOccurrence = $"{_key.CharacterElementId}/class";
+        ValidateClassIntent(_pack, _key.CharacterElementId, _advancement, facts.Entries, facts.ClassChoices);
+        if (_key.PackVersion != "1.0.0")
+        {
+            ValidateSuccessorNumericReferences(_pack, _advancement, facts);
+        }
+    }
+
+    // The complete path validates HP structure before invoking this common reference
+    // primitive. Calculation-only callers must independently establish root/entry proof.
+    internal static void ValidateClassIntent(ContentPack pack, string characterElementId,
+        FighterAdvancementProperty advancement, IReadOnlyList<FighterAdvancementFacts.ClassEntry> classEntries,
+        IReadOnlyList<FighterAdvancementFacts.ClassChoice> classChoices)
+    {
+        var classOccurrence = $"{characterElementId}/class";
         var entries = new Dictionary<string, FighterAdvancementFacts.ClassEntry>(StringComparer.Ordinal);
-        foreach (var entry in facts.Entries)
+        foreach (var entry in classEntries)
         {
             if (entry.ClassElementId != _fighterElementId
                 || entry.GrantOccurrence != classOccurrence
                 || entry.Order != 0
-                || !_pack.Elements.TryGetValue(entry.ClassElementId, out var classElement)
+                || !pack.Elements.TryGetValue(entry.ClassElementId, out var classElement)
                 || classElement.Type != "class"
                 || classElement.Property<FighterAdvancementProperty>() is not { } entryAdvancement
-                || !entryAdvancement.HasSameDeclarationAs(_advancement)
+                || !entryAdvancement.HasSameDeclarationAs(advancement)
                 || !entries.TryAdd(entry.EntryId, entry))
             {
                 throw Invalid();
             }
         }
 
-        foreach (var choice in facts.ClassChoices)
+        foreach (var choice in classChoices)
         {
             if (!entries.TryGetValue(choice.EntryId, out var entry)
-                || (RootMasteryRule(_pack, choice) is not null
+                || (RootMasteryRule(pack, choice) is not null
                     && !choice.GrantPath.SequenceEqual([entry.GrantOccurrence, entry.ClassElementId], StringComparer.Ordinal))
-                || !IsChoiceReferenceSupported(_pack, _advancement, choice))
+                || !IsChoiceReferenceSupported(pack, advancement, choice))
             {
                 throw Invalid();
             }
         }
 
-        if (_key.PackVersion != "1.0.0")
-        {
-            ValidateSuccessorNumericReferences(_pack, _advancement, facts);
-        }
     }
 
     internal static bool IsSha256(string? value)
