@@ -35,14 +35,6 @@ internal static class FighterSourceSchema
                     Invalid("/Facts/" + member);
                 }
             }
-            foreach (var member in new[] { "Advancement", "WieldIntents" })
-            {
-                if (facts.ContainsKey(member))
-                {
-                    throw new Failure(member == "Advancement" ? "source.advancement-origin-unsupported" : "source.wield-origin-unsupported",
-                        "/Facts/" + member, "source-classification-unresolved");
-                }
-            }
             foreach (var pair in Map(facts["Choices"], "/Facts/Choices"))
             {
                 var path = "/Facts/Choices/" + FighterMigrationPath.Token(pair.Key);
@@ -79,6 +71,7 @@ internal static class FighterSourceSchema
                     }
                 }
             }
+            string? unsupportedOverride = null;
             if (facts.TryGetValue("OptionOverrides", out var overrides))
             {
                 foreach (var pair in Map(overrides, "/Facts/OptionOverrides"))
@@ -88,7 +81,7 @@ internal static class FighterSourceSchema
                     {
                         Invalid(path);
                     }
-                    throw new Failure("source.option-override-unsupported", path, "source-classification-unresolved");
+                    unsupportedOverride ??= path;
                 }
             }
             if (facts.TryGetValue("SourceIds", out var sources) && sources.ValueKind != JsonValueKind.Null)
@@ -99,6 +92,40 @@ internal static class FighterSourceSchema
             {
                 Generation(generation);
             }
+            // Unsupported is an origin classification, never permission to skip
+            // production decoding. Validate every extension before returning any
+            // unresolved origin (including overrides). These disposable decoded
+            // copies are not classification facts or migration candidates.
+            try
+            {
+                var ruleset = new Rules.Ruleset();
+                var decoded = ruleset.DeserializePersistedComposition(json);
+                ruleset.Validate(decoded);
+            }
+            catch (Exception exception) when (exception is JsonException or InvalidSavedBuildCompositionException
+                or ArgumentException or InvalidOperationException)
+            {
+                foreach (var member in new[] { "Advancement", "WieldIntents" })
+                {
+                    if (facts.TryGetValue(member, out var extension))
+                    {
+                        ValidateExtension(document.RootElement, member, extension);
+                    }
+                }
+                Invalid("/Facts");
+            }
+            foreach (var member in new[] { "Advancement", "WieldIntents" })
+            {
+                if (facts.ContainsKey(member))
+                {
+                    throw new Failure(member == "Advancement" ? "source.advancement-origin-unsupported" : "source.wield-origin-unsupported",
+                        "/Facts/" + member, "source-classification-unresolved");
+                }
+            }
+            if (unsupportedOverride is not null)
+            {
+                throw new Failure("source.option-override-unsupported", unsupportedOverride, "source-classification-unresolved");
+            }
             return null;
         }
         catch (Failure failure)
@@ -108,6 +135,117 @@ internal static class FighterSourceSchema
         catch (Exception exception) when (exception is JsonException or ArgumentException or InvalidOperationException)
         {
             return new("source-validation-invalid", "source.payload-malformed", "Source.Composition#");
+        }
+    }
+
+    private static void ValidateExtension(JsonElement root, string member, JsonElement extension)
+    {
+        // Isolate extension failures without rewriting their values or letting an
+        // earlier valid unsupported extension hide a later corrupt one. Keep all
+        // ordinary source facts; omit only the other unsupported extension in this
+        // validation-only copy. The original saved document is never modified.
+        using var buffer = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            foreach (var property in root.EnumerateObject())
+            {
+                writer.WritePropertyName(property.Name);
+                if (property.Name != "Facts")
+                {
+                    property.Value.WriteTo(writer);
+                    continue;
+                }
+                writer.WriteStartObject();
+                foreach (var fact in property.Value.EnumerateObject())
+                {
+                    if (fact.Name is "Advancement" or "WieldIntents" && fact.Name != member)
+                    {
+                        continue;
+                    }
+                    fact.WriteTo(writer);
+                }
+                writer.WriteEndObject();
+            }
+            writer.WriteEndObject();
+        }
+        try
+        {
+            var ruleset = new Rules.Ruleset();
+            var decoded = ruleset.DeserializePersistedComposition(System.Text.Encoding.UTF8.GetString(buffer.ToArray()));
+            ruleset.Validate(decoded);
+        }
+        catch (JsonException exception)
+        {
+            // The v5 baseline codec starts its own serializer frame. Reuse that
+            // exact production codec to locate a baseline failure, rather than
+            // guessing which repeated EntryId/Revision member a relative path owns.
+            if (member == "Advancement" && extension.ValueKind == JsonValueKind.Object
+                && extension.EnumerateObject().Count(property => property.Name == "Version") == 1
+                && extension.TryGetProperty("Version", out var version) && version.ValueKind == JsonValueKind.Number
+                && version.TryGetInt32(out var number) && number == 5
+                && extension.TryGetProperty("MigrationBaseline", out var baseline))
+            {
+                try
+                {
+                    FighterMigrationBaselineJson.Read(baseline, new JsonSerializerOptions());
+                }
+                catch (JsonException baselineException)
+                {
+                    Invalid(DecoderLocation(baseline, "/Facts/Advancement/MigrationBaseline", ["$"], baselineException.Path));
+                }
+                catch (InvalidSavedBuildCompositionException)
+                {
+                    Invalid("/Facts/Advancement/MigrationBaseline");
+                }
+            }
+            Invalid(DecoderLocation(extension, "/Facts/" + member, ["$", "$." + member, "$.Facts." + member], exception.Path));
+        }
+        catch (Exception exception) when (exception is InvalidSavedBuildCompositionException or ArgumentException or InvalidOperationException)
+        {
+            // Structural invariants without a decoder member location belong to
+            // this exact extension contract, not an invented nested field.
+            Invalid("/Facts/" + member);
+        }
+    }
+
+    private static string DecoderLocation(JsonElement extension, string owner, IReadOnlyList<string> decoderRoots, string? decoderPath)
+    {
+        if (string.IsNullOrEmpty(decoderPath) || decoderPath == "$")
+        {
+            return owner;
+        }
+        var locations = new HashSet<string>(StringComparer.Ordinal);
+        Find(extension, decoderRoots, owner);
+        return locations.Count == 1 ? locations.Single() : owner;
+
+        void Find(JsonElement element, IReadOnlyList<string> jsonPaths, string pointer)
+        {
+            if (jsonPaths.Contains(decoderPath, StringComparer.Ordinal))
+            {
+                locations.Add(pointer);
+            }
+            if (element.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var property in element.EnumerateObject())
+                {
+                    var suffix = property.Name.IndexOfAny(['.', ' ', '\'', '/', '"', '[', ']', '\\', '\t', '\r', '\n']) < 0
+                        ? "." + property.Name : "['" + property.Name + "']";
+                    var childPointer = pointer + "/" + FighterMigrationPath.Token(property.Name);
+                    var childPaths = jsonPaths.Select(path => path + suffix).ToList();
+                    Find(property.Value, childPaths, childPointer);
+                }
+            }
+            else if (element.ValueKind == JsonValueKind.Array)
+            {
+                var index = 0;
+                foreach (var item in element.EnumerateArray())
+                {
+                    var childPaths = jsonPaths.Select(path => path + "[" + index + "]").ToList();
+                    Find(item, childPaths, pointer + "/" + index);
+                    index++;
+                }
+            }
         }
     }
 

@@ -81,6 +81,7 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
         }
 
         dndComposition.Facts?.Advancement?.ValidateStructure();
+        ValidateWieldIntentStructure(dndComposition.Facts?.WieldIntents);
     }
 
     /// <inheritdoc />
@@ -89,12 +90,7 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
         Validate(composition);
         var dndComposition = (CharacterComposition)composition;
         var wieldIntents = dndComposition.Facts?.WieldIntents;
-        if ((IsF05SuccessorBinding(content) && content.PackVersion is "1.2.0" or "1.3.0") != (wieldIntents is not null)
-            || wieldIntents is not null && (wieldIntents.Any(intent => intent is null
-                || string.IsNullOrWhiteSpace(intent.OwnedItemId) || intent.HandIds is null
-                || intent.HandIds.Count is < 1 or > 2 || intent.HandIds.Any(string.IsNullOrWhiteSpace)
-                || intent.HandIds.Distinct(StringComparer.Ordinal).Count() != intent.HandIds.Count)
-                || wieldIntents.Select(intent => intent.OwnedItemId).Distinct(StringComparer.Ordinal).Count() != wieldIntents.Count))
+        if ((IsF05SuccessorBinding(content) && content.PackVersion is "1.2.0" or "1.3.0") != (wieldIntents is not null))
         {
             throw new InvalidSavedBuildCompositionException("Saved D&D wield intent does not match the exact content binding.");
         }
@@ -132,6 +128,21 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
     {
         var composition = JsonSerializer.Deserialize<CharacterComposition>(json, _persistedCompositionOptions);
         return composition ?? throw new JsonException("Saved Character composition is invalid.");
+    }
+
+    private static void ValidateWieldIntentStructure(IReadOnlyList<WieldIntent>? intents)
+    {
+        // These are existing content-independent invariants. Apply them also at
+        // the structural boundary, before an unsupported origin is classified;
+        // exact-pin applicability remains exclusively in the bound validator.
+        if (intents is not null && (intents.Any(intent => intent is null
+            || string.IsNullOrWhiteSpace(intent.OwnedItemId) || intent.HandIds is null
+            || intent.HandIds.Count is < 1 or > 2 || intent.HandIds.Any(string.IsNullOrWhiteSpace)
+            || intent.HandIds.Distinct(StringComparer.Ordinal).Count() != intent.HandIds.Count)
+            || intents.Select(intent => intent.OwnedItemId).Distinct(StringComparer.Ordinal).Count() != intents.Count))
+        {
+            throw new InvalidSavedBuildCompositionException("Saved D&D wield intent structure is invalid.");
+        }
     }
 
     private static JsonSerializerOptions CreatePersistedCompositionOptions()

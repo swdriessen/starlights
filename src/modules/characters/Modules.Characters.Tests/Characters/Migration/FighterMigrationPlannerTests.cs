@@ -206,6 +206,113 @@ public sealed class FighterMigrationPlannerTests
     }
 
     [TestMethod]
+    [DataRow("Advancement", "[]", "/Facts/Advancement")]
+    [DataRow("Advancement", "true", "/Facts/Advancement")]
+    [DataRow("Advancement", "\"invalid\"", "/Facts/Advancement")]
+    [DataRow("Advancement", "{}", "/Facts/Advancement")]
+    [DataRow("Advancement", "{\"Version\":\"4\"}", "/Facts/Advancement/Version")]
+    [DataRow("Advancement", "{\"Version\":4,\"Entries\":{},\"ClassChoices\":[],\"HitPointGains\":[],\"AbilityIncreases\":[]}", "/Facts/Advancement/Entries")]
+    [DataRow("Advancement", "{\"Version\":4,\"Entries\":[7],\"ClassChoices\":[],\"HitPointGains\":[],\"AbilityIncreases\":[]}", "/Facts/Advancement/Entries/0")]
+    [DataRow("Advancement", "{\"Version\":4,\"Entries\":[],\"ClassChoices\":[7],\"HitPointGains\":[],\"AbilityIncreases\":[]}", "/Facts/Advancement/ClassChoices/0")]
+    [DataRow("Advancement", "{\"Version\":4,\"Entries\":[],\"ClassChoices\":[],\"HitPointGains\":[7],\"AbilityIncreases\":[]}", "/Facts/Advancement/HitPointGains/0")]
+    [DataRow("Advancement", "{\"Version\":4,\"Entries\":[],\"ClassChoices\":[],\"HitPointGains\":[],\"AbilityIncreases\":[],\"Private\":true}", "/Facts/Advancement/Private")]
+    [DataRow("Advancement", "{\"Version\":5,\"Version\":4}", "/Facts/Advancement")]
+    [DataRow("Advancement", "{\"Version\":4,\"\\u0056ersion\":5}", "/Facts/Advancement")]
+    [DataRow("Advancement", "{\"Version\":99,\"Entries\":[],\"ClassChoices\":[],\"HitPointGains\":[],\"AbilityIncreases\":[]}", "/Facts/Advancement")]
+    [DataRow("WieldIntents", "{}", "/Facts/WieldIntents")]
+    [DataRow("WieldIntents", "false", "/Facts/WieldIntents")]
+    [DataRow("WieldIntents", "\"invalid\"", "/Facts/WieldIntents")]
+    [DataRow("WieldIntents", "[7]", "/Facts/WieldIntents/0")]
+    [DataRow("WieldIntents", "[{\"OwnedItemId\":7,\"HandIds\":[\"hand\"]}]", "/Facts/WieldIntents/0/OwnedItemId")]
+    [DataRow("WieldIntents", "[{\"OwnedItemId\":\"owned\",\"HandIds\":{}}]", "/Facts/WieldIntents/0/HandIds")]
+    [DataRow("WieldIntents", "[{\"OwnedItemId\":\"owned\",\"HandIds\":[7]}]", "/Facts/WieldIntents/0/HandIds/0")]
+    [DataRow("WieldIntents", "[{\"OwnedItemId\":\"owned\",\"HandIds\":[\"hand\"],\"Private\":true}]", "/Facts/WieldIntents/0/Private")]
+    [DataRow("WieldIntents", "[{\"OwnedItemId\":\"owned\",\"HandIds\":[\"hand\"],\"Private/Unknown~\":true}]", "/Facts/WieldIntents/0/Private~1Unknown~0")]
+    [DataRow("WieldIntents", "[null]", "/Facts/WieldIntents")]
+    [DataRow("WieldIntents", "[{\"OwnedItemId\":null,\"HandIds\":[\"hand\"]}]", "/Facts/WieldIntents")]
+    [DataRow("WieldIntents", "[{\"OwnedItemId\":\"owned\",\"HandIds\":null}]", "/Facts/WieldIntents")]
+    [DataRow("WieldIntents", "[{\"OwnedItemId\":\"owned\",\"HandIds\":[]}]", "/Facts/WieldIntents")]
+    [DataRow("WieldIntents", "[{\"OwnedItemId\":\"owned\",\"HandIds\":[\"a\",\"b\",\"c\"]}]", "/Facts/WieldIntents")]
+    [DataRow("WieldIntents", "[{\"OwnedItemId\":\"owned\",\"HandIds\":[\"a\",\"a\"]}]", "/Facts/WieldIntents")]
+    [DataRow("WieldIntents", "[{\"OwnedItemId\":\"owned\",\"HandIds\":[\" \"]}]", "/Facts/WieldIntents")]
+    [DataRow("WieldIntents", "[{\"OwnedItemId\":\"owned\",\"HandIds\":[\"a\"]},{\"OwnedItemId\":\"owned\",\"HandIds\":[\"b\"]}]", "/Facts/WieldIntents")]
+    public async Task MalformedNonNullExtension_ProductionDecoderBlocksBeforeUnsupportedOrigin(string field, string extension, string pointer)
+    {
+        var context = Context(14);
+        var node = JsonNode.Parse(context.Source.Composition)!;
+        node["Facts"]![field] = "__raw_extension__";
+        var json = node.ToJsonString().Replace("\"__raw_extension__\"", extension, StringComparison.Ordinal);
+        Action decode = () => new Ruleset().Validate(new Ruleset().DeserializePersistedComposition(json));
+        var exception = decode.Should().Throw<Exception>().Which;
+        (exception is JsonException or InvalidSavedBuildCompositionException).Should().BeTrue();
+
+        var plan = await Plan(WithJson(context, json));
+
+        AssertBlocked(plan, "source.contract-invalid", "Source.Composition#" + pointer, "invalid");
+        plan.Issues[0].Code.Should().Be("source-validation-invalid");
+        plan.Preview!.TargetValidation.Should().Be("not-evaluated");
+        context.Source.Composition.Should().NotBe(json);
+    }
+
+    [TestMethod]
+    [DataRow("ExpectedSourceRevision", "/Facts/Advancement/MigrationBaseline/Approval/ExpectedSourceRevision")]
+    [DataRow("Private", "/Facts/Advancement/MigrationBaseline/Approval/Private")]
+    [DataRow("EntryId", "/Facts/Advancement/MigrationBaseline/EntryId")]
+    public async Task StrictV5NestedExtension_UsesRealDecoderAndExactNestedLocation(string mutation, string pointer)
+    {
+        var context = Context(14);
+        var node = JsonNode.Parse(context.Source.Composition)!;
+        var candidate = Candidate(context).Composition;
+        var target = JsonNode.Parse(JsonSerializer.Serialize(candidate, candidate.GetType()))!;
+        node["Facts"]!["Advancement"] = target["Facts"]!["Advancement"]!.DeepClone();
+        var baseline = node["Facts"]!["Advancement"]!["MigrationBaseline"]!;
+        (mutation == "EntryId" ? baseline : baseline["Approval"]!)[mutation] = "invalid";
+        var json = node.ToJsonString();
+        Action decode = () => new Ruleset().DeserializePersistedComposition(json);
+        decode.Should().Throw<JsonException>();
+
+        AssertBlocked(await Plan(WithJson(context, json)), "source.contract-invalid", "Source.Composition#" + pointer, "invalid");
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task NonNullMalformedExtension_TakesPrecedenceOverOtherUnsupportedOrigins(bool malformedAdvancement)
+    {
+        var context = Context(14);
+        var node = JsonNode.Parse(context.Source.Composition)!;
+        node["Facts"]!["Advancement"] = malformedAdvancement ? new JsonArray() : JsonSerializer.SerializeToNode(FighterAdvancementFacts.EmptySuccessor);
+        node["Facts"]!["WieldIntents"] = malformedAdvancement ? new JsonArray() : new JsonObject();
+        node["Facts"]!["OptionOverrides"] = new JsonObject { ["unknown-origin"] = true };
+
+        AssertBlocked(await Plan(WithJson(context, node.ToJsonString())), "source.contract-invalid",
+            "Source.Composition#/Facts/" + (malformedAdvancement ? "Advancement" : "WieldIntents"), "invalid");
+    }
+
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    [DataRow(4)]
+    public async Task DecoderValidLegacyExtensions_RemainUnsupportedAndAreNotUpcastIntoCandidate(int version)
+    {
+        var context = Context(14);
+        var node = JsonNode.Parse(context.Source.Composition)!;
+        node["Facts"]!["Advancement"] = JsonSerializer.SerializeToNode(version == 1
+            ? FighterAdvancementFacts.Empty : new FighterAdvancementFacts(version, [], [], [], []));
+        node["Facts"]!["WieldIntents"] = new JsonArray();
+        var json = node.ToJsonString();
+        var decoded = new Ruleset().DeserializePersistedComposition(json);
+        new Ruleset().Validate(decoded);
+        var before = JsonSerializer.Serialize(decoded, decoded.GetType());
+
+        AssertBlocked(await Plan(WithJson(context, json)), "source.advancement-origin-unsupported",
+            "Source.Composition#/Facts/Advancement", "unresolved");
+        node.ToJsonString().Should().Be(json);
+        JsonSerializer.Serialize(decoded, decoded.GetType()).Should().Be(before);
+    }
+
+    [TestMethod]
     [DataRow("duplicate", "source.member-duplicate", "/Facts/Inputs")]
     [DataRow("escaped-duplicate", "source.member-duplicate", "/Facts/Inputs")]
     [DataRow("unknown", "source.contract-invalid", "/Facts/Private")]

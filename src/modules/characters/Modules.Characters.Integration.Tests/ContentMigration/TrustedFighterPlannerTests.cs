@@ -128,6 +128,93 @@ public sealed class TrustedFighterPlannerTests(TestContext testContext)
     }
 
     [TestMethod]
+    [DataRow(false, "Advancement", "[]", "/Facts/Advancement")]
+    [DataRow(true, "Advancement", "[]", "/Facts/Advancement")]
+    [DataRow(false, "WieldIntents", "{}", "/Facts/WieldIntents")]
+    [DataRow(true, "WieldIntents", "{}", "/Facts/WieldIntents")]
+    [DataRow(false, "Advancement", "{\"Version\":4,\"Entries\":[7],\"ClassChoices\":[],\"HitPointGains\":[],\"AbilityIncreases\":[]}", "/Facts/Advancement/Entries/0")]
+    [DataRow(true, "Advancement", "{\"Version\":4,\"Entries\":[7],\"ClassChoices\":[],\"HitPointGains\":[],\"AbilityIncreases\":[]}", "/Facts/Advancement/Entries/0")]
+    [DataRow(false, "WieldIntents", "[{\"OwnedItemId\":\"owned\",\"HandIds\":[7]}]", "/Facts/WieldIntents/0/HandIds/0")]
+    [DataRow(true, "WieldIntents", "[{\"OwnedItemId\":\"owned\",\"HandIds\":[7]}]", "/Facts/WieldIntents/0/HandIds/0")]
+    [DataRow(false, "Advancement", "{\"Version\":4,\"Entries\":[],\"ClassChoices\":[],\"HitPointGains\":[],\"AbilityIncreases\":[],\"Private\":true}", "/Facts/Advancement/Private")]
+    [DataRow(true, "WieldIntents", "[{\"OwnedItemId\":\"owned\",\"HandIds\":[\"hand\"],\"Private/Unknown~\":true}]", "/Facts/WieldIntents/0/Private~1Unknown~0")]
+    [DataRow(true, "WieldIntents", "[{\"OwnedItemId\":\"owned\",\"HandIds\":null}]", "/Facts/WieldIntents")]
+    [DataRow(false, "WieldIntents", "[{\"OwnedItemId\":\"owned\",\"HandIds\":[\"a\",\"a\"]}]", "/Facts/WieldIntents")]
+    public async Task NonNullExtension_RealDecoderAndProtectedStoreRejectMalformedSourceWithoutWrite(
+        bool sqlServer, string field, string extension, string pointer)
+    {
+        await using var fixture = await TrustedFighterPlannerFixture.CreateAsync(sqlServer, testContext.CancellationToken, input: 14);
+        var storage = fixture.Storage;
+        var store = fixture.Store();
+        var original = await store.PreviewAsync(storage.CharacterId, storage.Owner, storage.Operation,
+            fixture.Planner.Pair, testContext.CancellationToken);
+        original.ApprovalToken.Should().NotBeNullOrWhiteSpace();
+        await using (var context = new CharactersContext(storage.Options))
+        {
+            var row = await context.Set<CharacterBuildRecord>().SingleAsync(testContext.CancellationToken);
+            var node = JsonNode.Parse(row.Composition)!;
+            node["Facts"]![field] = JsonNode.Parse(extension);
+            var json = node.ToJsonString();
+            Action decode = () => fixture.Ruleset.Validate(fixture.Ruleset.DeserializePersistedComposition(json));
+            var exception = decode.Should().Throw<Exception>().Which;
+            (exception is JsonException or InvalidSavedBuildCompositionException).Should().BeTrue();
+            await context.Set<CharacterBuildRecord>().ExecuteUpdateAsync(setters => setters.SetProperty(build => build.Composition, json),
+                testContext.CancellationToken);
+        }
+        var before = await storage.SnapshotAsync(testContext.CancellationToken);
+        var preview = await store.PreviewAsync(storage.CharacterId, storage.Owner, storage.Operation,
+            fixture.Planner.Pair, testContext.CancellationToken);
+
+        preview.ApprovalToken.Should().BeNull();
+        preview.Context!.Information.SourceClassification.Should().Be("invalid");
+        preview.Context.Information.TargetValidation.Should().Be("not-evaluated");
+        preview.Issues.Select(issue => issue.Code).Should().Equal("source-validation-invalid", "source.contract-invalid");
+        preview.Issues.Should().OnlyContain(issue => issue.Blocking && issue.Path == "Source.Composition#" + pointer);
+        fixture.DetailValidator.IsAllowed(preview.Context.Information).Should().BeTrue();
+        Func<Task> confirm = () => store.ConfirmAsync(storage.CharacterId, storage.Owner, storage.Operation,
+            original.ApprovalToken!, testContext.CancellationToken);
+        await confirm.Should().ThrowAsync<CharacterOperationConflictException>();
+        (await store.FindReceiptAsync(storage.CharacterId, storage.Owner, storage.Operation, testContext.CancellationToken)).Should().BeNull();
+        (await storage.SnapshotAsync(testContext.CancellationToken)).Should().Be(before);
+    }
+
+    [TestMethod]
+    [DataRow(false, "Advancement")]
+    [DataRow(true, "Advancement")]
+    [DataRow(false, "WieldIntents")]
+    [DataRow(true, "WieldIntents")]
+    public async Task DecoderValidUnsupportedExtension_StoreRemainsUnresolvedWithoutTokenOrWrite(bool sqlServer, string field)
+    {
+        await using var fixture = await TrustedFighterPlannerFixture.CreateAsync(sqlServer, testContext.CancellationToken, input: 14);
+        var storage = fixture.Storage;
+        await using (var context = new CharactersContext(storage.Options))
+        {
+            var row = await context.Set<CharacterBuildRecord>().SingleAsync(testContext.CancellationToken);
+            var node = JsonNode.Parse(row.Composition)!;
+            node["Facts"]![field] = field == "Advancement"
+                ? JsonSerializer.SerializeToNode(FighterAdvancementFacts.EmptySuccessor)
+                : JsonNode.Parse("[{\"OwnedItemId\":\"unknown-origin\",\"HandIds\":[\"unknown-hand\"]}]");
+            var json = node.ToJsonString();
+            fixture.Ruleset.Validate(fixture.Ruleset.DeserializePersistedComposition(json));
+            await context.Set<CharacterBuildRecord>().ExecuteUpdateAsync(setters => setters.SetProperty(build => build.Composition, json),
+                testContext.CancellationToken);
+        }
+        var before = await storage.SnapshotAsync(testContext.CancellationToken);
+        var store = fixture.Store();
+        var preview = await store.PreviewAsync(storage.CharacterId, storage.Owner, storage.Operation,
+            fixture.Planner.Pair, testContext.CancellationToken);
+
+        preview.ApprovalToken.Should().BeNull();
+        preview.Context!.Information.SourceClassification.Should().Be("unresolved");
+        preview.Issues.Select(issue => issue.Code).Should().Equal("source-classification-unresolved",
+            field == "Advancement" ? "source.advancement-origin-unsupported" : "source.wield-origin-unsupported");
+        preview.Issues.Should().OnlyContain(issue => issue.Blocking && issue.Path == "Source.Composition#/Facts/" + field);
+        fixture.DetailValidator.IsAllowed(preview.Context.Information).Should().BeTrue();
+        (await store.FindReceiptAsync(storage.CharacterId, storage.Owner, storage.Operation, testContext.CancellationToken)).Should().BeNull();
+        (await storage.SnapshotAsync(testContext.CancellationToken)).Should().Be(before);
+    }
+
+    [TestMethod]
     public async Task KnownPreviewToActuallyUnknownSource_RecomputedPendingCannotUseOldApprovalOrWriteTarget()
     {
         await using var fixture = await TrustedFighterPlannerFixture.CreateAsync(false, testContext.CancellationToken, input: 14);
