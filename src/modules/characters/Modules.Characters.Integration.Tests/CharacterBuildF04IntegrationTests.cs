@@ -17,13 +17,14 @@ using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
 using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter;
+using Starlights.Modules.Characters.Integration.Tests;
 using Starlights.Modules.Characters.Integration.Tests.Fixtures;
 using Starlights.Modules.Identity.Accounts;
 using Starlights.Modules.Identity.Features.Antiforgery;
 using Starlights.Modules.Identity.Features.SignIn;
 using Starlights.RuleSets.DND5E5.Building;
 
-namespace Starlights.Modules.Characters.Integration.Tests;
+namespace Modules.Characters.Integration.Tests;
 
 [TestClass]
 public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
@@ -587,7 +588,8 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
         await AssertServerError(edit, "persisted evaluator detail");
         (await CaptureRawState(id)).Should().Be(before);
         using var replay = await Write(owner, $"/api/characters/{id}/details", acceptedRequest);
-        await AssertServerError(replay, "persisted evaluator detail");
+        await AssertConflict(replay, "character.revision-conflict",
+            "urn:starlights:character:revision-conflict", "persisted evaluator detail");
         (await CaptureRawState(id)).Should().Be(before);
         using var hiddenDetails = await other.GetAsync($"/api/characters/{id}", testContext.CancellationToken);
         hiddenDetails.StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -596,6 +598,56 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
         using var hiddenEdit = await Write(other, $"/api/characters/{id}/details",
             new SaveCharacterDetailsRequest(1, Guid.NewGuid(), "hidden", null, null, null));
         hiddenEdit.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await CaptureRawState(id)).Should().Be(before);
+    }
+
+    [TestMethod]
+    public async Task IdenticalReplay_WhenEvaluatorFails_ReturnsServerErrorWithoutChangingReceiptOrState()
+    {
+        // arrange
+        using var owner = await SignIn(_host, "owner");
+        var id = await CreateFixture(owner);
+        var initial = await Build(owner, id);
+        var request = new SaveCharacterDetailsRequest(initial.Revision, Guid.NewGuid(),
+            "persisted evaluator detail", null, null, null);
+        var accepted = await Action(owner, id, "details", request);
+        accepted.AcceptedRevision.Should().Be(1);
+        var before = await CaptureRawState(id);
+        var stored = await StoredState(id);
+        stored.Revision.Should().Be(1);
+        stored.OperationCount.Should().Be(1);
+        stored.PackId.Should().Be(_fixturePackId);
+        stored.PackVersion.Should().Be(_fixtureVersion);
+
+        // Replace only the isolated test catalog, not the saved pin, request, or receipt.
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .ConfigureServices(services => CharacterTestContent.ConfigureServices(
+                services, f04Fixture: true, replaceWithDeepEvaluationFixture: true))
+            .Build();
+        using var reopened = await SignIn(_host, "owner");
+        (await CaptureRawState(id)).Should().Be(before);
+        var binding = new CharacterContentBinding(_fixturePackId, _fixtureVersion, _characterElementId);
+        var rules = (BuildRules)_host.Services.GetRequiredService<ICharacterBuildPolicyResolver>()
+            .Required("DND5E5", binding);
+        var composition = new Starlights.RuleSets.DND5E5.Rules.Ruleset()
+            .DeserializePersistedComposition(stored.Composition);
+        Action evaluate = () => rules.View(composition);
+        evaluate.Should().Throw<InvalidOperationException>()
+            .WithMessage("The content graph exceeds supported limits.");
+
+        // act
+        using var replay = await Write(reopened, $"/api/characters/{id}/details", request);
+
+        // assert
+        await AssertServerError(replay, "persisted evaluator detail");
+        (await CaptureRawState(id)).Should().Be(before);
+        using var edit = await Write(reopened, $"/api/characters/{id}/details",
+            new SaveCharacterDetailsRequest(stored.Revision, Guid.NewGuid(), "not accepted", null, null, null));
+        await AssertServerError(edit, "persisted evaluator detail");
         (await CaptureRawState(id)).Should().Be(before);
     }
 
@@ -1282,7 +1334,11 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
 
             await using var receiptCommand = connection.CreateCommand();
             receiptCommand.CommandText = """
-                SELECT quote(operation_id), quote(revision), quote(fingerprint), quote(status), quote(failure), quote(sheet)
+                SELECT quote(character_id), quote(operation_id), quote(revision), quote(fingerprint),
+                       quote(fingerprint_version), quote(operation_origin), quote(operation_kind),
+                       quote(expected_revision), quote(lifecycle_state), quote(status),
+                       quote(capability_payload), quote(capability_payload_digest), quote(failure),
+                       quote(sheet), quote(owner_id_at_acceptance)
                 FROM character_edit_operations
                 WHERE character_id = @id
                 ORDER BY revision, operation_id
@@ -1355,8 +1411,10 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
         var facts = composition["Facts"]?.AsObject()
             ?? throw new InvalidOperationException("The persisted Character composition has no facts object.");
         JsonObject AbilityGeneration()
-            => facts["AbilityGeneration"]?.AsObject()
+        {
+            return facts["AbilityGeneration"]?.AsObject()
                 ?? throw new InvalidOperationException("The persisted Character has no ability-generation object.");
+        }
 
         switch (sourceState)
         {

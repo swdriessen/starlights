@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Starlights.Modules.Characters.Data.ContentMigration;
 using Starlights.Modules.Characters.Data.EntityFramework;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Platform.Components.Serilog;
@@ -30,6 +32,8 @@ public sealed class Program
             options.AddSerilogComponent();
         });
 
+        // The schema worker does not preview or confirm runtime content migrations.
+        builder.Services.RemoveAll<ICharacterMigrationStore>();
         builder.Services.AddHostedService<Worker>();
 
         return builder.Build();

@@ -15,7 +15,8 @@ internal static class CharacterTestContent
 {
     public static void ConfigureServices(IServiceCollection services, bool testRuleset = false,
         Action<IServiceCollection>? configure = null, bool f04Fixture = false,
-        bool reconstitutionFailure = false, bool deepEvaluationFixture = false)
+        bool reconstitutionFailure = false, bool deepEvaluationFixture = false,
+        bool replaceWithDeepEvaluationFixture = false)
     {
         if (testRuleset)
         {
@@ -91,14 +92,17 @@ internal static class CharacterTestContent
                     provider.GetRequiredService<CharacterRulesets>(),
                     provider.GetServices<CharacterContentRegistration>(), provider);
                 catalog.AddEmbeddedPack(rulesetAssembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json");
-                catalog.AddEmbeddedPack(assembly, "Starlights.Modules.Characters.Integration.Tests.Fixtures.f04-synthetic.json");
-                if (deepEvaluationFixture)
+                if (!replaceWithDeepEvaluationFixture)
+                {
+                    catalog.AddEmbeddedPack(assembly, "Starlights.Modules.Characters.Integration.Tests.Fixtures.f04-synthetic.json");
+                }
+                if (deepEvaluationFixture || replaceWithDeepEvaluationFixture)
                 {
                     using var stream = assembly.GetManifestResourceStream(
                         "Starlights.Modules.Characters.Integration.Tests.Fixtures.f04-synthetic.json")
                         ?? throw new InvalidOperationException("The synthetic Character fixture is missing.");
                     using var reader = new StreamReader(stream);
-                    catalog.AddPack(CreateDeepEvaluationPack(reader.ReadToEnd()));
+                    catalog.AddPack(CreateDeepEvaluationPack(reader.ReadToEnd(), replaceWithDeepEvaluationFixture));
                 }
 
                 return catalog;
@@ -119,11 +123,14 @@ internal static class CharacterTestContent
         }
     }
 
-    private static string CreateDeepEvaluationPack(string source)
+    private static string CreateDeepEvaluationPack(string source, bool retainIdentity)
     {
         var pack = JsonNode.Parse(source)?.AsObject()
             ?? throw new InvalidOperationException("The synthetic Character fixture is invalid.");
-        pack["id"] = "fixture-f04-deep-evaluation";
+        if (!retainIdentity)
+        {
+            pack["id"] = "fixture-f04-deep-evaluation";
+        }
         pack["name"] = "F04 Deep Evaluation Test Fixture";
         var elements = pack["elements"]?.AsArray()
             ?? throw new InvalidOperationException("The synthetic Character fixture has no Elements.");
