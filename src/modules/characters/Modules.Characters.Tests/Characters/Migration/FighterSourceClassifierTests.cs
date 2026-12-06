@@ -76,7 +76,7 @@ public sealed class FighterSourceClassifierTests
         var result = Classify(Json(choices));
 
         result.Disposition.Should().Be(FighterSourceDisposition.UnresolvedNoWrite);
-        result.Code.Should().Be("source-origin-unresolved");
+        result.Code.Should().Be("source.origin-undeclared");
     }
 
     [TestMethod]
@@ -149,8 +149,8 @@ public sealed class FighterSourceClassifierTests
         var result = Classify(json);
 
         result.Disposition.Should().Be(FighterSourceDisposition.UnresolvedNoWrite);
-        result.Code.Should().Be("source-origin-unresolved");
-        result.Path.Should().Be($"Facts.Choices[{origin}]");
+        result.Code.Should().Be("source.origin-undeclared");
+        result.Path.Should().Be(FighterMigrationPath.Choice(origin));
         result.Facts.Should().BeNull();
     }
 
@@ -167,8 +167,8 @@ public sealed class FighterSourceClassifierTests
         var result = Classify(Json(choices));
 
         result.Disposition.Should().Be(FighterSourceDisposition.UnresolvedNoWrite);
-        result.Code.Should().Be("source-answer-domain-unresolved");
-        result.Path.Should().Be($"Facts.Choices[{origin}][0]");
+        result.Code.Should().Be("source.answer-undeclared");
+        result.Path.Should().Be(FighterMigrationPath.Choice(origin) + "/0");
     }
 
     [TestMethod]
@@ -184,7 +184,8 @@ public sealed class FighterSourceClassifierTests
         var result = Classify(Json(choices));
 
         result.Disposition.Should().Be(FighterSourceDisposition.UnresolvedNoWrite);
-        result.Code.Should().Be("source-answer-shape-unresolved");
+        result.Code.Should().Be(duplicate ? "source.answer-duplicate" : "source.answer-count-invalid");
+        result.Path.Should().Be(FighterMigrationPath.Choice(_fighter + "/skills") + (duplicate ? "/1" : ""));
     }
 
     [TestMethod]
@@ -261,7 +262,9 @@ public sealed class FighterSourceClassifierTests
     {
         var authority = _authority with { Origin = origin };
 
-        Classify(Json(Choices()), authority: authority).Code.Should().Be("source-authority-unresolved");
+        Classify(Json(Choices()), authority: authority).Code.Should().Be(
+            origin is SourceClassOrigin.Legacy or SourceClassOrigin.Mixed
+                ? "source.class-authority-mixed" : "source.class-authority-unknown");
     }
 
     [TestMethod]
@@ -281,10 +284,10 @@ public sealed class FighterSourceClassifierTests
     {
         FighterSourceClassifier.Classify(_owner, _character, null!, _binding, _document,
             Json(Choices()), FighterSourceClassifier.PolicyVersion, "DND5E5")
-            .Code.Should().Be("source-authority-unresolved");
+            .Code.Should().Be("source.class-authority-unknown");
         FighterSourceClassifier.Classify(Guid.Empty, _character, _authority, _binding, _document,
             Json(Choices()), FighterSourceClassifier.PolicyVersion, "DND5E5")
-            .Code.Should().Be("source-authority-unresolved");
+            .Code.Should().Be("source.class-authority-unknown");
     }
 
     [TestMethod]
@@ -294,7 +297,7 @@ public sealed class FighterSourceClassifierTests
     public void WrongSourceTuple_IsUnresolved(string version, string root, string ruleset)
     {
         Classify(Json(Choices()), binding: new("srd-5.2.1", version, root), rulesetId: ruleset)
-            .Code.Should().Be("source-policy-binding-unresolved");
+            .Code.Should().Be("source.policy-binding-unresolved");
     }
 
     [TestMethod]
@@ -302,8 +305,8 @@ public sealed class FighterSourceClassifierTests
     {
         var changed = ReadDocument(RawContent() + " ");
         changed.RawPackSha256.Should().NotBe(_document.RawPackSha256);
-        Classify(Json(Choices()), document: changed).Code.Should().Be("source-policy-binding-unresolved");
-        Classify(Json(Choices()), policy: "unknown-policy").Code.Should().Be("source-policy-binding-unresolved");
+        Classify(Json(Choices()), document: changed).Code.Should().Be("source.policy-binding-unresolved");
+        Classify(Json(Choices()), policy: "unknown-policy").Code.Should().Be("source.policy-binding-unresolved");
     }
 
     [TestMethod]
@@ -335,6 +338,18 @@ public sealed class FighterSourceClassifierTests
     {
         return FighterSourceClassifier.Classify(_owner, _character, authority ?? _authority, binding ?? _binding,
             document ?? _document, json, policy, rulesetId);
+    }
+
+    [TestMethod]
+    public void UnknownOrigin_DiagnosticPreservesExactDocumentPointerTokens()
+    {
+        var choices = Choices();
+        choices["a/b~c/é#x"] = [];
+
+        var result = Classify(Json(choices));
+
+        result.Code.Should().Be("source.origin-undeclared");
+        result.Path.Should().Be("Source.Composition#/Facts/Choices/a~1b~0c~1é#x");
     }
 
     private static Dictionary<string, IReadOnlyList<string>> Choices()

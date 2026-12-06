@@ -31,16 +31,19 @@ public static class FighterSourceClassifier
     /// from an owner-scoped orchestrator check outside this component. Invalid candidate
     /// eligibility or unprovable origins are unresolved, not automatically corrupt.
     /// A positive result is not full composition coverage, migration approval or AC-20.
+    /// Diagnostics use finite reason codes and document-qualified RFC 6901 pointers;
+    /// this replaces the earlier bracket-path diagnostic contract.
     /// </summary>
     public static FighterSourceClassification Classify(Guid ownerId, Guid characterId,
         SourceClassAuthority authority, CharacterContentBinding binding, ContentPackDocument document,
         string compositionJson, string policyVersion, string rulesetId)
     {
-        if (authority is null || ownerId == Guid.Empty || characterId == Guid.Empty
-            || authority.OwnerId != ownerId || authority.CharacterId != characterId
-            || authority.Origin != SourceClassOrigin.CompositionOnly)
+        var scoped = authority is not null && ownerId != Guid.Empty && characterId != Guid.Empty
+            && authority.OwnerId == ownerId && authority.CharacterId == characterId;
+        if (!scoped || authority!.Origin != SourceClassOrigin.CompositionOnly)
         {
-            return Unresolved("source-authority-unresolved", "ClassAuthority");
+            return Unresolved(scoped && authority!.Origin is SourceClassOrigin.Mixed or SourceClassOrigin.Legacy
+                ? "source.class-authority-mixed" : "source.class-authority-unknown", "Source#/LegacyClassCount");
         }
 
         if (policyVersion != PolicyVersion || binding is null || document is null
@@ -49,7 +52,7 @@ public static class FighterSourceClassifier
             || document.RulesetId != rulesetId || document.Id != binding.PackId
             || document.Version != binding.PackVersion || document.RawPackSha256 != _digest)
         {
-            return Unresolved("source-policy-binding-unresolved", "Content");
+            return Unresolved("source.policy-binding-unresolved", "Source#/Content");
         }
 
         try
@@ -62,20 +65,23 @@ public static class FighterSourceClassifier
             {
                 if (!_decisions.TryGetValue(key, out var policy))
                 {
-                    return Unresolved("source-origin-unresolved", $"Facts.Choices[{key}]");
+                    return Unresolved("source.origin-undeclared", FighterMigrationPath.Choice(key));
                 }
 
-                if (answers.Count > policy.Maximum
-                    || answers.Distinct(StringComparer.Ordinal).Count() != answers.Count)
+                if (answers.Count > policy.Maximum)
                 {
-                    return Unresolved("source-answer-shape-unresolved", $"Facts.Choices[{key}]");
+                    return Unresolved("source.answer-count-invalid", FighterMigrationPath.Choice(key));
                 }
 
                 for (var index = 0; index < answers.Count; index++)
                 {
+                    if (answers.Take(index).Contains(answers[index], StringComparer.Ordinal))
+                    {
+                        return Unresolved("source.answer-duplicate", FighterMigrationPath.Choice(key) + "/" + index);
+                    }
                     if (!policy.Answers.Contains(answers[index], StringComparer.Ordinal))
                     {
-                        return Unresolved("source-answer-domain-unresolved", $"Facts.Choices[{key}][{index}]");
+                        return Unresolved("source.answer-undeclared", FighterMigrationPath.Choice(key) + "/" + index);
                     }
                 }
             }
@@ -83,7 +89,8 @@ public static class FighterSourceClassifier
             // Root intent must be established by the exact root, not a child or a label.
             if (!facts.Choices.TryGetValue(_root + "/class", out var rootAnswers) || rootAnswers.Count == 0)
             {
-                return new(FighterSourceDisposition.NotApplicableNoWrite, "fighter-root-absent", $"Facts.Choices[{_root}/class]");
+                return new(FighterSourceDisposition.NotApplicableNoWrite, "source.fighter-root-absent",
+                    FighterMigrationPath.Choice(_root + "/class"));
             }
 
             var view = rules.View(composition);
@@ -94,7 +101,7 @@ public static class FighterSourceClassifier
                     ? !IsSourceExcludedAnswer(rootStatus)
                     : rootStatus.State != AnswerState.Active))
             {
-                return Unresolved("fighter-root-context-unresolved", $"Facts.Choices[{_root}/class]");
+                return Unresolved("source.fighter-context-unclassified", FighterMigrationPath.Choice(_root + "/class"));
             }
 
             foreach (var (key, answers) in facts.Choices)
@@ -106,11 +113,12 @@ public static class FighterSourceClassifier
                 var selection = view.Selections.SingleOrDefault(value => value.Id == key);
                 if (parentPresent && selection is null && !excluded)
                 {
-                    return Unresolved("source-parent-context-unresolved", $"Facts.Choices[{key}]");
+                    return Unresolved("source.parent-context-unclassified", FighterMigrationPath.Choice(key));
                 }
 
-                foreach (var answer in answers)
+                for (var index = 0; index < answers.Count; index++)
                 {
+                    var answer = answers[index];
                     var retained = view.RetainedAnswers.SingleOrDefault(value => value.DecisionId == key && value.AnswerId == answer);
                     var expectedDormant = !parentPresent || selection is null;
                     if (retained is null
@@ -120,25 +128,25 @@ public static class FighterSourceClassifier
                         || !expectedDormant && retained.State != AnswerState.Active
                             && !(excluded && IsSourceExcludedAnswer(retained)))
                     {
-                        return Unresolved("source-context-unresolved", $"Facts.Choices[{key}][{answer}]");
+                        return Unresolved("source.parent-context-unclassified", FighterMigrationPath.Choice(key) + "/" + index);
                     }
                 }
             }
 
-            return new(FighterSourceDisposition.WriterCompatible, "source-writer-compatible", "Facts.Choices", facts, excluded);
+            return new(FighterSourceDisposition.WriterCompatible, "source-writer-compatible", "Source.Composition#/Facts/Choices", facts, excluded);
         }
         catch (JsonException)
         {
-            return new(FighterSourceDisposition.SourceInvalidNoWrite, "source-decoding-invalid", "Composition");
+            return new(FighterSourceDisposition.SourceInvalidNoWrite, "source.payload-malformed", "Source.Composition#");
         }
         catch (InvalidSavedBuildCompositionException)
         {
-            return new(FighterSourceDisposition.SourceInvalidNoWrite, "source-validation-invalid", "Composition");
+            return new(FighterSourceDisposition.SourceInvalidNoWrite, "source.contract-invalid", "Source.Composition#");
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
         {
             // Unsupported interpretation/evaluation must not become permission to write.
-            return Unresolved("source-evaluation-unresolved", "Composition");
+            return Unresolved("source.evaluation-unresolved", "Source.Composition#");
         }
     }
 

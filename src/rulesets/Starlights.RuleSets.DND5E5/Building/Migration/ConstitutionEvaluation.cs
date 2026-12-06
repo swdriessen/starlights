@@ -15,22 +15,26 @@ internal sealed record ConstitutionEvaluation(
     internal static ConstitutionEvaluation FromView(ValidatedFighterRootContext root, BuildEvaluationIntent intent,
         BuildView view, IReadOnlyList<DiagnosticSubject> unresolvedClassDependencies)
     {
-        var ability = view.Abilities.SingleOrDefault(item => item.Id == "constitution");
-        var raw = intent.Inputs.TryGetValue("constitution", out var input) ? input : (int?)null;
-        var dependencies = (ability?.CalculationIssues.SelectMany(issue => issue.Dependencies) ?? [])
-            .Concat(unresolvedClassDependencies).Distinct().ToArray();
-        var fallback = ability?.IsFallback ?? true;
-        var state = raw is null ? "absent" : ability?.Issue is not null ? "invalid"
-            : ability is null || fallback || ability.CalculationIssues.Count > 0 || dependencies.Length > 0
-                ? "indeterminate" : "valid";
-        var determined = state == "valid" && ability is { Score: >= 3 and <= 30, Modifier: >= -5 and <= 10 }
-            && ability.Modifier == (int)Math.Floor((ability.Score.Value - 10) / 2.0);
+        var input = ConstitutionInputEvaluation.Evaluate(intent.Inputs, view, unresolvedClassDependencies);
+        var determined = input.State == "valid" && input is { Score: >= 3 and <= 30, Modifier: >= -5 and <= 10 }
+            && input.Modifier == (int)Math.Floor((input.Score.Value - 10) / 2.0);
         return new(root.Entry.EntryId, root.Entry.GrantOccurrence, root.Occurrence, root.Active, root.Entry.ClassLevel,
             CharacterClassLevelContext.Resolve(root)?.CharacterLevel,
             Array.AsReadOnly(root.Qualification.Reasons.Select(reason => reason.Code).ToArray()),
-            Array.AsReadOnly(intent.SourceIds.ToArray()), state, raw, fallback, ability?.Issue,
-            determined ? "determined" : "indeterminate", determined ? ability!.Score : null,
-            determined ? ability!.Modifier : null, Array.AsReadOnly(ability?.Sources.ToArray() ?? []),
-            Array.AsReadOnly(dependencies));
+            Array.AsReadOnly(intent.SourceIds.ToArray()), input.State, input.RawInput, input.IsFallback, input.Issue,
+            determined ? "determined" : "indeterminate", determined ? input.Score : null,
+            determined ? input.Modifier : null, input.Sources, input.Dependencies);
+    }
+
+    internal bool SameEvaluation(ConstitutionEvaluation other)
+    {
+        return EntryId == other.EntryId && RootSelectionId == other.RootSelectionId && RootOccurrence == other.RootOccurrence
+            && RootActive == other.RootActive && RetainedClassLevel == other.RetainedClassLevel && CharacterLevel == other.CharacterLevel
+            && RootReasonCodes.SequenceEqual(other.RootReasonCodes, StringComparer.Ordinal)
+            && SelectedSourceIds.SequenceEqual(other.SelectedSourceIds, StringComparer.Ordinal)
+            && InputState == other.InputState && RawInput == other.RawInput && IsFallback == other.IsFallback
+            && InputIssue == other.InputIssue && EffectiveState == other.EffectiveState && Score == other.Score && Modifier == other.Modifier
+            && ContributingSources.SequenceEqual(other.ContributingSources, StringComparer.Ordinal)
+            && UnresolvedDependencies.SequenceEqual(other.UnresolvedDependencies);
     }
 }

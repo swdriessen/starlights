@@ -745,11 +745,8 @@ public sealed class CharacterAdvancementCapabilityProvider : ICharacterCapabilit
             return null;
         }
 
-        var constitution = rules.View(composition).Abilities
-            .SingleOrDefault(ability => ability.Id == "constitution");
-        return constitution is { IsFallback: false, Issue: null, Modifier: not null, CalculationIssues.Count: 0 }
-            ? constitution.Modifier
-            : null;
+        var constitution = ConstitutionInputEvaluation.Evaluate(BuildRules.Facts(composition).Inputs, rules.View(composition), []);
+        return constitution.State == "valid" ? constitution.Modifier : null;
     }
 
     private bool HasUnresolvedConstitutionDependencies(BuildFacts facts)
