@@ -62,7 +62,7 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
                 SourceId = candidate.Element.SourceId ?? string.Empty,
                 Eligibility = new(candidate.Eligibility.State.ToString().ToLowerInvariant(),
                     candidate.Eligibility.Reasons.Select(Reason).ToArray()),
-                Decisions = candidate.Element.Rules.Where(rule => rule.Kind == "selection").Select(rule =>
+                Decisions = candidate.Element.Rules.OfType<SelectionContentRule>().Select(rule =>
                     new CharacterDecisionSummaryResponse(rule.Id, rule.Id.Replace('-', ' '), rule.Count)).ToArray(),
                 Mechanics = candidate.Element.Rules.Where(rule => rule.Kind != "selection").Select(rule =>
                     new CharacterMechanicSummaryResponse(rule.Id, rule.Kind, $"Validated {rule.Kind} declaration.")).ToArray()

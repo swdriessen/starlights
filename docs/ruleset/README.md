@@ -23,6 +23,7 @@ restructuring direction, see the
   - [Where description lives in code](#where-description-lives-in-code)
 - [3. Add a rule](#3-add-a-rule)
   - [Rule authoring checklist](#rule-authoring-checklist)
+  - [Generic Rule slices](#generic-rule-slices)
 - [4. Add a requirement](#4-add-a-requirement)
 - [5. Add a named, Ruleset-specific property](#5-add-a-named-ruleset-specific-property)
 - [6. Add sheet presentation](#6-add-sheet-presentation)
@@ -253,6 +254,53 @@ identity and a supported kind.
 The generic model carries a rule declaration and stable identity. The
 Ruleset decides whether a rule kind, target, operation and value are valid and
 how they affect a Character. Rule order is not an implicit priority system.
+
+### Generic Rule slices
+
+`grant`, `selection` and `statistic` are shared definition contracts, each
+with a Core-owned model, reader and focused test file:
+
+| Kind | Definition | Reader | Tests |
+| --- | --- | --- | --- |
+| `grant` | [GrantRuleDefinition](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/Grant/GrantRuleDefinition.cs) | [GrantRuleReader](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/Grant/GrantRuleReader.cs) | [GrantRuleTests](../../src/rulesets/Starlights.RuleSets.Core.Tests/Content/Rules/Grant/GrantRuleTests.cs) |
+| `selection` | [SelectionRuleDefinition](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/Selection/SelectionRuleDefinition.cs) | [SelectionRuleReader](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/Selection/SelectionRuleReader.cs) | [SelectionRuleTests](../../src/rulesets/Starlights.RuleSets.Core.Tests/Content/Rules/Selection/SelectionRuleTests.cs) |
+| `statistic` | [StatisticRuleDefinition](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/Statistic/StatisticRuleDefinition.cs) | [StatisticRuleReader](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/Statistic/StatisticRuleReader.cs) | [StatisticRuleTests](../../src/rulesets/Starlights.RuleSets.Core.Tests/Content/Rules/Statistic/StatisticRuleTests.cs) |
+
+- A Grant names an exact Element `target`; parsing does not resolve or
+  apply that reference.
+- A Selection provides `options.type` or a nonempty `options.ids` list,
+  not both. Exact identity selectors retain their authored order and casing.
+- A Statistic names a `target.subject`, `target.statistic`, `operation`
+  and numeric-or-text `value`. Parsing retains these declarations without
+  assigning game meaning to the subject, operation or formula.
+- All three share only local `id` and optional unevaluated `requirement`
+  as definition data. `kind` identifies the registered reader.
+- Only Selection carries `count` (default 1), the number of answers.
+  Grant and Statistic declarations must not contain `count`; strict Rule
+  reading rejects that field. A Grant applies its target once, and a
+  Statistic contributes its declared value rather than repeating by count.
+  Selection count bounds and Requirement interpretation belong to the
+  consuming Ruleset.
+
+[`ContentRuleReaders`](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/ContentRuleReaders.cs)
+dispatches through registered
+[`IContentRuleReader`](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/IContentRuleReader.cs)
+implementations and returns a
+[`ContentRulesComponent`](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/ContentRulesComponent.cs).
+It rejects unsupported kinds and duplicate local Rule IDs. Extensions are
+additive; they do not replace the built-in readers. The registration and
+deferred-validation behavior is covered by
+[`RuleRegistrationTests`](../../src/rulesets/Starlights.RuleSets.Core.Tests/Content/Rules/RuleRegistrationTests.cs).
+
+Common pack reading still retains unevaluated Rules. A strict interpreter
+explicitly calls `ContentRuleReaders.Read(elementDocument)`; Rules are not
+automatically attached to the common document during catalog loading.
+DND5E5 consumes the typed component and retains its existing Selection count limit,
+`character` / `increase` Statistic restrictions, numeric-expression grammar,
+armor condition and prerequisite interpretation. See
+[`RuleInterpretationTests`](../../src/rulesets/Starlights.RuleSets.DND5E5.Tests/Content/Rules/RuleInterpretationTests.cs).
+This extraction does not add new mechanics, Rule kinds, groups or
+Requirement variants.
 
 ## 4. Add a requirement
 

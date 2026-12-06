@@ -1473,11 +1473,11 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
                 var descendants = selections.Where(selection => selection.Id.StartsWith(origin + "/", StringComparison.Ordinal))
                     .ToArray();
                 var mechanics = target.Rules.Select(rule => new MechanicSummary(rule.Id, rule.Kind,
-                    rule.Kind switch
+                    rule switch
                     {
-                        "grant" => $"Grant {rule.Target}.",
-                        "selection" => $"Selection of {rule.Count} matching Element(s).",
-                        "statistic" => $"A statistic Rule targets {rule.Target}.",
+                        { Kind: "grant" } => $"Grant {rule.Target}.",
+                        SelectionContentRule selection => $"Selection of {selection.Count} matching Element(s).",
+                        { Kind: "statistic" } => $"A statistic Rule targets {rule.Target}.",
                         _ => "Validated Rule."
                     })).ToArray();
                 return new CharacterOptionOfferView(offer.Id, offer.TargetElementId, target.Name, target.Description,

@@ -36,16 +36,28 @@ public sealed class Character : AggregateRoot<CharacterId>
     public string Name { get; private set; } = string.Empty;
 
     /// <summary>Gets the account owning this Character.</summary>
-    public Guid OwnerId { get; private set; }
+    public Guid OwnerId
+    {
+        get; private set;
+    }
 
     /// <summary>Gets the canonical Ruleset, or null for a retained legacy Character.</summary>
-    public string? RulesetId { get; private set; }
+    public string? RulesetId
+    {
+        get; private set;
+    }
 
     /// <summary>Gets validated initialization state, when loaded for a Ruleset-based build.</summary>
-    public CharacterBuild? Build { get; private set; }
+    public CharacterBuild? Build
+    {
+        get; private set;
+    }
 
     /// <summary>Gets the saved stage and optional personal details, or null for a legacy row.</summary>
-    public CharacterNavigation? Navigation { get; private set; }
+    public CharacterNavigation? Navigation
+    {
+        get; private set;
+    }
 
     /// <summary>Creates a valid incomplete Character without starting legacy background processing.</summary>
     public static Character Create(Guid ownerId, string? name, CharacterBuild build)
@@ -241,19 +253,23 @@ public sealed class Character : AggregateRoot<CharacterId>
         {
             throw new InvalidOperationException("The build policy does not match the Character's pinned content.");
         }
+
         if (rules.RequiresCompositionReconciliation && reconciler is null)
         {
             throw new InvalidOperationException("The Character's pinned content requires composition reconciliation.");
         }
+
         if (reconciler is not null && (reconciler.RulesetId != build.RulesetId || reconciler.Content != build.Content))
         {
             throw new InvalidOperationException("The reconciler does not match the Character's pinned content.");
         }
+
         var composition = operation();
         if (reconciler is not null)
         {
             composition = reconciler.Reconcile(build.Composition, composition, context);
         }
+
         Build = new CharacterBuild(rules, build.Content, composition);
         Stamp(context.Acceptance);
     }

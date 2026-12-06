@@ -39,7 +39,11 @@ interpretation, Core's strict envelope profile rejects unknown root and
 top-level Element fields. The owning Ruleset then handles the nested
 declarations it explicitly registers and rejects unsupported kinds, invalid
 properties, incompatible multiplicity, and bad references. For example,
-DND5E5 owns its ability, Rule, property, and sheet-value parsers; Core does not
+DND5E5 owns its ability, property and sheet-value parsers. Core's registered
+[Grant, Selection and Statistic slices](../ruleset/README.md#generic-rule-slices)
+parse shared Rule structure when strict interpretation requests it; DND5E5
+maps those typed definitions into its existing Rule model and validates their
+mechanics. Common reading still retains unevaluated Rules. Core does not
 know D&D mechanics. TEST owns an inert marker declaration for isolated test
 coverage and is not a playable Ruleset.
 

@@ -8,6 +8,7 @@ direction; it is not itself authorization to change the serialized format.
 ## Contents
 
 - [Current implementation](#current-implementation)
+- [Shared Rule slices](#shared-rule-slices)
 - [Defining a component slice](#defining-a-component-slice)
 - [Target direction](#target-direction)
 
@@ -80,6 +81,49 @@ type layout:
 See the [Ruleset content-loading reference](../reference/RULESET-CONTENT-LOADING.md)
 for the implemented pipeline.
 
+## Shared Rule slices
+
+Core owns the shared Grant, Selection and Statistic definition slices under
+[`Content/Rules`](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules).
+Their data records derive from
+[`ContentRuleDefinition`](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/ContentRuleDefinition.cs),
+which retains only identity and cloned unevaluated Requirement data.
+`Kind` is discriminator metadata; `SelectionRuleDefinition` alone carries
+the number of answers in `Count`. Grant and Statistic readers reject a
+declared `count` field.
+Each slice implements
+[`IContentRuleReader`](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/IContentRuleReader.cs).
+[`ContentRuleReaders`](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/ContentRuleReaders.cs)
+registers the built-in readers plus extensions, dispatches by exact `kind`
+and snapshots the ordered result in
+[`ContentRulesComponent`](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/ContentRulesComponent.cs).
+
+Rule parsing is explicitly requested at strict interpretation, rather than
+added to common catalog loading. `ContentPackReader` and
+`ContentElementDocument` therefore keep their existing unevaluated-Rule
+behavior; unsupported nested declarations remain discoverable until their
+interpreter validates them.
+
+DND5E5 `ContentPack` reads the shared component and maps its definitions into
+the DND5E5 `ContentRule` projection, which no longer has a shared Count.
+Its
+[`SelectionContentRule`](../../src/rulesets/Starlights.RuleSets.DND5E5/Content/SelectionContentRule.cs)
+subtype alone carries Count. Selection callers consume that type explicitly,
+including progression clones, generated proficiency choices and API decision
+summaries. DND5E5 owns the 1..20 Selection count bound, allowed Statistic subject
+and operation, expression parsing, armor-condition interpretation,
+Requirement translation and all reference, cycle and evaluation checks.
+Only the dedicated
+[`ContentRuleReadException`](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/ContentRuleReadException.cs)
+is translated to the existing DND invalid-declaration error, retaining the
+original exception as its cause.
+
+See [the Rule anatomy and slice tests](./README.md#generic-rule-slices).
+New generic Rule readers can register without editing Core dispatch; a
+Ruleset still needs explicit interpretation before a new Rule kind is
+mechanically supported. Moving Requirement contracts, expression evaluation
+or the remaining validated Element model is separate work.
+
 ## Defining a component slice
 
 Use the [standard definition pattern](./README.md#definition-pattern) when
@@ -106,7 +150,7 @@ reader and structural validation, registration and focused tests:
    reader and assert the component under test, not unrelated Element fields.
    Content-loading unit tests do not belong in Character module tests.
 
-The description and spell slices are the reference implementations. Further
+The description, shared Rule and spell slices are the reference implementations. Further
 slices can use these extension points without adding parsing cases to Core.
 This pattern does not authorize moving existing inline fields, changing
 existing property schemas or bypassing the architecture review gate.

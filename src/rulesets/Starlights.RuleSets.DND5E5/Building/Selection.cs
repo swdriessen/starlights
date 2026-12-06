@@ -11,11 +11,11 @@ public sealed record Selection(string Id, string Name, int Count, IReadOnlyList<
     IReadOnlyList<RecordedAnswer>? RecordedAnswers = null,
     IReadOnlyList<CandidateEvaluation>? CandidateEvaluations = null)
 {
-    internal ContentRule? Declaration { get; init; }
+    internal SelectionContentRule? Declaration { get; init; }
 
     internal RequirementDeclaration? RuleRequirement => Declaration?.Requirement;
 
-    internal ContentRule? SelectionRule => Declaration;
+    internal SelectionContentRule? SelectionRule => Declaration;
 
     /// <summary>Gets the number of retained answers, including invalid and excess intent.</summary>
     public int RecordedCount => Answers.Count;

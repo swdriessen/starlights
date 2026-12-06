@@ -14,7 +14,7 @@ internal sealed class BuildOccurrenceGraph(
     Func<ContentElement, bool> repeatableTraining)
 {
     internal List<(string Path, ContentElement Element, string? Decision)> Occurrences { get; } = [];
-    internal List<(string Id, ContentElement Element, ContentRule Rule, string OriginId)> Decisions { get; } = [];
+    internal List<(string Id, ContentElement Element, SelectionContentRule Rule, string OriginId)> Decisions { get; } = [];
     internal HashSet<string> Excluded { get; } = new(StringComparer.Ordinal);
 
     internal void Clear()
@@ -45,7 +45,8 @@ internal sealed class BuildOccurrenceGraph(
                 continue;
             }
             var rule = progression is not null && path == fighterPath && declared.Id == "masteries"
-                && declared.Kind == "selection" ? declared with { Count = progression.WeaponMasteryChoices } : declared;
+                && declared is SelectionContentRule mastery
+                ? mastery with { Count = progression.WeaponMasteryChoices } : declared;
             var origin = progression is not null && path == fighterPath && rule.Id == "masteries"
                 && rule.Kind == "selection"
                 ? FighterChoiceIdentity.Selection(Guid.Parse(fighterEntry!.EntryId),
@@ -55,12 +56,12 @@ internal sealed class BuildOccurrenceGraph(
             {
                 Apply(rule.Target!, origin, depth + 1);
             }
-            if (rule.Kind == "selection")
+            if (rule is SelectionContentRule selection)
             {
-                Decisions.Add((origin, element, rule, path));
+                Decisions.Add((origin, element, selection, path));
                 if (intent.Choices.TryGetValue(origin, out var answers))
                 {
-                    foreach (var answer in (answers.Count <= rule.Count ? answers : [])
+                    foreach (var answer in (answers.Count <= selection.Count ? answers : [])
                         .Where(answer => pack.Elements.TryGetValue(answer, out var candidate) && ContentPack.Matches(rule, candidate)))
                     {
                         var answerPath = FighterChoiceIdentity.TryReadSelection(origin, out var classOrigin) && classOrigin is not null
@@ -81,8 +82,8 @@ internal sealed class BuildOccurrenceGraph(
                         effect.Types.Contains("skill", StringComparer.Ordinal) && candidate.Type == "skill"
                         || effect.Types.Contains("tool", StringComparer.Ordinal) && candidate.Property<ToolProficiencyProperty>() is not null)
                     .Select(candidate => candidate.Id).ToArray();
-                var rule = new ContentRule(effect.Id, "selection", null, null, Array.AsReadOnly(ids),
-                    effect.Count, null, false) { IsProficiencyChoice = true };
+                var rule = new SelectionContentRule(effect.Id, null, Array.AsReadOnly(ids),
+                    effect.Count) { IsProficiencyChoice = true };
                 Decisions.Add((origin, element, rule, path));
                 if (intent.Choices.TryGetValue(origin, out var answers))
                 {

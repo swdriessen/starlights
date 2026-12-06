@@ -2,6 +2,10 @@ using System.Globalization;
 using System.Text.Json;
 using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.Core.Content.Components;
+using Starlights.RuleSets.Core.Content.Rules;
+using Starlights.RuleSets.Core.Content.Rules.Grant;
+using Starlights.RuleSets.Core.Content.Rules.Selection;
+using Starlights.RuleSets.Core.Content.Rules.Statistic;
 using Starlights.RuleSets.DND5E5.Content.Spells;
 
 namespace Starlights.RuleSets.DND5E5.Content;
@@ -37,11 +41,7 @@ public sealed class ContentPack
             ("feat-definition", FeatDefinitionProperty.Parse),
             ("fighter-advancement", FighterAdvancementProperty.Parse));
 
-    private static readonly IReadOnlyDictionary<string, Func<JsonElement, ContentRule>> _ruleHandlers =
-        RegisterHandlers(
-            ("grant", ParseGrantRule),
-            ("selection", ParseSelectionRule),
-            ("statistic", ParseStatisticRule));
+    private static readonly ContentRuleReaders _ruleReaders = new();
 
     private static readonly IReadOnlyDictionary<string, Func<JsonElement, SheetValue>> _sheetValueHandlers =
         RegisterHandlers(
@@ -188,16 +188,7 @@ public sealed class ContentPack
                 throw Invalid();
             }
 
-            if (!raw.TryGetProperty("rules", out var rawRules) || rawRules.ValueKind != JsonValueKind.Array)
-            {
-                throw Invalid();
-            }
-
-            var rules = rawRules.EnumerateArray().Select(ParseRule).ToArray();
-            if (rules.Select(rule => rule.Id).Distinct(StringComparer.Ordinal).Count() != rules.Length)
-            {
-                throw Invalid();
-            }
+            var rules = ReadRules(commonElement);
             if (properties.OfType<ToolProficiencyProperty>().Any() && rules.Length != 0)
             {
                 throw Invalid();
@@ -614,65 +605,62 @@ public sealed class ContentPack
         return selection.OptionIds.Contains(element.Id, StringComparer.Ordinal) || selection.OptionType == element.Type;
     }
 
-    private static ContentRule ParseRule(JsonElement raw)
+    private static ContentRule[] ReadRules(ContentElementDocument element)
     {
-        var kind = Text(raw, "kind");
-        if (!_ruleHandlers.TryGetValue(kind, out var handler))
+        try
         {
-            throw Invalid();
+            return _ruleReaders.Read(element).Rules.Select(InterpretRule).ToArray();
         }
-
-        return handler(raw);
+        catch (ContentRuleReadException exception)
+        {
+            throw new InvalidOperationException(
+                "The D&D mechanics content contains an unsupported or invalid declaration.", exception);
+        }
     }
 
-    private static ContentRule ParseGrantRule(JsonElement raw)
+    private static ContentRule InterpretRule(ContentRuleDefinition rule)
     {
-        Fields(raw, "id", "kind", "target", "options", "count", "operation", "value", "requirement");
-        var requirement = raw.TryGetProperty("requirement", out var declaredRequirement)
+        return rule switch
+        {
+            GrantRuleDefinition grant => InterpretGrantRule(grant),
+            SelectionRuleDefinition selection => InterpretSelectionRule(selection),
+            StatisticRuleDefinition statistic => InterpretStatisticRule(statistic),
+            _ => throw Invalid()
+        };
+    }
+
+    private static ContentRule InterpretGrantRule(GrantRuleDefinition rule)
+    {
+        var requirement = rule.Requirement is { } declaredRequirement
             ? ParseRequirement(declaredRequirement)
             : null;
-        return new(Text(raw, "id"), "grant", Text(raw, "target"), null, Array.Empty<string>(),
-            Count(raw), null, false, requirement);
+        return new(rule.Id, rule.Kind, rule.Target, null, Array.Empty<string>(),
+            null, false, requirement);
     }
 
-    private static ContentRule ParseSelectionRule(JsonElement raw)
+    private static SelectionContentRule InterpretSelectionRule(SelectionRuleDefinition rule)
     {
-        Fields(raw, "id", "kind", "target", "options", "count", "operation", "value", "requirement");
-        var requirement = raw.TryGetProperty("requirement", out var declaredRequirement)
+        if (rule.Count is < 1 or > 20)
+        {
+            throw Invalid();
+        }
+
+        var requirement = rule.Requirement is { } declaredRequirement
             ? ParseRequirement(declaredRequirement)
             : null;
-        var options = raw.GetProperty("options");
-        Fields(options, "type", "ids");
-        var optionType = Optional(options, "type");
-        var optionIds = options.TryGetProperty("ids", out var ids)
-            ? ids.EnumerateArray().Select(id => id.GetString() ?? throw Invalid()).ToArray()
-            : Array.Empty<string>();
-        if ((optionType is null) == (optionIds.Length == 0))
-        {
-            throw Invalid();
-        }
-
-        return new(Text(raw, "id"), "selection", null, optionType, Array.AsReadOnly(optionIds),
-            Count(raw), null, false, requirement);
+        return new(rule.Id, rule.OptionType, rule.OptionIds, rule.Count, requirement);
     }
 
-    private static ContentRule ParseStatisticRule(JsonElement raw)
+    private static ContentRule InterpretStatisticRule(StatisticRuleDefinition rule)
     {
-        Fields(raw, "id", "kind", "target", "options", "count", "operation", "value", "requirement");
-        var subject = raw.GetProperty("target");
-        Fields(subject, "subject", "statistic");
-        if (Text(subject, "subject") != "character" || Text(raw, "operation") != "increase")
+        if (rule.Subject != "character" || rule.Operation != "increase")
         {
             throw Invalid();
         }
 
-        var target = Text(subject, "statistic");
-        var number = raw.GetProperty("value");
-        var value = number.ValueKind == JsonValueKind.Number
-            ? number.GetInt32().ToString(CultureInfo.InvariantCulture) : number.GetString() ?? throw Invalid();
-        _ = NumericExpression.Parse(value);
+        _ = NumericExpression.Parse(rule.Value);
         var armor = false;
-        if (raw.TryGetProperty("requirement", out var requirement))
+        if (rule.Requirement is { } requirement)
         {
             Fields(requirement, "subject", "fact", "is");
             if (Text(requirement, "subject") != "character"
@@ -684,8 +672,8 @@ public sealed class ContentPack
             armor = true;
         }
 
-        return new(Text(raw, "id"), "statistic", target, null, Array.Empty<string>(),
-            Count(raw), value, armor);
+        return new(rule.Id, rule.Kind, rule.Statistic, null, Array.Empty<string>(),
+            rule.Value, armor);
     }
 
     private static RequirementDeclaration ParseRequirement(JsonElement raw)
@@ -812,17 +800,6 @@ public sealed class ContentPack
         }
 
         return result;
-    }
-
-    private static int Count(JsonElement raw)
-    {
-        var count = raw.TryGetProperty("count", out var countValue) ? countValue.GetInt32() : 1;
-        if (count is < 1 or > 20)
-        {
-            throw Invalid();
-        }
-
-        return count;
     }
 
     private static IElementProperty ParseProperty(JsonElement raw)
