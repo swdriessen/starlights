@@ -131,9 +131,28 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
                 new("operation", state.OperationId?.ToString() ?? string.Empty, null), []));
         }
 
-        var stages = view.Stages.Select(stage => new CharacterBuildStageResponse(stage.Id, stage.Label, stage.State,
-            stage.Reasons.Select(Reason).ToArray(), stage.Sections.Select(section => new CharacterBuildSectionResponse(
-                section.Id, section.Kind, section.DecisionIds, section.AbilityIds, section.OfferIds)).ToArray())).ToArray();
+        var stages = view.Stages.Select(stage =>
+        {
+            var reasons = stage.Reasons.Select(Reason).ToArray();
+            var stageState = stage.State;
+            if (typedSheet is not null && stage.Id == "review" && stageState == "unavailable")
+            {
+                var remaining = reasons.Where(reason => !(reason.Code == "calculation.unresolved"
+                    && reason.Subject.Kind == "occurrence" && reason.Subject.Id == "sheet-presentation")).ToArray();
+                if (remaining.Length != reasons.Length)
+                {
+                    reasons = remaining;
+                    if (reasons.Length == 0)
+                    {
+                        stageState = "complete";
+                    }
+                }
+            }
+
+            return new CharacterBuildStageResponse(stage.Id, stage.Label, stageState, reasons,
+                stage.Sections.Select(section => new CharacterBuildSectionResponse(
+                    section.Id, section.Kind, section.DecisionIds, section.AbilityIds, section.OfferIds)).ToArray());
+        }).ToArray();
         var contentResponse = new CharacterBuildContentResponse(build.Content.PackId, build.Content.PackVersion,
             build.Content.CharacterElementId);
         var navigationResponse = new CharacterNavigationResponse(navigation.LastStageId,

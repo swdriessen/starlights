@@ -877,7 +877,6 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         await Choose("/gaming-set", "srd521:gaming-set:dice");
         await Choose("/versatile", "srd521:origin-feat:alert");
         await Choose("/fighting-style", "srd521:fighting-style:defense");
-        await Choose("/masteries", "srd521:mastery:greatclub", "srd521:mastery:flail", "srd521:mastery:spear");
         await Choose("/languages", "srd521:language:dwarvish", "srd521:language:elvish");
         foreach (var selection in state.Selections.Where(item => item.Id.EndsWith("/equipment", StringComparison.Ordinal)).ToArray())
         {
@@ -888,10 +887,74 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
                 new ClaimCharacterEquipmentRequest(state.Revision, Guid.NewGuid(), selection.Id));
         }
         state.OwnedItems.Should().NotContain(item => item.Name == "Greatclub");
-        var saved = await ReadStored(id);
-        var entry = Guid.Parse(BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition))
-            .Advancement!.Entries.Single().EntryId);
         var pin = new CharacterContentBinding("srd-5.2.1-f05", "1.3.0", "srd521:character:default");
+        var levelOneSword = state.OwnedItems.Single(item => item.Name == "Greatsword");
+        using (var wield = await Write(owner, $"/api/characters/{id}/advancement/wield",
+                   new FighterWieldEditRequest(state.Revision, pin, Guid.NewGuid(), levelOneSword.Id, null)))
+        {
+            wield.StatusCode.Should().Be(HttpStatusCode.OK, await wield.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
+        state = (await ReadMasteryEnvelope(owner, id)).Build;
+        state.SheetReady.Should().BeFalse();
+        var unresolvedReview = state.Stages.Single(stage => stage.Id == "review");
+        unresolvedReview.State.Should().Be("unavailable");
+        unresolvedReview.Reasons.Should().Contain(reason => reason.Code == "calculation.unresolved"
+            && reason.Subject.Kind == "occurrence" && reason.Subject.Id == "sheet-presentation");
+        await Choose("/masteries", "srd521:mastery:greatclub", "srd521:mastery:flail", "srd521:mastery:spear");
+        state = (await ReadMasteryEnvelope(owner, id)).Build;
+        state.BuildComplete.Should().BeTrue();
+        state.SheetReady.Should().BeTrue();
+        state.ReadinessIssues.Should().BeEmpty();
+        var readyReview = state.Stages.Single(stage => stage.Id == "review");
+        readyReview.State.Should().Be("complete");
+        readyReview.Reasons.Should().BeEmpty();
+        var armed = await ReadStored(id);
+        var armedFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(armed.Composition));
+        armedFacts.WeaponId.Should().Be(levelOneSword.Id);
+        armedFacts.WieldIntents.Should().ContainSingle(intent => intent.OwnedItemId == levelOneSword.Id);
+        var levelOneArmor = state.OwnedItems.Single(item => item.Name == "Chain Mail");
+        using (var rejected = await Write(owner, $"/api/characters/{id}/equipment",
+                   new EquipCharacterRequest(state.Revision, Guid.NewGuid(), levelOneArmor.Id, null)))
+        {
+            rejected.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            using var problem = JsonDocument.Parse(await rejected.Content.ReadAsStringAsync(testContext.CancellationToken));
+            problem.RootElement.GetProperty("code").GetString().Should().Be("character.dependency-unavailable");
+        }
+        (await ReadStored(id)).Should().Be(armed);
+
+        async Task WieldLevelOne(string? weaponId)
+        {
+            using var wield = await Write(owner, $"/api/characters/{id}/advancement/wield",
+                new FighterWieldEditRequest(state.Revision, pin, Guid.NewGuid(), weaponId, null));
+            wield.StatusCode.Should().Be(HttpStatusCode.OK, await wield.Content.ReadAsStringAsync(testContext.CancellationToken));
+            state = (await ReadMasteryEnvelope(owner, id)).Build;
+            state.SheetReady.Should().BeTrue();
+            var review = state.Stages.Single(stage => stage.Id == "review");
+            review.State.Should().Be("complete");
+            review.Reasons.Should().BeEmpty();
+        }
+
+        await WieldLevelOne(null);
+        var unarmed = await ReadStored(id);
+        var unarmedFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(unarmed.Composition));
+        unarmedFacts.WeaponId.Should().BeNull();
+        unarmedFacts.WieldIntents.Should().ContainSingle(intent => intent.OwnedItemId == levelOneSword.Id);
+        await WieldLevelOne(levelOneSword.Id);
+        var rearmedFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition));
+        rearmedFacts.WeaponId.Should().Be(levelOneSword.Id);
+        rearmedFacts.WieldIntents.Should().ContainSingle(intent => intent.OwnedItemId == levelOneSword.Id);
+        await WieldLevelOne(null);
+        using (var clearLevelOne = await Write(owner, $"/api/characters/{id}/advancement/wield/clear-intent",
+                   new FighterClearWieldEditRequest(state.Revision, pin, Guid.NewGuid(), levelOneSword.Id)))
+        {
+            clearLevelOne.StatusCode.Should().Be(HttpStatusCode.OK, await clearLevelOne.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+        var saved = await ReadStored(id);
+        var baselineFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(saved.Composition));
+        baselineFacts.WeaponId.Should().BeNull();
+        baselineFacts.WieldIntents.Should().BeEmpty();
+        var entry = Guid.Parse(baselineFacts.Advancement!.Entries.Single().EntryId);
         using (var level = await Write(owner, $"/api/characters/{id}/advancement",
                    new FighterAdvancementEditRequest(saved.Revision, pin, Guid.NewGuid(), entry, 4,
                        Enumerable.Range(2, 3).Select(value => new FighterFixedGainRequest(value, FixedGainMethod.Fixed)).ToArray())))
