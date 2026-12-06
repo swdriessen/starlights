@@ -12,7 +12,8 @@ internal static class FighterMigrationCandidateBuilder
         FighterMigrationCalculationContext Calculation, FighterMigrationBaseline Baseline, string InputHash);
 
     internal static Result Build(CharacterMigrationPlanningContext context, FighterMigrationArtifacts artifacts,
-        BuildFacts source, BuildView sourceView)
+        BuildFacts source, BuildView sourceView,
+        Func<BuildRules, ICharacterComposition, BuildView>? completedProjection = null)
     {
         var acceptance = EditAcceptanceCandidate.Create(context.OperationId, context.Source.Revision);
         var (entryId, baselineId) = FighterMigrationIdentity.ForCharacter(context.Source.CharacterId);
@@ -68,7 +69,7 @@ internal static class FighterMigrationCandidateBuilder
             approval, reasons, resolution);
         baseline.Validate();
         var candidate = new CharacterComposition(new("awaiting-choices"), FighterMigrationFactMapper.CompletePreparedCandidate(intent, baseline));
-        return ValidateCompleted(context, artifacts, calculation, baseline, candidate);
+        return ValidateCompleted(context, artifacts, calculation, baseline, candidate, completedProjection);
     }
 
     internal static void ValidateConstitutionCrosswalk(ConstitutionInputEvaluation source, ConstitutionEvaluation target)
@@ -85,7 +86,8 @@ internal static class FighterMigrationCandidateBuilder
     }
 
     internal static Result ValidateCompleted(CharacterMigrationPlanningContext context, FighterMigrationArtifacts artifacts,
-        FighterMigrationCalculationContext calculation, FighterMigrationBaseline baseline, ICharacterComposition candidate)
+        FighterMigrationCalculationContext calculation, FighterMigrationBaseline baseline, ICharacterComposition candidate,
+        Func<BuildRules, ICharacterComposition, BuildView>? completedProjection = null)
     {
         var acceptance = EditAcceptanceCandidate.Create(context.OperationId, context.Source.Revision);
         var intent = calculation.Intent;
@@ -106,7 +108,11 @@ internal static class FighterMigrationCandidateBuilder
         {
             Reject("target.input-binding-mismatch", "/Facts/Advancement/MigrationBaseline");
         }
-        var view = rules.View(decoded);
+        // Public verified registration always uses the real Ruleset projection.
+        // This internal per-instance boundary permits an explicitly test-local
+        // completed-projection fault; it cannot replace decoding, bound facts,
+        // provenance, comparison or the final contextual validator.
+        var view = completedProjection is null ? rules.View(decoded) : completedProjection(rules, decoded);
         var root = view.RetainedAnswers.SingleOrDefault(answer =>
             answer.DecisionId == intent.Entry.GrantOccurrence && answer.AnswerId == intent.Entry.ClassElementId);
         if (root is null || (calculation.Root.Active ? root.State != AnswerState.Active

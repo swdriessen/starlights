@@ -7,7 +7,8 @@ using Starlights.Modules.Characters.Domain.Building.Migration;
 
 namespace Starlights.RuleSets.DND5E5.Building.Migration;
 
-internal sealed class FighterMigrationPlanner(ImmutableArray<byte> registeredSource, ImmutableArray<byte> registeredTarget)
+internal sealed class FighterMigrationPlanner(ImmutableArray<byte> registeredSource, ImmutableArray<byte> registeredTarget,
+    Func<BuildRules, ICharacterComposition, BuildView>? completedProjection = null)
     : ICharacterMigrationPlanner
 {
     public CharacterMigrationPair Pair => FighterMigrationArtifacts.Pair;
@@ -77,7 +78,8 @@ internal sealed class FighterMigrationPlanner(ImmutableArray<byte> registeredSou
             var sourceRules = new BuildRules(artifacts.Source, Pair.Source);
             var sourceComposition = new Rules.Ruleset().DeserializePersistedComposition(source.Composition);
             sourceRules.Validate(sourceComposition);
-            var candidate = FighterMigrationCandidateBuilder.Build(context, artifacts, classified.Facts!, sourceRules.View(sourceComposition));
+            var candidate = FighterMigrationCandidateBuilder.Build(context, artifacts, classified.Facts!, sourceRules.View(sourceComposition),
+                completedProjection);
             var issues = FighterMigrationPreviewBuilder.Native(candidate);
             var preview = FighterMigrationPreviewBuilder.Create("applicable", "valid", issues, candidate);
             var candidateJson = JsonSerializer.Serialize(candidate.Composition, candidate.Composition.GetType());
