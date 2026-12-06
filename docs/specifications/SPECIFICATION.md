@@ -3,6 +3,18 @@
 This specification defines the agreed target direction for refactoring this repository in place, not proof of completion. See the [roadmap's current-status table](../ROADMAP.md#current-status) for delivery status and links to execution evidence. Items explicitly marked as working directions, open or deferred remain unsettled or outside the initial scope as stated.
 See [CONTENT-AND-COMPUTATION.md](./CONTENT-AND-COMPUTATION.md) for content structure, validation and evaluation contracts; [CHARACTER-RULES.md](./CHARACTER-RULES.md) for character, spell and equipment mechanics; [GLOSSARY.md](../../GLOSSARY.md) for domain language; and [BEHAVIOR.md](./BEHAVIOR.md) for acceptance examples.
 
+## Contents
+
+- [Product direction](#product-direction)
+- [Application architecture](#application-architecture)
+  - [Identity and access](#identity-and-access)
+  - [Private file management](#private-file-management)
+  - [Domain composition and Ruleset modules](#domain-composition-and-ruleset-modules)
+  - [Feature workflows and CQRS](#feature-workflows-and-cqrs)
+- [Character computation](#character-computation)
+- [First release](#first-release)
+- [Content distribution](#content-distribution)
+
 ## Product direction
 
 - Build a web-based TTRPG management application centered initially on character building. Play-time tracking and broader management capabilities are later concerns.
@@ -14,6 +26,7 @@ See [CONTENT-AND-COMPUTATION.md](./CONTENT-AND-COMPUTATION.md) for content struc
 - Refactor the existing Starlights application in place. Preserve its modular-monolith, API, React/Vite, Aspire and SQL Server foundations where they fit; replace existing behavior incrementally where it conflicts with this specification rather than starting a parallel application.
 - Use Aurora WPF's proven character-building experience, this repository's existing behavior and Aurora Next's agreements and experiments as design input. Adopt only applicable requirements; existing implementation and imported agreements are not proof that a requirement is already satisfied.
 - Develop in small, working, tested end-to-end slices that expand toward the full first-release scope; early slices are checkpoints, not a reduction of that scope.
+- Prioritize the [end-to-end prototype goal](../development/PROTOTYPING.md#prototype-goal): a representative Character journey using a stable-enough current content structure, before full SRD coverage, broad customization or additional Rulesets.
 - Begin with the bounded F00 platform-foundation checkpoint in [ROADMAP.md](../ROADMAP.md): upgrade the existing application to .NET 11, establish the OpenAPI-generated TypeScript API client, Identity and owner isolation, and private local blob storage. F00 does not redesign the Character domain or build a general rules engine.
 - The first character-building checkpoint is the [level-1 SRD 5.2.1 Human Fighter/Soldier reference journey](./BEHAVIOR.md#first-checkpoint-human-fighter-soldier), with saving, reopening and independently checked sheet values, using real persistent storage and content loading rather than mock data.
 - Agree important behaviors through concrete examples before implementation. Focus on C# Playwright end-to-end tests for real user journeys, supplemented by focused automated rules tests for complex calculations and edge cases.
@@ -38,7 +51,7 @@ See [CONTENT-AND-COMPUTATION.md](./CONTENT-AND-COMPUTATION.md) for content struc
 - Use ASP.NET Core Minimal APIs for the target HTTP API and retire FastEndpoints. The current implementation still uses FastEndpoints; migrate it incrementally without leaving duplicate routes or losing required behavior, authentication, validation or OpenAPI coverage.
 - Use relative `/api` requests from the browser. Vite proxies `/api` to the Aspire API during local development; production should expose the UI and API under one browser origin. The production proxy product (including Azure Front Door or YARP) is not selected yet.
 - Use an Aspire AppHost and Service Defaults for orchestration and observability.
-- Aspire startup starts local SQL Server and the blob emulator, applies required migrations and makes the bundled SRD pack available. The existing development database may be reset during this refactor; after initial setup, normal migrations must preserve user data and surface startup failures.
+- Aspire startup starts local SQL Server and the blob emulator, initializes the current schema and makes the bundled SRD pack available. Startup failures are visible. Older-schema migration is not a prototype prerequisite; data resets require the scoped plan and recovery treatment in the [prototype policy](../development/PROTOTYPING.md#application-build-compatibility).
 - Exclude passwords, backstories and other private character content from logs and traces by default while retaining useful diagnostic context.
 - Use Entity Framework Core and SQL Server for durable application data, keeping domain behavior independent of persistence.
 - Use Azure Blob Storage for uploaded portraits, with a local emulator orchestrated by Aspire for development. Keep blobs private and mediate browser reads and writes through the API, which enforces ownership.
@@ -230,6 +243,11 @@ The following applicable Aurora Next agreements are carried forward as design re
 - Ruleset software can ship with the application initially; independently installable runtime plugins are not required.
 
 ## Content distribution
+
+Content-version updates and migration below describe future behavior. They are
+not prototype acceptance prerequisites; apply the
+[prototype compatibility policy](../development/PROTOTYPING.md#content-and-schema-compatibility)
+to F05-F20 until the release contract establishes the supported upgrade path.
 
 - Bundle one versioned SRD 5.2.1 JSON Content Pack with the application and load it locally at startup. Stable pack-scoped string IDs are the public identity of Elements; internal persistence IDs, if used, are separate. No remote Content Provider or marketplace is required initially.
 - Support the bundled SRD pack only in the initial release. Keep multiple compatible packs and their dependency/conflict resolution as later capabilities; do not build a multi-pack framework before a second pack requires it.

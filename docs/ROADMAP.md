@@ -40,16 +40,19 @@ This roadmap defines the target delivery sequence and acceptance boundaries for 
 
 **Target product:** the [agreed first release](./specifications/SPECIFICATION.md#first-release): a private, web-based SRD 5.2.1 character builder supporting all SRD classes at levels 1-20, multiclassing, relevant equipment and magic items, and on-screen and PDF sheets.
 
+**Immediate goal:** a [working end-to-end prototype](./development/PROTOTYPING.md#prototype-goal) with a representative Character journey and a content structure stable enough to build on. Complete SRD coverage, extensive customization and additional Rulesets are not prerequisites for that checkpoint.
+
 The epic is complete only when the release gates below are met. Completing the first checkpoint or a subset of classes does not redefine the product as finished.
 
 ## How to use this roadmap
 
 - Each numbered slice normally delivers user-visible behavior through content, domain behavior, persistence, application workflow, UI and tests as needed. F00 is the bounded platform foundation for the existing application: it upgrades and secures the current API/React/Aspire setup without redesigning the Character domain or building a general rules engine. Avoid separate "build the engine," "build the database" and "build the UI" phases thereafter.
+- Prioritize the [prototype goal](./development/PROTOTYPING.md#prototype-goal) over full slice breadth. Reconcile conflicting active story criteria before assignment; defer nonessential outcomes without marking the parent feature complete.
 - Numbers indicate a suggested sequence, not a requirement to finish every lower number first. The listed dependencies are prerequisites; independent features may proceed separately once their prerequisites are satisfied.
 - These are high-level feature slices, not estimates or sprint-sized tickets. Before starting a large class/progression feature, use the [work hierarchy](agentic-workflow/LOCAL-WORKFLOW.md#work-hierarchy-and-plans) to refine it into smaller end-to-end user stories with concrete content and independently checked expected results. Keep the parent feature open until its full scope works.
 - Before implementing a slice, resolve only the open contracts it needs and add its observable examples to [BEHAVIOR.md](./specifications/BEHAVIOR.md). Consult [the content contracts](./specifications/CONTENT-AND-COMPUTATION.md), [character mechanics](./specifications/CHARACTER-RULES.md) and [the JSON baseline](./specifications/CONTENT-EXAMPLE.md) rather than inventing a parallel specification.
 - Carry forward earlier features and regression checks. New content is not considered supported if its required decisions or persistent sheet effects are missing.
-- During prototyping, apply the [pre-release compatibility policy](./development/PROTOTYPING.md#application-build-compatibility) separately for each slice: older pre-release application-build saves are not a compatibility fixture or implementation prerequisite. Preserve each slice's current-snapshot, data-integrity, API/schema, pinned-content and recovery requirements; do not infer application-build migration from a content or database migration requirement.
+- During prototyping, apply the [compatibility policy](./development/PROTOTYPING.md#content-and-schema-compatibility) to F05-F20: upgrading older data, schemas or content pins, and supporting older API clients and payloads, are not slice prerequisites. Verify current-increment API behavior, schemas, journeys, ownership, data safety and recovery; do not silently reset data or repin Characters.
 - Accessibility, authorization, diagnostics, safe rendering and persistence correctness apply from the first feature that uses them. Later features extend those guarantees; they are not permission to postpone them.
 - Preserve [domain-first composition and independent Ruleset modules](./specifications/SPECIFICATION.md#domain-composition-and-ruleset-modules). Add the smallest typed contracts needed for the slice; persistence adapts to the domain. Do not construct a speculative framework for all future games.
 - Implement slices with [command/query separation](./specifications/SPECIFICATION.md#feature-workflows-and-cqrs), sharing commands only where their domain semantics match across Rulesets.
@@ -307,13 +310,13 @@ Resolve the minimum aggregate, initialization, content-format, evaluation and Ch
 
 **User story:** As a player, I want content corrections to update my character coherently and explain resulting issues, so that corrected prose and calculations do not disagree.
 
-**Scope:** local provider retention and attribution; supported version/update behavior; stable identity migration; explicit reference/conflict diagnostics; retained decisions and notification after meaningful fixes. Exercise compatible dependency inclusion and replacement/append behavior through controlled internal packs.
+**Scope:** local provider retention and attribution; explicit reference/conflict diagnostics; and compatible dependency inclusion and replacement/append behavior through controlled internal packs. Content-version updates, stable-identity migration, retained decisions across updates and fix notifications are future release-contract work, not prototype prerequisites.
 
-**Done when:** a representative local update recalculates both mechanics and presentation, preserves player intent, and reports incompatibilities rather than serving a success-shaped partial result. A temporarily unavailable provider does not remove obtained content.
+**Prototype checkpoint:** current content resolves consistently for mechanics and presentation, reports unresolved references or conflicts rather than a success-shaped partial result, and obtained content remains available when its provider is temporarily unavailable. This checkpoint does not complete F19 or claim content-update migration.
 
 **Depends on:** F02, F04, F15.
 
-**Decision gate:** resolve fix classification, migration and compatibility details and the replacement/append contracts before implementing those parts. Eligible fixes automatically migrate a Character's pinned version as described in the specification. This slice does not introduce player imports, marketplace workflows or a multiple-pack selection UI into the first release; eventual capabilities remain scoped by [SPECIFICATION.md](./specifications/SPECIFICATION.md#content-distribution).
+**Decision gate:** resolve replacement/append contracts before implementing those parts. Resolve fix classification, migration and compatibility under the release contract before implementing update behavior. This slice does not introduce player imports, marketplace workflows or a multiple-pack selection UI into the first release; eventual capabilities remain scoped by [SPECIFICATION.md](./specifications/SPECIFICATION.md#content-distribution).
 
 ### F20: Operate the builder safely on a private network
 
@@ -338,7 +341,7 @@ Before calling the epic complete:
 5. **Dependable state:** save/reopen, restart, conflicts, temporary disconnects, accepted-work recovery and idempotent equipment claims retain their agreed behavior across the combined product.
 6. **Usable output:** on-screen and PDF sheets distinguish missing decisions, unresolved calculations and local presentation problems, retain source inspection, and do not silently omit long-character entries.
 7. **Accessible browser experience:** keyboard navigation, labels, meaningful status announcements, light/dark themes and large-choice search work across the initial desktop experience. Chrome and Edge remain targets; initial Chromium automation does not claim installed-browser verification, which remains deferred.
-8. **Operational readiness:** F20's documented restore has been exercised; accounts and assets remain isolated; HTTPS is configured for other-device access; normal post-initialization migrations preserve user data and startup exposes failures. The existing development database may be reset during F00.
+8. **Operational readiness:** F20's documented restore has been exercised for current-increment data; accounts and assets remain isolated; HTTPS is configured for other-device access and startup exposes failures. The [prototype compatibility policy](./development/PROTOTYPING.md#content-and-schema-compatibility) applies to older schemas and data; no unscoped reset is authorized.
 9. **Scope honesty:** situational reminders are not advertised as executed actions, and unsupported options or mechanics are not presented as complete. Explicitly open contracts needed by shipped features have been resolved and documented.
 10. **HTTP migration:** retained API routes use Minimal APIs, with FastEndpoints registrations and dependencies removed. Security, request validation, OpenAPI and endpoint integration checks remain effective.
 

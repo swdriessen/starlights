@@ -76,6 +76,14 @@ proposal unless an existing architectural requirement constrains them.
 
 ## Decision triage
 
+Before resuming or assigning work, compare the latest requester direction with
+the active acceptance criteria and identify the included and excluded
+outcomes. Reconcile a clear change in direction with the affected requirements
+and apply the review criteria below. If a material conflict or ambiguity cannot
+be resolved from the request and evidence, ask one focused question before
+assigning the affected work. Preserve historical approvals for their original
+scope; they do not override a later requester decision.
+
 Before asking the requester, classify each open item against the original
 request, applicable approved requirements and available evidence:
 

@@ -161,7 +161,9 @@ On resume, reconcile the actual checkout, permissions, worker and resource
 ownership, and prior verification. Reuse unchanged evidence and approvals;
 do not treat a prior rejection or a stopped/unknown worker as a pass. Do not
 start another writer until the previous owner has stopped or the new work is
-isolated. Existing frozen specification records and the
+isolated. Compare the latest requester direction with active requirements
+using [decision triage](./SPECIFICATION-PROCESS.md#decision-triage) before
+assigning affected work. Existing frozen specification records and the
 `tools/check-local-request-records.ps1` checker may be used for legacy
 requests; their historical verdicts remain attached to their reviewed drafts.
 Do not require new frozen copies or checker fields for an ordinary ticket.
@@ -251,6 +253,17 @@ retry a failed check only after a meaningful change or a diagnostic hypothesis.
 Escalate unresolved product, evidence, permission or resource blockers rather
 than repeatedly investigating unchanged conditions. Respect active processes
 and resource ownership during recovery and repairs.
+
+When repeated review rejections or expanding dependencies delay delivery,
+recheck the requested outcome and identify the next user-visible increment.
+Determine which prerequisites are essential; use a smaller in-scope path or
+defer nonessential work under the prototype policy. Keep required safety and
+independent review gates; report a concrete blocker if no safe path remains.
+
+When handing off background work, distinguish running work, a required
+decision, stopped work and verified delivery. State whether the runtime will
+notify and resume the session when known; otherwise say that resumption is
+unknown. Do not report a background assignment as completed delivery.
 
 ### Offline verification preflight
 

@@ -2,6 +2,21 @@
 
 These are requirements for the new application, carried forward from applicable Aurora Next agreements. They describe intended contracts, not an inventory of implemented support; see the [roadmap](../ROADMAP.md#current-status) for delivery status. [SPECIFICATION.md](./SPECIFICATION.md) defines release scope and later product decisions; [CHARACTER-RULES.md](./CHARACTER-RULES.md) defines character, spell and equipment mechanics. The [representative JSON baseline](./CONTENT-EXAMPLE.md) specifies initial field shapes; the full schema, C# types, persistence keys and qualification algorithm remain open unless explicitly specified below.
 
+## Contents
+
+- [Content model and authoring](#content-model-and-authoring)
+  - [Composable Element properties](#composable-element-properties)
+  - [Descriptions and sheet presentation](#descriptions-and-sheet-presentation)
+    - [Initial presentation fields](#initial-presentation-fields)
+  - [Options and matching](#options-and-matching)
+  - [Selection counts and retained answers](#selection-counts-and-retained-answers)
+  - [Character Options](#character-options)
+- [Compilation, evaluation and projection](#compilation-evaluation-and-projection)
+- [Requirements and independent qualification](#requirements-and-independent-qualification)
+- [Dependencies, occurrences and cycles](#dependencies-occurrences-and-cycles)
+- [Numeric composition and abilities](#numeric-composition-and-abilities)
+- [Acceptance and delivery](#acceptance-and-delivery)
+
 ## Content model and authoring
 
 - A Content Pack belongs to one Ruleset and contains declarative Elements, their Rules and optional assets. Trusted application software supplies supported mechanics. Pack data cannot execute scripts or arbitrary code.
@@ -162,4 +177,4 @@ These stages describe responsibilities, not prescribed class names or APIs. Call
 
 Use the observable cases in [BEHAVIOR.md](./BEHAVIOR.md), supplemented by focused tests for each supported contract and independently sourced SRD expectations. The specification does not claim that Aurora Next's prototype or its proof already implements this application.
 
-The older Aurora Next phase/priority scheduling and shared-occurrence defaults are superseded by these contracts. Later product decisions in [SPECIFICATION.md](./SPECIFICATION.md), including pinned Character content versions, automatic migration to eligible fixes and automatic compatible pack dependencies, take precedence over conflicting older policies. Preserve explicitly open algorithms and formats as open; do not infer them from an experimental implementation.
+The older Aurora Next phase/priority scheduling and shared-occurrence defaults are superseded by these contracts. Product decisions in [SPECIFICATION.md](./SPECIFICATION.md), including pinned Character content versions and automatic compatible pack dependencies, take precedence over conflicting older policies. Content-update migration is future behavior, not a prototype prerequisite; see the [prototype policy](../development/PROTOTYPING.md#content-and-schema-compatibility). Preserve explicitly open algorithms and formats as open; do not infer them from an experimental implementation.

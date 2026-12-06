@@ -111,8 +111,10 @@ an owner by identifier through the trusted access contract.
 
 ## Persistence and HTTP boundaries
 
-- Use explicit EF Core configurations for mapped entities and migrations for
-  schema changes. Follow the owning module's existing mapping and migration layout.
+- Use explicit EF Core configurations for mapped entities. For schema
+  migrations that are in scope, follow the owning module's mapping and
+  migration layout. During prototyping, older-schema migration is not a
+  prerequisite under the [prototype policy](../development/PROTOTYPING.md#content-and-schema-compatibility).
 - Use ASP.NET Core Minimal APIs with request validation, authentication,
   ownership and authorization at the appropriate boundary. Allow anonymous
   access only when specifically required. Migrate retained FastEndpoints
