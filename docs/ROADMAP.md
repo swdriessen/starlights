@@ -70,7 +70,7 @@ This table is the current status summary for the roadmap. Keep detailed executio
 | F03: Choose how to generate ability scores | Done (requester-confirmed) | Marked complete at requester direction; no further confirmation required. |
 | F03-a: Start with assigned ability scores | Done (requester-confirmed) | Marked complete at requester direction; no further confirmation required. |
 | F04: Choose an origin and navigate the build | Done (requester-confirmed) | Marked complete at requester direction; no further confirmation required. |
-| F05: Advance a Fighter and revisit earlier decisions | In progress | Bounded US01 and US02 increments are accepted; a Fighter level-1-to-2 prototype journey is independently verified locally. Full F05 scope and integrated acceptance remain. |
+| F05: Advance a Fighter and revisit earlier decisions | Done (requester-confirmed) | Requester confirmed the remaining F05 items work and asked to mark F05 complete; independent verification remains limited to the recorded bounded increments. |
 | F06-F20 | Planned | No completion or acceptance status is recorded for these slices. |
 
 ## Milestones
