@@ -149,6 +149,13 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
                 }
             }
 
+            if (stage.Id == "review" && state.Status is "pending" or "failed")
+            {
+                var operationReason = readinessIssues.Single(issue => issue.Code == $"operation.{state.Status}");
+                reasons = reasons.Append(operationReason).ToArray();
+                stageState = "unavailable";
+            }
+
             return new CharacterBuildStageResponse(stage.Id, stage.Label, stageState, reasons,
                 stage.Sections.Select(section => new CharacterBuildSectionResponse(
                     section.Id, section.Kind, section.DecisionIds, section.AbilityIds, section.OfferIds)).ToArray());

@@ -40,6 +40,25 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     private string _directory = null!;
     private IntegrationHost _host = null!;
 
+    private sealed class PausableCalculation : ICharacterSheetCalculation
+    {
+        private readonly DndCharacterSheetCalculation _inner = new();
+        public bool Pause { get; set; }
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<CharacterSheetResponse?> CalculateAsync(ICharacterBuildRules rules, ICharacterComposition composition)
+        {
+            if (Pause)
+            {
+                Started.TrySetResult();
+                await Release.Task;
+            }
+
+            return await _inner.CalculateAsync(rules, composition);
+        }
+    }
+
     [TestInitialize]
     public async Task Initialize()
     {
@@ -844,10 +863,12 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
     public async Task CompleteFighterSheetRequiresDecisionsAndTracksArmedLevelRestoration()
     {
         await _host.DisposeAsync();
+        var calculation = new PausableCalculation();
         _host = (await new IntegrationHostBuilder()
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()
+            .ConfigureServices(services => services.AddSingleton<ICharacterSheetCalculation>(calculation))
             .Build();
         using var owner = await SignIn("owner");
         using var create = await Write(owner, "/api/characters", new CreateCharacterRequest
@@ -940,10 +961,67 @@ public sealed partial class FighterChoiceIntegrationTests(TestContext testContex
         var unarmedFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition(unarmed.Composition));
         unarmedFacts.WeaponId.Should().BeNull();
         unarmedFacts.WieldIntents.Should().ContainSingle(intent => intent.OwnedItemId == levelOneSword.Id);
+
+        // Hold a real accepted edit after persistence, while its calculation is pending.
+        calculation.Pause = true;
+        var pendingEdit = Write(owner, $"/api/characters/{id}/details",
+            new SaveCharacterDetailsRequest(state.Revision, Guid.NewGuid(), "pending review", null, null, null));
+        try
+        {
+            await calculation.Started.Task.WaitAsync(TimeSpan.FromSeconds(20), testContext.CancellationToken);
+            var pending = (await ReadMasteryEnvelope(owner, id)).Build;
+            pending.Status.Should().Be("pending");
+            pending.SheetReady.Should().BeFalse();
+            pending.Sheet.Should().BeNull();
+            pending.ReadinessIssues.Should().Contain(reason => reason.Code == "operation.pending");
+            var pendingReview = pending.Stages.Single(stage => stage.Id == "review");
+            pendingReview.State.Should().Be("unavailable");
+            pendingReview.Reasons.Should().Contain(reason => reason.Code == "operation.pending");
+        }
+        finally
+        {
+            calculation.Release.TrySetResult();
+            using var completed = await pendingEdit;
+            completed.StatusCode.Should().Be(HttpStatusCode.OK, await completed.Content.ReadAsStringAsync(testContext.CancellationToken));
+        }
+
+        state = (await ReadMasteryEnvelope(owner, id)).Build;
+        state.Stages.Single(stage => stage.Id == "review").State.Should().Be("complete");
         await WieldLevelOne(levelOneSword.Id);
         var rearmedFacts = BuildRules.Facts(new Ruleset().DeserializePersistedComposition((await ReadStored(id)).Composition));
         rearmedFacts.WeaponId.Should().Be(levelOneSword.Id);
         rearmedFacts.WieldIntents.Should().ContainSingle(intent => intent.OwnedItemId == levelOneSword.Id);
+
+        // Simulate each non-ready status on the armed build to retain its independent Ruleset reason.
+        try
+        {
+            foreach (var status in new[] { "pending", "failed" })
+            {
+                await using var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+                    .CreateDbContextAsync(testContext.CancellationToken);
+                var record = await context.Set<CharacterBuildRecord>().SingleAsync(
+                    row => row.CharacterId == new CharacterId(id), testContext.CancellationToken);
+                record.Status = status;
+                await context.SaveChangesAsync(testContext.CancellationToken);
+                var notReady = (await ReadMasteryEnvelope(owner, id)).Build;
+                notReady.SheetReady.Should().BeFalse();
+                notReady.Sheet.Should().BeNull();
+                var review = notReady.Stages.Single(stage => stage.Id == "review");
+                review.State.Should().Be("unavailable");
+                review.Reasons.Should().Contain(reason => reason.Code == $"operation.{status}");
+                review.Reasons.Should().Contain(reason => reason.Code == "calculation.unresolved"
+                    && reason.Subject.Kind == "occurrence" && reason.Subject.Id == "sheet-presentation");
+            }
+        }
+        finally
+        {
+            await using var context = await _host.Services.GetRequiredService<IDbContextFactory<CharactersContext>>()
+                .CreateDbContextAsync(testContext.CancellationToken);
+            var record = await context.Set<CharacterBuildRecord>().SingleAsync(
+                row => row.CharacterId == new CharacterId(id), testContext.CancellationToken);
+            record.Status = "ready";
+            await context.SaveChangesAsync(testContext.CancellationToken);
+        }
         await WieldLevelOne(null);
         using (var clearLevelOne = await Write(owner, $"/api/characters/{id}/advancement/wield/clear-intent",
                    new FighterClearWieldEditRequest(state.Revision, pin, Guid.NewGuid(), levelOneSword.Id)))
