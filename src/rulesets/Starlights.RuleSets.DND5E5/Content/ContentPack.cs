@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
 using Starlights.RuleSets.Core.Content;
+using Starlights.RuleSets.Core.Content.Components;
+using Starlights.RuleSets.DND5E5.Content.Spells;
 
 namespace Starlights.RuleSets.DND5E5.Content;
 
@@ -110,7 +112,27 @@ public sealed class ContentPack
                     properties.Add(declaration.Value(value));
                 }
             }
-            if (raw.TryGetProperty("properties", out var parts))
+            if (raw.TryGetProperty("properties", out var namedParts)
+                && namedParts.ValueKind == JsonValueKind.Object)
+            {
+                var parsedProperties = commonElement.Components.OfType<IElementProperty>().ToArray();
+                if (namedParts.EnumerateObject().Count() != parsedProperties.Length)
+                {
+                    throw new InvalidOperationException("DND5E5 named properties have missing or mismatched parsed components.");
+                }
+
+                foreach (var part in namedParts.EnumerateObject())
+                {
+                    if (part.Name != "spell" || commonElement.Type != "spell"
+                        || commonElement.GetComponent<SpellDefinitionComponent>() is not { } spell)
+                    {
+                        throw new InvalidOperationException("DND5E5 spell properties require a parsed spell component on a spell Element.");
+                    }
+
+                    properties.Add(spell);
+                }
+            }
+            else if (raw.TryGetProperty("properties", out var parts))
             {
                 if (parts.ValueKind != JsonValueKind.Array)
                 {
@@ -228,7 +250,8 @@ public sealed class ContentPack
             }
             var sourceId = commonElement.SourceId ?? (isReferencePackIdentity ? _referenceSourceId : null);
             var element = new ContentElement(commonElement.Id, commonElement.Name, commonElement.Type,
-                commonElement.Description, sourceId, Array.AsReadOnly(rules), properties.AsReadOnly(),
+                commonElement.GetComponent<ContentDescriptionComponent>()?.Text, sourceId, Array.AsReadOnly(rules),
+                properties.AsReadOnly(),
                 entries.AsReadOnly(), new System.Collections.ObjectModel.ReadOnlyDictionary<string, SheetValue>(values),
                 requirement, Array.AsReadOnly(characterOptions), optionDefault);
             ValidateText(element.Description, null);

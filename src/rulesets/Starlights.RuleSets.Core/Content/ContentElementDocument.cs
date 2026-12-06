@@ -1,20 +1,21 @@
 using System.Text.Json;
+using Starlights.RuleSets.Core.Content.Components;
 
 namespace Starlights.RuleSets.Core.Content;
 
 /// <summary>
-/// Holds common Element identity and the original unevaluated declaration.
+/// Holds common Element identity, composable components and the original unevaluated declaration.
 /// </summary>
 public sealed class ContentElementDocument
 {
-    internal ContentElementDocument(string id, string name, string type, string rulesetId, string? description,
-        string? sourceId, JsonElement rawElement)
+    internal ContentElementDocument(string id, string name, string type, string rulesetId,
+        IReadOnlyList<IContentElementComponent> components, string? sourceId, JsonElement rawElement)
     {
         Id = id;
         Name = name;
         Type = type;
         RulesetId = rulesetId;
-        Description = description;
+        Components = components;
         SourceId = sourceId;
         RawElement = rawElement;
     }
@@ -40,9 +41,9 @@ public sealed class ContentElementDocument
     public string RulesetId { get; }
 
     /// <summary>
-    /// Gets the optional common description.
+    /// Gets the components parsed by the registered component readers.
     /// </summary>
-    public string? Description { get; }
+    public IReadOnlyList<IContentElementComponent> Components { get; }
 
     /// <summary>
     /// Gets the exact declared publication Source identifier, when present.
@@ -53,4 +54,14 @@ public sealed class ContentElementDocument
     /// Gets the cloned original Element JSON, including unevaluated declarations.
     /// </summary>
     public JsonElement RawElement { get; }
+
+    /// <summary>
+    /// Reads a parsed component by its exact type, or null when absent.
+    /// </summary>
+    /// <typeparam name="T">The component type to read.</typeparam>
+    /// <exception cref="InvalidOperationException">More than one component has the requested type.</exception>
+    public T? GetComponent<T>() where T : class, IContentElementComponent
+    {
+        return Components.OfType<T>().SingleOrDefault();
+    }
 }

@@ -1,3 +1,5 @@
+using Starlights.RuleSets.Core.Content.Components;
+
 namespace Starlights.RuleSets.Core.Content;
 
 /// <summary>
@@ -8,6 +10,8 @@ public sealed class RulesetContentRegistry
     private readonly Dictionary<string, IRulesetContentRegistration> _registrations =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly IReadOnlyList<string> _rulesetIds;
+    private readonly Dictionary<string, IReadOnlyDictionary<string, IContentElementComponentReader>> _propertyReaders =
+        new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Creates an immutable registry and rejects missing, duplicate or ambiguous owners.
@@ -23,6 +27,22 @@ public sealed class RulesetContentRegistry
             {
                 throw new InvalidOperationException("Ruleset content registration is invalid or ambiguous.");
             }
+
+            var readers = new Dictionary<string, IContentElementComponentReader>(StringComparer.Ordinal);
+            if (registration is IRulesetContentPropertyRegistration propertyRegistration)
+            {
+                foreach (var reader in propertyRegistration.PropertyReaders)
+                {
+                    if (reader is null || string.IsNullOrWhiteSpace(reader.FieldName)
+                        || !readers.TryAdd(reader.FieldName, reader))
+                    {
+                        throw new InvalidOperationException(
+                            "Ruleset property readers must claim distinct, nonblank property names.");
+                    }
+                }
+            }
+
+            _propertyReaders.Add(id, readers);
         }
 
         _rulesetIds = Array.AsReadOnly(_registrations.Keys.Order(StringComparer.Ordinal).ToArray());
@@ -63,5 +83,10 @@ public sealed class RulesetContentRegistry
     public string GetRequiredRulesetId(string rulesetId)
     {
         return GetRequired(rulesetId).RulesetId;
+    }
+
+    internal IReadOnlyDictionary<string, IContentElementComponentReader> GetPropertyReaders(string rulesetId)
+    {
+        return _propertyReaders[GetRequiredRulesetId(rulesetId)];
     }
 }

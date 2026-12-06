@@ -1,15 +1,54 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Starlights.RuleSets.Core.Content.Components;
 
 namespace Starlights.RuleSets.Core.Content;
 
 /// <summary>
 /// Reads the shared pack envelope and validates common identity and ownership invariants.
 /// </summary>
-/// <param name="rulesets">The registry of explicitly supported Ruleset owners.</param>
-public sealed class ContentPackReader(RulesetContentRegistry rulesets)
+public sealed class ContentPackReader
 {
+    private readonly RulesetContentRegistry _rulesets;
+    private readonly IReadOnlyList<IContentElementComponentReader> _componentReaders;
+    private readonly IReadOnlySet<string> _componentFields;
+
+    /// <summary>
+    /// Creates a reader with the built-in common component readers.
+    /// </summary>
+    /// <param name="rulesets">The registry of explicitly supported Ruleset owners.</param>
+    public ContentPackReader(RulesetContentRegistry rulesets)
+        : this(rulesets, new ContentElementComponentReaders())
+    {
+    }
+
+    /// <summary>
+    /// Creates a reader with the built-in common component readers plus registered extensions.
+    /// </summary>
+    /// <param name="rulesets">The registry of explicitly supported Ruleset owners.</param>
+    /// <param name="componentReaders">The additive extension component readers.</param>
+    /// <exception cref="InvalidOperationException">A reader claims an invalid, duplicate or reserved field.</exception>
+    public ContentPackReader(RulesetContentRegistry rulesets, ContentElementComponentReaders componentReaders)
+    {
+        _rulesets = rulesets;
+        var readers = new List<IContentElementComponentReader> { new ContentDescriptionComponentReader() };
+        readers.AddRange(componentReaders.Extensions);
+        var fields = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var reader in readers)
+        {
+            if (string.IsNullOrWhiteSpace(reader.FieldName)
+                || ContentPackDocument.BaseElementFields.Contains(reader.FieldName)
+                || !fields.Add(reader.FieldName))
+            {
+                throw new InvalidOperationException(
+                    "A content component reader claims an invalid, reserved or already claimed Element field.");
+            }
+        }
+
+        _componentReaders = readers;
+        _componentFields = fields;
+    }
     /// <summary>
     /// Reads a JSON pack and validates its common format, metadata, Elements and owner.
     /// </summary>
@@ -106,8 +145,32 @@ public sealed class ContentPackReader(RulesetContentRegistry rulesets)
             var elementName = RequiredText(rawElement, "name");
             var type = RequiredText(rawElement, "type");
             var declaredRulesetId = RequiredText(rawElement, "ruleset");
-            var canonicalRulesetId = rulesets.GetRequiredRulesetId(declaredRulesetId);
-            var description = OptionalText(rawElement, "description");
+            var canonicalRulesetId = _rulesets.GetRequiredRulesetId(declaredRulesetId);
+            var components = new List<IContentElementComponent>();
+            foreach (var componentReader in _componentReaders)
+            {
+                if (rawElement.TryGetProperty(componentReader.FieldName, out var componentValue))
+                {
+                    components.Add(componentReader.Read(componentValue));
+                }
+            }
+
+            if (rawElement.TryGetProperty("properties", out var properties)
+                && properties.ValueKind == JsonValueKind.Object)
+            {
+                var propertyReaders = _rulesets.GetPropertyReaders(canonicalRulesetId);
+                foreach (var property in properties.EnumerateObject())
+                {
+                    if (!propertyReaders.TryGetValue(property.Name, out var propertyReader))
+                    {
+                        throw new InvalidOperationException(
+                            $"Ruleset '{canonicalRulesetId}' does not support property '{property.Name}'.");
+                    }
+
+                    components.Add(propertyReader.Read(property.Value));
+                }
+            }
+
             var sourceId = OptionalText(rawElement, "source");
             if (sourceId is not null && string.IsNullOrWhiteSpace(sourceId))
             {
@@ -127,7 +190,7 @@ public sealed class ContentPackReader(RulesetContentRegistry rulesets)
             }
 
             var element = new ContentElementDocument(elementId, elementName, type, canonicalRulesetId,
-                description, sourceId, rawElement.Clone());
+                Array.AsReadOnly(components.ToArray()), sourceId, rawElement.Clone());
             if (!builder.TryAdd(elementId, element))
             {
                 throw new InvalidOperationException("Content contains duplicate Element identities.");
@@ -147,7 +210,8 @@ public sealed class ContentPackReader(RulesetContentRegistry rulesets)
         }
 
         return new ContentPackDocument(format, id, version, semanticVersion, name, licence, attribution,
-            packRulesetId, Array.AsReadOnly(sources.ToArray()), builder.Build(), rawPackSha256, root.Clone());
+            packRulesetId, Array.AsReadOnly(sources.ToArray()), builder.Build(), _componentFields,
+            rawPackSha256, root.Clone());
     }
 
     private static string RequiredText(JsonElement element, string property)

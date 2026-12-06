@@ -14,14 +14,16 @@ public sealed class ContentPackDocument
 
     private static readonly HashSet<string> _elementFields = new(StringComparer.Ordinal)
     {
-        "id", "name", "type", "ruleset", "description", "rules", "ability", "properties", "sheet",
+        "id", "name", "type", "ruleset", "rules", "ability", "properties", "sheet",
         "source", "requirement", "characterOptions", "optionDefault"
     };
+
+    private readonly IReadOnlySet<string> _componentFields;
 
     internal ContentPackDocument(string format, string id, string version, SemanticVersion semanticVersion,
         string name, string licence, string attribution, string rulesetId,
         IReadOnlyList<SourceDocument> sources, ContentElementIndex<ContentElementDocument> elements,
-        string rawPackSha256, JsonElement rawPack)
+        IReadOnlySet<string> componentFields, string rawPackSha256, JsonElement rawPack)
     {
         Format = format;
         Id = id;
@@ -33,9 +35,15 @@ public sealed class ContentPackDocument
         RulesetId = rulesetId;
         Sources = sources;
         Elements = elements;
+        _componentFields = componentFields;
         RawPackSha256 = rawPackSha256;
         RawPack = rawPack;
     }
+
+    /// <summary>
+    /// Gets the base Element envelope fields that component readers cannot claim.
+    /// </summary>
+    internal static IReadOnlySet<string> BaseElementFields => _elementFields;
 
     /// <summary>
     /// Gets the unchanged content format identifier.
@@ -100,12 +108,17 @@ public sealed class ContentPackDocument
     /// <summary>
     /// Rejects unknown root or top-level Element fields for strict Ruleset interpretation.
     /// </summary>
+    /// <remarks>
+    /// Recognized Element fields are the base envelope fields plus the
+    /// component fields registered on the reader that produced this document.
+    /// </remarks>
     /// <exception cref="InvalidOperationException">The pack contains an unknown envelope field.</exception>
     public void ValidateInterpretationEnvelope()
     {
         if (RawPack.EnumerateObject().Any(property => !_rootFields.Contains(property.Name))
             || Elements.Values.Any(element =>
-                element.RawElement.EnumerateObject().Any(property => !_elementFields.Contains(property.Name))))
+                element.RawElement.EnumerateObject().Any(property =>
+                    !_elementFields.Contains(property.Name) && !_componentFields.Contains(property.Name))))
         {
             throw new InvalidOperationException("The content pack contains an unsupported common envelope field.");
         }

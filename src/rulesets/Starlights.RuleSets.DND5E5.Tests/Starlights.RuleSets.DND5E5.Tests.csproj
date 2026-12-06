@@ -1,0 +1,5 @@
+<Project Sdk="MSTest.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Starlights.RuleSets.DND5E5\Starlights.RuleSets.DND5E5.csproj" />
+  </ItemGroup>
+</Project>
