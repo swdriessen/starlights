@@ -13,26 +13,98 @@ For how the current code realizes this boundary and the intended
 restructuring direction, see the
 [implementation notes](./IMPLEMENTATION.md).
 
+## Example status
+
+The DND5E5 content snippets below are excerpts from the bundled
+[F05 1.3.0 pack](../../src/rulesets/Starlights.RuleSets.DND5E5/Content/srd-5.2.1-f05-1.3.0.json),
+unless a section explicitly links an older pack or a parser test. The DND5E5
+interpreter validates the complete pack, its identity and cross-references;
+an excerpt is not a standalone pack. Parser-specific declarations can also be
+restricted to particular pack versions and Element identities.
+
+The spell example is a structural parser-test fixture, not an asserted game
+spell. If no current parser accepts a concept, this document says so instead
+of supplying a proposed JSON shape.
+
 ## Contents
 
+- [Reading map](#reading-map)
 - [The important boundary](#the-important-boundary)
 - [Definition pattern](#definition-pattern)
-- [1. The minimum Element](#1-the-minimum-element)
-  - [What each field means](#what-each-field-means)
-- [2. Add a description](#2-add-a-description)
-  - [Where description lives in code](#where-description-lives-in-code)
-- [3. Add a rule](#3-add-a-rule)
-  - [Rule authoring checklist](#rule-authoring-checklist)
-  - [Generic Rule slices](#generic-rule-slices)
-- [4. Add a requirement](#4-add-a-requirement)
-- [5. Add a named, Ruleset-specific property](#5-add-a-named-ruleset-specific-property)
-- [6. Add sheet presentation](#6-add-sheet-presentation)
-- [7. A weapon Element](#7-a-weapon-element)
-- [8. A magic item](#8-a-magic-item)
-- [9. A mundane item](#9-a-mundane-item)
-- [10. A spell](#10-a-spell)
-  - [Spell definition slice](#spell-definition-slice)
-- [11. What belongs where](#11-what-belongs-where)
+- [Shared anatomy](#1-the-minimum-element)
+  - [The minimum Element](#1-the-minimum-element)
+  - [Descriptions](#2-add-a-description)
+  - [Rules](#3-add-a-rule)
+  - [Requirements](#4-add-a-requirement)
+  - [Named properties](#5-add-a-named-ruleset-specific-property)
+  - [Sheet presentation](#6-add-sheet-presentation)
+  - [Generic and Ruleset responsibilities](#11-what-belongs-where)
+- [Character and build](#15-a-character-element)
+  - [Character Element](#15-a-character-element)
+  - [Standard ability generation](#30-standard-ability-generation)
+  - [Ability Element](#14-an-ability-element)
+  - [Saving throws](#saving-throws)
+  - [Skill Element](#21-a-skill-element)
+  - [Language Element](#20-a-language-element)
+  - [Tool or gaming-set Element](#22-a-tool-or-gaming-set-element)
+- [Character origins](#16-a-species-element)
+  - [Species Element](#16-a-species-element)
+  - [Size Element](#19-a-size-element)
+  - [Background Element](#18-a-background-element)
+  - [Ability-increase choices](#25-ability-increase-choices)
+- [Classes and progression](#13-a-class-element)
+  - [Class Element](#13-a-class-element)
+  - [Subclass Element](#17-a-subclass-element)
+  - [Current Fighter advancement implementation](#29-current-fighter-advancement-implementation)
+  - [Fighting styles](#23-a-fighting-style-element)
+  - [Features](#3-add-a-rule)
+- [Feats and reusable benefits](#12-a-feat-element)
+  - [Feat Element](#12-a-feat-element)
+  - [Specialized feat properties](#27-specialized-feat-properties)
+- [Items and equipment](#7-a-weapon-element)
+  - [Weapon Element](#7-a-weapon-element)
+  - [Magic item Element](#8-a-magic-item)
+  - [Mundane item Element](#9-a-mundane-item)
+  - [Mastery Element](#24-a-mastery-element)
+  - [Equipment packages](#26-an-equipment-package)
+  - [Specialized item properties](#28-specialized-item-properties)
+- [Spells](#10-a-spell)
+
+## Reading map
+
+Use this map to follow content from Character state outward:
+
+1. **Character and build**
+   - [Character Element](#15-a-character-element)
+   - [Standard ability generation](#30-standard-ability-generation)
+   - [Ability Element](#14-an-ability-element)
+   - [Saving throws](#saving-throws)
+   - [Skill Element](#21-a-skill-element)
+   - [Language Element](#20-a-language-element)
+   - [Tool or gaming-set Element](#22-a-tool-or-gaming-set-element)
+2. **Character origins**
+   - [Species Element](#16-a-species-element)
+   - [Size Element](#19-a-size-element)
+   - [Background Element](#18-a-background-element)
+   - [Ability-increase choices](#25-ability-increase-choices)
+3. **Classes and progression**
+   - [Class Element](#13-a-class-element)
+   - [Subclass Element](#17-a-subclass-element)
+   - [Current Fighter advancement implementation](#29-current-fighter-advancement-implementation)
+   - [Fighting-style Element](#23-a-fighting-style-element)
+   - Features and feats use ordinary [Rules](#3-add-a-rule)
+4. **Feats and reusable benefits**
+   - [Feat Element](#12-a-feat-element)
+   - [Specialized feat properties](#27-specialized-feat-properties)
+5. **Items and equipment**
+   - [Weapon Element](#7-a-weapon-element)
+   - [Magic item Element](#8-a-magic-item)
+   - [Mundane item Element](#9-a-mundane-item)
+   - [Mastery Element](#24-a-mastery-element)
+   - [Equipment packages](#26-an-equipment-package)
+   - [Specialized item properties](#28-specialized-item-properties)
+6. **Spells**
+   - [Spell Element](#10-a-spell)
 
 ## The important boundary
 
@@ -45,9 +117,10 @@ An Element has two layers:
 
 The generic reader should validate the first layer without needing to
 understand D&D. A registered Ruleset interpreter validates and interprets the
-second layer. A property such as a class's hit die can therefore be a named
-property understood by D&D, while the mechanism for carrying named properties
-remains generic.
+second layer. A class's hit die has no universal meaning; the current bounded
+Fighter implementation carries it in the DND5E5 `fighter-advancement`
+property. The named-property mechanism is generic, while the property and its
+interpretation belong to the Ruleset.
 
 How the current code realizes this boundary, including which types are
 currently D&D-specific, is recorded in the
@@ -79,27 +152,31 @@ component slice, not adding game-specific cases to the generic reader.
 See [defining a component slice](./IMPLEMENTATION.md#defining-a-component-slice)
 for the code and test ownership.
 
-The class and item examples below retain older array-shaped property
-declarations to explain those existing shapes. They are not the pattern for
-new property contracts. No class, weapon or item object schema is implied
-until its named-property slice is defined and registered; the spell example
-shows the supported named-object pattern.
+The current DND5E5 parser still uses array-shaped declarations for several
+existing typed properties, with pack-version and Element-identity gates.
+Those are current implementation examples, not generic or future property
+contracts. The spell example shows the registered named-object property
+currently accepted by the DND5E5 interpreter.
 
 ## 1. The minimum Element
 
-Start with the smallest useful Element:
+The bundled pack includes size Elements with no extra fields or mechanics:
 
 ```json
 {
-  "id": "example:feature:steady-hand",
-  "name": "Steady Hand",
-  "type": "feature",
+  "id": "srd521:size:medium",
+  "name": "Medium",
+  "type": "size",
   "ruleset": "DND5E5",
+  "source": "source:srd-5.2.1",
   "rules": []
 }
 ```
 
-### What each field means
+The common Element reader requires `id`, `name`, `type` and `ruleset`. The
+Ruleset interpreter validates additional fields and references.
+
+### What the fields mean
 
 - `id`: A stable identity within the content ecosystem. It is used by
   references and choices; it is not a display label.
@@ -116,22 +193,24 @@ generic parser silently discarding them.
 
 ## 2. Add a description
 
-Descriptions are authored explanatory content. They do not execute mechanics.
+The bundled pack includes a description used as a prerequisite reference; it
+does not grant spellcasting.
 
 ```json
 {
-  "id": "example:feature:steady-hand",
-  "name": "Steady Hand",
+  "id": "srd521:feature:spellcasting",
+  "name": "Spellcasting",
   "type": "feature",
   "ruleset": "DND5E5",
-  "description": "Your careful training helps you keep your balance.",
+  "source": "source:srd-5.2.1",
+  "description": "A prerequisite reference; this definition does not grant spellcasting or spell access.",
   "rules": []
 }
 ```
 
-Use `description` for the full text shown in a detail or building view. A
-short sheet reminder is a separate presentation concern; do not make a
-description imply a bonus or other rule.
+Core reads `description` through the registered
+`ContentDescriptionComponentReader`. It is descriptive text, not a Rule or
+mechanical declaration.
 
 ### Where description lives in code
 
@@ -218,27 +297,19 @@ presentation projection in the Ruleset module.
 
 ## 3. Add a rule
 
-Rules describe what an Element contributes or offers. A rule has its own stable
-identity and a supported kind.
+This Statistic Rule is excerpted from the Fighter Element in the bundled pack.
+It contributes the proficiency bonus to the Strength saving-throw statistic.
 
 ```json
 {
-  "id": "example:feature:steady-hand",
-  "name": "Steady Hand",
-  "type": "feature",
-  "ruleset": "DND5E5",
-  "rules": [
-    {
-      "id": "increase-dexterity",
-      "kind": "statistic",
-      "target": {
-        "subject": "character",
-        "statistic": "dexterity.score"
-      },
-      "operation": "increase",
-      "value": 1
-    }
-  ]
+  "id": "strength-save",
+  "kind": "statistic",
+  "target": {
+    "subject": "character",
+    "statistic": "strength.save"
+  },
+  "operation": "increase",
+  "value": "strength.modifier + proficiency-bonus"
 }
 ```
 
@@ -268,8 +339,13 @@ with a Core-owned model, reader and focused test file:
 
 - A Grant names an exact Element `target`; parsing does not resolve or
   apply that reference.
-- A Selection provides `options.type` or a nonempty `options.ids` list,
-  not both. Exact identity selectors retain their authored order and casing.
+- A Selection's `options` is an expression with exactly one operator:
+  `type`, a nonempty `ids` list, `tag`, nonempty `all` or `any` lists of
+  expressions, or `not` with one expression. The existing `options.type`
+  and `options.ids` forms remain valid; writing both in one object is invalid.
+  Types, IDs and tags must be nonblank strings, and expression nesting is
+  limited to a depth of 32 nodes. Matching uses ordinal, case-sensitive equality.
+  Exact identity selectors retain their authored order and casing.
 - A Statistic names a `target.subject`, `target.statistic`, `operation`
   and numeric-or-text `value`. Parsing retains these declarations without
   assigning game meaning to the subject, operation or formula.
@@ -281,6 +357,45 @@ with a Core-owned model, reader and focused test file:
   Statistic contributes its declared value rather than repeating by count.
   Selection count bounds and Requirement interpretation belong to the
   consuming Ruleset.
+
+For example, the following synthetic Selection uses the shared reader and
+matches either a subclass tagged `fighter` but not `excluded`, or the
+explicitly identified Element:
+
+```json
+{
+  "id": "subclass",
+  "kind": "selection",
+  "options": {
+    "any": [
+      {
+        "all": [
+          { "type": "subclass" },
+          { "tag": "fighter" },
+          { "not": { "tag": "excluded" } }
+        ]
+      },
+      { "ids": [ "demo:feature:alternative" ] }
+    ]
+  }
+}
+```
+
+For strict DND5E5 interpretation, the referenced Element must exist in the
+pack and the Selection must match at least one Element.
+
+An Element may declare `tags` as an array of nonblank author strings.
+Omitted tags mean an empty list; duplicates do not affect matching. Tags
+carry no inferred mechanics.
+
+The DND5E5 [`ContentPack.PreviewSelection`](../../src/rulesets/Starlights.RuleSets.DND5E5/Content/ContentPack.cs)
+method previews against one already interpreted pack, identifies its exact
+ID and version, and returns matching Element IDs and names. It includes all
+Sources in that pack, without Character Source filtering or eligibility
+checks, and does not apply Elements. Every explicit ID is checked, including
+inside negated and short-circuited branches; missing IDs make the preview
+unsuccessful and are returned in `MissingIds`. This is not a Content Set or
+dependency-resolution preview, and it does not imply full SRD coverage.
 
 [`ContentRuleReaders`](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/ContentRuleReaders.cs)
 dispatches through registered
@@ -304,38 +419,21 @@ Requirement variants.
 
 ## 4. Add a requirement
 
-A requirement limits the scope of the declaration that contains it. It should
-be expressed as structured data rather than embedded in prose.
+This is the actual Requirement used by the bundled Defense fighting style's
+Statistic Rule. The DND5E5 parser currently accepts this specific
+`wearing-armor` condition for Statistic Rules.
 
 ```json
 {
-  "id": "example:feature:steady-hand",
-  "name": "Steady Hand",
-  "type": "feature",
-  "ruleset": "DND5E5",
-  "rules": [
-    {
-      "id": "increase-dexterity",
-      "kind": "statistic",
-      "target": {
-        "subject": "character",
-        "statistic": "dexterity.score"
-      },
-      "operation": "increase",
-      "value": 1,
-      "requirement": {
-        "subject": "character",
-        "statistic": "dexterity.score",
-        "atLeast": 14
-      }
-    }
-  ]
+  "subject": "character",
+  "fact": "wearing-armor",
+  "is": true
 }
 ```
 
-The requirement vocabulary is shared where the meaning is shared. A Ruleset
-may add a typed requirement only through an explicit supported contract; the
-generic parser must not guess its meaning from a field name.
+This is not a general Requirement grammar. Although other Requirement shapes
+exist in DND-owned declarations, adding a new shape requires parser support and
+validation; a Statistic Rule cannot use an arbitrary condition.
 
 ## 5. Add a named, Ruleset-specific property
 
@@ -343,194 +441,97 @@ Properties carry structured content that is not itself a universal rule. The
 property container is generic; the property's name, fields and interpretation
 belong to a Ruleset.
 
-The [spell example](#10-a-spell) shows the named-object pattern for new
-contracts. For comparison, an older D&D class-progression declaration carries
-a hit die in an array-shaped property:
+The current registered named-object property is [`properties.spell`](#10-a-spell).
+For DND5E5, other typed properties shown below are the parser's existing
+array-shaped declarations; they are not examples of the newer named-object
+contract.
 
-```json
-{
-  "id": "example:class:guardian",
-  "name": "Guardian",
-  "type": "class",
-  "ruleset": "DND5E5",
-  "properties": [
-    {
-      "kind": "class-progression",
-      "hitDie": 10
-    }
-  ],
-  "rules": []
-}
-```
-
-This does **not** make `hitDie` a generic Element field. The generic layer
-should provide a way to retain and identify typed property declarations. The
-D&D interpreter should decide:
-
-- whether `class-progression` is supported;
-- whether `hitDie: 10` is valid;
-- what other class-progression fields are required; and
-- how the property participates in D&D advancement.
-
-Use a property when the data is a reusable structured part of a definition.
-Use a Rule when the declaration contributes an effect or offers a decision.
+Use a property for structured definition data accepted by a registered
+property reader. Use a Rule for a supported contribution or decision.
 
 ## 6. Add sheet presentation
 
-An Element may provide concise entries for a Character Sheet. These entries
-are reminders and presentation values; they do not execute rules.
+The bundled Second Wind Element demonstrates the parsed `sheet.values` and
+`sheet.entries` fields. These values are presentation; the separate Statistic
+Rule supplies the parsed numeric contribution.
 
 ```json
 {
-  "id": "example:feature:steady-hand",
-  "name": "Steady Hand",
-  "type": "feature",
-  "ruleset": "DND5E5",
   "sheet": {
     "values": {
-      "bonus": 1
+      "uses": "second-wind-uses"
     },
     "entries": [
       {
-        "id": "steady-hand-reminder",
-        "name": "Steady Hand",
-        "description": "Dexterity increase: +{{bonus}}."
+        "id": "second-wind",
+        "description": "Bonus Action: regain 1d10 + Fighter level Hit Points.",
+        "usage": "{{uses}} uses; regain one after a Short Rest and all after a Long Rest."
       }
     ]
   },
   "rules": [
     {
-      "id": "increase-dexterity",
+      "id": "uses",
       "kind": "statistic",
       "target": {
         "subject": "character",
-        "statistic": "dexterity.score"
+        "statistic": "second-wind-uses"
       },
       "operation": "increase",
-      "value": 1
+      "value": 2
     }
   ]
 }
 ```
 
-Keep the mechanical contribution in `rules`. Keep the reminder in `sheet`.
-The same Element can have several entries, and entries belong to the
-Element occurrence when the Element is applied to a Character.
+This is an excerpt from `srd521:feature:second-wind`. The content parser
+accepts numeric expressions in `sheet.values`; placeholder validation checks
+that referenced value names exist.
 
 ## 7. A weapon Element
 
-A weapon is still an Element. Its generic part is the identity, name,
-description, properties and rules. Its weapon profile is a Ruleset-specific
-property.
-
-```json
-{
-  "id": "example:item:longbow",
-  "name": "Longbow",
-  "type": "item",
-  "ruleset": "DND5E5",
-  "description": "A ranged weapon made for accurate shots at a distance.",
-  "properties": [
-    {
-      "kind": "weapon-profile",
-      "uses": [
-        {
-          "id": "ranged",
-          "classification": "ranged",
-          "damage": "1d8",
-          "damageType": "piercing",
-          "range": {
-            "normal": 150,
-            "long": 600
-          },
-          "requiresAmmunition": true
-        }
-      ]
-    }
-  ],
-  "rules": []
-}
-```
-
-The profile describes what the item is and which uses are available. It does
-not mean that a Character owns, equips or attacks with the weapon. Possession,
-equipment allocation and attack execution are Character concerns.
+A weapon is an `item` Element. The current weapon declarations are
+Ruleset-specific array properties, not a generic `weapon-profile` contract.
+See the actual [weapon-v2 declaration](#bounded-weapon-profile-weapon-v2)
+below.
+The profile describes a weapon use; it does not mean that a Character owns,
+equips or attacks with the weapon.
 
 ## 8. A magic item
 
-A magic item uses the same Element structure as any other item. A magical
-property can declare requirements and rules, while the item's identity remains
-generic.
-
-```json
-{
-  "id": "example:item:ember-ring",
-  "name": "Ember Ring",
-  "type": "item",
-  "ruleset": "DND5E5",
-  "properties": [
-    {
-      "kind": "magic-item",
-      "rarity": "uncommon",
-      "requiresAttunement": true
-    }
-  ],
-  "rules": [
-    {
-      "id": "ember-resistance",
-      "kind": "defense",
-      "target": {
-        "subject": "character",
-        "defense": "fire"
-      },
-      "operation": "grant"
-    }
-  ]
-}
-```
-
-Attunement is not implied by the property alone. The Ruleset interprets the
-requirement and determines whether the rule is active for a particular owned
-and attuned item.
+The current DND5E5 content parser has no magic-item property, structured
+rarity field, or fire-resistance mechanic. A generic `grant` can link
+Elements, but no parser-supported fire-resistance effect is defined in this
+pack. Therefore this section has no JSON example: assigning a rarity or
+resistance effect here would invent parser behavior.
 
 ## 9. A mundane item
 
-A mundane item does not need a special “mundane” base class. If it has no
-special mechanics, its definition can remain small:
+A mundane item does not need a special “mundane” base class. The bundled
+pack's Dungeoneer's Pack has no typed property:
 
 ```json
 {
-  "id": "example:item:rope",
-  "name": "Rope",
+  "id": "srd521:item:dungeoneers-pack",
+  "name": "Dungeoneer's Pack",
   "type": "item",
   "ruleset": "DND5E5",
-  "description": "A length of strong rope.",
-  "properties": [
-    {
-      "kind": "equipment",
-      "weight": 10
-    }
-  ],
+  "source": "source:srd-5.2.1",
   "rules": []
 }
 ```
 
-The `equipment` property is an example of a typed property, not a promise that
-every Ruleset uses weight or equipment categories. A mundane item can also
-have no properties if its name and description are sufficient for the
-supported content slice.
+The current parser does not accept a generic `equipment` property or weight
+field. Items with supported structured data use the specific properties
+documented in [Specialized item properties](#28-specialized-item-properties).
 
 ## 10. A spell
 
-The generic Element carries a named `spell` property whose object is parsed
-by the registered DND5E5 Ruleset:
+The DND5E5 parser test uses the following named property value. It is a
+structural fixture, not a game spell:
 
 ```json
 {
-  "id": "example:spell:ember-bolt",
-  "name": "Ember Bolt",
-  "type": "spell",
-  "ruleset": "DND5E5",
   "properties": {
     "spell": {
       "level": 1,
@@ -540,11 +541,13 @@ by the registered DND5E5 Ruleset:
       "duration": "instantaneous",
       "components": {
         "verbal": true,
-        "somatic": true
-      }
+        "somatic": true,
+        "material": "A small glass bead."
+      },
+      "ritual": true,
+      "concentration": true
     }
-  },
-  "rules": []
+  }
 }
 ```
 
@@ -556,11 +559,12 @@ Optional fields are `duration`, `components.material` (nonblank material
 description), `ritual`, and `concentration`. Omitted text stays absent;
 omitted flags are false. Unknown fields and invalid types are errors.
 
-This is a bounded definition-data slice, not complete D&D spell validation.
+This is the fixture from
+[`SpellDefinitionTests`](../../src/rulesets/Starlights.RuleSets.DND5E5.Tests/Content/Spells/SpellDefinitionTests.cs).
+It exercises a bounded definition-data slice, not complete D&D spell validation.
 School labels and casting-time/range/duration strings are not converted into
 mechanics. Material cost and consumption contracts, spell access, learning,
 preparation, matching, sheet projection and casting are outside this slice.
-The example is synthetic, not a verified game spell.
 
 ### Spell definition slice
 
@@ -585,9 +589,10 @@ The example is synthetic, not a verified game spell.
   loads demo JSON and checks only this slice: parsed spell data, absent and
   malformed declarations, owner isolation and interpretation.
 
-Existing array-shaped properties in bundled packs remain supported unchanged.
-Object-shaped properties use registered names and reject unsupported keys
-during reading rather than retaining them for later interpretation.
+Existing array-shaped properties are accepted only under their current
+Ruleset, pack-version and Element-identity restrictions. Object-shaped
+properties use registered names and reject unsupported keys during reading
+rather than retaining them for later interpretation.
 
 ## 11. What belongs where
 
@@ -597,8 +602,8 @@ during reading rather than retaining them for later interpretation.
 | Name, type and description | Yes | May impose Ruleset constraints | Displays it |
 | Rule declaration and local identity | Carries it | Validates and evaluates it | Receives its effects |
 | Typed property envelope | Carries it | Defines and interprets property kinds | Uses resulting capabilities |
-| Class hit die | No universal meaning | D&D class property | Stores resulting advancement facts |
-| Weapon profile | No universal meaning | D&D weapon property | Owns possession and equipment state |
+| Class hit die | No universal meaning | Bounded `fighter-advancement` property | Stores resulting advancement facts |
+| Weapon profile | No universal meaning | Version-gated `weapon` / `weapon-v2` properties | Owns possession and equipment state |
 | Spell definition | No universal meaning | Ruleset spell property | Owns access, learning and preparation |
 | Ownership, equipment and attunement | No | No | Yes |
 | Player Choice and retained intent | No | Supplies eligibility and validation | Yes |
@@ -613,3 +618,874 @@ When adding a new concept, first ask whether it is:
 Do not add a D&D field to the generic Element merely because the first
 content slice needs it. Conversely, do not hide a reusable mechanic in a
 description or display name.
+
+## 12. A feat Element
+
+A feat is an Element whose content type distinguishes the kind of feat from
+other reusable benefits. D&D feat categories, prerequisites and effects belong
+to the Ruleset; the generic reader carries the Element identity and Rules.
+This is the bundled Alert Element excerpt:
+
+```json
+{
+  "id": "srd521:origin-feat:alert",
+  "name": "Alert",
+  "type": "origin-feat",
+  "ruleset": "DND5E5",
+  "source": "source:srd-5.2.1",
+  "properties": [
+    {
+      "kind": "feat-definition",
+      "category": "origin",
+      "repeatability": {
+        "kind": "once"
+      },
+      "prerequisite": {
+        "kind": "none"
+      },
+      "effects": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "initiative",
+      "kind": "statistic",
+      "target": {
+        "subject": "character",
+        "statistic": "initiative"
+      },
+      "operation": "increase",
+      "value": "proficiency-bonus"
+    }
+  ]
+}
+```
+
+The `feat-definition` property is gated to the F05 successor pack versions and
+validates that the property category matches the Element type. The Statistic
+Rule is the parsed Initiative contribution; this excerpt does not imply that
+all feat effects are Rules or that a description executes an effect.
+
+## 13. A class Element
+
+A class is an Element, not a separate generic inheritance hierarchy. Its
+progression data remains Ruleset-owned. The actual Fighter Element is in the
+bundled [F05 1.3.0 pack](../../src/rulesets/Starlights.RuleSets.DND5E5/Content/srd-5.2.1-f05-1.3.0.json).
+It has ordinary Statistic, Selection and Grant Rules, plus the required
+`fighter-advancement` property. The parser accepts that property only for the
+exact F05 Fighter identity and validates the complete declaration; it does
+not accept a generic `class-progression` property or the shortened class
+examples previously shown here.
+
+## 14. An ability Element
+
+An ability is a content-defined Element that binds a display concept to
+Ruleset-specific ability roles.
+
+```json
+{
+  "id": "srd521:ability:strength",
+  "name": "Strength",
+  "type": "ability",
+  "ruleset": "DND5E5",
+  "source": "source:srd-5.2.1",
+  "ability": {
+    "prefix": "strength",
+    "modifier": "floor((strength.score - 10) / 2)"
+  },
+  "rules": []
+}
+```
+
+The ability prefix connects the Element to supported input, modifier and
+statistic roles. Display names do not determine that binding. A generic
+Element does not infer ability names or D&D-specific suffixes.
+
+The parser accepts optional `defaultInput` and `maximum` fields, but neither
+is present in this bundled Ability declaration. Character input and its
+fallback behavior are separate from this example.
+
+## 15. A character Element
+
+A Character Element is the content-defined root of a Character build. It Grants
+supporting Elements and offers the initial decisions that the selected Ruleset
+needs.
+
+```json
+{
+  "id": "srd521:character:default",
+  "name": "Dungeons & Dragons",
+  "type": "character",
+  "ruleset": "DND5E5",
+  "source": "source:srd-5.2.1",
+  "properties": [
+    {
+      "kind": "standard-array",
+      "values": [15, 14, 13, 12, 10, 8]
+    }
+  ],
+  "rules": [
+    {
+      "id": "class",
+      "kind": "selection",
+      "options": {
+        "type": "class"
+      }
+    },
+    {
+      "id": "species",
+      "kind": "selection",
+      "options": {
+        "type": "species"
+      }
+    },
+    {
+      "id": "background",
+      "kind": "selection",
+      "options": {
+        "type": "background"
+      }
+    }
+  ]
+}
+```
+
+Selecting this Element starts a build; it does not create or persist a
+Character by itself. The Ruleset initializer establishes the root composition,
+while Character-owned state records the player's Choices and build decisions.
+A sole available Character Element may be selected automatically, but the
+generic reader does not add available Elements or apply their Rules implicitly.
+
+## 16. A species Element
+
+A species is a content-defined Element. It can offer size, speed, skills,
+feats or species features, but those meanings belong to the Ruleset.
+This excerpt is the bundled Human Element, including its application-specific
+hand-position policy:
+
+```json
+{
+  "id": "srd521:species:human",
+  "name": "Human",
+  "type": "species",
+  "ruleset": "DND5E5",
+  "source": "source:srd-5.2.1",
+  "properties": [
+    {
+      "kind": "hand-positions",
+      "policy": "reference-human",
+      "positions": [
+        {
+          "id": "left",
+          "label": "Left hand",
+          "uses": ["wield"]
+        },
+        {
+          "id": "right",
+          "label": "Right hand",
+          "uses": ["wield"]
+        }
+      ]
+    }
+  ],
+  "sheet": {
+    "entries": [
+      {
+        "id": "resourceful",
+        "name": "Resourceful",
+        "description": "Gain Heroic Inspiration after a Long Rest."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "size",
+      "kind": "selection",
+      "options": {
+        "type": "size"
+      }
+    },
+    {
+      "id": "speed",
+      "kind": "statistic",
+      "target": {
+        "subject": "character",
+        "statistic": "speed"
+      },
+      "operation": "increase",
+      "value": 30
+    }
+  ]
+}
+```
+
+The parser's `hand-positions` property is restricted to this exact Human
+Element in F05 weapon-successor packs. The declaration is application policy,
+not an SRD species trait.
+
+## 17. A subclass Element
+
+A subclass is a content-defined Element whose advancement belongs to a class
+entry. The current bounded Fighter example defines Champion as an Element:
+
+```json
+{
+  "id": "srd521:subclass:champion",
+  "name": "Champion",
+  "type": "subclass",
+  "ruleset": "DND5E5",
+  "source": "source:srd-5.2.1",
+  "rules": []
+}
+```
+
+The parser currently stores Champion's threshold grants and choice inside the
+Fighter's `fighter-advancement` property, not as ordinary level-gated Rules.
+That property is bounded to this Fighter implementation. The serialized
+class-level Requirement needed for an ordinary Rule representation is not
+defined or accepted; do not copy a proposed level-gated Rule shape.
+
+## 18. A background Element
+
+A background combines ability choices, proficiencies, a feat and an equipment
+decision. The Soldier excerpt shows the actual option type and referenced
+Elements:
+
+```json
+{
+  "id": "srd521:background:soldier",
+  "name": "Soldier",
+  "type": "background",
+  "ruleset": "DND5E5",
+  "source": "source:srd-5.2.1",
+  "rules": [
+    {
+      "id": "ability-increases",
+      "kind": "selection",
+      "options": {
+        "type": "soldier-increases"
+      }
+    },
+    {
+      "id": "athletics",
+      "kind": "grant",
+      "target": "srd521:skill:athletics"
+    },
+    {
+      "id": "intimidation",
+      "kind": "grant",
+      "target": "srd521:skill:intimidation"
+    },
+    {
+      "id": "feat",
+      "kind": "grant",
+      "target": "srd521:origin-feat:savage-attacker"
+    },
+    {
+      "id": "gaming-set",
+      "kind": "selection",
+      "options": {
+        "ids": [
+          "srd521:gaming-set:dice",
+          "srd521:gaming-set:dragonchess",
+          "srd521:gaming-set:playing-cards",
+          "srd521:gaming-set:three-dragon-ante"
+        ]
+      }
+    },
+    {
+      "id": "equipment",
+      "kind": "selection",
+      "options": {
+        "type": "soldier-package"
+      }
+    }
+  ]
+}
+```
+
+The bundled DND5E5 content uses `soldier-increases` and `soldier-package`.
+The parser does not impose a universal ability-increase or package category;
+type labels alone do not add mechanics.
+
+## 19. A size Element
+
+The bundled Medium size Element is a plain typed Element:
+
+```json
+{
+  "id": "srd521:size:medium",
+  "name": "Medium",
+  "type": "size",
+  "ruleset": "DND5E5",
+  "source": "source:srd-5.2.1",
+  "rules": []
+}
+```
+
+It has no size-specific Rule or parser contract. It is selected using an
+ordinary Selection Rule; the Element's name does not create size mechanics.
+The legacy Fighter migration classifier has a bounded conversion mapping for
+size choices; it is not a general size interpreter.
+
+## Saving throws
+
+A saving throw is a Character statistic, not a separate generic Element type.
+Granting a save through a class or feature uses an explicit Statistic Rule.
+
+```json
+{
+  "id": "strength-save",
+  "kind": "statistic",
+  "target": {
+    "subject": "character",
+    "statistic": "strength.save"
+  },
+  "operation": "increase",
+  "value": "strength.modifier + proficiency-bonus"
+}
+```
+
+This is the Fighter's actual Rule excerpt. Its Statistic target and formula
+are accepted by the DND5E5 interpreter; saving throws are not a separate
+generic Rule kind.
+
+## 20. A language Element
+
+A language is a content-defined identity. It is usually granted directly or
+offered as a Selection.
+
+```json
+{
+  "id": "srd521:language:common",
+  "name": "Common",
+  "type": "language",
+  "ruleset": "DND5E5",
+  "source": "source:srd-5.2.1",
+  "sheet": {
+    "entries": [
+      {
+        "id": "language",
+        "name": "Common"
+      }
+    ]
+  },
+  "rules": []
+}
+```
+
+## 21. A skill Element
+
+A skill names a content fact and contributes that fact's proficiency modifier.
+
+```json
+{
+  "id": "srd521:skill:athletics",
+  "name": "Athletics",
+  "type": "skill",
+  "ruleset": "DND5E5",
+  "source": "source:srd-5.2.1",
+  "rules": [
+    {
+      "id": "check",
+      "kind": "statistic",
+      "target": {
+        "subject": "character",
+        "statistic": "athletics"
+      },
+      "operation": "increase",
+      "value": "proficiency-bonus"
+    }
+  ]
+}
+```
+
+The skill name does not create the statistic. The target and value are
+explicit; the content parser does not derive them from the display name.
+
+## 22. A tool or gaming-set Element
+
+Tools and gaming sets are content-defined proficiencies. The current D&D data
+uses `tool` as the Element type for both. This actual gaming-set declaration
+has an ID in the `gaming-set` namespace:
+
+```json
+{
+  "id": "srd521:gaming-set:dice",
+  "name": "Dice",
+  "type": "tool",
+  "ruleset": "DND5E5",
+  "source": "source:srd-5.2.1",
+  "properties": [
+    {
+      "kind": "tool-proficiency"
+    }
+  ],
+  "sheet": {
+    "entries": [
+      {
+        "id": "tool",
+        "name": "Dice proficiency"
+      }
+    ]
+  },
+  "rules": []
+}
+```
+
+The `tool-proficiency` marker is accepted for `tool` Elements in F05
+successor packs. It is not a generic proficiency mechanic.
+
+## 23. A fighting-style Element
+
+A fighting style is a content-defined option with normal Rules and optional
+requirements. This is the bundled Defense Element excerpt:
+
+```json
+{
+  "id": "srd521:fighting-style:defense",
+  "name": "Defense",
+  "type": "fighting-style",
+  "ruleset": "DND5E5",
+  "source": "source:srd-5.2.1",
+  "properties": [
+    {
+      "kind": "feat-definition",
+      "category": "fighting-style",
+      "repeatability": {
+        "kind": "once"
+      },
+      "prerequisite": {
+        "kind": "feature",
+        "elementId": "srd521:feature:fighting-style"
+      },
+      "effects": []
+    }
+  ],
+  "sheet": {
+    "entries": [
+      {
+        "id": "defense",
+        "description": "+1 Armor Class while wearing armor."
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "armor",
+      "kind": "statistic",
+      "target": {
+        "subject": "character",
+        "statistic": "armor-class"
+      },
+      "operation": "increase",
+      "value": 1,
+      "requirement": {
+        "subject": "character",
+        "fact": "wearing-armor",
+        "is": true
+      }
+    }
+  ]
+}
+```
+
+The feat property and Statistic Rule are both actual parser inputs. The
+`wearing-armor` Requirement shown above is the bounded condition accepted for
+this Statistic Rule.
+
+## 24. A mastery Element
+
+A mastery Element links a particular weapon to a mastery statistic.
+
+```json
+{
+  "id": "srd521:mastery:greatsword",
+  "name": "Greatsword — Graze",
+  "type": "mastery",
+  "ruleset": "DND5E5",
+  "source": "source:srd-5.2.1",
+  "properties": [
+    {
+      "kind": "weapon-mastery",
+      "weapon": "srd521:item:greatsword"
+    }
+  ],
+  "rules": [
+    {
+      "id": "mastery",
+      "kind": "statistic",
+      "target": {
+        "subject": "character",
+        "statistic": "mastery.graze"
+      },
+      "operation": "increase",
+      "value": 1
+    }
+  ]
+}
+```
+
+The property verifies the weapon reference. The Rule records the D&D mastery
+fact; possession, loading and attack execution remain separate Character facts.
+
+## 25. Ability-increase choices
+
+The Soldier background selects an Element of type `soldier-increases`. This is
+the bundled Constitution +2, Dexterity +1 choice:
+
+```json
+{
+  "id": "srd521:soldier-increases:con-dex",
+  "name": "Constitution +2, Dexterity +1",
+  "type": "soldier-increases",
+  "ruleset": "DND5E5",
+  "source": "source:srd-5.2.1",
+  "rules": [
+    {
+      "id": "constitution",
+      "kind": "statistic",
+      "target": {
+        "subject": "character",
+        "statistic": "constitution.score"
+      },
+      "operation": "increase",
+      "value": 2
+    },
+    {
+      "id": "dexterity",
+      "kind": "statistic",
+      "target": {
+        "subject": "character",
+        "statistic": "dexterity.score"
+      },
+      "operation": "increase",
+      "value": 1
+    }
+  ]
+}
+```
+
+`soldier-increases` is the current DND5E5 content type; `ability-increase` is
+not a parser-supported replacement. Other choice types require their own
+content contract and parser support.
+
+## 26. An equipment package
+
+The current parser has no generic package contract. The bundled Soldier
+package uses the DND5E5-specific `soldier-package` type and the
+`starting-package` property:
+
+```json
+{
+  "id": "srd521:soldier-package:a",
+  "name": "Soldier package A",
+  "type": "soldier-package",
+  "ruleset": "DND5E5",
+  "source": "source:srd-5.2.1",
+  "rules": [],
+  "properties": [
+    {
+      "kind": "starting-package",
+      "gold": 14,
+      "items": [
+        {
+          "target": "srd521:item:spear",
+          "quantity": 1
+        },
+        {
+          "target": "srd521:item:shortbow",
+          "quantity": 1
+        },
+        {
+          "target": "srd521:item:arrows",
+          "quantity": 20
+        },
+        {
+          "targetSelection": "srd521:character:default/background/srd521:background:soldier/gaming-set",
+          "quantity": 1
+        },
+        {
+          "target": "srd521:item:healers-kit",
+          "quantity": 1
+        },
+        {
+          "target": "srd521:item:quiver",
+          "quantity": 1
+        },
+        {
+          "target": "srd521:item:travelers-clothes",
+          "quantity": 1
+        }
+      ]
+    }
+  ]
+}
+```
+
+The Fighter package uses the parallel `fighter-package` type.
+`starting-package` accepts either an exact Element `target` or a
+`targetSelection` plus a positive quantity. These DND5E5 declarations are not
+a generic package contract; the content type and parser are Ruleset-specific.
+
+## 27. Specialized feat properties
+
+The D&D successor feat contract is currently named `feat-definition`.
+It includes category, repeatability, a prerequisite tree and optional ability
+and effect declarations.
+
+```json
+{
+  "id": "srd521:origin-feat:skilled",
+  "name": "Skilled",
+  "type": "origin-feat",
+  "ruleset": "DND5E5",
+  "source": "source:srd-5.2.1",
+  "properties": [
+    {
+      "kind": "feat-definition",
+      "category": "origin",
+      "repeatability": {
+        "kind": "repeatable"
+      },
+      "prerequisite": {
+        "kind": "none"
+      },
+      "effects": [
+        {
+          "id": "proficiencies",
+          "kind": "proficiency-choice",
+          "count": 3,
+          "types": ["skill", "tool"]
+        }
+      ]
+    }
+  ],
+  "rules": []
+}
+```
+
+Supported categories are `origin`, `general`, `fighting-style` and `epic-boon`.
+Their Element types must match:
+
+| Category | Element type |
+| --- | --- |
+| `origin` | `origin-feat` |
+| `general` | `general-feat` |
+| `fighting-style` | `fighting-style` |
+| `epic-boon` | `epic-boon` |
+
+Repeatability can be `once`, `repeatable`, or `different-choice` with a
+`decisionId`. Prerequisites can use `none`, `character-level`, `feature`,
+`ability-score`, `all`, or `any`. Typed effects are bounded D&D declarations
+such as ranged attack bonuses, senses, proficiency choices, and Light-weapon
+extra-damage rules.
+
+This property is accepted only in the F05 successor pack versions and its
+category must match the Element type. Parsing the typed effect declaration
+does not by itself prove that an effect is applied during Character building.
+
+## 28. Specialized item properties
+
+Items remain Elements. The following are the actual property shapes currently
+accepted by the DND5E5 parser; several have pack-version or identity gates.
+
+### Armor
+
+```json
+{
+  "id": "srd521:item:chain-mail",
+  "name": "Chain Mail",
+  "type": "item",
+  "ruleset": "DND5E5",
+  "source": "source:srd-5.2.1",
+  "properties": [
+    {
+      "kind": "armor",
+      "armorClass": 16
+    }
+  ],
+  "rules": []
+}
+```
+
+### Legacy weapon
+
+This is the legacy shape from the older
+[F05 1.0.0 pack](../../src/rulesets/Starlights.RuleSets.DND5E5/Content/srd-5.2.1-f05.json),
+not a declaration accepted by F05 1.2.0 or 1.3.0:
+
+```json
+{
+  "id": "srd521:item:greatsword",
+  "name": "Greatsword",
+  "type": "item",
+  "ruleset": "DND5E5",
+  "source": "source:srd-5.2.1",
+  "properties": [
+    {
+      "kind": "weapon",
+      "ability": "strength",
+      "damage": "2d6",
+      "damageType": "slashing",
+      "mastery": "Graze"
+    }
+  ],
+  "rules": []
+}
+```
+
+### Bounded weapon profile (`weapon-v2`)
+
+```json
+{
+  "id": "srd521:item:javelin",
+  "name": "Javelin",
+  "type": "item",
+  "ruleset": "DND5E5",
+  "source": "source:srd-5.2.1",
+  "properties": [
+    {
+      "kind": "weapon-v2",
+      "classification": "melee",
+      "trainingCategory": "simple",
+      "mastery": "Slow",
+      "traits": [
+        "thrown"
+      ],
+      "uses": [
+        {
+          "id": "melee",
+          "label": "Melee",
+          "mode": "melee",
+          "delivery": "melee",
+          "abilities": [
+            "strength"
+          ],
+          "damage": "1d6",
+          "damageType": "piercing",
+          "hands": 1,
+          "reachFeet": 5
+        },
+        {
+          "id": "thrown",
+          "label": "Thrown",
+          "mode": "ranged",
+          "delivery": "thrown",
+          "abilities": [
+            "strength"
+          ],
+          "damage": "1d6",
+          "damageType": "piercing",
+          "hands": 1,
+          "rangeFeet": {
+            "normal": 30,
+            "long": 120
+          }
+        }
+      ]
+    }
+  ],
+  "rules": []
+}
+```
+
+`weapon-v2` and `ammunition` are restricted to `item` Elements in F05
+weapon-successor packs. The parser also validates referenced ability prefixes,
+ammunition Elements, weapon profiles and mastery links.
+
+### Ammunition and hand positions
+
+```json
+{
+  "id": "srd521:item:arrows",
+  "name": "Arrows",
+  "type": "item",
+  "ruleset": "DND5E5",
+  "source": "source:srd-5.2.1",
+  "properties": [
+    {
+      "kind": "ammunition"
+    }
+  ],
+  "rules": []
+}
+```
+
+```json
+{
+  "id": "srd521:species:human",
+  "name": "Human",
+  "type": "species",
+  "ruleset": "DND5E5",
+  "source": "source:srd-5.2.1",
+  "properties": [
+    {
+      "kind": "hand-positions",
+      "policy": "reference-human",
+      "positions": [
+        {
+          "id": "left",
+          "label": "Left hand",
+          "uses": [
+            "wield"
+          ]
+        },
+        {
+          "id": "right",
+          "label": "Right hand",
+          "uses": [
+            "wield"
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+`armor` declares an Armor Class value. The legacy `weapon` shape is only
+accepted in older pack versions; `weapon-v2` declares separate attack uses
+and abilities but does not execute attacks. `ammunition` marks ammunition.
+`hand-positions` is restricted to the exact Human identity and the `left` and
+`right` IDs shown above; in this pack it is application policy, not an SRD
+species trait.
+
+## 29. Current Fighter advancement implementation
+
+The current pinned Fighter content stores its bounded advancement in the
+DND5E5-specific `fighter-advancement` property. The complete accepted
+declaration is on the Fighter Element in the bundled
+[F05 1.3.0 pack](../../src/rulesets/Starlights.RuleSets.DND5E5/Content/srd-5.2.1-f05-1.3.0.json);
+it is intentionally not shortened here. The parser requires the complete
+20-level Fighter progression and its subclass data, and accepts this property
+only on the exact Fighter Element in the F05 pack. Empty `classLevels` and
+`subclasses` arrays are not a valid example. This is current implementation,
+not a generic progression contract or a proposed serialized Rule shape.
+
+## 30. Standard ability generation
+
+The Character Element's actual standard-array property is:
+
+```json
+{
+  "properties": [
+    {
+      "kind": "standard-array",
+      "values": [
+        15,
+        14,
+        13,
+        12,
+        10,
+        8
+      ]
+    }
+  ]
+}
+```
+
+This is an excerpt from `srd521:character:default` in the bundled pack.
+`standard-array` describes one supported input method. It does not assign
+scores or create Ability inputs. Point buy and rolled generation need separate
+explicit contracts rather than extra fields inferred from the standard array.
