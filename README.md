@@ -269,6 +269,13 @@ owns the technology stack, module responsibilities and engineering boundaries.
 The [product specification](docs/specifications/SPECIFICATION.md) defines the
 target behavior; retained implementation is not proof of target compliance.
 
+The application selects Identity, FileManagement and Character workflow
+components with `PlatformBuilderOptions.AddComponent<T>()`. Selected components
+configure services during `AddStarlightsPlatform` and the same components
+configure the host during `UseStarlightsPlatform`, even when automatic discovery
+is disabled. Do not combine a selected component with its direct module
+registration or endpoint mapping: duplicate composition fails explicitly.
+
 ## Acknowledgements
 
 This project builds on my experience developing [Aurora](https://www.aurorabuilder.com), a character builder for Windows.

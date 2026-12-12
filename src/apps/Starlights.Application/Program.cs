@@ -34,7 +34,6 @@ public sealed class Program
         var builder = WebApplication.CreateBuilder(accountCommand ? [] : args);
         builder.AddServiceDefaults();
 
-        builder.AddIdentityModule();
         builder.Services.AddAuthorization();
         builder.Services.AddOpenApi(options =>
         {
@@ -45,6 +44,7 @@ public sealed class Program
 
         if (accountCommand)
         {
+            builder.AddIdentityModule();
             await using var operatorHost = builder.Build();
             return await AccountCommands.RunAsync(operatorHost.Services, args[1..]);
         }
@@ -53,7 +53,6 @@ public sealed class Program
         {
             options.AddDefaultPolicy(policy => policy.AllowAnyHeader().AllowAnyMethod());
         });
-        builder.AddFileManagementModule();
         builder.Services.AddSingleton<ICharacterRuleset>(services =>
             new Ruleset(services.GetRequiredService<AuthoredCapabilityManifest>().Keys));
         builder.Services.AddSingleton<IHitPointDieRoller, HitPointDieRoller>();
@@ -67,13 +66,16 @@ public sealed class Program
         builder.Services.AddSingleton<CharacterRulesets>();
         AuthoredCapabilityContent.AddTo(builder.Services);
         builder.Services.AddSingleton(CreateCharacterContentCatalog);
-        builder.Services.AddCharacterWorkflows();
         builder.Services.AddDndBuildProjection();
         builder.Services.AddAuthoredAdvancementOptions();
 
         // add the platform services and its modules
         builder.AddStarlightsPlatform(options =>
         {
+            options.AddComponent<IdentityPlatformComponent>();
+            options.AddComponent<FileManagementPlatformComponent>();
+            options.AddComponent<CharacterPlatformComponent>();
+
             // characters module
             options.AdditionalAssemblies.Add(typeof(CharactersContext).Assembly);
             options.AdditionalAssemblies.Add(typeof(CharacterEndpoints).Assembly);
@@ -97,10 +99,6 @@ public sealed class Program
         app.UseExceptionHandler();
         app.UseAuthentication();
         app.UseAuthorization();
-        app.UseIdentityApiProtection();
-        app.MapIdentity();
-        app.MapFileManagement();
-        app.MapCharacters();
         app.MapAuthoredAdvancement();
         app.MapNumericFeatDecisions();
         app.MapAuthoredWeapons();

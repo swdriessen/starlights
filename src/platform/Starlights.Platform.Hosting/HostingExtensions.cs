@@ -16,6 +16,13 @@ public static class HostingExtensions
         var options = new PlatformBuilderOptions();
         optionsAction?.Invoke(options);
 
+        if (builder.Services.Any(service => service.ServiceType == typeof(PlatformComponentSelection)))
+        {
+            throw new InvalidOperationException("The platform has already been registered.");
+        }
+
+        builder.Services.AddSingleton(new PlatformComponentSelection(options.Components));
+
         // register the platform services
         var platformBuilder = new PlatformBuilder(builder.Services, options);
         platformBuilder.Properties["IHostApplicationBuilder"] = builder; // store the original builder for now here, probably need to pass this in the platform builder
@@ -38,6 +45,7 @@ public static class HostingExtensions
         var platform = new Platform(host, options);
 
         // configure the application
+        host.Services.GetService<PlatformComponentSelection>()?.BeginApplication();
         platform.InvokeApplicationComponents();
 
         // TODO: initialize modules ?

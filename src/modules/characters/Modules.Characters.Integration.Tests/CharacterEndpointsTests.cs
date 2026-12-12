@@ -352,7 +352,9 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         var routes = _host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .SelectMany(endpoint => endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods
                 .Select(method => $"{method} {endpoint.RoutePattern.RawText}") ?? [])
-            .Where(route => route.Contains("/api/characters", StringComparison.Ordinal));
+            .Where(route => route.Contains("/api/characters", StringComparison.Ordinal)
+                || route.Contains("/api/identity", StringComparison.Ordinal)
+                || route.Contains("/api/files", StringComparison.Ordinal));
         routes.Should().OnlyHaveUniqueItems();
     }
 
@@ -682,6 +684,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
                 var assembly = typeof(ContentPackInterpreter).Assembly;
                 catalog.AddEmbeddedPack(assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json");
                 catalog.AddEmbeddedPack(assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-fighter-authored-1.8.0.json");
+                catalog.AddEmbeddedPack(assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-fighter-authored-1.9.0.json");
                 using var stream = assembly.GetManifestResourceStream(
                     "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json")!;
                 using var reader = new StreamReader(stream);

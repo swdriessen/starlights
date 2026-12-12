@@ -19,6 +19,12 @@ public static class FileManagementModule
     /// <summary>Registers SQL metadata and private Azure Blob Storage using service-discovery connections.</summary>
     public static void AddFileManagementModule(this IHostApplicationBuilder builder)
     {
+        if (builder.Services.Any(service => service.ServiceType == typeof(RegistrationMarker)))
+        {
+            throw new InvalidOperationException("The FileManagement module is already registered.");
+        }
+
+        builder.Services.AddSingleton(new RegistrationMarker());
         builder.Services.AddDbContext<FileManagementContext>(options => options.UseSqlServer(
             builder.Configuration.GetConnectionString("starlights-db")
                 ?? throw new InvalidOperationException("FileManagement requires the starlights-db connection."),
@@ -36,6 +42,11 @@ public static class FileManagementModule
     /// <summary>Maps authenticated Minimal API endpoints and bounds upload request bodies before deserialization.</summary>
     public static void MapFileManagement(this WebApplication app)
     {
+        if (!((IApplicationBuilder)app).Properties.TryAdd(typeof(FileManagementModule).FullName + ".Endpoints", true))
+        {
+            throw new InvalidOperationException("FileManagement endpoints are already mapped.");
+        }
+
         app.UseMiddleware<FileUploadLimitMiddleware>();
         app.MapPrivateFiles();
     }
@@ -52,4 +63,6 @@ public static class FileManagementModule
             throw new InvalidOperationException("The file container must not allow public access.");
         }
     }
+
+    private sealed class RegistrationMarker;
 }

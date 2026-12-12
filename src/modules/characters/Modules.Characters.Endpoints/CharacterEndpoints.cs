@@ -18,6 +18,12 @@ public static class CharacterEndpoints
     /// <summary>Registers feature handlers and explicit invalid-request error handling.</summary>
     public static void AddCharacterWorkflows(this IServiceCollection services)
     {
+        if (services.Any(service => service.ServiceType == typeof(RegistrationMarker)))
+        {
+            throw new InvalidOperationException("Character workflows are already registered.");
+        }
+
+        services.AddSingleton(new RegistrationMarker());
         services.Configure<OpenApiOptions>("v1", options =>
             options.AddDocumentTransformer((document, _, _) =>
             {
@@ -66,6 +72,11 @@ public static class CharacterEndpoints
     /// <summary>Maps authenticated create, collection, reopen and supported-option APIs.</summary>
     public static void MapCharacters(this WebApplication app)
     {
+        if (!((IApplicationBuilder)app).Properties.TryAdd(typeof(CharacterEndpoints).FullName + ".Endpoints", true))
+        {
+            throw new InvalidOperationException("Character endpoints are already mapped.");
+        }
+
         CharacterBuildEndpoints.MapBuild(app);
         var group = app.MapGroup("/api/characters").WithTags("Characters").RequireAuthorization();
         group.MapPost("", async (CreateCharacterRequest request, ICharacterWorkflows workflows, CancellationToken cancellationToken) =>
@@ -97,4 +108,6 @@ public static class CharacterEndpoints
         group.MapGet("/rulesets", (ICharacterWorkflows workflows) => TypedResults.Ok(workflows.Options))
             .WithName("GetCharacterRulesets").WithSummary("List supported content-defined Character creation options.").Produces(401);
     }
+
+    private sealed class RegistrationMarker;
 }

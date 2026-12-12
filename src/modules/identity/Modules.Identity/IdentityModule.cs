@@ -22,6 +22,12 @@ public static class IdentityModule
     /// <summary>Registers Identity with durable SQL Server storage and browser cookie sessions.</summary>
     public static void AddIdentityModule(this IHostApplicationBuilder builder)
     {
+        if (builder.Services.Any(service => service.ServiceType == typeof(RegistrationMarker)))
+        {
+            throw new InvalidOperationException("The Identity module is already registered.");
+        }
+
+        builder.Services.AddSingleton(new RegistrationMarker());
         builder.Services.AddDbContext<IdentityContext>(options =>
         {
             var connectionString = builder.Configuration.GetConnectionString("starlights-db");
@@ -93,12 +99,22 @@ public static class IdentityModule
     /// <summary>Protects API requests, including retained legacy routes, with authentication and antiforgery.</summary>
     public static void UseIdentityApiProtection(this WebApplication app)
     {
+        if (!((IApplicationBuilder)app).Properties.TryAdd(typeof(IdentityModule).FullName + ".Protection", true))
+        {
+            throw new InvalidOperationException("Identity API protection is already configured.");
+        }
+
         app.UseMiddleware<ApiAccessMiddleware>();
     }
 
     /// <summary>Maps the Minimal API sign-in, session, sign-out and antiforgery features.</summary>
     public static void MapIdentity(this WebApplication app)
     {
+        if (!((IApplicationBuilder)app).Properties.TryAdd(typeof(IdentityModule).FullName + ".Endpoints", true))
+        {
+            throw new InvalidOperationException("Identity endpoints are already mapped.");
+        }
+
         app.MapIdentityEndpoints();
     }
 
@@ -108,4 +124,6 @@ public static class IdentityModule
         using var scope = services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<IdentityContext>().Database.MigrateAsync(cancellationToken);
     }
+
+    private sealed class RegistrationMarker;
 }

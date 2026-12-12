@@ -1,4 +1,5 @@
 ﻿using System.Reflection;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Starlights.Platform.Hosting;
 
@@ -18,10 +19,17 @@ internal static class PlatformHostExtensions
             assemblies.AddRange(platform.Options.AdditionalAssemblies);
 
             var discoveredTypes = assemblies.SelectMany(GetTypesSafely)
-                .Where(t => typeof(T).IsAssignableFrom(t) && !t.IsAbstract && t.IsClass)
+                .Where(t => typeof(T).IsAssignableFrom(t)
+                    && !typeof(IExplicitPlatformComponent).IsAssignableFrom(t) && !t.IsAbstract && t.IsClass)
                 .Distinct();
 
             types.AddRange(discoveredTypes);
+        }
+
+        var selected = platform.Host.Services.GetService<PlatformComponentSelection>();
+        if (selected is not null)
+        {
+            types.AddRange(selected.Components.Where(type => typeof(T).IsAssignableFrom(type)));
         }
 
         return (assemblies, types);
