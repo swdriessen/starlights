@@ -342,16 +342,36 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     {
         using var browser = await SignIn("owner");
         var options = await browser.GetFromJsonAsync<RulesetOptionResponse[]>("/api/characters/rulesets", testContext.CancellationToken);
-        options.Should().HaveCount(2);
+        options.Should().HaveCount(3);
         options.Should().ContainSingle(option => option.Content.PackId == "srd-5.2.1")
             .Which.Content.PackVersion.Should().Be("0.2.0");
         options.Should().ContainSingle(option => option.Content.PackId == "srd-5.2.1-fighter-authored")
             .Which.Content.PackVersion.Should().Be("1.9.0");
+        options.Should().ContainSingle(option => option.Content.PackId == "srd521")
+            .Which.Content.Should().Be(new CharacterContentResponse("srd521", "3.0.0", "srd521:character:adventurer"));
         var routes = _host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .SelectMany(endpoint => endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods
                 .Select(method => $"{method} {endpoint.RoutePattern.RawText}") ?? [])
             .Where(route => route.Contains("/api/characters", StringComparison.Ordinal));
         routes.Should().OnlyHaveUniqueItems();
+    }
+
+    [TestMethod]
+    public async Task Create_PinsTheSrd521CatalogAdventurer()
+    {
+        using var browser = await SignIn("owner");
+        var id = await Create(browser, new()
+        {
+            Name = "Adventurer",
+            RulesetId = "DND5E5",
+            PackId = "srd521",
+            PackVersion = "3.0.0",
+            CharacterElementId = "srd521:character:adventurer"
+        });
+        var details = await browser.GetFromJsonAsync<GetCharacterDetailsResponse>(
+            $"/api/characters/{id}", testContext.CancellationToken);
+        details!.Character.Content.Should().Be(new CharacterContentResponse("srd521", "3.0.0", "srd521:character:adventurer"));
+        details.Character.RulesetId.Should().Be("DND5E5");
     }
 
     [TestMethod]

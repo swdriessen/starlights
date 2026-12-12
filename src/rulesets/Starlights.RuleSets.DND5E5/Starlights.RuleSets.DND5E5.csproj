@@ -19,6 +19,8 @@
     <EmbeddedResource Include="Content\srd-5.2.1-fighter-authored-1.8.0.json" />
     <EmbeddedResource Include="$(IntermediateOutputPath)Content\srd-5.2.1-fighter-authored-1.9.0.json"
                       LogicalName="Starlights.RuleSets.DND5E5.Content.srd-5.2.1-fighter-authored-1.9.0.json" />
+    <EmbeddedResource Include="$(IntermediateOutputPath)Content\srd521-3.0.0.json"
+                      LogicalName="Starlights.RuleSets.DND5E5.Content.srd521-3.0.0.json" />
     <_F05PinnedResource Include="Content\srd-5.2.1-f05.json" ExpectedSha256="0739FCA0A30F7D2051252E102D0EEFE786D4A1E15920F5AA56E647CACC7F380D" />
     <_F05PinnedResource Include="Content\srd-5.2.1-f05-1.1.0.json" ExpectedSha256="F71B71F81E55BE47B72C326DC2AFC2176563427EF26507E91A5E1F91418FD1A4" />
     <_F05PinnedResource Include="Content\srd-5.2.1-f05-1.2.0.json" ExpectedSha256="565BA5627FAA8B1F107E82B9882A230DE18AE9031BCAFBD65C03EBF667F82E04" />
@@ -28,12 +30,19 @@
 
   <ItemGroup>
     <AuthoredFighterSource Include="Content\AuthoredFighter\*.json" />
+    <Srd521CatalogSource Include="Content\srd521\**\*.json" />
   </ItemGroup>
 
   <Target Name="ComposeAuthoredFighterContent" BeforeTargets="PrepareResourceNames"
           Inputs="@(AuthoredFighterSource);$(MSBuildProjectDirectory)\..\..\..\tools\compose-content-pack.mjs"
           Outputs="$(MSBuildProjectDirectory)\$(IntermediateOutputPath)Content\srd-5.2.1-fighter-authored-1.9.0.json">
     <Exec Command="node &quot;$(MSBuildProjectDirectory)\..\..\..\tools\compose-content-pack.mjs&quot; &quot;$(MSBuildProjectDirectory)\Content\AuthoredFighter\manifest.json&quot; &quot;$(MSBuildProjectDirectory)\$(IntermediateOutputPath)Content\srd-5.2.1-fighter-authored-1.9.0.json&quot;" />
+  </Target>
+
+  <Target Name="ComposeSrd521CatalogContent" BeforeTargets="PrepareResourceNames"
+          Inputs="@(Srd521CatalogSource);$(MSBuildProjectDirectory)\..\..\..\tools\compose-content-pack.mjs"
+          Outputs="$(MSBuildProjectDirectory)\$(IntermediateOutputPath)Content\srd521-3.0.0.json">
+    <Exec Command="node &quot;$(MSBuildProjectDirectory)\..\..\..\tools\compose-content-pack.mjs&quot; &quot;$(MSBuildProjectDirectory)\Content\srd521\manifest.json&quot; &quot;$(MSBuildProjectDirectory)\$(IntermediateOutputPath)Content\srd521-3.0.0.json&quot;" />
   </Target>
 
   <!-- Hash raw source on every build, including no-op builds, before resource embedding. -->

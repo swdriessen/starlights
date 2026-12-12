@@ -33,6 +33,8 @@ public sealed class AuthoredHostDiscoveryTests
 
         // assert
         catalog.AvailableOptions.Should().NotContain(option => option.Content.PackId == "srd-5.2.1-f05");
+        catalog.Options.Should().ContainSingle(option => option.Content.PackId == "srd521")
+            .Which.Content.Should().Be(new CharacterContentBinding("srd521", "3.0.0", "srd521:character:adventurer"));
         authored.Content.PackVersion.Should().Be("1.9.0");
         var key = host.Services.GetRequiredService<AuthoredCapabilityManifest>().Keys.Keys
             .Single(candidate => candidate.Content == authored.Content);

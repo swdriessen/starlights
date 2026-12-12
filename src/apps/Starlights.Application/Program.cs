@@ -142,6 +142,7 @@ public sealed class Program
             services.GetServices<CharacterContentRegistration>(), services);
         catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1.json");
         catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json");
+        catalog.AddEmbeddedPack(typeof(Ruleset).Assembly, "Starlights.RuleSets.DND5E5.Content.srd521-3.0.0.json");
         foreach (var resource in services.GetRequiredService<AuthoredCapabilityManifest>().Bindings
             .Select(binding => (binding.ResourceAssembly, binding.ResourceName)).Distinct())
         {
