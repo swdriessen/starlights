@@ -16,7 +16,10 @@ const { fragments, ...envelope } = manifest;
 const elements = [];
 const elementIds = new Set();
 for (const file of fragments) {
-  if (typeof file !== "string" || !/^[A-Za-z0-9._-]+\.json$/.test(file)) {
+  if (typeof file !== "string"
+      || file.includes("\0")
+      || file.split(/[/\\]/).some((segment) => segment === "" || segment === "." || segment === "..")
+      || !/^(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+\.json$/.test(file)) {
     throw new Error(`Invalid content fragment path: ${file}`);
   }
 
