@@ -48,9 +48,12 @@ public sealed class GetCharactersEndpointTests : IntegrationTestBase
     }
 
     [TestCleanup]
-    public void Cleanup()
+    public async Task Cleanup()
     {
-        _integration?.Dispose();
+        if (_integration is not null)
+        {
+            await _integration.DisposeAsync();
+        }
         if (Directory.Exists(_directory))
         {
             Directory.Delete(_directory, recursive: true);
