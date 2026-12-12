@@ -1,0 +1,355 @@
+{
+  "elements": [
+    {
+      "id": "srd521:epic-boon:combat-prowess",
+      "name": "Boon of Combat Prowess",
+      "type": "epic-boon",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "epic-boon",
+          "repeatability": {
+            "kind": "once"
+          },
+          "prerequisite": {
+            "kind": "character-level",
+            "minimum": 19
+          },
+          "abilityIncrease": {
+            "id": "ability-increase",
+            "maximum": 30,
+            "abilityIds": [
+              "srd521:ability:strength",
+              "srd521:ability:dexterity",
+              "srd521:ability:constitution",
+              "srd521:ability:intelligence",
+              "srd521:ability:wisdom",
+              "srd521:ability:charisma"
+            ],
+            "options": [
+              {
+                "count": 1,
+                "amount": 1
+              }
+            ]
+          },
+          "benefitsComplete": false,
+          "effects": []
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "peerless-aim",
+            "name": "Peerless Aim",
+            "description": "When you miss with an attack roll, you can hit instead. Once you use this benefit, you can’t use it again until the start of your next turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:epic-boon:dimensional-travel",
+      "name": "Boon of Dimensional Travel",
+      "type": "epic-boon",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "epic-boon",
+          "repeatability": {
+            "kind": "once"
+          },
+          "prerequisite": {
+            "kind": "character-level",
+            "minimum": 19
+          },
+          "abilityIncrease": {
+            "id": "ability-increase",
+            "maximum": 30,
+            "abilityIds": [
+              "srd521:ability:strength",
+              "srd521:ability:dexterity",
+              "srd521:ability:constitution",
+              "srd521:ability:intelligence",
+              "srd521:ability:wisdom",
+              "srd521:ability:charisma"
+            ],
+            "options": [
+              {
+                "count": 1,
+                "amount": 1
+              }
+            ]
+          },
+          "benefitsComplete": false,
+          "effects": []
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "blink-steps",
+            "name": "Blink Steps",
+            "description": "Immediately after you take the Attack action or the Magic action, you can teleport up to 30 feet to an unoccupied space you can see."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:epic-boon:fate",
+      "name": "Boon of Fate",
+      "type": "epic-boon",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "epic-boon",
+          "repeatability": {
+            "kind": "once"
+          },
+          "prerequisite": {
+            "kind": "character-level",
+            "minimum": 19
+          },
+          "abilityIncrease": {
+            "id": "ability-increase",
+            "maximum": 30,
+            "abilityIds": [
+              "srd521:ability:strength",
+              "srd521:ability:dexterity",
+              "srd521:ability:constitution",
+              "srd521:ability:intelligence",
+              "srd521:ability:wisdom",
+              "srd521:ability:charisma"
+            ],
+            "options": [
+              {
+                "count": 1,
+                "amount": 1
+              }
+            ]
+          },
+          "benefitsComplete": false,
+          "effects": []
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "improve-fate",
+            "name": "Improve Fate",
+            "description": "When you or another creature within 60 feet of you succeeds on or fails a D20 Test, you can roll 2d4 and apply the total rolled as a bonus or penalty to the d20 roll. Once you use this benefit, you can’t use it again until you roll Initiative or finish a Short or Long Rest."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:epic-boon:irresistible-offense",
+      "name": "Boon of Irresistible Offense",
+      "type": "epic-boon",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "epic-boon",
+          "repeatability": {
+            "kind": "once"
+          },
+          "prerequisite": {
+            "kind": "character-level",
+            "minimum": 19
+          },
+          "abilityIncrease": {
+            "id": "ability-increase",
+            "maximum": 30,
+            "abilityIds": [
+              "srd521:ability:strength",
+              "srd521:ability:dexterity"
+            ],
+            "options": [
+              {
+                "count": 1,
+                "amount": 1
+              }
+            ]
+          },
+          "benefitsComplete": false,
+          "effects": []
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "overcome-defenses",
+            "name": "Overcome Defenses",
+            "description": "The Bludgeoning, Piercing, and Slashing damage you deal always ignores Resistance."
+          },
+          {
+            "id": "overwhelming-strike",
+            "name": "Overwhelming Strike",
+            "description": "When you roll a 20 on the d20 for an attack roll, you can deal extra damage to the target equal to the ability score increased by this feat. The extra damage’s type is the same as the attack’s type."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:epic-boon:spell-recall",
+      "name": "Boon of Spell Recall",
+      "type": "epic-boon",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "epic-boon",
+          "repeatability": {
+            "kind": "once"
+          },
+          "prerequisite": {
+            "kind": "character-level",
+            "minimum": 19
+          },
+          "abilityIncrease": {
+            "id": "ability-increase",
+            "maximum": 30,
+            "abilityIds": [
+              "srd521:ability:intelligence",
+              "srd521:ability:wisdom",
+              "srd521:ability:charisma"
+            ],
+            "options": [
+              {
+                "count": 1,
+                "amount": 1
+              }
+            ]
+          },
+          "benefitsComplete": false,
+          "effects": []
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "free-casting",
+            "name": "Free Casting",
+            "description": "Whenever you cast a spell with a level 1–4 spell slot, roll 1d4. If the number you roll is the same as the slot’s level, the slot isn’t expended."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:epic-boon:night-spirit",
+      "name": "Boon of the Night Spirit",
+      "type": "epic-boon",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "epic-boon",
+          "repeatability": {
+            "kind": "once"
+          },
+          "prerequisite": {
+            "kind": "character-level",
+            "minimum": 19
+          },
+          "abilityIncrease": {
+            "id": "ability-increase",
+            "maximum": 30,
+            "abilityIds": [
+              "srd521:ability:strength",
+              "srd521:ability:dexterity",
+              "srd521:ability:constitution",
+              "srd521:ability:intelligence",
+              "srd521:ability:wisdom",
+              "srd521:ability:charisma"
+            ],
+            "options": [
+              {
+                "count": 1,
+                "amount": 1
+              }
+            ]
+          },
+          "benefitsComplete": false,
+          "effects": []
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "merge-with-shadows",
+            "name": "Merge with Shadows",
+            "description": "While within Dim Light or Darkness, you can give yourself the Invisible condition as a Bonus Action. The condition ends on you immediately after you take an action, a Bonus Action, or a Reaction."
+          },
+          {
+            "id": "shadowy-form",
+            "name": "Shadowy Form",
+            "description": "While within Dim Light or Darkness, you have Resistance to all damage except Psychic and Radiant."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:epic-boon:truesight",
+      "name": "Boon of Truesight",
+      "type": "epic-boon",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "epic-boon",
+          "repeatability": {
+            "kind": "once"
+          },
+          "prerequisite": {
+            "kind": "character-level",
+            "minimum": 19
+          },
+          "abilityIncrease": {
+            "id": "ability-increase",
+            "maximum": 30,
+            "abilityIds": [
+              "srd521:ability:strength",
+              "srd521:ability:dexterity",
+              "srd521:ability:constitution",
+              "srd521:ability:intelligence",
+              "srd521:ability:wisdom",
+              "srd521:ability:charisma"
+            ],
+            "options": [
+              {
+                "count": 1,
+                "amount": 1
+              }
+            ]
+          },
+          "benefitsComplete": true,
+          "effects": [
+            {
+              "kind": "sense",
+              "id": "truesight",
+              "sense": "truesight",
+              "rangeFeet": 60
+            }
+          ]
+        }
+      ],
+      "rules": []
+    }
+  ]
+}

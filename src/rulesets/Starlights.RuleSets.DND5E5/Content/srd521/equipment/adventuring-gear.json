@@ -1,0 +1,1273 @@
+{
+  "elements": [
+    {
+      "id": "srd521:item:acid",
+      "name": "Acid",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "When you take the Attack action, you can replace one of your attacks with throwing a vial of Acid. Target one creature or object you can see within 20 feet of yourself. The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or take 2d6 Acid damage.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:alchemists-fire",
+      "name": "Alchemist's Fire",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "When you take the Attack action, you can replace one of your attacks with throwing a flask of Alchemist's Fire. Target one creature or object you can see within 20 feet of yourself. The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or take 1d4 Fire damage and start burning (see \"Rules Glossary\").",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:antitoxin",
+      "name": "Antitoxin",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "As a Bonus Action, you can drink a vial of Antitoxin to gain Advantage on saving throws to avoid or end the Poisoned condition for 1 hour.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:arcane-focus",
+      "name": "Arcane Focus",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "An Arcane Focus takes one of the forms in the Arcane Focuses table and is bejeweled or carved to channel arcane magic. A Sorcerer, Warlock, or Wizard can use such an item as a Spellcasting Focus.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:arcane-focus-crystal",
+      "name": "Crystal",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:arcane-focus-orb",
+      "name": "Orb",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:arcane-focus-rod",
+      "name": "Rod",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:arcane-focus-staff",
+      "name": "Staff",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Staff (also a Quarterstaff)",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:arcane-focus-wand",
+      "name": "Wand",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:backpack",
+      "name": "Backpack",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Backpack holds up to 30 pounds within 1 cubic foot. It can also serve as a saddlebag.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:ball-bearings",
+      "name": "Ball Bearings",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "As a Utilize action, you can spill Ball Bearings from their pouch. They spread to cover a level, 10-foot-square area within 10 feet of yourself. A creature that enters this area for the first time on a turn must succeed on a DC 10 Dexterity saving throw or have the Prone condition. It takes 10 minutes to recover the Ball Bearings.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:barrel",
+      "name": "Barrel",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Barrel holds up to 40 gallons of liquid or up to 4 cubic feet of dry goods.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:basket",
+      "name": "Basket",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Basket holds up to 40 pounds within 2 cubic feet.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:bedroll",
+      "name": "Bedroll",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Bedroll sleeps one Small or Medium creature. While in a Bedroll, you automatically succeed on saving throws against extreme cold (see \"Gameplay Toolbox\").",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:bell",
+      "name": "Bell",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "When rung as a Utilize action, a Bell produces a sound that can be heard up to 60 feet away.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:blanket",
+      "name": "Blanket",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "While wrapped in a blanket, you have Advantage on saving throws against extreme cold (see \"Gameplay Toolbox\").",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:block-and-tackle",
+      "name": "Block and Tackle",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Block and Tackle allows you to hoist up to four times the weight you can normally lift.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:book",
+      "name": "Book",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Book contains fiction or nonfiction. If you consult an accurate nonfiction Book about its topic, you gain a +5 bonus to Intelligence (Arcana, History, Nature, or Religion) checks you make about that topic.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:glass-bottle",
+      "name": "Glass Bottle",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Glass Bottle holds up to 1½ pints.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:bucket",
+      "name": "Bucket",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Bucket holds up to half a cubic foot of contents.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:caltrops",
+      "name": "Caltrops",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "As a Utilize action, you can spread Caltrops from their bag to cover a 5-foot-square area within 5 feet of yourself. A creature that enters this area for the first time on a turn must succeed on a DC 15 Dexterity saving throw or take 1 Piercing damage and have its Speed reduced to 0 until the start of its next turn. It takes 10 minutes to recover the Caltrops.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:candle",
+      "name": "Candle",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "For 1 hour, a lit Candle sheds Bright Light in a 5-foot radius and Dim Light for an additional 5 feet.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:crossbow-bolt-case",
+      "name": "Crossbow Bolt Case",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Crossbow Bolt Case holds up to 20 Bolts.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:map-or-scroll-case",
+      "name": "Map or Scroll Case",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Map or Scroll Case holds up to 10 sheets of paper or 5 sheets of parchment.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:chain",
+      "name": "Chain",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "As a Utilize action, you can wrap a Chain around an unwilling creature within 5 feet of yourself that has the Grappled, Incapacitated, or Restrained condition if you succeed on a DC 13 Strength (Athletics) check. If the creature's legs are bound, the creature has the Restrained condition until it escapes. Escaping the Chain requires the creature to make a successful DC 18 Dexterity (Acrobatics) check as an action. Bursting the Chain requires a successful DC 20 Strength (Athletics) check as an action.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:chest",
+      "name": "Chest",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Chest holds up to 12 cubic feet of contents.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:climbers-kit",
+      "name": "Climber's Kit",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Climber's Kit includes boot tips, gloves, pitons, and a harness. As a Utilize action, you can use the Climber's Kit to anchor yourself; when you do, you can't fall more than 25 feet from the anchor point, and you can't move more than 25 feet from there without undoing the anchor as a Bonus Action.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:fine-clothes",
+      "name": "Fine Clothes",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Fine Clothes are made of expensive fabrics and adorned with expertly crafted details. Some events and locations admit only people wearing these clothes.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:travelers-clothes",
+      "name": "Traveler's Clothes",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Traveler's Clothes are resilient garments designed for travel in various environments.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:component-pouch",
+      "name": "Component Pouch",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Component Pouch is watertight and filled with compartments that hold all the free Material components of your spells.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:costume",
+      "name": "Costume",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "While wearing a Costume, you have Advantage on any ability check you make to impersonate the person or type of person it represents.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:crowbar",
+      "name": "Crowbar",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Using a Crowbar gives you Advantage on Strength checks where the Crowbar's leverage can be applied.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:druidic-focus",
+      "name": "Druidic Focus",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Druidic Focus takes one of the forms in the Druidic Focuses table and is carved, tied with ribbon, or painted to channel primal magic. A Druid or Ranger can use such an object as a Spellcasting Focus.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:druidic-focus-sprig-of-mistletoe",
+      "name": "Sprig of mistletoe",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:druidic-focus-wooden-staff",
+      "name": "Wooden staff",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Wooden staff (also a Quarterstaff)",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:druidic-focus-yew-wand",
+      "name": "Yew wand",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:flask",
+      "name": "Flask",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Flask holds up to 1 pint.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:grappling-hook",
+      "name": "Grappling Hook",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "As a Utilize action, you can throw the Grappling Hook at a railing, a ledge, or another catch within 50 feet of yourself, and the hook catches on if you succeed on a DC 13 Dexterity (Acrobatics) check. If you tied a Rope to the hook, you can then climb it.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:healers-kit",
+      "name": "Healer's Kit",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Healer's Kit has ten uses. As a Utilize action, you can expend one of its uses to stabilize an Unconscious creature that has 0 Hit Points without needing to make a Wisdom (Medicine) check.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:holy-symbol",
+      "name": "Holy Symbol",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Holy Symbol takes one of the forms in the Holy Symbol table and is bejeweled or painted to channel divine magic. A Cleric or Paladin can use a Holy Symbol as a Spellcasting Focus.\n\nThe table indicates whether a Holy Symbol needs to be held, worn, or borne on fabric (such as a tabard or banner) or a Shield.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:holy-symbol-amulet",
+      "name": "Amulet",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Amulet (worn or held)",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:holy-symbol-emblem",
+      "name": "Emblem",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Emblem (borne on fabric or a Shield)",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:holy-symbol-reliquary",
+      "name": "Reliquary",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Reliquary (held)",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:holy-water",
+      "name": "Holy Water",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "When you take the Attack action, you can replace one of your attacks with throwing a flask of Holy Water. Target one creature you can see within 20 feet of yourself. The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or take 2d8 Radiant damage if it is a Fiend or an Undead.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:hunting-trap",
+      "name": "Hunting Trap",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "As a Utilize action, you can set a Hunting Trap, which is a sawtooth steel ring that snaps shut when a creature steps on a pressure plate in the center. The trap is affixed by a heavy chain to an immobile object, such as a tree or a spike driven into the ground. A creature that steps on the plate must succeed on a DC 13 Dexterity saving throw or take 1d4 Piercing damage and have its Speed reduced to 0 until the start of its next turn. Thereafter, until the creature breaks free of the trap, its movement is limited by the length of the chain (typically 3 feet). A creature can use its action to make a DC 13 Strength (Athletics) check, freeing itself or another creature within its reach on a success. Each failed check deals 1 Piercing damage to the trapped creature.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:ink",
+      "name": "Ink",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Ink comes in a 1-ounce bottle, which provides enough ink to write about 500 pages.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:ink-pen",
+      "name": "Ink Pen",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Using Ink, an Ink Pen is used to write or draw.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:jug",
+      "name": "Jug",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Jug holds up to 1 gallon.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:ladder",
+      "name": "Ladder",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Ladder is 10 feet tall. You must climb to move up or down it.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:lamp",
+      "name": "Lamp",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Lamp burns Oil as fuel to cast Bright Light in a 15-foot radius and Dim Light for an additional 30 feet.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:bullseye-lantern",
+      "name": "Bullseye Lantern",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Bullseye Lantern burns Oil as fuel to cast Bright Light in a 60-foot Cone and Dim Light for an additional 60 feet.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:hooded-lantern",
+      "name": "Hooded Lantern",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Hooded Lantern burns Oil as fuel to cast Bright Light in a 30-foot radius and Dim Light for an additional 30 feet. As a Bonus Action, you can lower the hood, reducing the light to Dim Light in a 5-foot radius, or raise it again.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:lock",
+      "name": "Lock",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Lock comes with a key. Without the key, a creature can use Thieves' Tools to pick this Lock with a successful DC 15 Dexterity (Sleight of Hand) check.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:magnifying-glass",
+      "name": "Magnifying Glass",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Magnifying Glass grants Advantage on any ability check made to appraise or inspect a highly detailed item. Lighting a fire with a Magnifying Glass requires light as bright as sunlight to focus, tinder to ignite, and about 5 minutes for the fire to ignite.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:manacles",
+      "name": "Manacles",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "As a Utilize action, you can use Manacles to bind an unwilling Small or Medium creature within 5 feet of yourself that has the Grappled, Incapacitated, or Restrained condition if you succeed on a DC 13 Dexterity (Sleight of Hand) check. While bound, a creature has Disadvantage on attack rolls, and the creature is Restrained if the Manacles are attached to a chain or hook that is fixed in place. Escaping the Manacles requires a successful DC 20 Dexterity (Sleight of Hand) check as an action. Bursting them requires a successful DC 25 Strength (Athletics) check as an action.\n\nEach set of Manacles comes with a key. Without the key, a creature can use Thieves' Tools to pick the Manacles' lock with a successful DC 15 Dexterity (Sleight of Hand) check.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:map",
+      "name": "Map",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "If you consult an accurate Map, you gain a +5 bonus to Wisdom (Survival) checks you make to find your way in the place represented on it.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:mirror",
+      "name": "Mirror",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A handheld steel Mirror is useful for personal cosmetics but also for peeking around corners and reflecting light as a signal.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:net",
+      "name": "Net",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "When you take the Attack action, you can replace one of your attacks with throwing a Net. Target a creature you can see within 15 feet of yourself. The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or have the Restrained condition until it escapes. The target succeeds automatically if it is Huge or larger.\n\nTo escape, the target or a creature within 5 feet of it must take an action to make a DC 10 Strength (Athletics) check, freeing the Restrained creature on a success. Destroying the Net (AC 10; 5 HP; Immunity to Bludgeoning, Poison, and Psychic damage) also frees the target, ending the effect.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:oil",
+      "name": "Oil",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "You can douse a creature, object, or space with Oil or use it as fuel, as detailed below.\n\nDousing a Creature or an Object. When you take the Attack action, you can replace one of your attacks with throwing an Oil flask. Target one creature or object within 20 feet of yourself. The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or be covered in oil. If the target takes Fire damage before the oil dries (after 1 minute), the target takes an extra 5 Fire damage from burning oil.\n\nDousing a Space. You can take the Utilize action to pour an Oil flask on level ground to cover a 5-foot-square area within 5 feet of yourself. If lit, the oil burns until the end of the turn 2 rounds from when the oil was lit (or 12 seconds) and deals 5 Fire damage to any creature that enters the area or ends its turn there. A creature can take this damage only once per turn.\n\nFuel. Oil serves as fuel for Lamps and Lanterns. Once lit, a flask of Oil burns for 6 hours in a Lamp or Lantern. That duration doesn't need to be consecutive; you can extinguish the burning Oil (as a Utilize action) and rekindle it again until it has burned for a total of 6 hours.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:paper",
+      "name": "Paper",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "One sheet of Paper can hold about 250 handwritten words.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:parchment",
+      "name": "Parchment",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "One sheet of Parchment can hold about 250 handwritten words.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:perfume",
+      "name": "Perfume",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Perfume comes in a 4-ounce vial. For 1 hour after applying Perfume to yourself, you have Advantage on Charisma (Persuasion) checks made to influence an Indifferent Humanoid within 5 feet of yourself.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:basic-poison",
+      "name": "Basic Poison",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "As a Bonus Action, you can use a vial of Basic Poison to coat one weapon or up to three pieces of ammunition. A creature that takes Piercing or Slashing damage from the poisoned weapon or ammunition takes an extra 1d4 Poison damage. Once applied, the poison retains potency for 1 minute or until its damage is dealt, whichever comes first.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:pole",
+      "name": "Pole",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Pole is 10 feet long. You can use it to touch something up to 10 feet away. If you must make a Strength (Athletics) check as part of a High or Long Jump, you can use the Pole to vault, giving yourself Advantage on the check.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:iron-pot",
+      "name": "Iron Pot",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "An Iron Pot holds up to 1 gallon.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:potion-of-healing",
+      "name": "Potion of Healing",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "This potion is a magic item. As a Bonus Action, you can drink it or administer it to another creature within 5 feet of yourself. The creature that drinks the magical red fluid in this vial regains 2d4 + 2 Hit Points.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:pouch",
+      "name": "Pouch",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Pouch holds up to 6 pounds within one-fifth of a cubic foot.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:quiver",
+      "name": "Quiver",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Quiver holds up to 20 Arrows.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:portable-ram",
+      "name": "Portable Ram",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "You can use a Portable Ram to break down doors. When doing so, you gain a +4 bonus to the Strength check. One other character can help you use the ram, giving you Advantage on this check.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:rations",
+      "name": "Rations",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Rations consist of travel-ready food, including jerky, dried fruit, hardtack, and nuts. See \"Malnutrition\" in \"Rules Glossary\" for the risks of not eating.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:robe",
+      "name": "Robe",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Robe has vocational or ceremonial significance. Some events and locations admit only people wearing a Robe bearing certain colors or symbols.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:rope",
+      "name": "Rope",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "As a Utilize action, you can tie a knot with Rope if you succeed on a DC 10 Dexterity (Sleight of Hand) check. The Rope can be burst with a successful DC 20 Strength (Athletics) check.\n\nYou can bind an unwilling creature with the Rope only if the creature has the Grappled, Incapacitated, or Restrained condition. If the creature's legs are bound, the creature has the Restrained condition until it escapes. Escaping the Rope requires the creature to make a successful DC 15 Dexterity (Acrobatics) check as an action.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:sack",
+      "name": "Sack",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Sack holds up to 30 pounds within 1 cubic foot.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:shovel",
+      "name": "Shovel",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Working for 1 hour, you can use a Shovel to dig a hole that is 5 feet on each side in soil or similar material.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:signal-whistle",
+      "name": "Signal Whistle",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "When blown as a Utilize action, a Signal Whistle produces a sound that can be heard up to 600 feet away.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:spell-scroll-cantrip",
+      "name": "Spell Scroll (Cantrip)",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Spell Scroll (Cantrip) or Spell Scroll (Level 1) is a magic item that bears the words of a cantrip or level 1 spell, respectively, determined by the scroll's creator. If the spell is on your class's spell list, you can read the scroll and cast the spell using its normal casting time and without providing any Material components.\n\nIf the spell requires a saving throw or an attack roll, the spell save DC is 13, and the attack bonus is +5. The scroll disintegrates when the casting is completed.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:spell-scroll-level-1",
+      "name": "Spell Scroll (Level 1)",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Spell Scroll (Cantrip) or Spell Scroll (Level 1) is a magic item that bears the words of a cantrip or level 1 spell, respectively, determined by the scroll's creator. If the spell is on your class's spell list, you can read the scroll and cast the spell using its normal casting time and without providing any Material components.\n\nIf the spell requires a saving throw or an attack roll, the spell save DC is 13, and the attack bonus is +5. The scroll disintegrates when the casting is completed.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:iron-spikes",
+      "name": "Iron Spikes",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Iron Spikes come in bundles of ten. As a Utilize action, you can use a blunt object, such as a Light Hammer, to hammer a spike into wood, earth, or a similar material. You can do so to jam a door shut or to then tie a Rope or Chain to the Spike.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:spyglass",
+      "name": "Spyglass",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Objects viewed through a Spyglass are magnified to twice their size.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:string",
+      "name": "String",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "String is 10 feet long. You can tie a knot in it as a Utilize action.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:tent",
+      "name": "Tent",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Tent sleeps up to two Small or Medium creatures.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:tinderbox",
+      "name": "Tinderbox",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Tinderbox is a small container holding flint, fire steel, and tinder (usually dry cloth soaked in light oil) used to kindle a fire. Using it to light a Candle, Lamp, Lantern, or Torch—or anything else with exposed fuel—takes a Bonus Action. Lighting any other fire takes 1 minute.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:torch",
+      "name": "Torch",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Torch burns for 1 hour, casting Bright Light in a 20-foot radius and Dim Light for an additional 20 feet. When you take the Attack action, you can attack with the Torch, using it as a Simple Melee weapon. On a hit, the target takes 1 Fire damage.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:vial",
+      "name": "Vial",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Vial holds up to 4 ounces.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:waterskin",
+      "name": "Waterskin",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Waterskin holds up to 4 pints. If you don't drink sufficient water, you risk dehydration (see \"Rules Glossary\").",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    }
+  ]
+}

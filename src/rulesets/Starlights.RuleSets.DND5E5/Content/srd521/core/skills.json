@@ -1,0 +1,364 @@
+{
+  "elements": [
+    {
+      "id": "srd521:skill:acrobatics",
+      "name": "Acrobatics",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Stay on your feet in a tricky situation, or perform an acrobatic stunt.",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "acrobatics-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:animal-handling",
+      "name": "Animal Handling",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Calm or train an animal, or get an animal to behave in a certain way.",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "animal-handling-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:arcana",
+      "name": "Arcana",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Recall lore about spells, magic items, and the planes of existence.",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "arcana-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:athletics",
+      "name": "Athletics",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Jump farther than normal, stay afloat in rough water, or break something.",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "athletics-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:deception",
+      "name": "Deception",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Tell a convincing lie, or wear a disguise convincingly.",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "deception-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:history",
+      "name": "History",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Recall lore about historical events, people, nations, and cultures.",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "history-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:insight",
+      "name": "Insight",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Discern a person’s mood and intentions.",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "insight-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:intimidation",
+      "name": "Intimidation",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Awe or threaten someone into doing what you want.",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intimidation-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:investigation",
+      "name": "Investigation",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Find obscure information in books, or deduce how something works.",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "investigation-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:medicine",
+      "name": "Medicine",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Diagnose an illness, or determine what killed the recently slain.",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "medicine-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:nature",
+      "name": "Nature",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Recall lore about terrain, plants, animals, and weather.",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "nature-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:perception",
+      "name": "Perception",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Using a combination of senses, notice something that’s easy to miss.",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "perception-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:performance",
+      "name": "Performance",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Act, tell a story, perform music, or dance.",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "performance-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:persuasion",
+      "name": "Persuasion",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Honestly and graciously convince someone of something.",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "persuasion-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:religion",
+      "name": "Religion",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Recall lore about gods, religious rituals, and holy symbols.",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "religion-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:sleight-of-hand",
+      "name": "Sleight of Hand",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Pick a pocket, conceal a handheld object, or perform legerdemain.",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "sleight-of-hand-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:stealth",
+      "name": "Stealth",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Escape notice by moving quietly and hiding behind things.",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "stealth-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:survival",
+      "name": "Survival",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Follow tracks, forage, find a trail, or avoid natural hazards.",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "survival-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    }
+  ]
+}

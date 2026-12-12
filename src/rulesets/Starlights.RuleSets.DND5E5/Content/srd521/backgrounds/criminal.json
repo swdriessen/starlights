@@ -1,0 +1,311 @@
+{
+  "elements": [
+    {
+      "id": "srd521:background:criminal",
+      "name": "Criminal",
+      "type": "background",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "ability-increases",
+          "kind": "selection",
+          "options": {
+            "type": "criminal-increases"
+          }
+        },
+        {
+          "id": "sleight-of-hand",
+          "kind": "grant",
+          "target": "srd521:skill:sleight-of-hand"
+        },
+        {
+          "id": "stealth",
+          "kind": "grant",
+          "target": "srd521:skill:stealth"
+        },
+        {
+          "id": "feat",
+          "kind": "grant",
+          "target": "srd521:origin-feat:alert"
+        },
+        {
+          "id": "thieves-tools",
+          "kind": "grant",
+          "target": "srd521:tool:thieves-tools"
+        },
+        {
+          "id": "equipment",
+          "kind": "selection",
+          "options": {
+            "type": "criminal-package"
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd521:criminal-increases:dex-con",
+      "name": "Dexterity +2, Constitution +1",
+      "type": "criminal-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "dexterity",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "dexterity.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "constitution",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:criminal-increases:dex-int",
+      "name": "Dexterity +2, Intelligence +1",
+      "type": "criminal-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "dexterity",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "dexterity.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "intelligence",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intelligence.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:criminal-increases:con-dex",
+      "name": "Constitution +2, Dexterity +1",
+      "type": "criminal-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "constitution",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "dexterity",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "dexterity.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:criminal-increases:con-int",
+      "name": "Constitution +2, Intelligence +1",
+      "type": "criminal-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "constitution",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "intelligence",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intelligence.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:criminal-increases:int-dex",
+      "name": "Intelligence +2, Dexterity +1",
+      "type": "criminal-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "intelligence",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intelligence.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "dexterity",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "dexterity.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:criminal-increases:int-con",
+      "name": "Intelligence +2, Constitution +1",
+      "type": "criminal-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "intelligence",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intelligence.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "constitution",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:criminal-increases:all",
+      "name": "Dexterity, Constitution and Intelligence +1",
+      "type": "criminal-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "dexterity",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "dexterity.score"
+          },
+          "operation": "increase",
+          "value": 1
+        },
+        {
+          "id": "constitution",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.score"
+          },
+          "operation": "increase",
+          "value": 1
+        },
+        {
+          "id": "intelligence",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intelligence.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:criminal-package:a",
+      "name": "Criminal package A",
+      "type": "criminal-package",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "starting-package",
+          "gold": 16,
+          "items": [
+            {
+              "target": "srd521:item:dagger",
+              "quantity": 2
+            },
+            {
+              "target": "srd521:tool:thieves-tools",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:crowbar",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:pouch",
+              "quantity": 2
+            },
+            {
+              "target": "srd521:item:travelers-clothes",
+              "quantity": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "srd521:criminal-package:b",
+      "name": "Criminal package B — 50 GP",
+      "type": "criminal-package",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "starting-package",
+          "gold": 50,
+          "items": []
+        }
+      ]
+    }
+  ]
+}

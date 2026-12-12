@@ -1,0 +1,109 @@
+{
+  "elements": [
+    {
+      "id": "srd521:item:burglars-pack",
+      "name": "Burglar's Pack",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Burglar's Pack contains the following items: Backpack, Ball Bearings, Bell, 10 Candles, Crowbar, Hooded Lantern, 7 flasks of Oil, 5 days of Rations, Rope, Tinderbox, and Waterskin.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:diplomats-pack",
+      "name": "Diplomat's Pack",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Diplomat's Pack contains the following items: Chest, Fine Clothes, Ink, 5 Ink Pens, Lamp, 2 Map or Scroll Cases, 4 flasks of Oil, 5 sheets of Paper, 5 sheets of Parchment, Perfume, and Tinderbox.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:dungeoneers-pack",
+      "name": "Dungeoneer's Pack",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Dungeoneer's Pack contains the following items: Backpack, Caltrops, Crowbar, 2 flasks of Oil, 10 days of Rations, Rope, Tinderbox, 10 Torches, and Waterskin.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:entertainers-pack",
+      "name": "Entertainer's Pack",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "An Entertainer's Pack contains the following items: Backpack, Bedroll, Bell, Bullseye Lantern, 3 Costumes, Mirror, 8 flasks of Oil, 9 days of Rations, Tinderbox, and Waterskin.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:explorers-pack",
+      "name": "Explorer's Pack",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "An Explorer's Pack contains the following items: Backpack, Bedroll, 2 flasks of Oil, 10 days of Rations, Rope, Tinderbox, 10 Torches, and Waterskin.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:priests-pack",
+      "name": "Priest's Pack",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Priest's Pack contains the following items: Backpack, Blanket, Holy Water, Lamp, 7 days of Rations, Robe, and Tinderbox.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:scholars-pack",
+      "name": "Scholar's Pack",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Scholar's Pack contains the following items: Backpack, Book, Ink, Ink Pen, Lamp, 10 flasks of Oil, 10 sheets of Parchment, and Tinderbox.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    }
+  ]
+}

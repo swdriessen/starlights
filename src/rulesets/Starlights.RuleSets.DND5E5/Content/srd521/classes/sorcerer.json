@@ -1,0 +1,616 @@
+{
+  "elements": [
+    {
+      "id": "srd521:class:sorcerer",
+      "name": "Sorcerer",
+      "type": "class",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": {
+        "progression": {
+          "key": "class-level",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "weaponProficiency": {
+          "categories": [
+            "simple"
+          ]
+        }
+      },
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "proficiency-bonus"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "proficiency-5",
+          "kind": "grant",
+          "target": "srd521:feature:sorcerer-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "proficiency-9",
+          "kind": "grant",
+          "target": "srd521:feature:sorcerer-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 9
+          }
+        },
+        {
+          "id": "proficiency-13",
+          "kind": "grant",
+          "target": "srd521:feature:sorcerer-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 13
+          }
+        },
+        {
+          "id": "proficiency-17",
+          "kind": "grant",
+          "target": "srd521:feature:sorcerer-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 17
+          }
+        },
+        {
+          "id": "constitution-save",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.save"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        },
+        {
+          "id": "charisma-save",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "charisma.save"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        },
+        {
+          "id": "skills",
+          "kind": "selection",
+          "count": 2,
+          "options": {
+            "ids": [
+              "srd521:skill:arcana",
+              "srd521:skill:deception",
+              "srd521:skill:insight",
+              "srd521:skill:intimidation",
+              "srd521:skill:persuasion",
+              "srd521:skill:religion"
+            ]
+          }
+        },
+        {
+          "id": "vitality",
+          "kind": "grant",
+          "target": "srd521:feature:sorcerer-hit-point-die"
+        },
+        {
+          "id": "spellcasting",
+          "kind": "grant",
+          "target": "srd521:feature:sorcerer-spellcasting"
+        },
+        {
+          "id": "innate-sorcery",
+          "kind": "grant",
+          "target": "srd521:feature:sorcerer-innate-sorcery"
+        },
+        {
+          "id": "font-of-magic",
+          "kind": "grant",
+          "target": "srd521:feature:sorcerer-font-of-magic",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 2
+          }
+        },
+        {
+          "id": "metamagic",
+          "kind": "grant",
+          "target": "srd521:feature:sorcerer-metamagic",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 2
+          }
+        },
+        {
+          "id": "sorcerous-restoration",
+          "kind": "grant",
+          "target": "srd521:feature:sorcerer-sorcerous-restoration",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "sorcery-incarnate",
+          "kind": "grant",
+          "target": "srd521:feature:sorcerer-sorcery-incarnate",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 7
+          }
+        },
+        {
+          "id": "metamagic-10",
+          "kind": "grant",
+          "target": "srd521:feature:sorcerer-metamagic-10",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 10
+          }
+        },
+        {
+          "id": "metamagic-17",
+          "kind": "grant",
+          "target": "srd521:feature:sorcerer-metamagic-17",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 17
+          }
+        },
+        {
+          "id": "arcane-apotheosis",
+          "kind": "grant",
+          "target": "srd521:feature:sorcerer-arcane-apotheosis",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 20
+          }
+        },
+        {
+          "id": "feat-4",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 4
+          }
+        },
+        {
+          "id": "feat-8",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 8
+          }
+        },
+        {
+          "id": "feat-12",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 12
+          }
+        },
+        {
+          "id": "feat-16",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 16
+          }
+        },
+        {
+          "id": "feat-19",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 19
+          }
+        },
+        {
+          "id": "subclass",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:subclass:draconic-sorcery"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:sorcerer-hit-point-die",
+      "name": "Hit Point Die",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": {
+        "hitPointGain": {
+          "mechanic": {
+            "id": "DND5E5.hit-point-gain",
+            "version": 1
+          },
+          "scope": {
+            "kind": "per-attained-level",
+            "progression": "class-level",
+            "subject": "current-or-nearest"
+          },
+          "target": "hit-points",
+          "die": 6,
+          "fixed": 4,
+          "modifier": "constitution.modifier",
+          "starting": "maximum-die"
+        }
+      },
+      "sheet": {
+        "entries": [
+          {
+            "id": "hit-point-die",
+            "name": "Hit Point Die",
+            "description": "D6 per Sorcerer level"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:sorcerer-proficiency-increase",
+      "name": "Proficiency Bonus",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "bonus",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "proficiency-bonus"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:sorcerer-spellcasting",
+      "name": "Spellcasting",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "spellcasting",
+            "name": "Spellcasting"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:sorcerer-innate-sorcery",
+      "name": "Innate Sorcery",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "innate-sorcery",
+            "name": "Innate Sorcery"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:sorcerer-font-of-magic",
+      "name": "Font of Magic",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "font-of-magic",
+            "name": "Font of Magic"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:sorcerer-metamagic",
+      "name": "Metamagic",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "metamagic",
+            "name": "Metamagic"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:sorcerer-sorcerous-restoration",
+      "name": "Sorcerous Restoration",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "sorcerous-restoration",
+            "name": "Sorcerous Restoration"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:sorcerer-sorcery-incarnate",
+      "name": "Sorcery Incarnate",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "sorcery-incarnate",
+            "name": "Sorcery Incarnate"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:sorcerer-metamagic-10",
+      "name": "Metamagic",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "metamagic-10",
+            "name": "Metamagic"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:sorcerer-metamagic-17",
+      "name": "Metamagic",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "metamagic-17",
+            "name": "Metamagic"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:sorcerer-arcane-apotheosis",
+      "name": "Arcane Apotheosis",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "arcane-apotheosis",
+            "name": "Arcane Apotheosis"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:sorcerer-draconic-resilience",
+      "name": "Draconic Resilience",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "draconic-resilience",
+            "name": "Draconic Resilience"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:sorcerer-draconic-spells",
+      "name": "Draconic Spells",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "draconic-spells",
+            "name": "Draconic Spells"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:sorcerer-elemental-affinity",
+      "name": "Elemental Affinity",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "elemental-affinity",
+            "name": "Elemental Affinity"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:sorcerer-dragon-wings",
+      "name": "Dragon Wings",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "dragon-wings",
+            "name": "Dragon Wings"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:sorcerer-dragon-companion",
+      "name": "Dragon Companion",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "dragon-companion",
+            "name": "Dragon Companion"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:subclass:draconic-sorcery",
+      "name": "Draconic Sorcery",
+      "type": "subclass",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "draconic-resilience",
+          "kind": "grant",
+          "target": "srd521:feature:sorcerer-draconic-resilience",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "draconic-spells",
+          "kind": "grant",
+          "target": "srd521:feature:sorcerer-draconic-spells",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "elemental-affinity",
+          "kind": "grant",
+          "target": "srd521:feature:sorcerer-elemental-affinity",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 6
+          }
+        },
+        {
+          "id": "dragon-wings",
+          "kind": "grant",
+          "target": "srd521:feature:sorcerer-dragon-wings",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 14
+          }
+        },
+        {
+          "id": "dragon-companion",
+          "kind": "grant",
+          "target": "srd521:feature:sorcerer-dragon-companion",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 18
+          }
+        }
+      ]
+    }
+  ]
+}

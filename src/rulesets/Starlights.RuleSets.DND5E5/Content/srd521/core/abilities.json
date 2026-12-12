@@ -1,0 +1,76 @@
+{
+  "elements": [
+    {
+      "id": "srd521:ability:strength",
+      "name": "Strength",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "ability": {
+        "prefix": "strength",
+        "modifier": "floor((strength.score - 10) / 2)"
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:ability:dexterity",
+      "name": "Dexterity",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "ability": {
+        "prefix": "dexterity",
+        "modifier": "floor((dexterity.score - 10) / 2)"
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:ability:constitution",
+      "name": "Constitution",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "ability": {
+        "prefix": "constitution",
+        "modifier": "floor((constitution.score - 10) / 2)"
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:ability:intelligence",
+      "name": "Intelligence",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "ability": {
+        "prefix": "intelligence",
+        "modifier": "floor((intelligence.score - 10) / 2)"
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:ability:wisdom",
+      "name": "Wisdom",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "ability": {
+        "prefix": "wisdom",
+        "modifier": "floor((wisdom.score - 10) / 2)"
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:ability:charisma",
+      "name": "Charisma",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "ability": {
+        "prefix": "charisma",
+        "modifier": "floor((charisma.score - 10) / 2)"
+      },
+      "rules": []
+    }
+  ]
+}

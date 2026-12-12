@@ -1,0 +1,30 @@
+{
+  "elements": [
+    {
+      "id": "srd521:species:tiefling",
+      "name": "Tiefling",
+      "type": "species",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "size",
+          "kind": "selection",
+          "options": {
+            "type": "size"
+          }
+        },
+        {
+          "id": "speed",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "speed"
+          },
+          "operation": "increase",
+          "value": 30
+        }
+      ]
+    }
+  ]
+}

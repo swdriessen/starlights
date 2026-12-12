@@ -1,0 +1,151 @@
+{
+  "elements": [
+    {
+      "id": "srd521:origin-feat:alert",
+      "name": "Alert",
+      "type": "origin-feat",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "origin",
+          "repeatability": {
+            "kind": "once"
+          },
+          "prerequisite": {
+            "kind": "none"
+          },
+          "benefitsComplete": false,
+          "effects": []
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "initiative-swap",
+            "name": "Initiative Swap",
+            "description": "Immediately after you roll Initiative, you can swap your Initiative with the Initiative of one willing ally in the same combat. You can’t make this swap if you or the ally has the Incapacitated condition."
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "initiative",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "initiative"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:origin-feat:magic-initiate",
+      "name": "Magic Initiate",
+      "type": "origin-feat",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "origin",
+          "repeatability": {
+            "kind": "different-choice",
+            "decisionId": "spell-list"
+          },
+          "prerequisite": {
+            "kind": "none"
+          },
+          "benefitsComplete": false,
+          "effects": []
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "two-cantrips",
+            "name": "Two Cantrips",
+            "description": "You learn two cantrips of your choice from the Cleric, Druid, or Wizard spell list. Intelligence, Wisdom, or Charisma is your spellcasting ability for this feat’s spells (choose when you select this feat)."
+          },
+          {
+            "id": "level-1-spell",
+            "name": "Level 1 Spell",
+            "description": "Choose a level 1 spell from the same list you selected for this feat’s cantrips. You always have that spell prepared. You can cast it once without a spell slot, and you regain the ability to cast it in that way when you finish a Long Rest. You can also cast the spell using any spell slots you have."
+          },
+          {
+            "id": "spell-change",
+            "name": "Spell Change",
+            "description": "Whenever you gain a new level, you can replace one of the spells you chose for this feat with a different spell of the same level from the chosen spell list."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:origin-feat:savage-attacker",
+      "name": "Savage Attacker",
+      "type": "origin-feat",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "origin",
+          "repeatability": {
+            "kind": "once"
+          },
+          "prerequisite": {
+            "kind": "none"
+          },
+          "benefitsComplete": false,
+          "effects": []
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "savage-attacker",
+            "name": "Savage Attacker",
+            "description": "You’ve trained to deal particularly damaging strikes. Once per turn when you hit a target with a weapon, you can roll the weapon’s damage dice twice and use either roll against the target."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:origin-feat:skilled",
+      "name": "Skilled",
+      "type": "origin-feat",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "origin",
+          "repeatability": {
+            "kind": "repeatable"
+          },
+          "prerequisite": {
+            "kind": "none"
+          },
+          "benefitsComplete": true,
+          "effects": [
+            {
+              "id": "proficiencies",
+              "kind": "proficiency-choice",
+              "count": 3,
+              "types": [
+                "skill",
+                "tool"
+              ]
+            }
+          ]
+        }
+      ],
+      "rules": []
+    }
+  ]
+}

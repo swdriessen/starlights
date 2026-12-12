@@ -1,0 +1,589 @@
+{
+  "elements": [
+    {
+      "id": "srd521:class:cleric",
+      "name": "Cleric",
+      "type": "class",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": {
+        "progression": {
+          "key": "class-level",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "weaponProficiency": {
+          "categories": [
+            "simple"
+          ]
+        }
+      },
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "proficiency-bonus"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "proficiency-5",
+          "kind": "grant",
+          "target": "srd521:feature:cleric-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "proficiency-9",
+          "kind": "grant",
+          "target": "srd521:feature:cleric-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 9
+          }
+        },
+        {
+          "id": "proficiency-13",
+          "kind": "grant",
+          "target": "srd521:feature:cleric-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 13
+          }
+        },
+        {
+          "id": "proficiency-17",
+          "kind": "grant",
+          "target": "srd521:feature:cleric-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 17
+          }
+        },
+        {
+          "id": "wisdom-save",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "wisdom.save"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        },
+        {
+          "id": "charisma-save",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "charisma.save"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        },
+        {
+          "id": "skills",
+          "kind": "selection",
+          "count": 2,
+          "options": {
+            "ids": [
+              "srd521:skill:history",
+              "srd521:skill:insight",
+              "srd521:skill:medicine",
+              "srd521:skill:persuasion",
+              "srd521:skill:religion"
+            ]
+          }
+        },
+        {
+          "id": "vitality",
+          "kind": "grant",
+          "target": "srd521:feature:cleric-hit-point-die"
+        },
+        {
+          "id": "spellcasting",
+          "kind": "grant",
+          "target": "srd521:feature:cleric-spellcasting"
+        },
+        {
+          "id": "divine-order",
+          "kind": "grant",
+          "target": "srd521:feature:cleric-divine-order"
+        },
+        {
+          "id": "channel-divinity",
+          "kind": "grant",
+          "target": "srd521:feature:cleric-channel-divinity",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 2
+          }
+        },
+        {
+          "id": "sear-undead",
+          "kind": "grant",
+          "target": "srd521:feature:cleric-sear-undead",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "blessed-strikes",
+          "kind": "grant",
+          "target": "srd521:feature:cleric-blessed-strikes",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 7
+          }
+        },
+        {
+          "id": "divine-intervention",
+          "kind": "grant",
+          "target": "srd521:feature:cleric-divine-intervention",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 10
+          }
+        },
+        {
+          "id": "improved-blessed-strikes",
+          "kind": "grant",
+          "target": "srd521:feature:cleric-improved-blessed-strikes",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 14
+          }
+        },
+        {
+          "id": "greater-divine-intervention",
+          "kind": "grant",
+          "target": "srd521:feature:cleric-greater-divine-intervention",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 20
+          }
+        },
+        {
+          "id": "feat-4",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 4
+          }
+        },
+        {
+          "id": "feat-8",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 8
+          }
+        },
+        {
+          "id": "feat-12",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 12
+          }
+        },
+        {
+          "id": "feat-16",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 16
+          }
+        },
+        {
+          "id": "feat-19",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 19
+          }
+        },
+        {
+          "id": "subclass",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:subclass:life-domain"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:cleric-hit-point-die",
+      "name": "Hit Point Die",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": {
+        "hitPointGain": {
+          "mechanic": {
+            "id": "DND5E5.hit-point-gain",
+            "version": 1
+          },
+          "scope": {
+            "kind": "per-attained-level",
+            "progression": "class-level",
+            "subject": "current-or-nearest"
+          },
+          "target": "hit-points",
+          "die": 8,
+          "fixed": 5,
+          "modifier": "constitution.modifier",
+          "starting": "maximum-die"
+        }
+      },
+      "sheet": {
+        "entries": [
+          {
+            "id": "hit-point-die",
+            "name": "Hit Point Die",
+            "description": "D8 per Cleric level"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:cleric-proficiency-increase",
+      "name": "Proficiency Bonus",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "bonus",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "proficiency-bonus"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:cleric-spellcasting",
+      "name": "Spellcasting",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "spellcasting",
+            "name": "Spellcasting"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:cleric-divine-order",
+      "name": "Divine Order",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "divine-order",
+            "name": "Divine Order"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:cleric-channel-divinity",
+      "name": "Channel Divinity",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "channel-divinity",
+            "name": "Channel Divinity"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:cleric-sear-undead",
+      "name": "Sear Undead",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "sear-undead",
+            "name": "Sear Undead"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:cleric-blessed-strikes",
+      "name": "Blessed Strikes",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "blessed-strikes",
+            "name": "Blessed Strikes"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:cleric-divine-intervention",
+      "name": "Divine Intervention",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "divine-intervention",
+            "name": "Divine Intervention"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:cleric-improved-blessed-strikes",
+      "name": "Improved Blessed Strikes",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "improved-blessed-strikes",
+            "name": "Improved Blessed Strikes"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:cleric-greater-divine-intervention",
+      "name": "Greater Divine Intervention",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "greater-divine-intervention",
+            "name": "Greater Divine Intervention"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:cleric-disciple-of-life",
+      "name": "Disciple of Life",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "disciple-of-life",
+            "name": "Disciple of Life"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:cleric-life-domain-spells",
+      "name": "Life Domain Spells",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "life-domain-spells",
+            "name": "Life Domain Spells"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:cleric-preserve-life",
+      "name": "Preserve Life",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "preserve-life",
+            "name": "Preserve Life"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:cleric-blessed-healer",
+      "name": "Blessed Healer",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "blessed-healer",
+            "name": "Blessed Healer"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:cleric-supreme-healing",
+      "name": "Supreme Healing",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "supreme-healing",
+            "name": "Supreme Healing"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:subclass:life-domain",
+      "name": "Life Domain",
+      "type": "subclass",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "disciple-of-life",
+          "kind": "grant",
+          "target": "srd521:feature:cleric-disciple-of-life",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "life-domain-spells",
+          "kind": "grant",
+          "target": "srd521:feature:cleric-life-domain-spells",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "preserve-life",
+          "kind": "grant",
+          "target": "srd521:feature:cleric-preserve-life",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "blessed-healer",
+          "kind": "grant",
+          "target": "srd521:feature:cleric-blessed-healer",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 6
+          }
+        },
+        {
+          "id": "supreme-healing",
+          "kind": "grant",
+          "target": "srd521:feature:cleric-supreme-healing",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 17
+          }
+        }
+      ]
+    }
+  ]
+}

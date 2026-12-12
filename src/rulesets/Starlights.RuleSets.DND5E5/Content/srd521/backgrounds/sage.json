@@ -1,0 +1,311 @@
+{
+  "elements": [
+    {
+      "id": "srd521:background:sage",
+      "name": "Sage",
+      "type": "background",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "ability-increases",
+          "kind": "selection",
+          "options": {
+            "type": "sage-increases"
+          }
+        },
+        {
+          "id": "arcana",
+          "kind": "grant",
+          "target": "srd521:skill:arcana"
+        },
+        {
+          "id": "history",
+          "kind": "grant",
+          "target": "srd521:skill:history"
+        },
+        {
+          "id": "feat",
+          "kind": "grant",
+          "target": "srd521:origin-feat:magic-initiate"
+        },
+        {
+          "id": "calligraphers-supplies",
+          "kind": "grant",
+          "target": "srd521:tool:calligraphers-supplies"
+        },
+        {
+          "id": "equipment",
+          "kind": "selection",
+          "options": {
+            "type": "sage-package"
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd521:sage-increases:con-int",
+      "name": "Constitution +2, Intelligence +1",
+      "type": "sage-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "constitution",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "intelligence",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intelligence.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:sage-increases:con-wis",
+      "name": "Constitution +2, Wisdom +1",
+      "type": "sage-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "constitution",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "wisdom",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "wisdom.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:sage-increases:int-con",
+      "name": "Intelligence +2, Constitution +1",
+      "type": "sage-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "intelligence",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intelligence.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "constitution",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:sage-increases:int-wis",
+      "name": "Intelligence +2, Wisdom +1",
+      "type": "sage-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "intelligence",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intelligence.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "wisdom",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "wisdom.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:sage-increases:wis-con",
+      "name": "Wisdom +2, Constitution +1",
+      "type": "sage-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "wisdom",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "wisdom.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "constitution",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:sage-increases:wis-int",
+      "name": "Wisdom +2, Intelligence +1",
+      "type": "sage-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "wisdom",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "wisdom.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "intelligence",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intelligence.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:sage-increases:all",
+      "name": "Constitution, Intelligence and Wisdom +1",
+      "type": "sage-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "constitution",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.score"
+          },
+          "operation": "increase",
+          "value": 1
+        },
+        {
+          "id": "intelligence",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intelligence.score"
+          },
+          "operation": "increase",
+          "value": 1
+        },
+        {
+          "id": "wisdom",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "wisdom.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:sage-package:a",
+      "name": "Sage package A",
+      "type": "sage-package",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "starting-package",
+          "gold": 8,
+          "items": [
+            {
+              "target": "srd521:item:quarterstaff",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:tool:calligraphers-supplies",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:book",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:parchment",
+              "quantity": 8
+            },
+            {
+              "target": "srd521:item:robe",
+              "quantity": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "srd521:sage-package:b",
+      "name": "Sage package B — 50 GP",
+      "type": "sage-package",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "starting-package",
+          "gold": 50,
+          "items": []
+        }
+      ]
+    }
+  ]
+}

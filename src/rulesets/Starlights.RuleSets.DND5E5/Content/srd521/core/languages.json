@@ -1,0 +1,308 @@
+{
+  "elements": [
+    {
+      "id": "srd521:language:common",
+      "name": "Common",
+      "type": "language",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "language",
+            "name": "Common"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:language:common-sign-language",
+      "name": "Common Sign Language",
+      "type": "language",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "language",
+            "name": "Common Sign Language"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:language:draconic",
+      "name": "Draconic",
+      "type": "language",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "language",
+            "name": "Draconic"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:language:dwarvish",
+      "name": "Dwarvish",
+      "type": "language",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "language",
+            "name": "Dwarvish"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:language:elvish",
+      "name": "Elvish",
+      "type": "language",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "language",
+            "name": "Elvish"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:language:giant",
+      "name": "Giant",
+      "type": "language",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "language",
+            "name": "Giant"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:language:gnomish",
+      "name": "Gnomish",
+      "type": "language",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "language",
+            "name": "Gnomish"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:language:goblin",
+      "name": "Goblin",
+      "type": "language",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "language",
+            "name": "Goblin"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:language:halfling",
+      "name": "Halfling",
+      "type": "language",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "language",
+            "name": "Halfling"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:language:orc",
+      "name": "Orc",
+      "type": "language",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "language",
+            "name": "Orc"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:language:abyssal",
+      "name": "Abyssal",
+      "type": "language",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "language",
+            "name": "Abyssal"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:language:celestial",
+      "name": "Celestial",
+      "type": "language",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "language",
+            "name": "Celestial"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:language:deep-speech",
+      "name": "Deep Speech",
+      "type": "language",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "language",
+            "name": "Deep Speech"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:language:druidic",
+      "name": "Druidic",
+      "type": "language",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "language",
+            "name": "Druidic"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:language:infernal",
+      "name": "Infernal",
+      "type": "language",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "language",
+            "name": "Infernal"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:language:primordial",
+      "name": "Primordial",
+      "type": "language",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "language",
+            "name": "Primordial"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:language:sylvan",
+      "name": "Sylvan",
+      "type": "language",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "language",
+            "name": "Sylvan"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:language:thieves-cant",
+      "name": "Thieves’ Cant",
+      "type": "language",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "language",
+            "name": "Thieves’ Cant"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:language:undercommon",
+      "name": "Undercommon",
+      "type": "language",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "language",
+            "name": "Undercommon"
+          }
+        ]
+      },
+      "rules": []
+    }
+  ]
+}

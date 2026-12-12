@@ -1,0 +1,1656 @@
+{
+  "elements": [
+    {
+      "id": "srd521:item:club",
+      "name": "Club",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "simple",
+          "mastery": "Slow",
+          "traits": [
+            "light"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d4",
+              "damageType": "bludgeoning",
+              "hands": 1,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:dagger",
+      "name": "Dagger",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "simple",
+          "mastery": "Nick",
+          "traits": [
+            "finesse",
+            "light",
+            "thrown"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength",
+                "dexterity"
+              ],
+              "damage": "1d4",
+              "damageType": "piercing",
+              "hands": 1,
+              "reachFeet": 5
+            },
+            {
+              "id": "thrown",
+              "label": "Thrown",
+              "mode": "ranged",
+              "delivery": "thrown",
+              "abilities": [
+                "strength",
+                "dexterity"
+              ],
+              "damage": "1d4",
+              "damageType": "piercing",
+              "hands": 1,
+              "rangeFeet": {
+                "normal": 20,
+                "long": 60
+              }
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:greatclub",
+      "name": "Greatclub",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "simple",
+          "mastery": "Push",
+          "traits": [
+            "two-handed"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee (two hands)",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d8",
+              "damageType": "bludgeoning",
+              "hands": 2,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:handaxe",
+      "name": "Handaxe",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "simple",
+          "mastery": "Vex",
+          "traits": [
+            "light",
+            "thrown"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d6",
+              "damageType": "slashing",
+              "hands": 1,
+              "reachFeet": 5
+            },
+            {
+              "id": "thrown",
+              "label": "Thrown",
+              "mode": "ranged",
+              "delivery": "thrown",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d6",
+              "damageType": "slashing",
+              "hands": 1,
+              "rangeFeet": {
+                "normal": 20,
+                "long": 60
+              }
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:javelin",
+      "name": "Javelin",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "simple",
+          "mastery": "Slow",
+          "traits": [
+            "thrown"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d6",
+              "damageType": "piercing",
+              "hands": 1,
+              "reachFeet": 5
+            },
+            {
+              "id": "thrown",
+              "label": "Thrown",
+              "mode": "ranged",
+              "delivery": "thrown",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d6",
+              "damageType": "piercing",
+              "hands": 1,
+              "rangeFeet": {
+                "normal": 30,
+                "long": 120
+              }
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:light-hammer",
+      "name": "Light Hammer",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "simple",
+          "mastery": "Nick",
+          "traits": [
+            "light",
+            "thrown"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d4",
+              "damageType": "bludgeoning",
+              "hands": 1,
+              "reachFeet": 5
+            },
+            {
+              "id": "thrown",
+              "label": "Thrown",
+              "mode": "ranged",
+              "delivery": "thrown",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d4",
+              "damageType": "bludgeoning",
+              "hands": 1,
+              "rangeFeet": {
+                "normal": 20,
+                "long": 60
+              }
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:mace",
+      "name": "Mace",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "simple",
+          "mastery": "Sap",
+          "traits": [],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d6",
+              "damageType": "bludgeoning",
+              "hands": 1,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:quarterstaff",
+      "name": "Quarterstaff",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "simple",
+          "mastery": "Topple",
+          "traits": [
+            "versatile"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d6",
+              "damageType": "bludgeoning",
+              "hands": 1,
+              "reachFeet": 5
+            },
+            {
+              "id": "melee-two-hands",
+              "label": "Melee (two hands)",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d8",
+              "damageType": "bludgeoning",
+              "hands": 2,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:sickle",
+      "name": "Sickle",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "simple",
+          "mastery": "Nick",
+          "traits": [
+            "light"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d4",
+              "damageType": "slashing",
+              "hands": 1,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:spear",
+      "name": "Spear",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "simple",
+          "mastery": "Sap",
+          "traits": [
+            "thrown",
+            "versatile"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d6",
+              "damageType": "piercing",
+              "hands": 1,
+              "reachFeet": 5
+            },
+            {
+              "id": "melee-two-hands",
+              "label": "Melee (two hands)",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d8",
+              "damageType": "piercing",
+              "hands": 2,
+              "reachFeet": 5
+            },
+            {
+              "id": "thrown",
+              "label": "Thrown",
+              "mode": "ranged",
+              "delivery": "thrown",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d6",
+              "damageType": "piercing",
+              "hands": 1,
+              "rangeFeet": {
+                "normal": 20,
+                "long": 60
+              }
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:dart",
+      "name": "Dart",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "ranged",
+          "trainingCategory": "simple",
+          "mastery": "Vex",
+          "traits": [
+            "finesse",
+            "thrown"
+          ],
+          "uses": [
+            {
+              "id": "thrown",
+              "label": "Thrown",
+              "mode": "ranged",
+              "delivery": "thrown",
+              "abilities": [
+                "strength",
+                "dexterity"
+              ],
+              "damage": "1d4",
+              "damageType": "piercing",
+              "hands": 1,
+              "rangeFeet": {
+                "normal": 20,
+                "long": 60
+              }
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:light-crossbow",
+      "name": "Light Crossbow",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "ranged",
+          "trainingCategory": "simple",
+          "mastery": "Slow",
+          "traits": [
+            "ammunition",
+            "two-handed"
+          ],
+          "uses": [
+            {
+              "id": "ranged",
+              "label": "Ranged",
+              "mode": "ranged",
+              "delivery": "ammunition",
+              "abilities": [
+                "dexterity"
+              ],
+              "damage": "1d8",
+              "damageType": "piercing",
+              "hands": 2,
+              "rangeFeet": {
+                "normal": 80,
+                "long": 320
+              },
+              "ammunitionItemId": "srd521:item:bolts"
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:shortbow",
+      "name": "Shortbow",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "ranged",
+          "trainingCategory": "simple",
+          "mastery": "Vex",
+          "traits": [
+            "ammunition",
+            "two-handed"
+          ],
+          "uses": [
+            {
+              "id": "ranged",
+              "label": "Ranged",
+              "mode": "ranged",
+              "delivery": "ammunition",
+              "abilities": [
+                "dexterity"
+              ],
+              "damage": "1d6",
+              "damageType": "piercing",
+              "hands": 2,
+              "rangeFeet": {
+                "normal": 80,
+                "long": 320
+              },
+              "ammunitionItemId": "srd521:item:arrows"
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:sling",
+      "name": "Sling",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "ranged",
+          "trainingCategory": "simple",
+          "mastery": "Slow",
+          "traits": [
+            "ammunition"
+          ],
+          "uses": [
+            {
+              "id": "ranged",
+              "label": "Ranged",
+              "mode": "ranged",
+              "delivery": "ammunition",
+              "abilities": [
+                "dexterity"
+              ],
+              "damage": "1d4",
+              "damageType": "bludgeoning",
+              "hands": 1,
+              "rangeFeet": {
+                "normal": 30,
+                "long": 120
+              },
+              "ammunitionItemId": "srd521:item:bullets-sling"
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:battleaxe",
+      "name": "Battleaxe",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Topple",
+          "traits": [
+            "versatile"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d8",
+              "damageType": "slashing",
+              "hands": 1,
+              "reachFeet": 5
+            },
+            {
+              "id": "melee-two-hands",
+              "label": "Melee (two hands)",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d10",
+              "damageType": "slashing",
+              "hands": 2,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:flail",
+      "name": "Flail",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Sap",
+          "traits": [],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d8",
+              "damageType": "bludgeoning",
+              "hands": 1,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:glaive",
+      "name": "Glaive",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Graze",
+          "traits": [
+            "heavy",
+            "two-handed"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee (two hands)",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d10",
+              "damageType": "slashing",
+              "hands": 2,
+              "reachFeet": 10
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:greataxe",
+      "name": "Greataxe",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Cleave",
+          "traits": [
+            "heavy",
+            "two-handed"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee (two hands)",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d12",
+              "damageType": "slashing",
+              "hands": 2,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:greatsword",
+      "name": "Greatsword",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Graze",
+          "traits": [
+            "heavy",
+            "two-handed"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee (two hands)",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "2d6",
+              "damageType": "slashing",
+              "hands": 2,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:halberd",
+      "name": "Halberd",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Cleave",
+          "traits": [
+            "heavy",
+            "two-handed"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee (two hands)",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d10",
+              "damageType": "slashing",
+              "hands": 2,
+              "reachFeet": 10
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:lance",
+      "name": "Lance",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Topple",
+          "traits": [
+            "heavy"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d10",
+              "damageType": "piercing",
+              "hands": 1,
+              "reachFeet": 10
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:longsword",
+      "name": "Longsword",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Sap",
+          "traits": [
+            "versatile"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d8",
+              "damageType": "slashing",
+              "hands": 1,
+              "reachFeet": 5
+            },
+            {
+              "id": "melee-two-hands",
+              "label": "Melee (two hands)",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d10",
+              "damageType": "slashing",
+              "hands": 2,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:maul",
+      "name": "Maul",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Topple",
+          "traits": [
+            "heavy",
+            "two-handed"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee (two hands)",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "2d6",
+              "damageType": "bludgeoning",
+              "hands": 2,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:morningstar",
+      "name": "Morningstar",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Sap",
+          "traits": [],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d8",
+              "damageType": "piercing",
+              "hands": 1,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:pike",
+      "name": "Pike",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Push",
+          "traits": [
+            "heavy",
+            "two-handed"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee (two hands)",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d10",
+              "damageType": "piercing",
+              "hands": 2,
+              "reachFeet": 10
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:rapier",
+      "name": "Rapier",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Vex",
+          "traits": [
+            "finesse"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength",
+                "dexterity"
+              ],
+              "damage": "1d8",
+              "damageType": "piercing",
+              "hands": 1,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:scimitar",
+      "name": "Scimitar",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Nick",
+          "traits": [
+            "finesse",
+            "light"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength",
+                "dexterity"
+              ],
+              "damage": "1d6",
+              "damageType": "slashing",
+              "hands": 1,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:shortsword",
+      "name": "Shortsword",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Vex",
+          "traits": [
+            "finesse",
+            "light"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength",
+                "dexterity"
+              ],
+              "damage": "1d6",
+              "damageType": "piercing",
+              "hands": 1,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:trident",
+      "name": "Trident",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Topple",
+          "traits": [
+            "thrown",
+            "versatile"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d8",
+              "damageType": "piercing",
+              "hands": 1,
+              "reachFeet": 5
+            },
+            {
+              "id": "melee-two-hands",
+              "label": "Melee (two hands)",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d10",
+              "damageType": "piercing",
+              "hands": 2,
+              "reachFeet": 5
+            },
+            {
+              "id": "thrown",
+              "label": "Thrown",
+              "mode": "ranged",
+              "delivery": "thrown",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d8",
+              "damageType": "piercing",
+              "hands": 1,
+              "rangeFeet": {
+                "normal": 20,
+                "long": 60
+              }
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:warhammer",
+      "name": "Warhammer",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Push",
+          "traits": [
+            "versatile"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d8",
+              "damageType": "bludgeoning",
+              "hands": 1,
+              "reachFeet": 5
+            },
+            {
+              "id": "melee-two-hands",
+              "label": "Melee (two hands)",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d10",
+              "damageType": "bludgeoning",
+              "hands": 2,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:war-pick",
+      "name": "War Pick",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Sap",
+          "traits": [
+            "versatile"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d8",
+              "damageType": "piercing",
+              "hands": 1,
+              "reachFeet": 5
+            },
+            {
+              "id": "melee-two-hands",
+              "label": "Melee (two hands)",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d10",
+              "damageType": "piercing",
+              "hands": 2,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:whip",
+      "name": "Whip",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Slow",
+          "traits": [
+            "finesse"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength",
+                "dexterity"
+              ],
+              "damage": "1d4",
+              "damageType": "slashing",
+              "hands": 1,
+              "reachFeet": 10
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:hand-crossbow",
+      "name": "Hand Crossbow",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "ranged",
+          "trainingCategory": "martial",
+          "mastery": "Vex",
+          "traits": [
+            "ammunition",
+            "light"
+          ],
+          "uses": [
+            {
+              "id": "ranged",
+              "label": "Ranged",
+              "mode": "ranged",
+              "delivery": "ammunition",
+              "abilities": [
+                "dexterity"
+              ],
+              "damage": "1d6",
+              "damageType": "piercing",
+              "hands": 1,
+              "rangeFeet": {
+                "normal": 30,
+                "long": 120
+              },
+              "ammunitionItemId": "srd521:item:bolts"
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:heavy-crossbow",
+      "name": "Heavy Crossbow",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "ranged",
+          "trainingCategory": "martial",
+          "mastery": "Push",
+          "traits": [
+            "ammunition",
+            "heavy",
+            "two-handed"
+          ],
+          "uses": [
+            {
+              "id": "ranged",
+              "label": "Ranged",
+              "mode": "ranged",
+              "delivery": "ammunition",
+              "abilities": [
+                "dexterity"
+              ],
+              "damage": "1d10",
+              "damageType": "piercing",
+              "hands": 2,
+              "rangeFeet": {
+                "normal": 100,
+                "long": 400
+              },
+              "ammunitionItemId": "srd521:item:bolts"
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:longbow",
+      "name": "Longbow",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "ranged",
+          "trainingCategory": "martial",
+          "mastery": "Slow",
+          "traits": [
+            "ammunition",
+            "heavy",
+            "two-handed"
+          ],
+          "uses": [
+            {
+              "id": "ranged",
+              "label": "Ranged",
+              "mode": "ranged",
+              "delivery": "ammunition",
+              "abilities": [
+                "dexterity"
+              ],
+              "damage": "1d8",
+              "damageType": "piercing",
+              "hands": 2,
+              "rangeFeet": {
+                "normal": 150,
+                "long": 600
+              },
+              "ammunitionItemId": "srd521:item:arrows"
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:musket",
+      "name": "Musket",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "ranged",
+          "trainingCategory": "martial",
+          "mastery": "Slow",
+          "traits": [
+            "ammunition",
+            "two-handed"
+          ],
+          "uses": [
+            {
+              "id": "ranged",
+              "label": "Ranged",
+              "mode": "ranged",
+              "delivery": "ammunition",
+              "abilities": [
+                "dexterity"
+              ],
+              "damage": "1d12",
+              "damageType": "piercing",
+              "hands": 2,
+              "rangeFeet": {
+                "normal": 40,
+                "long": 120
+              },
+              "ammunitionItemId": "srd521:item:bullets-firearm"
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:pistol",
+      "name": "Pistol",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "ranged",
+          "trainingCategory": "martial",
+          "mastery": "Vex",
+          "traits": [
+            "ammunition"
+          ],
+          "uses": [
+            {
+              "id": "ranged",
+              "label": "Ranged",
+              "mode": "ranged",
+              "delivery": "ammunition",
+              "abilities": [
+                "dexterity"
+              ],
+              "damage": "1d10",
+              "damageType": "piercing",
+              "hands": 1,
+              "rangeFeet": {
+                "normal": 30,
+                "long": 90
+              },
+              "ammunitionItemId": "srd521:item:bullets-firearm"
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    }
+  ]
+}

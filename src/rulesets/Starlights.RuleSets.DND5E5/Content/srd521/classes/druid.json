@@ -1,0 +1,639 @@
+{
+  "elements": [
+    {
+      "id": "srd521:class:druid",
+      "name": "Druid",
+      "type": "class",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": {
+        "progression": {
+          "key": "class-level",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "weaponProficiency": {
+          "categories": [
+            "simple"
+          ]
+        }
+      },
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "proficiency-bonus"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "proficiency-5",
+          "kind": "grant",
+          "target": "srd521:feature:druid-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "proficiency-9",
+          "kind": "grant",
+          "target": "srd521:feature:druid-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 9
+          }
+        },
+        {
+          "id": "proficiency-13",
+          "kind": "grant",
+          "target": "srd521:feature:druid-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 13
+          }
+        },
+        {
+          "id": "proficiency-17",
+          "kind": "grant",
+          "target": "srd521:feature:druid-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 17
+          }
+        },
+        {
+          "id": "intelligence-save",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intelligence.save"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        },
+        {
+          "id": "wisdom-save",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "wisdom.save"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        },
+        {
+          "id": "skills",
+          "kind": "selection",
+          "count": 2,
+          "options": {
+            "ids": [
+              "srd521:skill:animal-handling",
+              "srd521:skill:arcana",
+              "srd521:skill:insight",
+              "srd521:skill:medicine",
+              "srd521:skill:nature",
+              "srd521:skill:perception",
+              "srd521:skill:religion",
+              "srd521:skill:survival"
+            ]
+          }
+        },
+        {
+          "id": "vitality",
+          "kind": "grant",
+          "target": "srd521:feature:druid-hit-point-die"
+        },
+        {
+          "id": "spellcasting",
+          "kind": "grant",
+          "target": "srd521:feature:druid-spellcasting"
+        },
+        {
+          "id": "druidic",
+          "kind": "grant",
+          "target": "srd521:feature:druid-druidic"
+        },
+        {
+          "id": "primal-order",
+          "kind": "grant",
+          "target": "srd521:feature:druid-primal-order"
+        },
+        {
+          "id": "wild-shape",
+          "kind": "grant",
+          "target": "srd521:feature:druid-wild-shape",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 2
+          }
+        },
+        {
+          "id": "wild-companion",
+          "kind": "grant",
+          "target": "srd521:feature:druid-wild-companion",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 2
+          }
+        },
+        {
+          "id": "wild-resurgence",
+          "kind": "grant",
+          "target": "srd521:feature:druid-wild-resurgence",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "elemental-fury",
+          "kind": "grant",
+          "target": "srd521:feature:druid-elemental-fury",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 7
+          }
+        },
+        {
+          "id": "improved-elemental-fury",
+          "kind": "grant",
+          "target": "srd521:feature:druid-improved-elemental-fury",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 15
+          }
+        },
+        {
+          "id": "beast-spells",
+          "kind": "grant",
+          "target": "srd521:feature:druid-beast-spells",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 18
+          }
+        },
+        {
+          "id": "archdruid",
+          "kind": "grant",
+          "target": "srd521:feature:druid-archdruid",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 20
+          }
+        },
+        {
+          "id": "feat-4",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 4
+          }
+        },
+        {
+          "id": "feat-8",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 8
+          }
+        },
+        {
+          "id": "feat-12",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 12
+          }
+        },
+        {
+          "id": "feat-16",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 16
+          }
+        },
+        {
+          "id": "feat-19",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 19
+          }
+        },
+        {
+          "id": "subclass",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:subclass:circle-of-the-land"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:druid-hit-point-die",
+      "name": "Hit Point Die",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": {
+        "hitPointGain": {
+          "mechanic": {
+            "id": "DND5E5.hit-point-gain",
+            "version": 1
+          },
+          "scope": {
+            "kind": "per-attained-level",
+            "progression": "class-level",
+            "subject": "current-or-nearest"
+          },
+          "target": "hit-points",
+          "die": 8,
+          "fixed": 5,
+          "modifier": "constitution.modifier",
+          "starting": "maximum-die"
+        }
+      },
+      "sheet": {
+        "entries": [
+          {
+            "id": "hit-point-die",
+            "name": "Hit Point Die",
+            "description": "D8 per Druid level"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:druid-proficiency-increase",
+      "name": "Proficiency Bonus",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "bonus",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "proficiency-bonus"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:druid-spellcasting",
+      "name": "Spellcasting",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "spellcasting",
+            "name": "Spellcasting"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:druid-druidic",
+      "name": "Druidic",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "druidic",
+            "name": "Druidic"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:druid-primal-order",
+      "name": "Primal Order",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "primal-order",
+            "name": "Primal Order"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:druid-wild-shape",
+      "name": "Wild Shape",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "wild-shape",
+            "name": "Wild Shape"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:druid-wild-companion",
+      "name": "Wild Companion",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "wild-companion",
+            "name": "Wild Companion"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:druid-wild-resurgence",
+      "name": "Wild Resurgence",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "wild-resurgence",
+            "name": "Wild Resurgence"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:druid-elemental-fury",
+      "name": "Elemental Fury",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "elemental-fury",
+            "name": "Elemental Fury"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:druid-improved-elemental-fury",
+      "name": "Improved Elemental Fury",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "improved-elemental-fury",
+            "name": "Improved Elemental Fury"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:druid-beast-spells",
+      "name": "Beast Spells",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "beast-spells",
+            "name": "Beast Spells"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:druid-archdruid",
+      "name": "Archdruid",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "archdruid",
+            "name": "Archdruid"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:druid-circle-of-the-land-spells",
+      "name": "Circle of the Land Spells",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "circle-of-the-land-spells",
+            "name": "Circle of the Land Spells"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:druid-lands-aid",
+      "name": "Land’s Aid",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "lands-aid",
+            "name": "Land’s Aid"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:druid-natural-recovery",
+      "name": "Natural Recovery",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "natural-recovery",
+            "name": "Natural Recovery"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:druid-natures-ward",
+      "name": "Nature’s Ward",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "natures-ward",
+            "name": "Nature’s Ward"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:druid-natures-sanctuary",
+      "name": "Nature’s Sanctuary",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "natures-sanctuary",
+            "name": "Nature’s Sanctuary"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:subclass:circle-of-the-land",
+      "name": "Circle of the Land",
+      "type": "subclass",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "circle-of-the-land-spells",
+          "kind": "grant",
+          "target": "srd521:feature:druid-circle-of-the-land-spells",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "lands-aid",
+          "kind": "grant",
+          "target": "srd521:feature:druid-lands-aid",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "natural-recovery",
+          "kind": "grant",
+          "target": "srd521:feature:druid-natural-recovery",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 6
+          }
+        },
+        {
+          "id": "natures-ward",
+          "kind": "grant",
+          "target": "srd521:feature:druid-natures-ward",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 10
+          }
+        },
+        {
+          "id": "natures-sanctuary",
+          "kind": "grant",
+          "target": "srd521:feature:druid-natures-sanctuary",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 14
+          }
+        }
+      ]
+    }
+  ]
+}

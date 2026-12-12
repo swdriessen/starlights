@@ -1,0 +1,855 @@
+{
+  "elements": [
+    {
+      "id": "srd521:mastery:club",
+      "name": "Club — Slow",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:club"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Club — Slow",
+            "description": "If you hit a creature with this weapon and deal damage to it, you can reduce its Speed by 10 feet until the start of your next turn. If the creature is hit more than once by weapons that have this property, the Speed reduction doesn’t exceed 10 feet."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:dagger",
+      "name": "Dagger — Nick",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:dagger"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Dagger — Nick",
+            "description": "When you make the extra attack of the Light property, you can make it as part of the Attack action instead of as a Bonus Action. You can make this extra attack only once per turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:greatclub",
+      "name": "Greatclub — Push",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:greatclub"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Greatclub — Push",
+            "description": "If you hit a creature with this weapon, you can push the creature up to 10 feet straight away from yourself if it is Large or smaller."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:handaxe",
+      "name": "Handaxe — Vex",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:handaxe"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Handaxe — Vex",
+            "description": "If you hit a creature with this weapon and deal damage to the creature, you have Advantage on your next attack roll against that creature before the end of your next turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:javelin",
+      "name": "Javelin — Slow",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:javelin"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Javelin — Slow",
+            "description": "If you hit a creature with this weapon and deal damage to it, you can reduce its Speed by 10 feet until the start of your next turn. If the creature is hit more than once by weapons that have this property, the Speed reduction doesn’t exceed 10 feet."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:light-hammer",
+      "name": "Light Hammer — Nick",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:light-hammer"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Light Hammer — Nick",
+            "description": "When you make the extra attack of the Light property, you can make it as part of the Attack action instead of as a Bonus Action. You can make this extra attack only once per turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:mace",
+      "name": "Mace — Sap",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:mace"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Mace — Sap",
+            "description": "If you hit a creature with this weapon, that creature has Disadvantage on its next attack roll before the start of your next turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:quarterstaff",
+      "name": "Quarterstaff — Topple",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:quarterstaff"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Quarterstaff — Topple",
+            "description": "If you hit a creature with this weapon, you can force the creature to make a Constitution saving throw (DC 8 plus the ability modifier used to make the attack roll and your Proficiency Bonus). On a failed save, the creature has the Prone condition."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:sickle",
+      "name": "Sickle — Nick",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:sickle"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Sickle — Nick",
+            "description": "When you make the extra attack of the Light property, you can make it as part of the Attack action instead of as a Bonus Action. You can make this extra attack only once per turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:spear",
+      "name": "Spear — Sap",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:spear"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Spear — Sap",
+            "description": "If you hit a creature with this weapon, that creature has Disadvantage on its next attack roll before the start of your next turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:dart",
+      "name": "Dart — Vex",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:dart"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Dart — Vex",
+            "description": "If you hit a creature with this weapon and deal damage to the creature, you have Advantage on your next attack roll against that creature before the end of your next turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:light-crossbow",
+      "name": "Light Crossbow — Slow",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:light-crossbow"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Light Crossbow — Slow",
+            "description": "If you hit a creature with this weapon and deal damage to it, you can reduce its Speed by 10 feet until the start of your next turn. If the creature is hit more than once by weapons that have this property, the Speed reduction doesn’t exceed 10 feet."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:shortbow",
+      "name": "Shortbow — Vex",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:shortbow"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Shortbow — Vex",
+            "description": "If you hit a creature with this weapon and deal damage to the creature, you have Advantage on your next attack roll against that creature before the end of your next turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:sling",
+      "name": "Sling — Slow",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:sling"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Sling — Slow",
+            "description": "If you hit a creature with this weapon and deal damage to it, you can reduce its Speed by 10 feet until the start of your next turn. If the creature is hit more than once by weapons that have this property, the Speed reduction doesn’t exceed 10 feet."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:battleaxe",
+      "name": "Battleaxe — Topple",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:battleaxe"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Battleaxe — Topple",
+            "description": "If you hit a creature with this weapon, you can force the creature to make a Constitution saving throw (DC 8 plus the ability modifier used to make the attack roll and your Proficiency Bonus). On a failed save, the creature has the Prone condition."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:flail",
+      "name": "Flail — Sap",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:flail"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Flail — Sap",
+            "description": "If you hit a creature with this weapon, that creature has Disadvantage on its next attack roll before the start of your next turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:glaive",
+      "name": "Glaive — Graze",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:glaive"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Glaive — Graze",
+            "description": "If your attack roll with this weapon misses a creature, you can deal damage to that creature equal to the ability modifier you used to make the attack roll. This damage is the same type dealt by the weapon, and the damage can be increased only by increasing the ability modifier."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:greataxe",
+      "name": "Greataxe — Cleave",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:greataxe"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Greataxe — Cleave",
+            "description": "If you hit a creature with a melee attack roll using this weapon, you can make a melee attack roll with the weapon against a second creature within 5 feet of the first that is also within your reach. On a hit, the second creature takes the weapon’s damage, but don’t add your ability modifier to that damage unless that modifier is negative. You can make this extra attack only once per turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:greatsword",
+      "name": "Greatsword — Graze",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:greatsword"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Greatsword — Graze",
+            "description": "If your attack roll with this weapon misses a creature, you can deal damage to that creature equal to the ability modifier you used to make the attack roll. This damage is the same type dealt by the weapon, and the damage can be increased only by increasing the ability modifier."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:halberd",
+      "name": "Halberd — Cleave",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:halberd"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Halberd — Cleave",
+            "description": "If you hit a creature with a melee attack roll using this weapon, you can make a melee attack roll with the weapon against a second creature within 5 feet of the first that is also within your reach. On a hit, the second creature takes the weapon’s damage, but don’t add your ability modifier to that damage unless that modifier is negative. You can make this extra attack only once per turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:lance",
+      "name": "Lance — Topple",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:lance"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Lance — Topple",
+            "description": "If you hit a creature with this weapon, you can force the creature to make a Constitution saving throw (DC 8 plus the ability modifier used to make the attack roll and your Proficiency Bonus). On a failed save, the creature has the Prone condition."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:longsword",
+      "name": "Longsword — Sap",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:longsword"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Longsword — Sap",
+            "description": "If you hit a creature with this weapon, that creature has Disadvantage on its next attack roll before the start of your next turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:maul",
+      "name": "Maul — Topple",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:maul"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Maul — Topple",
+            "description": "If you hit a creature with this weapon, you can force the creature to make a Constitution saving throw (DC 8 plus the ability modifier used to make the attack roll and your Proficiency Bonus). On a failed save, the creature has the Prone condition."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:morningstar",
+      "name": "Morningstar — Sap",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:morningstar"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Morningstar — Sap",
+            "description": "If you hit a creature with this weapon, that creature has Disadvantage on its next attack roll before the start of your next turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:pike",
+      "name": "Pike — Push",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:pike"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Pike — Push",
+            "description": "If you hit a creature with this weapon, you can push the creature up to 10 feet straight away from yourself if it is Large or smaller."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:rapier",
+      "name": "Rapier — Vex",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:rapier"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Rapier — Vex",
+            "description": "If you hit a creature with this weapon and deal damage to the creature, you have Advantage on your next attack roll against that creature before the end of your next turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:scimitar",
+      "name": "Scimitar — Nick",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:scimitar"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Scimitar — Nick",
+            "description": "When you make the extra attack of the Light property, you can make it as part of the Attack action instead of as a Bonus Action. You can make this extra attack only once per turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:shortsword",
+      "name": "Shortsword — Vex",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:shortsword"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Shortsword — Vex",
+            "description": "If you hit a creature with this weapon and deal damage to the creature, you have Advantage on your next attack roll against that creature before the end of your next turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:trident",
+      "name": "Trident — Topple",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:trident"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Trident — Topple",
+            "description": "If you hit a creature with this weapon, you can force the creature to make a Constitution saving throw (DC 8 plus the ability modifier used to make the attack roll and your Proficiency Bonus). On a failed save, the creature has the Prone condition."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:warhammer",
+      "name": "Warhammer — Push",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:warhammer"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Warhammer — Push",
+            "description": "If you hit a creature with this weapon, you can push the creature up to 10 feet straight away from yourself if it is Large or smaller."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:war-pick",
+      "name": "War Pick — Sap",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:war-pick"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "War Pick — Sap",
+            "description": "If you hit a creature with this weapon, that creature has Disadvantage on its next attack roll before the start of your next turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:whip",
+      "name": "Whip — Slow",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:whip"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Whip — Slow",
+            "description": "If you hit a creature with this weapon and deal damage to it, you can reduce its Speed by 10 feet until the start of your next turn. If the creature is hit more than once by weapons that have this property, the Speed reduction doesn’t exceed 10 feet."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:hand-crossbow",
+      "name": "Hand Crossbow — Vex",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:hand-crossbow"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Hand Crossbow — Vex",
+            "description": "If you hit a creature with this weapon and deal damage to the creature, you have Advantage on your next attack roll against that creature before the end of your next turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:heavy-crossbow",
+      "name": "Heavy Crossbow — Push",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:heavy-crossbow"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Heavy Crossbow — Push",
+            "description": "If you hit a creature with this weapon, you can push the creature up to 10 feet straight away from yourself if it is Large or smaller."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:longbow",
+      "name": "Longbow — Slow",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:longbow"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Longbow — Slow",
+            "description": "If you hit a creature with this weapon and deal damage to it, you can reduce its Speed by 10 feet until the start of your next turn. If the creature is hit more than once by weapons that have this property, the Speed reduction doesn’t exceed 10 feet."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:musket",
+      "name": "Musket — Slow",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:musket"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Musket — Slow",
+            "description": "If you hit a creature with this weapon and deal damage to it, you can reduce its Speed by 10 feet until the start of your next turn. If the creature is hit more than once by weapons that have this property, the Speed reduction doesn’t exceed 10 feet."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:pistol",
+      "name": "Pistol — Vex",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:pistol"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Pistol — Vex",
+            "description": "If you hit a creature with this weapon and deal damage to the creature, you have Advantage on your next attack roll against that creature before the end of your next turn."
+          }
+        ]
+      },
+      "rules": []
+    }
+  ]
+}

@@ -1,0 +1,622 @@
+{
+  "elements": [
+    {
+      "id": "srd521:class:bard",
+      "name": "Bard",
+      "type": "class",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": {
+        "progression": {
+          "key": "class-level",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "weaponProficiency": {
+          "categories": [
+            "simple"
+          ]
+        }
+      },
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "proficiency-bonus"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "proficiency-5",
+          "kind": "grant",
+          "target": "srd521:feature:bard-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "proficiency-9",
+          "kind": "grant",
+          "target": "srd521:feature:bard-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 9
+          }
+        },
+        {
+          "id": "proficiency-13",
+          "kind": "grant",
+          "target": "srd521:feature:bard-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 13
+          }
+        },
+        {
+          "id": "proficiency-17",
+          "kind": "grant",
+          "target": "srd521:feature:bard-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 17
+          }
+        },
+        {
+          "id": "dexterity-save",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "dexterity.save"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        },
+        {
+          "id": "charisma-save",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "charisma.save"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        },
+        {
+          "id": "skills",
+          "kind": "selection",
+          "count": 3,
+          "options": {
+            "type": "skill"
+          }
+        },
+        {
+          "id": "vitality",
+          "kind": "grant",
+          "target": "srd521:feature:bard-hit-point-die"
+        },
+        {
+          "id": "bardic-inspiration",
+          "kind": "grant",
+          "target": "srd521:feature:bard-bardic-inspiration"
+        },
+        {
+          "id": "spellcasting",
+          "kind": "grant",
+          "target": "srd521:feature:bard-spellcasting"
+        },
+        {
+          "id": "expertise",
+          "kind": "grant",
+          "target": "srd521:feature:bard-expertise",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 2
+          }
+        },
+        {
+          "id": "jack-of-all-trades",
+          "kind": "grant",
+          "target": "srd521:feature:bard-jack-of-all-trades",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 2
+          }
+        },
+        {
+          "id": "font-of-inspiration",
+          "kind": "grant",
+          "target": "srd521:feature:bard-font-of-inspiration",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "countercharm",
+          "kind": "grant",
+          "target": "srd521:feature:bard-countercharm",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 7
+          }
+        },
+        {
+          "id": "expertise-9",
+          "kind": "grant",
+          "target": "srd521:feature:bard-expertise-9",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 9
+          }
+        },
+        {
+          "id": "magical-secrets",
+          "kind": "grant",
+          "target": "srd521:feature:bard-magical-secrets",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 10
+          }
+        },
+        {
+          "id": "superior-inspiration",
+          "kind": "grant",
+          "target": "srd521:feature:bard-superior-inspiration",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 18
+          }
+        },
+        {
+          "id": "words-of-creation",
+          "kind": "grant",
+          "target": "srd521:feature:bard-words-of-creation",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 20
+          }
+        },
+        {
+          "id": "lore-bonus-proficiencies",
+          "kind": "selection",
+          "count": 3,
+          "options": {
+            "type": "skill"
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "feat-4",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 4
+          }
+        },
+        {
+          "id": "feat-8",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 8
+          }
+        },
+        {
+          "id": "feat-12",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 12
+          }
+        },
+        {
+          "id": "feat-16",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 16
+          }
+        },
+        {
+          "id": "feat-19",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 19
+          }
+        },
+        {
+          "id": "subclass",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:subclass:college-of-lore"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:bard-hit-point-die",
+      "name": "Hit Point Die",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": {
+        "hitPointGain": {
+          "mechanic": {
+            "id": "DND5E5.hit-point-gain",
+            "version": 1
+          },
+          "scope": {
+            "kind": "per-attained-level",
+            "progression": "class-level",
+            "subject": "current-or-nearest"
+          },
+          "target": "hit-points",
+          "die": 8,
+          "fixed": 5,
+          "modifier": "constitution.modifier",
+          "starting": "maximum-die"
+        }
+      },
+      "sheet": {
+        "entries": [
+          {
+            "id": "hit-point-die",
+            "name": "Hit Point Die",
+            "description": "D8 per Bard level"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:bard-proficiency-increase",
+      "name": "Proficiency Bonus",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "bonus",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "proficiency-bonus"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:bard-bardic-inspiration",
+      "name": "Bardic Inspiration",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "bardic-inspiration",
+            "name": "Bardic Inspiration"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:bard-spellcasting",
+      "name": "Spellcasting",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "spellcasting",
+            "name": "Spellcasting"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:bard-expertise",
+      "name": "Expertise",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "expertise",
+            "name": "Expertise"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:bard-jack-of-all-trades",
+      "name": "Jack of All Trades",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "jack-of-all-trades",
+            "name": "Jack of All Trades"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:bard-font-of-inspiration",
+      "name": "Font of Inspiration",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "font-of-inspiration",
+            "name": "Font of Inspiration"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:bard-countercharm",
+      "name": "Countercharm",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "countercharm",
+            "name": "Countercharm"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:bard-expertise-9",
+      "name": "Expertise",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "expertise-9",
+            "name": "Expertise"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:bard-magical-secrets",
+      "name": "Magical Secrets",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "magical-secrets",
+            "name": "Magical Secrets"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:bard-superior-inspiration",
+      "name": "Superior Inspiration",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "superior-inspiration",
+            "name": "Superior Inspiration"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:bard-words-of-creation",
+      "name": "Words of Creation",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "words-of-creation",
+            "name": "Words of Creation"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:bard-bonus-proficiencies",
+      "name": "Bonus Proficiencies",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "bonus-proficiencies",
+            "name": "Bonus Proficiencies"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:bard-cutting-words",
+      "name": "Cutting Words",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "cutting-words",
+            "name": "Cutting Words"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:bard-magical-discoveries",
+      "name": "Magical Discoveries",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "magical-discoveries",
+            "name": "Magical Discoveries"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:bard-peerless-skill",
+      "name": "Peerless Skill",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "peerless-skill",
+            "name": "Peerless Skill"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:subclass:college-of-lore",
+      "name": "College of Lore",
+      "type": "subclass",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "bonus-proficiencies",
+          "kind": "grant",
+          "target": "srd521:feature:bard-bonus-proficiencies",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "cutting-words",
+          "kind": "grant",
+          "target": "srd521:feature:bard-cutting-words",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "magical-discoveries",
+          "kind": "grant",
+          "target": "srd521:feature:bard-magical-discoveries",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 6
+          }
+        },
+        {
+          "id": "peerless-skill",
+          "kind": "grant",
+          "target": "srd521:feature:bard-peerless-skill",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 14
+          }
+        }
+      ]
+    }
+  ]
+}

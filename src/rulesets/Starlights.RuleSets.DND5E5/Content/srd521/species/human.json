@@ -1,0 +1,80 @@
+{
+  "elements": [
+    {
+      "id": "srd521:species:human",
+      "name": "Human",
+      "type": "species",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "hand-positions",
+          "policy": "reference-human",
+          "positions": [
+            {
+              "id": "left-hand",
+              "label": "Left hand",
+              "uses": [
+                "wield"
+              ]
+            },
+            {
+              "id": "right-hand",
+              "label": "Right hand",
+              "uses": [
+                "wield"
+              ]
+            }
+          ]
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "resourceful",
+            "name": "Resourceful",
+            "description": "You gain Heroic Inspiration whenever you finish a Long Rest."
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "size",
+          "kind": "selection",
+          "options": {
+            "type": "size"
+          }
+        },
+        {
+          "id": "speed",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "speed"
+          },
+          "operation": "increase",
+          "value": 30
+        },
+        {
+          "id": "skillful",
+          "kind": "selection",
+          "options": {
+            "type": "skill"
+          }
+        },
+        {
+          "id": "versatile",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:origin-feat:alert",
+              "srd521:origin-feat:savage-attacker",
+              "srd521:origin-feat:magic-initiate",
+              "srd521:origin-feat:skilled"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

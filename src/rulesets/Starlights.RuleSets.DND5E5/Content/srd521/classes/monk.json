@@ -1,0 +1,850 @@
+{
+  "elements": [
+    {
+      "id": "srd521:class:monk",
+      "name": "Monk",
+      "type": "class",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": {
+        "progression": {
+          "key": "class-level",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "weaponProficiency": {
+          "categories": [
+            "simple"
+          ]
+        }
+      },
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "proficiency-bonus"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "proficiency-5",
+          "kind": "grant",
+          "target": "srd521:feature:monk-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "proficiency-9",
+          "kind": "grant",
+          "target": "srd521:feature:monk-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 9
+          }
+        },
+        {
+          "id": "proficiency-13",
+          "kind": "grant",
+          "target": "srd521:feature:monk-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 13
+          }
+        },
+        {
+          "id": "proficiency-17",
+          "kind": "grant",
+          "target": "srd521:feature:monk-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 17
+          }
+        },
+        {
+          "id": "strength-save",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "strength.save"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        },
+        {
+          "id": "dexterity-save",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "dexterity.save"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        },
+        {
+          "id": "skills",
+          "kind": "selection",
+          "count": 2,
+          "options": {
+            "ids": [
+              "srd521:skill:acrobatics",
+              "srd521:skill:athletics",
+              "srd521:skill:history",
+              "srd521:skill:insight",
+              "srd521:skill:religion",
+              "srd521:skill:stealth"
+            ]
+          }
+        },
+        {
+          "id": "vitality",
+          "kind": "grant",
+          "target": "srd521:feature:monk-hit-point-die"
+        },
+        {
+          "id": "martial-arts",
+          "kind": "grant",
+          "target": "srd521:feature:monk-martial-arts"
+        },
+        {
+          "id": "unarmored-defense",
+          "kind": "grant",
+          "target": "srd521:feature:monk-unarmored-defense"
+        },
+        {
+          "id": "monks-focus",
+          "kind": "grant",
+          "target": "srd521:feature:monk-monks-focus",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 2
+          }
+        },
+        {
+          "id": "unarmored-movement",
+          "kind": "grant",
+          "target": "srd521:feature:monk-unarmored-movement",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 2
+          }
+        },
+        {
+          "id": "uncanny-metabolism",
+          "kind": "grant",
+          "target": "srd521:feature:monk-uncanny-metabolism",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 2
+          }
+        },
+        {
+          "id": "deflect-attacks",
+          "kind": "grant",
+          "target": "srd521:feature:monk-deflect-attacks",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "slow-fall",
+          "kind": "grant",
+          "target": "srd521:feature:monk-slow-fall",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 4
+          }
+        },
+        {
+          "id": "extra-attack",
+          "kind": "grant",
+          "target": "srd521:feature:monk-extra-attack",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "stunning-strike",
+          "kind": "grant",
+          "target": "srd521:feature:monk-stunning-strike",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "empowered-strikes",
+          "kind": "grant",
+          "target": "srd521:feature:monk-empowered-strikes",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 6
+          }
+        },
+        {
+          "id": "evasion",
+          "kind": "grant",
+          "target": "srd521:feature:monk-evasion",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 7
+          }
+        },
+        {
+          "id": "acrobatic-movement",
+          "kind": "grant",
+          "target": "srd521:feature:monk-acrobatic-movement",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 9
+          }
+        },
+        {
+          "id": "heightened-focus",
+          "kind": "grant",
+          "target": "srd521:feature:monk-heightened-focus",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 10
+          }
+        },
+        {
+          "id": "self-restoration",
+          "kind": "grant",
+          "target": "srd521:feature:monk-self-restoration",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 10
+          }
+        },
+        {
+          "id": "deflect-energy",
+          "kind": "grant",
+          "target": "srd521:feature:monk-deflect-energy",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 13
+          }
+        },
+        {
+          "id": "disciplined-survivor",
+          "kind": "grant",
+          "target": "srd521:feature:monk-disciplined-survivor",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 14
+          }
+        },
+        {
+          "id": "perfect-focus",
+          "kind": "grant",
+          "target": "srd521:feature:monk-perfect-focus",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 15
+          }
+        },
+        {
+          "id": "superior-defense",
+          "kind": "grant",
+          "target": "srd521:feature:monk-superior-defense",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 18
+          }
+        },
+        {
+          "id": "body-and-mind",
+          "kind": "grant",
+          "target": "srd521:feature:monk-body-and-mind",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 20
+          }
+        },
+        {
+          "id": "feat-4",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 4
+          }
+        },
+        {
+          "id": "feat-8",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 8
+          }
+        },
+        {
+          "id": "feat-12",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 12
+          }
+        },
+        {
+          "id": "feat-16",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 16
+          }
+        },
+        {
+          "id": "feat-19",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 19
+          }
+        },
+        {
+          "id": "subclass",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:subclass:warrior-of-the-open-hand"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:monk-hit-point-die",
+      "name": "Hit Point Die",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": {
+        "hitPointGain": {
+          "mechanic": {
+            "id": "DND5E5.hit-point-gain",
+            "version": 1
+          },
+          "scope": {
+            "kind": "per-attained-level",
+            "progression": "class-level",
+            "subject": "current-or-nearest"
+          },
+          "target": "hit-points",
+          "die": 8,
+          "fixed": 5,
+          "modifier": "constitution.modifier",
+          "starting": "maximum-die"
+        }
+      },
+      "sheet": {
+        "entries": [
+          {
+            "id": "hit-point-die",
+            "name": "Hit Point Die",
+            "description": "D8 per Monk level"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-proficiency-increase",
+      "name": "Proficiency Bonus",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "bonus",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "proficiency-bonus"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:monk-martial-arts",
+      "name": "Martial Arts",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "martial-arts",
+            "name": "Martial Arts"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-unarmored-defense",
+      "name": "Unarmored Defense",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "unarmored-defense",
+            "name": "Unarmored Defense"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-monks-focus",
+      "name": "Monk’s Focus",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "monks-focus",
+            "name": "Monk’s Focus"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-unarmored-movement",
+      "name": "Unarmored Movement",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "unarmored-movement",
+            "name": "Unarmored Movement"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-uncanny-metabolism",
+      "name": "Uncanny Metabolism",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "uncanny-metabolism",
+            "name": "Uncanny Metabolism"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-deflect-attacks",
+      "name": "Deflect Attacks",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "deflect-attacks",
+            "name": "Deflect Attacks"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-slow-fall",
+      "name": "Slow Fall",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "slow-fall",
+            "name": "Slow Fall"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-extra-attack",
+      "name": "Extra Attack",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "extra-attack",
+            "name": "Extra Attack"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-stunning-strike",
+      "name": "Stunning Strike",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "stunning-strike",
+            "name": "Stunning Strike"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-empowered-strikes",
+      "name": "Empowered Strikes",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "empowered-strikes",
+            "name": "Empowered Strikes"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-evasion",
+      "name": "Evasion",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "evasion",
+            "name": "Evasion"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-acrobatic-movement",
+      "name": "Acrobatic Movement",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "acrobatic-movement",
+            "name": "Acrobatic Movement"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-heightened-focus",
+      "name": "Heightened Focus",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "heightened-focus",
+            "name": "Heightened Focus"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-self-restoration",
+      "name": "Self-Restoration",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "self-restoration",
+            "name": "Self-Restoration"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-deflect-energy",
+      "name": "Deflect Energy",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "deflect-energy",
+            "name": "Deflect Energy"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-disciplined-survivor",
+      "name": "Disciplined Survivor",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "disciplined-survivor",
+            "name": "Disciplined Survivor"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-perfect-focus",
+      "name": "Perfect Focus",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "perfect-focus",
+            "name": "Perfect Focus"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-superior-defense",
+      "name": "Superior Defense",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "superior-defense",
+            "name": "Superior Defense"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-body-and-mind",
+      "name": "Body and Mind",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "body-and-mind",
+            "name": "Body and Mind"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-open-hand-technique",
+      "name": "Open Hand Technique",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "open-hand-technique",
+            "name": "Open Hand Technique"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-wholeness-of-body",
+      "name": "Wholeness of Body",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "wholeness-of-body",
+            "name": "Wholeness of Body"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-fleet-step",
+      "name": "Fleet Step",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "fleet-step",
+            "name": "Fleet Step"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:monk-quivering-palm",
+      "name": "Quivering Palm",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "quivering-palm",
+            "name": "Quivering Palm"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:subclass:warrior-of-the-open-hand",
+      "name": "Warrior of the Open Hand",
+      "type": "subclass",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "open-hand-technique",
+          "kind": "grant",
+          "target": "srd521:feature:monk-open-hand-technique",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "wholeness-of-body",
+          "kind": "grant",
+          "target": "srd521:feature:monk-wholeness-of-body",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 6
+          }
+        },
+        {
+          "id": "fleet-step",
+          "kind": "grant",
+          "target": "srd521:feature:monk-fleet-step",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 11
+          }
+        },
+        {
+          "id": "quivering-palm",
+          "kind": "grant",
+          "target": "srd521:feature:monk-quivering-palm",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 17
+          }
+        }
+      ]
+    }
+  ]
+}

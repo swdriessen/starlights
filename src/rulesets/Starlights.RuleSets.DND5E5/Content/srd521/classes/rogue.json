@@ -1,0 +1,814 @@
+{
+  "elements": [
+    {
+      "id": "srd521:class:rogue",
+      "name": "Rogue",
+      "type": "class",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": {
+        "progression": {
+          "key": "class-level",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "weaponProficiency": {
+          "categories": [
+            "simple"
+          ]
+        }
+      },
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "proficiency-bonus"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "proficiency-5",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "proficiency-9",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 9
+          }
+        },
+        {
+          "id": "proficiency-13",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 13
+          }
+        },
+        {
+          "id": "proficiency-17",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 17
+          }
+        },
+        {
+          "id": "dexterity-save",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "dexterity.save"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        },
+        {
+          "id": "intelligence-save",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intelligence.save"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        },
+        {
+          "id": "skills",
+          "kind": "selection",
+          "count": 4,
+          "options": {
+            "ids": [
+              "srd521:skill:acrobatics",
+              "srd521:skill:athletics",
+              "srd521:skill:deception",
+              "srd521:skill:insight",
+              "srd521:skill:intimidation",
+              "srd521:skill:investigation",
+              "srd521:skill:perception",
+              "srd521:skill:persuasion",
+              "srd521:skill:sleight-of-hand",
+              "srd521:skill:stealth"
+            ]
+          }
+        },
+        {
+          "id": "vitality",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-hit-point-die"
+        },
+        {
+          "id": "expertise",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-expertise"
+        },
+        {
+          "id": "sneak-attack",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-sneak-attack"
+        },
+        {
+          "id": "thieves-cant",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-thieves-cant"
+        },
+        {
+          "id": "weapon-mastery",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-weapon-mastery"
+        },
+        {
+          "id": "cunning-action",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-cunning-action",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 2
+          }
+        },
+        {
+          "id": "steady-aim",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-steady-aim",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "cunning-strike",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-cunning-strike",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "uncanny-dodge",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-uncanny-dodge",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "expertise-6",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-expertise-6",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 6
+          }
+        },
+        {
+          "id": "evasion",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-evasion",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 7
+          }
+        },
+        {
+          "id": "reliable-talent",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-reliable-talent",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 7
+          }
+        },
+        {
+          "id": "improved-cunning-strike",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-improved-cunning-strike",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 11
+          }
+        },
+        {
+          "id": "devious-strikes",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-devious-strikes",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 14
+          }
+        },
+        {
+          "id": "slippery-mind",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-slippery-mind",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 15
+          }
+        },
+        {
+          "id": "elusive",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-elusive",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 18
+          }
+        },
+        {
+          "id": "stroke-of-luck",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-stroke-of-luck",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 20
+          }
+        },
+        {
+          "id": "weapon-masteries",
+          "kind": "selection",
+          "options": {
+            "type": "mastery"
+          },
+          "count": 2
+        },
+        {
+          "id": "feat-4",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 4
+          }
+        },
+        {
+          "id": "feat-8",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 8
+          }
+        },
+        {
+          "id": "feat-10",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 10
+          }
+        },
+        {
+          "id": "feat-12",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 12
+          }
+        },
+        {
+          "id": "feat-16",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 16
+          }
+        },
+        {
+          "id": "feat-19",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 19
+          }
+        },
+        {
+          "id": "subclass",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:subclass:thief"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:rogue-hit-point-die",
+      "name": "Hit Point Die",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": {
+        "hitPointGain": {
+          "mechanic": {
+            "id": "DND5E5.hit-point-gain",
+            "version": 1
+          },
+          "scope": {
+            "kind": "per-attained-level",
+            "progression": "class-level",
+            "subject": "current-or-nearest"
+          },
+          "target": "hit-points",
+          "die": 8,
+          "fixed": 5,
+          "modifier": "constitution.modifier",
+          "starting": "maximum-die"
+        }
+      },
+      "sheet": {
+        "entries": [
+          {
+            "id": "hit-point-die",
+            "name": "Hit Point Die",
+            "description": "D8 per Rogue level"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:rogue-proficiency-increase",
+      "name": "Proficiency Bonus",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "bonus",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "proficiency-bonus"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:rogue-expertise",
+      "name": "Expertise",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "expertise",
+            "name": "Expertise"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:rogue-sneak-attack",
+      "name": "Sneak Attack",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "sneak-attack",
+            "name": "Sneak Attack"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:rogue-thieves-cant",
+      "name": "Thieves’ Cant",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "thieves-cant",
+            "name": "Thieves’ Cant"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:rogue-weapon-mastery",
+      "name": "Weapon Mastery",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "weapon-mastery",
+            "name": "Weapon Mastery"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:rogue-cunning-action",
+      "name": "Cunning Action",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "cunning-action",
+            "name": "Cunning Action"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:rogue-steady-aim",
+      "name": "Steady Aim",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "steady-aim",
+            "name": "Steady Aim"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:rogue-cunning-strike",
+      "name": "Cunning Strike",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "cunning-strike",
+            "name": "Cunning Strike"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:rogue-uncanny-dodge",
+      "name": "Uncanny Dodge",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "uncanny-dodge",
+            "name": "Uncanny Dodge"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:rogue-expertise-6",
+      "name": "Expertise",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "expertise-6",
+            "name": "Expertise"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:rogue-evasion",
+      "name": "Evasion",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "evasion",
+            "name": "Evasion"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:rogue-reliable-talent",
+      "name": "Reliable Talent",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "reliable-talent",
+            "name": "Reliable Talent"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:rogue-improved-cunning-strike",
+      "name": "Improved Cunning Strike",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "improved-cunning-strike",
+            "name": "Improved Cunning Strike"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:rogue-devious-strikes",
+      "name": "Devious Strikes",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "devious-strikes",
+            "name": "Devious Strikes"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:rogue-slippery-mind",
+      "name": "Slippery Mind",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "slippery-mind",
+            "name": "Slippery Mind"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:rogue-elusive",
+      "name": "Elusive",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "elusive",
+            "name": "Elusive"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:rogue-stroke-of-luck",
+      "name": "Stroke of Luck",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "stroke-of-luck",
+            "name": "Stroke of Luck"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:rogue-fast-hands",
+      "name": "Fast Hands",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "fast-hands",
+            "name": "Fast Hands"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:rogue-second-story-work",
+      "name": "Second-Story Work",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "second-story-work",
+            "name": "Second-Story Work"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:rogue-supreme-sneak",
+      "name": "Supreme Sneak",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "supreme-sneak",
+            "name": "Supreme Sneak"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:rogue-use-magic-device",
+      "name": "Use Magic Device",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "use-magic-device",
+            "name": "Use Magic Device"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:rogue-thiefs-reflexes",
+      "name": "Thief’s Reflexes",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "thiefs-reflexes",
+            "name": "Thief’s Reflexes"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:subclass:thief",
+      "name": "Thief",
+      "type": "subclass",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "fast-hands",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-fast-hands",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "second-story-work",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-second-story-work",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "supreme-sneak",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-supreme-sneak",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 9
+          }
+        },
+        {
+          "id": "use-magic-device",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-use-magic-device",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 13
+          }
+        },
+        {
+          "id": "thiefs-reflexes",
+          "kind": "grant",
+          "target": "srd521:feature:rogue-thiefs-reflexes",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 17
+          }
+        }
+      ]
+    }
+  ]
+}
