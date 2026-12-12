@@ -34,17 +34,33 @@ parallelism helps. Independent reviewers must not review their own work.
    [green-base and checkout rules](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#green-base-and-checkout-ownership)
    before creating a worktree or assigning feature implementation. Work directly
    or assign one `starlights-implementer` a cohesive vertical slice in the
-   owned checkout, reusing it for sequential work and review. Additional
-   worktrees require requester approval. Identify dependencies, ownership,
-   serialized build outputs, ports, storage and browser resources before
-   dispatch. Give each worker the request, acceptance criteria, scope,
-   checkout, permissions, green-base evidence and verification needed.
+   owned checkout, reusing the feature worktree for integration and review.
+   Apply the worktree and baseline rules in local workflow. Identify dependencies,
+   ownership, serialized build outputs, ports, storage and browser resources
+   before dispatch. Give each worker the request, acceptance criteria, scope,
+   checkout, permissions, baseline evidence and verification needed.
+   Name the production entry point and end-to-end acceptance check for the
+   assigned journey. Assign the worker to connect the necessary layers and
+   run that check before handoff, or report a concrete blocker or execution
+   limit. For an essential prerequisite that cannot run the journey alone,
+   identify its verifiable result and the journey it unlocks. Intermediate
+   checkpoints support recovery, not a new assignment for each prerequisite.
    When authorized, commit cohesive working increments frequently after focused
    checks. Before requesting implementation review, require the implementer
    to pass the focused handoff checks in local workflow, commit the completed
    changes when authorized, and report the snapshot, results and remaining state.
    A failed or unavailable check blocks handoff. A checkpoint is not acceptance;
    final verification remains with the reviewer.
+   If two consecutive continuations of the same assignment leave the same
+   observable acceptance scenario failing or unverified, reassess before the
+   next continuation. Trace the missing production path and essential
+   prerequisites; choose a smaller safe increment, a specific next
+   hypothesis and check, or report a concrete blocker. If investigation is
+   needed, identify the evidence it must produce and how it unblocks the
+   journey, then resume implementation against the same acceptance check.
+   Record the decision and preserve required safety and independent review
+   gates. Do not treat passing prerequisite checks alone as delivery of the
+   scenario.
    Reuse a worker for repairs to its own assignment. For parallel work,
    start ready tasks first and revisit the dependency plan as work completes.
    After pre-integration checks and gates pass, integrate a prerequisite into

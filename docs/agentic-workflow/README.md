@@ -4,6 +4,8 @@
 
 - [Start or resume work](#start-or-resume-work)
 - [Lifecycle](#lifecycle)
+  - [Planning](#planning)
+  - [Implementation and delivery](#implementation-and-delivery)
 - [Roles](#roles)
 - [Records and permissions](#records-and-permissions)
 - [Policies and procedures](#policies-and-procedures)
@@ -33,28 +35,73 @@ needing coordinated assignments; a local request alone does not require it.
 
 ## Lifecycle
 
+These diagrams summarize the workflow; the linked policies own the details and
+exceptions.
+
+### Planning
+
 ```mermaid
 flowchart TD
-    A[Request or ticket] --> B[Short acceptance checklist]
-    B --> C{Upfront review needed?}
-    C -->|Requirements or architecture gate| D[Independent review]
-    C -->|No| E[Implement and run focused checks]
-    D -->|Approved| E
-    D -->|Rejected| I[Revise requirements or design]
-    I --> D
-    E --> F[Integrate stable snapshot]
-    F --> G[Independent QA and final checks]
-    G -->|Repair needed| E
-    G -->|Full feature verified| H[Report local delivery]
+    A[Request or ticket] --> B[Acceptance checklist and scope]
+    B --> C{Broad or coordinated work?}
+    C -->|Yes| D[Plan stories, dependencies and ownership]
+    C -->|No| E[Handle directly]
+    D --> F{Upfront requirements review required?}
+    E --> F
+    F -->|Yes| G[Independent requirements review]
+    G -->|Rejected| H[Revise requirements]
+    H --> G
+    G -->|Approved| I{Architecture review required?}
+    F -->|No| I
+    I -->|Yes| J[Proposal and independent architecture review]
+    J -->|Rejected| K[Revise design]
+    K --> J
+    J -->|Approved| X[Select verification tier and required gates]
+    I -->|No| X
+    X --> L[Handoff: scope, criteria, tier and approvals]
+```
+
+### Implementation and delivery
+
+```mermaid
+flowchart TD
+    L[Handoff: scope, criteria, tier and approvals] --> W[Prepare checkout, resources and applicable baseline checks]
+    W --> B{Applicable baseline checks satisfied?}
+    B -->|Yes| M[Implement and run focused checks]
+    B -->|No| Z[Resolve blocker or report unverified]
+    M --> N{Prerequisite gate required?}
+    N -->|Yes| O[Complete prerequisite integration and required gate]
+    O -->|Passed| P[Continue dependent work]
+    P --> M
+    O -->|Repair needed| M
+    N -->|No| Q[Prepare stable combined snapshot and handoff]
+    Q --> R{Code work?}
+    R -->|Yes| S[Independent QA: focused or full tier]
+    R -->|No| T[Applicable documentation checks and review gates]
+    S -->|Repair needed| U[Repair and rerun affected checks]
+    T -->|Repair needed| U
+    U --> Q
+    S -->|Full requested scope verified| V[Report local delivery]
+    T -->|Required checks passed| V
 ```
 
 An ordinary ticket is enough; detailed planning and upfront specification
 review are selective. Existing approved requirements and designs can be reused.
-Independent stories can run in parallel in isolated worktrees when authorized
-under the [checkout rules](LOCAL-WORKFLOW.md#green-base-and-checkout-ownership),
-then integrate in dependency order. A story pass does not complete the feature: final QA
-checks the full requested scope. Where authorized, make frequent cohesive,
-working commits after focused checks to support recovery and human review.
+Requirements and architecture reviews are separate gates; a material change
+may require returning to the appropriate gate. Unavailable permissions,
+evidence or required checks block the affected work rather than passing it.
+An evidenced unrelated baseline failure can be separated from passing affected
+checks under the [checkout rules](LOCAL-WORKFLOW.md#green-base-and-checkout-ownership).
+Stories share the feature worktree and branch. Additional worktrees for
+parallel stories require explicit requester approval under the checkout rules.
+An explicit prerequisite gate may require
+acceptance before integration. A story pass does not complete the feature:
+final QA checks the full requested scope using the applicable
+[verification tier](LOCAL-WORKFLOW.md#verification-tiers). The
+[small-change exception](LOCAL-WORKFLOW.md#gates-and-local-delivery) limits
+baseline and local final checks for qualifying work. Where
+authorized, make frequent cohesive, working commits after focused checks to
+support recovery and human review.
 For frontend work, implementation includes focused browser checks; independent
 QA exercises the affected acceptance journeys on the integrated snapshot. See
 [work hierarchy and planning](LOCAL-WORKFLOW.md#work-hierarchy-and-plans)

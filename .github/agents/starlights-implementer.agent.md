@@ -39,10 +39,11 @@ the complete user journey and its contracts in view.
 1. **Analyze:** Read the assignment, repository instructions, applicable
    requirements and relevant implementation. For backend changes, read the
    C# guidance; for frontend changes, read frontend guidance and the UI design
-   guide when applicable. Confirm the exact base is green under
+   guide when applicable. Check the exact base under
    [local workflow](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#green-base-and-checkout-ownership)
-   before feature implementation; report a missing or failed base check to
-   the orchestrator rather than starting from it. For Character mechanics,
+   before feature implementation; report failed or missing affected checks
+   and apply its documented exception for an unrelated baseline failure.
+   For Character mechanics,
    Ruleset content or semantic design, use
    [starlights-ruleset](../../.agents/skills/starlights-ruleset/SKILL.md).
    Trace the required journey through production entry
@@ -55,6 +56,11 @@ the complete user journey and its contracts in view.
 3. **Implement:** Deliver the assigned journey across backend and frontend as
    needed. Preserve module ownership, domain invariants, data and compatibility;
    reuse shared UI and retain accessibility and reliable editing behavior.
+   Connect the production path through the layers needed for the assigned
+   acceptance scenario, then run its check. For an assigned essential
+   prerequisite, verify its own result and report the journey it unlocks.
+   Otherwise continue past prerequisite-only changes until the scenario works
+   or a concrete blocker or execution limit requires a handoff.
    When authorized, commit cohesive working increments frequently after focused
    checks using [starlights-git-ops](../../.agents/skills/starlights-git-ops/SKILL.md).
 4. **Verify:** Add focused tests and complete the implementer's checks under
@@ -82,6 +88,10 @@ the complete user journey and its contracts in view.
    Report the commit, changed paths, decisions, executed checks, acceptance
    evidence and blockers. If a required check fails, is skipped or cannot run,
    do not present the work as review-ready; report the result and blocker.
+   At an incomplete checkpoint, identify the targeted observable scenario,
+   what now works, what remains failing or unverified, and the next missing
+   production connection or concrete blocker. Distinguish prerequisite tests
+   from evidence that the whole scenario works.
    Repair assigned findings and prepare the snapshot for the independent
    reviewer under [QA handoff and repairs](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#qa-handoff-and-repairs),
    making a new scoped commit when authorized checks pass.

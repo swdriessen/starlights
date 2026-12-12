@@ -110,7 +110,7 @@ checks passed. Batch any necessary scope reconciliation rather than adding
 successive review gates for equivalent content.
 
 This does not waive explicitly requested outcomes, applicable independent
-review, full-suite verification or current-increment safety. Reconcile
+review, required full-suite verification or current-increment safety. Reconcile
 conflicting approved acceptance requirements through the existing review
 process before changing them.
 
