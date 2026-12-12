@@ -11,6 +11,7 @@ internal sealed class CharacterEditOperationRecordConfiguration : IEntityTypeCon
     {
         builder.ToTable("character_edit_operations", table =>
         {
+            table.UseSqlOutputClause(false);
             table.HasCheckConstraint("CK_character_edit_operations_fingerprint_version",
                 "[fingerprint_version] IN (1, 2, 3)");
             table.HasCheckConstraint("CK_character_edit_operations_owner",
@@ -90,6 +91,7 @@ internal sealed class CharacterEditOperationRecordConfiguration : IEntityTypeCon
         builder.Property(record => record.Status).HasColumnName("status").HasMaxLength(20);
         builder.Property(record => record.CapabilityPayload).HasColumnName("capability_payload");
         builder.Property(record => record.CapabilityPayloadDigest).HasColumnName("capability_payload_digest").HasMaxLength(64);
+        builder.Property(record => record.RetainedAsEvidence).HasColumnName("retained_as_evidence").HasDefaultValue(false);
         builder.Property(record => record.Failure).HasColumnName("failure").HasMaxLength(200);
         builder.Property(record => record.Sheet).HasColumnName("sheet");
         builder.Property(record => record.OwnerIdAtAcceptance).HasColumnName("owner_id_at_acceptance");

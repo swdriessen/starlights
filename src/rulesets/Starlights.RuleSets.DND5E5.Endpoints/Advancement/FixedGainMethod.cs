@@ -6,7 +6,7 @@ namespace Starlights.RuleSets.DND5E5.Endpoints.Advancement;
 [JsonConverter(typeof(JsonStringEnumConverter<FixedGainMethod>))]
 public enum FixedGainMethod
 {
-    /// <summary>The fixed amount declared by the pinned Fighter progression.</summary>
+    /// <summary>The fixed amount declared by the pinned class progression.</summary>
     [JsonStringEnumMemberName("fixed")]
     Fixed
 }

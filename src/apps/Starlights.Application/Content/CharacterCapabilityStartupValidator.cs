@@ -16,18 +16,20 @@ internal sealed class CharacterCapabilityStartupValidator(
     ContentPackReader contentReader,
     RulesetContentRegistry contentRulesets,
     IRulesetContentInterpreter<ContentPack> contentInterpreter,
-    CharacterRulesets characterRulesets) : IHostedService
+    CharacterRulesets characterRulesets,
+    AuthoredCapabilityManifest authoredManifest,
+    IEnumerable<CharacterContentCatalog> catalogs) : IHostedService
 {
     public Task StartAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var required = requiredCapabilities.ToArray();
+        var required = requiredCapabilities.Concat(authoredManifest.Bindings).ToArray();
         if (characterRulesets.GetRequired("DND5E5") is not IRequiredCompositionContentValidation policy
             || required.Select(descriptor => descriptor.Key).Distinct().Count() != required.Length
             || required.Length != policy.RequiredValidatorKeys.Count
             || !required.Select(descriptor => descriptor.Key).ToHashSet().SetEquals(policy.RequiredValidatorKeys))
         {
-            throw Invalid("The application must declare each exact required F05 capability binding once.");
+            throw Invalid("The application must declare each exact required capability binding once.");
         }
 
         var resolvers = contentValidatorResolvers.ToArray();
@@ -90,6 +92,13 @@ internal sealed class CharacterCapabilityStartupValidator(
         {
             throw Invalid("The required binding needs contextual validation on its same exact provider.");
         }
+        var evidenceKey = (characterRulesets.GetRequired(descriptor.Key.RulesetId)
+            as IRequiredOperationEvidenceValidation)?.RequiredOperationEvidenceValidatorFor(descriptor.Key.Content);
+        if (evidenceKey is not null && (evidenceKey != descriptor.Key || contextualKey != descriptor.Key
+            || persistedValidator is not IOperationEvidenceCompositionValidator))
+        {
+            throw Invalid("The required evidence policy does not use its same exact contextual provider.");
+        }
         var document = contentReader.Read(stream);
         if (document.RulesetId != descriptor.Key.RulesetId
             || document.Id != descriptor.Key.PackId
@@ -102,17 +111,19 @@ internal sealed class CharacterCapabilityStartupValidator(
         }
 
         var content = contentInterpreter.Interpret(document);
-        if (!content.Elements.TryGetValue("srd521:class:fighter", out var fighter)
-            || fighter.Property<FighterAdvancementProperty>() is not { ClassLevels.Count: 20 } advancement
-            || advancement.Subclasses.Count != 1
-            || !StringComparer.Ordinal.Equals(content.RawPackSha256, descriptor.ExpectedRawPackSha256)
-            || !StringComparer.Ordinal.Equals(
-                persistedValidator.ValidatedRawPackSha256,
-                content.RawPackSha256)
-            || provider is not CharacterAdvancementCapabilityProvider dndProvider
-            || !dndProvider.Advancement.HasSameDeclarationAs(advancement))
+        if (provider is not AuthoredAdvancementCapabilityProvider
+            || evidenceKey != descriptor.Key || contextualKey != descriptor.Key
+            || persistedValidator is not IOperationEvidenceCompositionValidator)
         {
-            throw Invalid("The required DND5E5 Fighter advancement provider is not bound to the parsed F05 declaration.");
+            throw Invalid("The authored binding requires the same exact contextual evidence validator.");
+        }
+        var available = catalogs.ToArray();
+        if (available.Length != 1
+            || !StringComparer.Ordinal.Equals(available[0].GetContentPackDocument(descriptor.Key.Content).RawPackSha256,
+                descriptor.ExpectedRawPackSha256)
+            || !StringComparer.Ordinal.Equals(content.RawPackSha256, descriptor.ExpectedRawPackSha256))
+        {
+            throw Invalid("The authored capability resource and catalog do not match the trusted digest.");
         }
     }
 

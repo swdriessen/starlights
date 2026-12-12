@@ -1,0 +1,231 @@
+{
+  "format": "starlights-content-proposal/1",
+  "id": "srd-5.2.1-v2-draft",
+  "name": "SRD 5.2.1 - Fighter progression proposal",
+  "version": "0.1.0",
+  "licence": "CC-BY-4.0",
+  "attribution": "Rules data derived from the System Reference Document 5.2.1 by Wizards of the Coast LLC, https://www.dndbeyond.com/srd, licensed under https://creativecommons.org/licenses/by/4.0/legalcode.",
+  "proposal": {
+    "status": "draft",
+    "scope": "Illustrates generic progression, a per-level hit-point benefit, subclass selection and Champion feature grants; not a complete Fighter, content pack or executable schema.",
+    "assumptions": [
+      "A progression belongs to a particular Element occurrence, not the shared Element definition.",
+      "A progression lookup checks the current occurrence, then its nearest ancestor with the named progression; a missing progression is unresolved.",
+      "A granted hit-point benefit produces one gain for each attained level of its resolved progression, not an additional unscoped gain.",
+      "Each gain retains the benefit's granting origin, progression occurrence and attained level; other properties on the Element are not implicitly repeated.",
+      "Per-level gain decisions and results are retained when a level becomes inactive and revalidated when it is restored; rerolls require an explicit operation.",
+      "The hit-point-gain property declares a die, modifier and target for a provisional DND5E5 mechanic, not a complete hit-point calculation.",
+      "The DND5E5 calculation determines starting-class and multiclass treatment, available gain methods and other applicable constraints from the relevant context.",
+      "A hit-point target must resolve explicitly; a missing target is unresolved rather than implicitly redirected to another Character.",
+      "The proposed per-level hit-point mechanic and progression lookup are unimplemented and require review alongside the existing shared contracts.",
+      "Selection tags match explicitly declared Element tags; matching does not grant an Element.",
+      "Feature Elements without Rules are placeholders, not implementations of their effects."
+    ],
+    "deferred": [
+      "Fighter class features, proficiency, equipment, feats and other advancement.",
+      "The precise hit-point calculation, minimums, modifier changes, multiclass ordering and first-class promotion behavior.",
+      "Fighting Style options and the mechanics and presentation of Champion features.",
+      "Final progression, hit-point gain, context, matching and requirement schemas and their validation."
+    ]
+  },
+  "sources": [
+    { "id": "source:srd-5.2.1", "name": "SRD 5.2.1" }
+  ],
+  "elements": [
+    {
+      "id": "srd521:character:default",
+      "name": "Dungeons & Dragons",
+      "type": "character",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        { "id": "class", "kind": "selection", "options": { "type": "class" } }
+      ]
+    },
+    {
+      "id": "srd521:class:fighter",
+      "name": "Fighter",
+      "type": "class",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": {
+        "progression": {
+          "id": "level",
+          "minimum": 1,
+          "maximum": 20
+        }
+      },
+      "rules": [
+        {
+          "id": "hit-points",
+          "kind": "grant",
+          "target": "srd521:benefit:fighter-hit-points"
+        },
+        {
+          "id": "subclass-opportunity",
+          "kind": "grant",
+          "target": "srd521:feature:fighter-subclass",
+          "requirement": {
+            "subject": { "kind": "progression", "id": "level", "lookup": "self-or-nearest-ancestor" },
+            "statistic": "level",
+            "atLeast": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd521:benefit:fighter-hit-points",
+      "name": "Fighter Hit Point Gain",
+      "type": "benefit",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": {
+        "hit-point-gain": {
+          "perAttainedLevel": { "progression": "level", "lookup": "self-or-nearest-ancestor" },
+          "target": { "subject": "character", "statistic": "hit-points" },
+          "hitDie": "1d10",
+          "modifier": "constitution.modifier"
+        }
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:fighter-subclass",
+      "name": "Fighter Subclass",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "choose-subclass",
+          "kind": "selection",
+          "options": { "type": "subclass", "tags": ["srd521:class:fighter"] }
+        }
+      ]
+    },
+    {
+      "id": "srd521:subclass:champion",
+      "name": "Champion",
+      "type": "subclass",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "tags": ["srd521:class:fighter"],
+      "rules": [
+        {
+          "id": "improved-critical",
+          "kind": "grant",
+          "target": "srd521:feature:improved-critical",
+          "requirement": {
+            "subject": { "kind": "progression", "id": "level", "lookup": "self-or-nearest-ancestor" },
+            "statistic": "level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "remarkable-athlete",
+          "kind": "grant",
+          "target": "srd521:feature:remarkable-athlete",
+          "requirement": {
+            "subject": { "kind": "progression", "id": "level", "lookup": "self-or-nearest-ancestor" },
+            "statistic": "level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "additional-fighting-style",
+          "kind": "grant",
+          "target": "srd521:feature:additional-fighting-style",
+          "requirement": {
+            "subject": { "kind": "progression", "id": "level", "lookup": "self-or-nearest-ancestor" },
+            "statistic": "level",
+            "atLeast": 7
+          }
+        },
+        {
+          "id": "heroic-warrior",
+          "kind": "grant",
+          "target": "srd521:feature:heroic-warrior",
+          "requirement": {
+            "subject": { "kind": "progression", "id": "level", "lookup": "self-or-nearest-ancestor" },
+            "statistic": "level",
+            "atLeast": 10
+          }
+        },
+        {
+          "id": "superior-critical",
+          "kind": "grant",
+          "target": "srd521:feature:superior-critical",
+          "requirement": {
+            "subject": { "kind": "progression", "id": "level", "lookup": "self-or-nearest-ancestor" },
+            "statistic": "level",
+            "atLeast": 15
+          }
+        },
+        {
+          "id": "survivor",
+          "kind": "grant",
+          "target": "srd521:feature:survivor",
+          "requirement": {
+            "subject": { "kind": "progression", "id": "level", "lookup": "self-or-nearest-ancestor" },
+            "statistic": "level",
+            "atLeast": 18
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:improved-critical",
+      "name": "Improved Critical",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:remarkable-athlete",
+      "name": "Remarkable Athlete",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:additional-fighting-style",
+      "name": "Additional Fighting Style",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "choose-fighting-style",
+          "kind": "selection",
+          "options": { "type": "fighting-style" }
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:heroic-warrior",
+      "name": "Heroic Warrior",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:superior-critical",
+      "name": "Superior Critical",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:survivor",
+      "name": "Survivor",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": []
+    }
+  ]
+}

@@ -24,65 +24,64 @@ internal sealed class BuildFactsJsonConverter : JsonConverter<BuildFacts>
 
         using var document = JsonDocument.ParseValue(ref reader);
         var root = document.RootElement;
-        var advancementSeen = false;
+        var numericDecisionsSeen = false;
+        var weaponAllocationsSeen = false;
         foreach (var property in root.EnumerateObject())
         {
-            if (property.Name == nameof(BuildFacts.WieldIntents) && property.Value.ValueKind == JsonValueKind.Null)
+            if (property.Name == nameof(BuildFacts.WeaponAllocations))
             {
-                throw new JsonException("Saved D&D wield intent cannot be explicitly null.");
-            }
-            if (property.Name != nameof(BuildFacts.Advancement))
-            {
-                continue;
-            }
+                if (weaponAllocationsSeen || property.Value.ValueKind == JsonValueKind.Null)
+                {
+                    throw new JsonException("Saved D&D weapon allocations cannot be null or repeated.");
+                }
 
-            if (advancementSeen)
-            {
-                throw new JsonException("Saved D&D build facts repeat the Advancement member.");
+                weaponAllocationsSeen = true;
             }
-
-            advancementSeen = true;
-            if (property.Value.ValueKind == JsonValueKind.Null)
+            if (property.Name == nameof(BuildFacts.FeatAbilityDecisions))
             {
-                throw new JsonException("Saved D&D Advancement facts cannot be explicitly null.");
+                if (numericDecisionsSeen || property.Value.ValueKind == JsonValueKind.Null)
+                {
+                    throw new JsonException("Saved numeric feat decisions cannot be null or repeated.");
+                }
+
+                numericDecisionsSeen = true;
             }
-
-            if (property.Value.ValueKind == JsonValueKind.Object
-                && property.Value.TryGetProperty(nameof(FighterAdvancementFacts.Version), out var version)
-                && version.ValueKind == JsonValueKind.Number
-                && version.TryGetInt32(out var number) && number == 1
-                && property.Value.TryGetProperty(nameof(FighterAdvancementFacts.AbilityIncreases), out _))
+            if (property.Name == nameof(BuildFacts.AuthoredAdvancement)
+                && property.Value.ValueKind == JsonValueKind.Null)
             {
-                throw new JsonException("Version-1 advancement facts cannot contain numeric feat decisions.");
+                throw new JsonException("Saved authored advancement facts cannot be explicitly null.");
+            }
+            if (property.Name == nameof(BuildFacts.AuthoredAdvancement)
+                && property.Value.ValueKind == JsonValueKind.Object
+                && property.Value.TryGetProperty(nameof(AuthoredAdvancementFacts.Entries), out var entries)
+                && entries.ValueKind == JsonValueKind.Array)
+            {
+                var legacy = property.Value.TryGetProperty(nameof(AuthoredAdvancementFacts.Version), out var authoredVersion)
+                    && authoredVersion.ValueKind == JsonValueKind.Number
+                    && authoredVersion.TryGetInt32(out var authoredNumber) && authoredNumber == 1;
+                foreach (var entry in entries.EnumerateArray())
+                {
+                    if (entry.ValueKind == JsonValueKind.Object && entry.TryGetProperty("ownerEvidence", out var evidence)
+                        && (legacy || evidence.ValueKind == JsonValueKind.Null))
+                    {
+                        throw new JsonException("Saved authored owner evidence is invalid for this version.");
+                    }
+                }
             }
         }
 
-        var facts = JsonSerializer.Deserialize<BuildFacts>(root, WithoutThisConverter(options))
-            ?? throw new JsonException("Saved D&D build facts are invalid.");
-        var advancement = facts.Advancement;
-        if (advancement is null)
+        BuildFacts facts;
+        try
         {
-            return facts;
+            facts = JsonSerializer.Deserialize<BuildFacts>(root, WithoutThisConverter(options))
+                ?? throw new JsonException("Saved D&D build facts are invalid.");
         }
-
-        advancement.ValidateStructure();
-        if (advancement.Version == 4)
+        catch (ArgumentException exception)
         {
-            return facts;
+            throw new JsonException("Saved D&D build facts contain an invalid value.", exception);
         }
-
-        var upcast = advancement.UpcastPersisted();
-        return new BuildFacts(
-            facts.Choices,
-            facts.Inputs,
-            facts.Receipts,
-            facts.ArmorId,
-            facts.WeaponId,
-            facts.AbilityGeneration,
-            facts.OptionOverrides,
-            facts.SourceIds,
-            upcast,
-            facts.WieldIntents);
+        facts.AuthoredAdvancement?.ValidateStructure();
+        return facts;
     }
 
     /// <inheritdoc />

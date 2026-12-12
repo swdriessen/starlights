@@ -25,39 +25,14 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
     {
         using var activity = CharactersInstrumentation.StartActivity("Character.Persistence.Read");
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
-        var id = new CharacterId(characterId);
-        var state = await CharacterReconstitution.ReadOwnedAsync(context, characterId, ownerId, cancellationToken);
-        if (state is null)
+        var restored = await CharacterReconstitution.ReadStableAsync(context, characterId, ownerId,
+            rulesets, contentValidatorResolver, legacyIsMissing: false, cancellationToken);
+        if (restored is null)
         {
             return null;
         }
-
-        var rulesetId = CharacterReconstitution.ReadRulesetId(state);
-        CharacterReconstitution.ReadName(state);
-        if (rulesetId is null)
-        {
-            throw new UnsupportedCharacterBuildException("Legacy Characters do not support build operations.");
-        }
-
-        if (!state.HasBuildRecord)
-        {
-            throw new InvalidCharacterStateException("Saved Character initialization state is missing.");
-        }
-
-        if (!rulesets.Contains(rulesetId))
-        {
-            throw new UnsupportedCharacterBuildException("The saved Character's Ruleset policy is unavailable.");
-        }
-
-        var ruleset = rulesets.GetRequired(rulesetId);
-        if (rulesetId != ruleset.Id)
-        {
-            throw new InvalidCharacterStateException("Saved Character Ruleset is not canonical.");
-        }
-
-        var character = CharacterReconstitution.Reconstitute(
-            state, id, ownerId, ruleset, contentValidatorResolver);
-        return new(character, state.ReadRevision(), state.ReadStatus(), state.ReadOperationId(),
+        var state = restored.Value.State;
+        return new(restored.Value.Character, state.ReadRevision(), state.ReadStatus(), state.ReadOperationId(),
             state.ReadFailure(), state.ReadSheet(), state.ReadSheetRevision());
     }
 
@@ -123,6 +98,8 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
 
         var build = character.Build!;
         var ruleset = rulesets.GetRequired(build.RulesetId);
+        var evidenceValidator = CharacterOperationEvidenceValidation.Resolve(ruleset, build.Content, contentValidatorResolver);
+        ICharacterComposition? authoritativeComposition = null;
         if (ruleset is IRequiredContextualCompositionContentValidation contextualPolicy
             && contextualPolicy.RequiredContextualValidatorFor(build.Content) is not null)
         {
@@ -132,15 +109,35 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
             {
                 return false;
             }
-            var current = CharacterReconstitution.Reconstitute(snapshot, character.Id, character.OwnerId,
-                ruleset, contentValidatorResolver);
+            var current = await CharacterReconstitution.ReconstituteAsync(context, snapshot, character.Id, character.OwnerId,
+                ruleset, contentValidatorResolver, cancellationToken);
             if (current.Build?.Content != operation.ExpectedContent)
             {
                 return false;
             }
+            authoritativeComposition = current.Build.Composition;
         }
         rulesets.GetRequired(build.RulesetId).Validate(build.Composition);
         ValidateFinalCandidate(character, acceptance);
+        if (evidenceValidator is not null)
+        {
+            var validationContext = CharacterCompositionValidationContext.Tentative(character.Id.Value,
+                character.OwnerId, build.RulesetId, build.Content, evidenceValidator.ValidatedRawPackSha256!,
+                acceptance, migrationCandidate: false);
+            await CharacterOperationEvidenceValidation.ValidateAsync(context, evidenceValidator, build.Composition,
+                validationContext, CharacterOperationEvidencePhase.DirectCandidate,
+                authoritativeComposition ?? throw new InvalidOperationException("The authoritative composition is missing."),
+                null, cancellationToken);
+            var claim = evidenceValidator.ValidateTransactionOperation(authoritativeComposition, build.Composition,
+                validationContext, CharacterOperationEvidencePhase.DirectCandidate, operation.OperationKind);
+            if (claim is { } intent
+                && !StringComparer.Ordinal.Equals(operation.Fingerprint,
+                    CharacterOperationFingerprint.Create(character.Id.Value, operation.OperationKind,
+                        operation.ExpectedContent, operation.ExpectedRevision, intent)))
+            {
+                throw new InvalidCharacterStateException("The candidate does not match the operation fingerprint.");
+            }
+        }
         var navigation = character.Navigation
             ?? throw new InvalidOperationException("Accepted Character edits require initialized navigation.");
         var nextRevision = acceptance.AcceptedRevision;
@@ -326,8 +323,17 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
                 // Continue by resolving the original key on a fresh context.
             }
 
-            var outcome = await FindOperationForPrepareAsync(
-                characterId, ownerId, operation.OperationId, CancellationToken.None);
+            (CharacterOperationResult Result, string Origin)? outcome;
+            try
+            {
+                outcome = await FindOperationForPrepareAsync(
+                    characterId, ownerId, operation.OperationId, CancellationToken.None);
+            }
+            catch (Exception lookupException)
+            {
+                throw new CharacterOperationOutcomeUnknownException(
+                    new AggregateException(exception, lookupException));
+            }
             if (outcome is not null)
             {
                 return ResolvePrepareRetry(outcome.Value.Result, operation, outcome.Value.Origin);
@@ -399,15 +405,33 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
         var acceptance = EditAcceptanceCandidate.Create(operation.OperationId, operation.ExpectedRevision);
         var acceptedRevision = acceptance.AcceptedRevision;
         var currentRuleset = rulesets.GetRequired(current.Character.RulesetId!);
+        var evidenceValidator = CharacterOperationEvidenceValidation.Resolve(
+            currentRuleset, operation.ExpectedContent, contentValidatorResolver);
+        var applyTo = character;
+        ICharacterComposition? authoritativeComposition = null;
         if (currentRuleset is IRequiredContextualCompositionContentValidation contextualPolicy
             && contextualPolicy.RequiredContextualValidatorFor(operation.ExpectedContent) is not null)
         {
             var snapshot = await CharacterReconstitution.ReadOwnedAsync(context, character.Id.Value, ownerId, cancellationToken)
                 ?? throw new CharacterOperationConflictException();
-            _ = CharacterReconstitution.Reconstitute(snapshot, character.Id, ownerId, currentRuleset, contentValidatorResolver);
+            if (snapshot.ReadRevision() != operation.ExpectedRevision)
+            {
+                throw new CharacterOperationConflictException();
+            }
+            var authoritative = await CharacterReconstitution.ReconstituteAsync(
+                context, snapshot, character.Id, ownerId, currentRuleset, contentValidatorResolver, cancellationToken);
+            if (authoritative.Build?.Content != operation.ExpectedContent)
+            {
+                throw new CharacterOperationConflictException();
+            }
+            authoritativeComposition = authoritative.Build.Composition;
+            if (evidenceValidator is not null)
+            {
+                applyTo = authoritative;
+            }
         }
         var acceptedCharacter = await applyPreparedOperation(
-            character, record.CapabilityPayload!, acceptance, cancellationToken);
+            applyTo, record.CapabilityPayload!, acceptance, cancellationToken);
         ArgumentNullException.ThrowIfNull(acceptedCharacter);
         if (acceptedCharacter.Id != character.Id
             || acceptedCharacter.OwnerId != ownerId
@@ -423,6 +447,22 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
         var composition = acceptedCharacter.Build!.Composition;
         rulesets.GetRequired(acceptedCharacter.Build.RulesetId).Validate(composition);
         ValidateFinalCandidate(acceptedCharacter, acceptance);
+        var retainAsEvidence = false;
+        if (evidenceValidator is not null)
+        {
+            var validationContext = CharacterCompositionValidationContext.Tentative(character.Id.Value, ownerId,
+                currentRuleset.Id, operation.ExpectedContent, evidenceValidator.ValidatedRawPackSha256!,
+                acceptance, migrationCandidate: false);
+            retainAsEvidence = await CharacterOperationEvidenceValidation.ValidateAsync(context, evidenceValidator,
+                composition, validationContext, CharacterOperationEvidencePhase.ConfirmCandidate,
+                authoritativeComposition ?? throw new InvalidOperationException("The authoritative composition is missing."),
+                record, cancellationToken);
+            if (evidenceValidator.ValidateTransactionOperation(authoritativeComposition, composition,
+                validationContext, CharacterOperationEvidencePhase.ConfirmCandidate, operation.OperationKind) is not null)
+            {
+                throw new InvalidCharacterStateException("A confirmation cannot claim a direct operation intent.");
+            }
+        }
         var navigation = acceptedCharacter.Navigation
             ?? throw new InvalidOperationException("Accepted Character edits require initialized navigation.");
         var serializedComposition = JsonSerializer.Serialize(composition, composition.GetType());
@@ -457,11 +497,16 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
                 && item.Fingerprint == operation.Fingerprint
                 && item.OperationKind == operation.OperationKind
                 && item.ExpectedRevision == operation.ExpectedRevision
+                && item.OperationOrigin == record.OperationOrigin
+                && item.CapabilityPayload == record.CapabilityPayload
+                && item.CapabilityPayloadDigest == record.CapabilityPayloadDigest
+                && !item.RetainedAsEvidence
                 && item.LifecycleState == CharacterEditOperationLifecycle.PreviewReady)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(item => item.LifecycleState, CharacterEditOperationLifecycle.Accepted)
                 .SetProperty(item => item.Revision, acceptedRevision)
-                .SetProperty(item => item.Status, CharacterEditOperationStatuses.Pending),
+                .SetProperty(item => item.Status, CharacterEditOperationStatuses.Pending)
+                .SetProperty(item => item.RetainedAsEvidence, retainAsEvidence),
                 cancellationToken);
         if (accepted == 0)
         {
@@ -706,6 +751,7 @@ internal sealed class CharacterEditStore(IDbContextFactory<CharactersContext> fa
                     && item.OperationId == record.OperationId
                     && item.FingerprintVersion == 2
                     && item.Fingerprint == record.Fingerprint
+                    && !item.RetainedAsEvidence
                     && item.LifecycleState == CharacterEditOperationLifecycle.PreviewReady)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.LifecycleState, lifecycleState),
                     cancellationToken);

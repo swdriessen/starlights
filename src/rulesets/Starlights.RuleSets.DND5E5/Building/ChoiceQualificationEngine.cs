@@ -62,7 +62,7 @@ internal static class ChoiceQualificationEngine
             foreach (var selection in evaluation.Selections)
             {
                 var answers = recorded.GetValueOrDefault(selection.Id) ?? [];
-                if (answers.Count == 0 || answers.Count > selection.Count)
+                if (answers.Count == 0 || selection.Count is null || answers.Count > selection.Count)
                 {
                     continue;
                 }

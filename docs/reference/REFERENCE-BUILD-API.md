@@ -5,7 +5,7 @@
 - [Content bindings](#content-bindings)
 - [HTTP entry points](#http-entry-points)
   - [Shared build actions](#shared-build-actions)
-  - [DND advancement actions](#dnd-advancement-actions)
+  - [Authored advancement actions](#authored-advancement-actions)
 - [Reliable shared edits](#reliable-shared-edits)
   - [Ability generation](#ability-generation)
   - [Notifications](#notifications)
@@ -59,11 +59,11 @@ which bypasses EF command instrumentation, has its own client span
 OTLP export is enabled when
 `OTEL_EXPORTER_OTLP_ENDPOINT` is configured, including through Aspire.
 
-The [refactored Fighter tests](../../src/modules/characters/Modules.Characters.Integration.Tests/RefactoredCompleteFighterSheetIntegrationTests.cs)
-enable the harness console activity processor, which prints safe operation
-labels, trace/span/parent identifiers, durations and statuses. Separate
-`[TIMING]` entries measure fixture setup, the Demo2 body and cleanup, including
-work outside the application telemetry provider lifetime. The
+Character integration tests can enable the harness console activity
+processor, which prints safe operation labels, trace/span/parent identifiers,
+durations and statuses. Separate `[TIMING]` entries measure fixture setup,
+the request body and cleanup, including work outside the application
+telemetry provider lifetime. The
 [test telemetry environment](./PERFORMANCE-INVESTIGATIONS.md#integration-test-output)
 owns console, metrics, EF instrumentation and Aspire controls through
 `.WithTelemetryEnvironment(telemetry => ...)`. Demo2 explicitly enables
@@ -106,32 +106,25 @@ register:
 [`CharacterBuild.http`](../../src/modules/characters/Modules.Characters.Endpoints/CharacterBuild.http)
 contains request examples. The published schema supplies the complete bodies.
 
-### DND advancement actions
+### Authored advancement actions
 
-Under `/api/characters/{characterId}/advancement`, the DND module registers
-separate capability-specific contracts:
+For supported authored content, the DND module registers capability-specific
+advancement operations under
+`/api/characters/{characterId}/authored-advancement`:
 
 | Method | Suffix | Contract area |
 | ------ | ------ | ------------- |
-| GET | `/build` | DND envelope containing the shared build and DND results |
+| GET | `/build` | Authored advancement snapshot for the saved binding |
 | GET | `/options` | Revision- and content-qualified advancement options |
-| POST | (none), `/ability-increases` | Fighter level and selected feat numeric edits |
-| POST | `/wield`, `/wield/clear-intent` | Weapon hand allocation and retained-intent clearing |
 | POST | `/gains`, `/gains/preview` | Direct or previewed Hit Point gains |
 | POST | `/gains/corrections`, `/gains/corrections/preview` | Direct or previewed gain corrections |
 | POST | `/operations/{operationId}/confirm`, `/operations/{operationId}/cancel` | Saved preview lifecycle |
 
-See the [build and advancement endpoints](../../src/rulesets/Starlights.RuleSets.DND5E5.Endpoints/Advancement/DndF05BuildEndpoints.cs),
-[options endpoint](../../src/rulesets/Starlights.RuleSets.DND5E5.Endpoints/Advancement/AdvancementOptionsEndpoints.cs)
-and [Hit Point endpoints](../../src/rulesets/Starlights.RuleSets.DND5E5.Endpoints/Advancement/DndHitPointEndpoints.cs).
-These actions have their own request and response types, including exact
-expected-content bindings where declared; do not treat them as interchangeable
-shared edits. In particular, a saved preview is not an accepted Character edit.
-
-DND envelope fields vary by exact content pin and calculation status. Clients
-must validate both the generated schema and conditional response rules; see
-the [Truesight compatibility contract](../../src/frontend/packages/api-client/TRUESIGHT-COMPATIBILITY.md)
-and [runtime validator](../../src/frontend/apps/builder-app/src/features/characters/dnd-envelope.ts).
+See the [authored advancement endpoints](../../src/rulesets/Starlights.RuleSets.DND5E5.Endpoints/Advancement/AuthoredAdvancementEndpoints.cs).
+These operations have capability-specific request and response types and are
+bound to the saved authored content. A saved preview is not an accepted
+Character edit. Shared Character build reads remain under `/build`; there is
+no DND envelope or direct Fighter wield contract.
 
 ## Reliable shared edits
 

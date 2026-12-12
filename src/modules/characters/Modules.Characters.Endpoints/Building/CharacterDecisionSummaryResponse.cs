@@ -6,4 +6,4 @@ namespace Starlights.Modules.Characters.Endpoints.Building;
 public sealed record CharacterDecisionSummaryResponse(
     [property: JsonRequired] string Id,
     [property: JsonRequired] string Name,
-    [property: JsonRequired] int Count);
+    [property: JsonRequired] int? Count);

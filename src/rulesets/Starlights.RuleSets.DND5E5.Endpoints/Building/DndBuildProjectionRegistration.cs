@@ -14,6 +14,9 @@ public static class DndBuildProjectionRegistration
     public static void AddDndBuildProjection(this IServiceCollection services)
     {
         services.AddSingleton<ICharacterBuildPolicyResolver, DndBuildPolicyResolver>();
+        services.AddSingleton<DndAuthoredCapabilityDiscovery>();
+        services.AddSingleton<ICharacterCapabilityDiscovery>(provider =>
+            provider.GetRequiredService<DndAuthoredCapabilityDiscovery>());
         services.AddSingleton<ICharacterBuildSnapshotProjector, DndCharacterBuildSnapshotProjector>();
         services.AddSingleton<ICharacterSheetCalculation, DndCharacterSheetCalculation>();
     }

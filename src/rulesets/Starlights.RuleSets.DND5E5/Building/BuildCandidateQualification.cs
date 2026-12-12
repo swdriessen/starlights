@@ -6,9 +6,10 @@ namespace Starlights.RuleSets.DND5E5.Building;
 internal static class BuildCandidateQualification
 {
     internal static EligibilityResult Evaluate(ContentElement candidate, Selection selection, BuildView preview,
-        BuildEvaluationIntent intent, bool successor, EligibilityResult ruleEligibility,
+        BuildEvaluationIntent intent, EligibilityResult ruleEligibility,
         Func<ContentElement, FeatDefinitionProperty, BuildView, BuildEvaluationIntent, EligibilityResult> qualifyFeat,
-        Func<ContentElement, bool> repeatableTraining, bool includeAlreadyApplied = true)
+        Func<ContentElement, bool> repeatableTraining, bool includeAlreadyApplied = true,
+        Func<RequirementDeclaration?, DiagnosticSubject, EligibilityResult>? evaluateRequirement = null)
     {
         if (ruleEligibility.State != EligibilityState.Eligible)
         {
@@ -20,19 +21,19 @@ internal static class BuildCandidateQualification
                 [new("candidate.source-excluded", "The candidate's Source is not selected for optional choices.",
                     new("source", candidate.SourceId ?? "unknown", null), [])]);
         }
-        var existing = preview.Occurrences.FirstOrDefault(occurrence => occurrence.Element.Id == candidate.Id
-            && !(successor && candidate.Type == "skill"
-                && (selection.SelectionRule?.IsProficiencyChoice == true || occurrence.Path.StartsWith("dnd5e5-p1.", StringComparison.Ordinal))));
+        var existing = preview.Occurrences.FirstOrDefault(occurrence => occurrence.Element.Id == candidate.Id);
         if (includeAlreadyApplied && candidate.Property<ToolProficiencyProperty>() is null && !repeatableTraining(candidate)
-            && !(successor && candidate.Property<FeatDefinitionProperty>() is not null) && existing.Element is not null)
+            && candidate.Property<FeatDefinitionProperty>() is null && existing.Element is not null)
         {
             return new(EligibilityState.Unmet,
                 [new("candidate.already-applied", "The candidate is already applied through another origin.",
                     new("element", candidate.Id, existing.Path), [])]);
         }
-        var requirement = BuildRequirementEvaluation.Evaluate(candidate.Requirement, preview, intent.Inputs,
-            new("element", candidate.Id, null));
-        return requirement.State != EligibilityState.Eligible || !successor
+        var subject = new DiagnosticSubject("element", candidate.Id, null);
+        var requirement = evaluateRequirement is null
+            ? BuildRequirementEvaluation.Evaluate(candidate.Requirement, preview, intent.Inputs, subject)
+            : evaluateRequirement(candidate.Requirement, subject);
+        return requirement.State != EligibilityState.Eligible
             || candidate.Property<FeatDefinitionProperty>() is not { } feat
             ? requirement : qualifyFeat(candidate, feat, preview, intent);
     }

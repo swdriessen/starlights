@@ -11,7 +11,6 @@ import { CharacterBuildApiError, characterBuildKey, getCharacterBuild, type Char
 import { CharacterDetailsApiError, characterKey, getCharacter, type CharacterSummary } from "./characters-api";
 import { CharacterError, CharacterLoading } from "./character-feedback";
 import { CharacterDescription } from "./character-description";
-import { DndWeaponAttacks } from "./dnd-advancement";
 import { packageClaimLabel, selectedUnclaimedPackages } from "./character-build-projection";
 import { ReferenceCharacterPage } from "./reference-character-page";
 import { characterConflictDescription, conflictKindFromFailure, type AuthoritativeReadConflict } from "./reliable-edit-state";
@@ -231,7 +230,6 @@ export function CompletedSheet({ build }: { build: CharacterBuild }) {
           </ul>}
         </AlertDescription>
       </Alert>
-      <DndWeaponAttacks attacks={build.dnd?.partialResults.weaponAttacks} />
     </CardContent>
   </Card>;
 
@@ -245,10 +243,9 @@ export function CompletedSheet({ build }: { build: CharacterBuild }) {
           <dd className="break-all text-xs text-muted-foreground">{statistic.sources.join(" · ")}</dd>
         </div>)}
       </dl>
-      {build.dnd?.partialResults.weaponAttacks == null && build.sheet.attacks.map((attack, index) => <p key={`${attack.name}:${index}`} className="text-sm">
+      {build.sheet.attacks.map((attack, index) => <p key={`${attack.name}:${index}`} className="text-sm">
         {attack.name}: {attack.toHit >= 0 ? "+" : ""}{attack.toHit} to hit / {attack.damage}{attack.mastery ? ` / ${attack.mastery}` : ""}
       </p>)}
-      <DndWeaponAttacks attacks={build.dnd?.partialResults.weaponAttacks} />
       {build.sheet.entries.map((entry) => <div key={entry.id}>
         <h3 className="font-medium">{entry.name}</h3>
         {entry.description && <CharacterDescription>{entry.description}</CharacterDescription>}

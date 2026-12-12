@@ -18,3 +18,7 @@ public sealed record AbilityInputRequirement(string AbilityPrefix, int AtLeast) 
 /// <param name="StatisticId">The exact declared statistic identifier.</param>
 /// <param name="AtLeast">The minimum required statistic value.</param>
 public sealed record StatisticValueRequirement(string StatisticId, int AtLeast) : RequirementDeclaration;
+
+/// <summary>Requires a minimum level for a neutral, explicit progression subject.</summary>
+public sealed record MinimumLevelRequirement(Starlights.RuleSets.Core.Progression.LevelRequirement Requirement)
+    : RequirementDeclaration;

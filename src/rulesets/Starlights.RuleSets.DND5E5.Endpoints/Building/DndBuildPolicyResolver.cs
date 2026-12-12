@@ -5,6 +5,7 @@ using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Content;
+using Starlights.RuleSets.DND5E5.Rules;
 
 namespace Starlights.RuleSets.DND5E5.Endpoints.Building;
 
@@ -18,7 +19,8 @@ internal sealed class DndBuildPolicyResolver : ICharacterBuildPolicyResolver
     private readonly CharacterContentCatalog _catalog;
 
     public DndBuildPolicyResolver(CharacterContentCatalog catalog,
-        IEnumerable<IRulesetContentInterpreter<ContentPack>> interpreters)
+        IEnumerable<IRulesetContentInterpreter<ContentPack>> interpreters,
+        CharacterRulesets rulesets, DndMechanicRegistry mechanics)
     {
         _catalog = catalog;
         var options = catalog.AvailableOptions.Where(option => option.RulesetId == "DND5E5").ToArray();
@@ -33,6 +35,11 @@ internal sealed class DndBuildPolicyResolver : ICharacterBuildPolicyResolver
             throw new InvalidOperationException("The DND5E5 typed content interpreter is missing or ambiguous.");
         }
 
+        if (rulesets.GetRequired("DND5E5") is not Ruleset ruleset)
+        {
+            throw new InvalidOperationException("The configured DND5E5 Ruleset policy is unavailable.");
+        }
+
         foreach (var option in options)
         {
             var document = catalog.GetContentPackDocument(option.Content);
@@ -45,7 +52,7 @@ internal sealed class DndBuildPolicyResolver : ICharacterBuildPolicyResolver
             }
 
             var pack = registered[0].Interpret(document);
-            _rules.Add(option.Content, new(pack, option.Content));
+            _rules.Add(option.Content, new(pack, option.Content, ruleset, mechanics));
         }
     }
 

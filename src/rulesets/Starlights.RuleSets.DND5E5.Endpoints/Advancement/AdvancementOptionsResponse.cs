@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Starlights.RuleSets.DND5E5.Endpoints.Advancement;
 
-/// <summary>Revision- and pin-qualified fixed Fighter Hit Point options.</summary>
+/// <summary>Revision- and pin-qualified fixed Hit Point options.</summary>
 public sealed record AdvancementOptionsResponse(
     [property: JsonRequired] long SourceRevision,
     [property: JsonRequired] AdvancementContentResponse SourceContent,

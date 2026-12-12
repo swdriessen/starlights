@@ -13,7 +13,7 @@
   - [Light theme](#light-theme)
   - [Known limits of the mockup](#known-limits-of-the-mockup)
 - [Reference-build editor](#reference-build-editor)
-  - [Fighter advancement (F05 pinned builds)](#fighter-advancement-f05-pinned-builds)
+  - [Authored Fighter progression](#authored-fighter-progression)
 
 Read the [shared UI design standard](UI-DESIGN.md) first. This document contains
 builder-specific design requirements and distinguishes the v5 prototype from the
@@ -149,27 +149,60 @@ cards remain unchanged.
 - Full and concise authored descriptions use Markdown; descriptions do not
   replace missing mechanics or silently supply missing player choices.
 
-### Fighter advancement (F05 pinned builds)
+### Authored Fighter progression
 
-The existing workshop also displays a Fighter advancement card from one
-revision-qualified DND envelope. Fighter is chosen through the normal Class
-decision; the starting HP grant appears in history only after acceptance.
-The level control requires a fresh server options review and explicit fixed
-gain selections. Restored levels are identified separately. Retained HP gains,
-numeric feat intent, dormant historical choices and their reasons remain
-visible without treating inactive results as applied. Numeric controls use
-the server's patterns and allowed abilities, never client-calculated scores.
+Fighter progression is authored content discovered against the saved
+Character's exact binding; the active browser journey uses the supported
+authored Fighter content, not the retired F05 envelope or direct wield API.
+Fighter is chosen through the normal Class decision. Level and Hit Point
+changes use the authored advancement operations, while ordinary build state
+and equipment continue through the shared Character workflow.
 
-Current-revision statistics, features, weapon attacks and Fighter feat senses
-are labelled partial, with unresolved states and sources. Truesight appears
-under Senses only when resolved; these results do not imply an exhaustive
-sheet. Equipment remains selected, claimed and wielded separately; available
-server hand allocations are presented when required. Unsupported candidates
-remain previewable with eligibility and implementation reasons. Save,
-calculation and sheet readiness remain distinct; rejected or unconfirmed
-edits retain their intent and do not silently replay stale options.
+The UI must distinguish saved revision, calculation state and sheet
+readiness. Rejected or unconfirmed edits retain intent and must not silently
+replay stale options. Unsupported saved content fails safely rather than
+being rendered as an active legacy Fighter build.
 
-The added 1.3.0 `featSenses` field is incompatible with older strict 1.3
-clients. Coordinated rollout is required; this design is not authorization
-to expose a changed server to older clients or deploy it.
+### Authored advancement
+
+The authored advancement card appears only when capability discovery matches
+the current saved revision and exact content binding. Discovery failures are
+visible and do not imply absence; retry reloads discovery after a stale saved
+revision. A native level dropdown and labelled gain
+controls use server-provided levels, die bounds and fixed values. Retained
+inactive and pending gains remain visible; unresolved Hit Points are never
+shown as zero.
+An advertised numeric feat decision appears in a separate labelled card.
+Each occurrence shows its origin and requested, applied and suppressed
+increases; labelled controls select an offered increase and abilities.
+An unconfirmed operation retains its identity for retry and pauses further
+numeric edits. After confirmation and authoritative read-back, a failed build
+refresh offers a reload action before editing resumes.
+Application rolls are previewed before confirmation. The
+owner-scoped tab retains the exact operation identity and intent across reloads
+so an unknown outcome is retried rather than silently rolled again.
+An exact stale-revision rejection of a direct fixed or physical change offers
+an explicit reload and review action; it clears that rejected request only
+after a successful refresh. Unconfirmed or unrecognized outcomes remain retained.
+An applied active later-level gain, accepted or pending, can be corrected without changing its stable identity:
+choose fixed, report a physical result, or explicitly preview and confirm a
+generated roll. Corrections are owner-, pin-, gain- and revision-bound; unresolved
+correction intents are retained separately in the browser profile and block a
+new correction until resolved. Dormant or unapplied gains are not correctable.
+If the declared modifier is unavailable, the corrected gain remains pending
+and its base remains unavailable until a later qualified edit supplies it.
+Correcting one gain preserves other gains and original preview evidence; the
+displayed calculation is reloaded from saved state before the correction is
+reported as complete.
+If an unresolved correction already observed by a live tab disappears through
+storage clearing or removal, an unknown-outcome alert continues to block new
+corrections; it does not offer a replacement key or claim reconstruction.
+Each live tab releases its guard only after its own terminal operation response
+and saved-build read-back. Another tab's deletion or message is not proof of
+resolution; an observing tab without that evidence remains safely blocked.
+An accepted historical receipt may precede the current saved revision.
+Denied or malformed correction storage also pauses correction submission.
+A profile cleared before any app/tab observes the identity is indistinguishable
+from fresh storage. Tab memory is not global recovery, and cannot survive losing
+both the retained identity and the observing document.
 

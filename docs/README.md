@@ -55,7 +55,6 @@ promise that every check or limitation still describes the current checkout.
 - [Content Element anatomy and authoring guide](ruleset/README.md)
 - [Content Element implementation and target direction](ruleset/IMPLEMENTATION.md)
 - [Character build API and reliable edits](reference/REFERENCE-BUILD-API.md)
-- [DND Truesight client compatibility and coordinated rollout](../src/frontend/packages/api-client/TRUESIGHT-COMPATIBILITY.md)
 - [Shared UI package configuration and CLI working directory](../src/frontend/packages/ui-framework/src/README.md)
 - [In-process domain event publishing and handler scopes](../src/platform/components/Starlights.Platform.Eventing.EventPublisher/README.md)
 - [EF Core migration tool and helper scripts](../tools/migrations/readme.md)

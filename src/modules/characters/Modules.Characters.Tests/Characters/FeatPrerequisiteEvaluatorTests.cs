@@ -39,9 +39,13 @@ public sealed class FeatPrerequisiteEvaluatorTests
             ]}
             """);
         FeatPrerequisiteEvaluator.State Evaluate(bool? feature, int? strength, bool includeFeature = true)
-            => FeatPrerequisiteEvaluator.Evaluate(requirement, 4,
-                new Dictionary<string, int?> { ["strength"] = strength },
-                includeFeature ? new Dictionary<string, bool?> { ["spellcasting"] = feature } : new());
+            {
+                return FeatPrerequisiteEvaluator.Evaluate(requirement, 4,
+                        new Dictionary<string, int?> { ["strength"] = strength },
+                        includeFeature ? new Dictionary<string, bool?> { ["spellcasting"] = feature } : new(),
+                        TestFeatDecision.For());
+            }
+
         Evaluate(false, 12).Should().Be(FeatPrerequisiteEvaluator.State.Unmet);
         Evaluate(null, 12).Should().Be(FeatPrerequisiteEvaluator.State.Unresolved);
         Evaluate(false, 12, false).Should().Be(FeatPrerequisiteEvaluator.State.Unresolved);
@@ -54,7 +58,7 @@ public sealed class FeatPrerequisiteEvaluatorTests
     {
         return FeatPrerequisiteEvaluator.Evaluate(requirement, level,
                 new Dictionary<string, int?> { ["strength"] = strength, ["dexterity"] = dexterity },
-                new Dictionary<string, bool?>());
+                new Dictionary<string, bool?>(), TestFeatDecision.For());
     }
 
     private static FeatDefinitionProperty.Requirement Parse(string prerequisite)

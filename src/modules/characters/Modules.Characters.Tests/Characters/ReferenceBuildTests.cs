@@ -144,10 +144,8 @@ public sealed class ReferenceBuildTests
 
     [TestMethod]
     [DataRow("grant")]
-    [DataRow("explicit-option")]
-    [DataRow("type-option")]
     [DataRow("unreachable")]
-    public void ContentInterpreter_RejectsRecursiveGrantAndOptionGraphs(string kind)
+    public void ContentInterpreter_RejectsUnconditionalGrantCycles(string kind)
     {
         var original = Json();
         var json = kind switch
@@ -155,13 +153,6 @@ public sealed class ReferenceBuildTests
             "grant" => original.Replace(
                 "\"id\":\"strength\",\"kind\":\"grant\",\"target\":\"srd521:ability:strength\"",
                 "\"id\":\"strength\",\"kind\":\"grant\",\"target\":\"srd521:character:default\"",
-                StringComparison.Ordinal),
-            "explicit-option" => original.Replace(
-                "\"ids\":[\"srd521:language:dwarvish\",\"srd521:language:elvish\"]",
-                "\"ids\":[\"srd521:character:default\"]", StringComparison.Ordinal),
-            "type-option" => original.Replace(
-                "\"id\":\"size\",\"kind\":\"selection\",\"options\":{\"type\":\"size\"}",
-                "\"id\":\"size\",\"kind\":\"selection\",\"options\":{\"type\":\"species\"}",
                 StringComparison.Ordinal),
             _ => original.Replace(
                 "\"id\":\"srd521:item:flail\",\"name\":\"Flail\",\"type\":\"item\",\"ruleset\":\"DND5E5\",\"rules\":[]",
@@ -175,6 +166,46 @@ public sealed class ReferenceBuildTests
         var interpret = () => interpreter.Interpret(document);
 
         interpret.Should().Throw<InvalidOperationException>();
+    }
+
+    [TestMethod]
+    [DataRow("explicit-option")]
+    [DataRow("type-option")]
+    public void SelectionCyclesAreReportedOnlyWhenSelected(string kind)
+    {
+        var original = Json();
+        var json = kind == "explicit-option"
+            ? original.Replace(
+                "\"ids\":[\"srd521:language:dwarvish\",\"srd521:language:elvish\"]",
+                "\"ids\":[\"srd521:character:default\"]", StringComparison.Ordinal)
+            : original.Replace(
+                "\"id\":\"size\",\"kind\":\"selection\",\"options\":{\"type\":\"size\"}",
+                "\"id\":\"size\",\"kind\":\"selection\",\"options\":{\"type\":\"species\"}",
+                StringComparison.Ordinal);
+        json.Should().NotBe(original);
+        var pack = LoadContentPack(Probe(json));
+        const string root = "srd521:character:default";
+        var choices = new Dictionary<string, IReadOnlyList<string>>();
+        BuildOccurrenceGraph Graph()
+        {
+            var facts = new BuildFacts(choices, new Dictionary<string, int>(), [], null, null);
+            var graph = new BuildOccurrenceGraph(pack,
+                BuildEvaluationIntent.FromCompositionFacts(facts, ["source:test"]), null, _ => false, _ => true);
+            graph.Apply(root, root, 0);
+            return graph;
+        }
+
+        Graph().RecursiveEdges.Should().BeEmpty();
+        if (kind == "explicit-option")
+        {
+            choices[$"{root}/languages"] = [root];
+        }
+        else
+        {
+            choices[$"{root}/species"] = ["srd521:species:human"];
+            choices[$"{root}/species/srd521:species:human/size"] = ["srd521:species:human"];
+        }
+        Graph().RecursiveEdges.Should().ContainSingle();
     }
 
     [TestMethod]

@@ -6,6 +6,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Fixtures\f04-synthetic.json" />
+    <EmbeddedResource Include="Fixtures\capability-numeric.json" LogicalName="Modules.Characters.Tests.Fixtures.capability-numeric.json" />
+    <EmbeddedResource Include="..\..\..\rulesets\Starlights.RuleSets.DND5E5.Tests\Fixtures\us02b-authored.json" LogicalName="Modules.Characters.Tests.Fixtures.us02b-authored.json" />
     <ProjectReference Include="..\..\..\rulesets\Starlights.RuleSets.Core\Starlights.RuleSets.Core.csproj" />
     <ProjectReference Include="..\..\..\rulesets\Starlights.RuleSets.DND5E5\Starlights.RuleSets.DND5E5.csproj" />
     <ProjectReference Include="..\..\..\rulesets\Starlights.RuleSets.TEST\Starlights.RuleSets.TEST.csproj" />

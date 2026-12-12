@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Xml.Linq;
 using AwesomeAssertions;
-using Starlights.Application.Content;
 using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.DND5E5.Content;
 using Starlights.RuleSets.DND5E5.Rules;
@@ -43,22 +42,6 @@ public sealed class F05PinnedResourceBuildGuardTests
         document.Id.Should().Be("srd-5.2.1-f05");
         document.Version.Should().Be(version);
         document.RawPackSha256.Should().Be(expected);
-    }
-
-    [TestMethod]
-    public void ExistingHostDescriptorsAgreeWithGuardedHashes()
-    {
-        var guards = XDocument.Load(FindProject()).Descendants("_F05PinnedResource")
-            .ToDictionary(item => item.Attribute("Include")!.Value.Replace('\\', '/'),
-                item => item.Attribute("ExpectedSha256")!.Value);
-        guards["Content/srd-5.2.1-f05.json"]
-            .Should().Be(F05CharacterAdvancementContent.RequiredBinding.ExpectedRawPackSha256);
-        guards["Content/srd-5.2.1-f05-1.1.0.json"]
-            .Should().Be(F05CharacterAdvancementContent.SuccessorRequiredBinding.ExpectedRawPackSha256);
-        guards["Content/srd-5.2.1-f05-1.2.0.json"]
-            .Should().Be(F05CharacterAdvancementContent.WeaponRequiredBinding.ExpectedRawPackSha256);
-        guards["Content/srd-5.2.1-f05-1.3.0.json"]
-            .Should().Be(F05CharacterAdvancementContent.FighterSuccessorRequiredBinding.ExpectedRawPackSha256);
     }
 
     private static string FindProject()

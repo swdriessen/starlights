@@ -10,24 +10,34 @@ namespace Starlights.RuleSets.DND5E5.Rules;
 /// </summary>
 public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositionValidator,
     IRequiredCompositionContentValidation, IPersistedCharacterCompositionDecoder,
-    IRequiredContextualCompositionContentValidation
+    IRequiredContextualCompositionContentValidation, IRequiredOperationEvidenceValidation
 {
     private static readonly JsonSerializerOptions _persistedCompositionOptions = CreatePersistedCompositionOptions();
-    private static readonly CharacterCapabilityKey _f05AdvancementValidatorKey = new(
-        "DND5E5", "srd-5.2.1-f05", "1.0.0", "srd521:character:default",
-        "character-advancement", 1);
-    private static readonly CharacterCapabilityKey _f05SuccessorAdvancementValidatorKey = new(
-        "DND5E5", "srd-5.2.1-f05", "1.1.0", "srd521:character:default",
-        "character-advancement", 1);
-    private static readonly CharacterCapabilityKey _f05WeaponAdvancementValidatorKey = new(
-        "DND5E5", "srd-5.2.1-f05", "1.2.0", "srd521:character:default",
-        "character-advancement", 1);
-    private static readonly CharacterCapabilityKey _f05FighterSuccessorValidatorKey = new(
-        "DND5E5", "srd-5.2.1-f05", "1.3.0", "srd521:character:default",
-        "character-advancement", 1);
-    private static readonly IReadOnlyList<CharacterCapabilityKey> _requiredCompositionValidators =
-        Array.AsReadOnly(new[] { _f05AdvancementValidatorKey, _f05SuccessorAdvancementValidatorKey,
-            _f05WeaponAdvancementValidatorKey, _f05FighterSuccessorValidatorKey });
+    private readonly IReadOnlyList<CharacterCapabilityKey> _requiredValidators;
+    private readonly IReadOnlyDictionary<CharacterContentBinding, CharacterCapabilityKey> _authoredKeys;
+    private readonly HashSet<CharacterContentBinding> _numericFeatBindings;
+    private readonly HashSet<CharacterContentBinding> _weaponAllocationBindings;
+
+    /// <summary>Creates a policy without authored validator identities.</summary>
+    public Ruleset() : this(new AuthoredCapabilityKeys([]))
+    {
+    }
+
+    /// <summary>Creates a policy with explicitly configured authored validator identities.</summary>
+    public Ruleset(AuthoredCapabilityKeys authoredKeys)
+    {
+        ArgumentNullException.ThrowIfNull(authoredKeys);
+        if (authoredKeys.Keys.Any(key => IsRetiredPack(key.Content)))
+        {
+            throw new InvalidOperationException("An authored capability cannot replace an F05 binding.");
+        }
+
+        _authoredKeys = new System.Collections.ObjectModel.ReadOnlyDictionary<CharacterContentBinding, CharacterCapabilityKey>(
+            authoredKeys.Keys.ToDictionary(key => key.Content));
+        _requiredValidators = Array.AsReadOnly(authoredKeys.Keys.ToArray());
+        _numericFeatBindings = authoredKeys.NumericFeatBindings.ToHashSet();
+        _weaponAllocationBindings = authoredKeys.WeaponAllocationBindings.ToHashSet();
+    }
 
     /// <inheritdoc />
     public string Id => "DND5E5";
@@ -36,39 +46,45 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
     public Type CompositionType => typeof(CharacterComposition);
 
     /// <inheritdoc />
-    public IReadOnlyList<CharacterCapabilityKey> RequiredValidatorKeys => _requiredCompositionValidators;
+    public IReadOnlyList<CharacterCapabilityKey> RequiredValidatorKeys => _requiredValidators;
 
     /// <inheritdoc />
     public CharacterCapabilityKey? RequiredContextualValidatorFor(CharacterContentBinding content)
     {
-        return content == _f05FighterSuccessorValidatorKey.Content ? _f05FighterSuccessorValidatorKey : null;
+        return _authoredKeys.GetValueOrDefault(content);
+    }
+
+    /// <inheritdoc />
+    public CharacterCapabilityKey? RequiredOperationEvidenceValidatorFor(CharacterContentBinding content)
+    {
+        return _authoredKeys.GetValueOrDefault(content);
     }
 
     /// <inheritdoc />
     public CharacterCapabilityKey? RequiredValidatorFor(CharacterContentBinding content)
     {
-        return IsF05Binding(content) ? _f05AdvancementValidatorKey
-                : IsF05SuccessorBinding(content) ? content.PackVersion switch
-                {
-                    "1.1.0" => _f05SuccessorAdvancementValidatorKey,
-                    "1.2.0" => _f05WeaponAdvancementValidatorKey,
-                    "1.3.0" => _f05FighterSuccessorValidatorKey,
-                    _ => null
-                } : null;
+        return _authoredKeys.GetValueOrDefault(content);
     }
 
     /// <inheritdoc />
     public ICharacterComposition Initialize(CharacterContentBinding content)
     {
-        var advancement = IsF05Binding(content) ? FighterAdvancementFacts.Empty
-            : IsF05SuccessorBinding(content) ? FighterAdvancementFacts.EmptySuccessor : null;
+        RejectRetiredPack(content);
+        if (_authoredKeys.ContainsKey(content))
+        {
+            return new CharacterComposition(new BuildPart("awaiting-choices"),
+                BuildFacts.Empty with
+                {
+                    AuthoredAdvancement = RequiresNumericFeatDecisions(content)
+                        ? new AuthoredAdvancementFacts(2, [], [])
+                        : AuthoredAdvancementFacts.Empty,
+                    FeatAbilityDecisions = RequiresNumericFeatDecisions(content) ? new([]) : null,
+                    WeaponAllocations = SupportsWeaponAllocations(content) ? new WeaponAllocationFacts(1, []) : null
+                });
+        }
         BuildFacts? facts = content.PackId == "srd-5.2.1" && content.PackVersion == "0.2.0"
             ? BuildFacts.Empty
-            : advancement is null
-                ? null
-                : new BuildFacts(BuildFacts.Empty.Choices, BuildFacts.Empty.Inputs, BuildFacts.Empty.Receipts,
-                    null, null, sourceIds: ["source:srd-5.2.1"], advancement: advancement,
-                    wieldIntents: content.PackVersion is "1.2.0" or "1.3.0" ? [] : null);
+            : null;
         return new CharacterComposition(new BuildPart("awaiting-choices"), facts);
     }
 
@@ -80,47 +96,48 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
             throw new InvalidSavedBuildCompositionException("The saved D&D build composition is invalid.");
         }
 
-        dndComposition.Facts?.Advancement?.ValidateStructure();
-        ValidateWieldIntentStructure(dndComposition.Facts?.WieldIntents);
+        dndComposition.Facts?.AuthoredAdvancement?.ValidateStructure();
+        if (_authoredKeys.Count == 0 && dndComposition.Facts?.AuthoredAdvancement is not null)
+        {
+            throw new InvalidSavedBuildCompositionException("Authored advancement has no configured exact binding.");
+        }
     }
 
     /// <inheritdoc />
     public void Validate(CharacterContentBinding content, ICharacterComposition composition)
     {
+        RejectRetiredPack(content);
         Validate(composition);
         var dndComposition = (CharacterComposition)composition;
-        var wieldIntents = dndComposition.Facts?.WieldIntents;
-        if ((IsF05SuccessorBinding(content) && content.PackVersion is "1.2.0" or "1.3.0") != (wieldIntents is not null))
-        {
-            throw new InvalidSavedBuildCompositionException("Saved D&D wield intent does not match the exact content binding.");
-        }
-        if (dndComposition.Facts?.Advancement is { Version: 2 } && !IsF05SuccessorBinding(content))
+        if (_authoredKeys.ContainsKey(content) != (dndComposition.Facts?.AuthoredAdvancement is not null))
         {
             throw new InvalidSavedBuildCompositionException(
-                "Version-2 Fighter advancement requires its exact successor content binding.");
+                "Saved authored advancement facts do not match the exact content binding.");
         }
-
-        if (IsF05Binding(content) || IsF05SuccessorBinding(content))
-        {
-            var expectedVersion = IsF05Binding(content) ? 1 : 2;
-            if (dndComposition.Facts?.Advancement is not { } advancement
-                || !(advancement.MatchesPinnedFactVersion(expectedVersion)
-                    || advancement.Version == 5 && content == advancement.MigrationBaseline!.Approval.Target.Content)
-                || expectedVersion == 1 && advancement.AbilityIncreases is { Count: > 0 })
-            {
-                throw new InvalidSavedBuildCompositionException(
-                    "Saved D&D advancement facts do not match the exact F05 content binding.");
-            }
-
-            advancement.ValidateStructure();
-            return;
-        }
-
-        if (IsEstablishedLegacyBinding(content) && dndComposition.Facts?.Advancement is not null)
+        if (RequiresNumericFeatDecisions(content) != (dndComposition.Facts?.FeatAbilityDecisions is not null))
         {
             throw new InvalidSavedBuildCompositionException(
-                "Saved D&D advancement facts are not supported by this established legacy content binding.");
+                "Saved numeric feat decisions do not match the exact content binding.");
         }
+        var weaponBinding = SupportsWeaponAllocations(content);
+        if (weaponBinding
+            ? dndComposition.Facts is not { WeaponId: null, WeaponAllocations: not null }
+            : dndComposition.Facts?.WeaponAllocations is not null)
+        {
+            throw new InvalidSavedBuildCompositionException(
+                "Saved weapon allocations do not match the exact content binding.");
+        }
+    }
+
+    internal bool RequiresNumericFeatDecisions(CharacterContentBinding content)
+    {
+        return _numericFeatBindings.Contains(content);
+    }
+
+    /// <summary>Reports whether the exact host-configured binding owns weapon allocation authority.</summary>
+    public bool SupportsWeaponAllocations(CharacterContentBinding content)
+    {
+        return _weaponAllocationBindings.Contains(content);
     }
 
     /// <inheritdoc />
@@ -128,21 +145,6 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
     {
         var composition = JsonSerializer.Deserialize<CharacterComposition>(json, _persistedCompositionOptions);
         return composition ?? throw new JsonException("Saved Character composition is invalid.");
-    }
-
-    private static void ValidateWieldIntentStructure(IReadOnlyList<WieldIntent>? intents)
-    {
-        // These are existing content-independent invariants. Apply them also at
-        // the structural boundary, before an unsupported origin is classified;
-        // exact-pin applicability remains exclusively in the bound validator.
-        if (intents is not null && (intents.Any(intent => intent is null
-            || string.IsNullOrWhiteSpace(intent.OwnedItemId) || intent.HandIds is null
-            || intent.HandIds.Count is < 1 or > 2 || intent.HandIds.Any(string.IsNullOrWhiteSpace)
-            || intent.HandIds.Distinct(StringComparer.Ordinal).Count() != intent.HandIds.Count)
-            || intents.Select(intent => intent.OwnedItemId).Distinct(StringComparer.Ordinal).Count() != intents.Count))
-        {
-            throw new InvalidSavedBuildCompositionException("Saved D&D wield intent structure is invalid.");
-        }
     }
 
     private static JsonSerializerOptions CreatePersistedCompositionOptions()
@@ -160,24 +162,16 @@ public sealed class Ruleset : ICharacterRuleset, IContentBoundCharacterCompositi
         return options;
     }
 
-    private static bool IsF05Binding(CharacterContentBinding content)
+    private static bool IsRetiredPack(CharacterContentBinding content)
     {
-        return content.PackId == "srd-5.2.1-f05"
-                && content.PackVersion == "1.0.0"
-                && content.CharacterElementId == "srd521:character:default";
+        return content.PackId == "srd-5.2.1-f05";
     }
 
-    private static bool IsF05SuccessorBinding(CharacterContentBinding content)
+    private static void RejectRetiredPack(CharacterContentBinding content)
     {
-        return content.PackId == "srd-5.2.1-f05"
-                && content.PackVersion is "1.1.0" or "1.2.0" or "1.3.0"
-                && content.CharacterElementId == "srd521:character:default";
-    }
-
-    private static bool IsEstablishedLegacyBinding(CharacterContentBinding content)
-    {
-        return content.PackId == "srd-5.2.1"
-                && content.PackVersion is "0.1.0" or "0.2.0"
-                && content.CharacterElementId == "srd521:character:default";
+        if (IsRetiredPack(content))
+        {
+            throw new InvalidSavedBuildCompositionException("The retired D&D content pack is unsupported.");
+        }
     }
 }

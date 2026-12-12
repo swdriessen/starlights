@@ -1,3 +1,4 @@
+using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
 
 namespace Starlights.Modules.Characters.Data;
@@ -13,4 +14,7 @@ public interface ICharacterBuildStore
     Task<IReadOnlyList<CharacterHeader>> ListAsync(Guid ownerId, int offset, CancellationToken cancellationToken);
     /// <summary>Checks whether a Character uses the new initialization contract.</summary>
     Task<bool> IsInitializedAsync(Guid characterId, CancellationToken cancellationToken);
+    /// <summary>Reads an exact content binding only for the authenticated owner.</summary>
+    Task<CharacterContentBinding?> GetContentBindingAsync(
+        Guid characterId, Guid ownerId, CancellationToken cancellationToken);
 }

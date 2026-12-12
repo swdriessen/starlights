@@ -92,8 +92,8 @@ exact content selection. The request type is in
 `Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter`, and the
 creation driver is in `Starlights.Integration.Drivers.Characters.Manage`.
 Read back the saved Character over HTTP afterward to assert the intended state.
-The [creation test](../../src/modules/characters/Modules.Characters.Integration.Tests/RefactoredCompleteFighterSheetIntegrationTests.cs)
-demonstrates this flow.
+The [Character creation integration tests](../../src/modules/characters/Modules.Characters.Integration.Tests/CharacterEndpointsTests.cs)
+demonstrate this flow.
 
 The SignalR method is `CharacterCreated`; its wire payload contains only
 `characterId`, exposed as `CharacterCreatedNotification.CharacterId`.

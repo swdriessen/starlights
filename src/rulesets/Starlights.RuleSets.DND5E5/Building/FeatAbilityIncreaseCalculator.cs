@@ -1,7 +1,7 @@
 namespace Starlights.RuleSets.DND5E5.Building;
 
 /// <summary>
-/// Calculates already-qualified Fighter feat increases against their individual limits.
+/// Calculates already-qualified ability increases against their individual limits.
 /// </summary>
 internal static class FeatAbilityIncreaseCalculator
 {
@@ -62,7 +62,9 @@ internal static class FeatAbilityIncreaseCalculator
         int ClassLevel,
         string SourceOccurrenceId,
         int Maximum,
-        IReadOnlyList<FighterAdvancementFacts.AbilityIncrease> Abilities);
+        IReadOnlyList<AbilityIncrease> Abilities);
+
+    internal sealed record AbilityIncrease(string AbilityElementId, int Amount);
 
     internal sealed record Contribution(
         string SourceOccurrenceId,

@@ -1,6 +1,9 @@
 using Starlights.Modules.Characters.Domain;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.RuleSets.Core.Content;
+using Starlights.RuleSets.Core.Content.Rules.Selection;
+using Starlights.RuleSets.Core.Progression;
+using Starlights.RuleSets.Core.Computation;
 using Starlights.RuleSets.DND5E5.Abilities;
 using Starlights.RuleSets.DND5E5.Content;
 using Starlights.RuleSets.DND5E5.Rules;
@@ -16,6 +19,23 @@ namespace Starlights.RuleSets.DND5E5.Building;
 public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding content) : ICharacterAbilityGenerationRules
 {
     private readonly ContentPack _pack = ValidatePack(pack, content);
+    private readonly Ruleset _ruleset = new();
+    private readonly DndMechanicRegistry _mechanics = DndMechanicRegistry.CreateDefault();
+
+    /// <summary>
+    /// Creates build rules using the host's exact-binding policy.
+    /// </summary>
+    public BuildRules(ContentPack pack, CharacterContentBinding content, Ruleset ruleset) : this(pack, content)
+    {
+        _ruleset = ruleset ?? throw new ArgumentNullException(nameof(ruleset));
+    }
+
+    /// <summary>Creates build rules with the host's exact policy and registered mechanics.</summary>
+    public BuildRules(ContentPack pack, CharacterContentBinding content, Ruleset ruleset,
+        DndMechanicRegistry mechanics) : this(pack, content, ruleset)
+    {
+        _mechanics = mechanics ?? throw new ArgumentNullException(nameof(mechanics));
+    }
 
     private sealed record QualificationRun(
         IReadOnlyDictionary<string, IReadOnlyList<string>> Choices,
@@ -25,7 +45,9 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
         int? CharacterLevel,
         IReadOnlyDictionary<string, int?> Abilities,
         IReadOnlyDictionary<string, bool?> Features,
-        IReadOnlyList<FighterFeatQualification.AcquiredFeat> OtherFeats);
+        IReadOnlyList<FeatQualification.AcquiredFeat> OtherFeats,
+        IReadOnlyDictionary<string, BuildOccurrenceGraph.DecisionOrigin> Decisions,
+        IReadOnlySet<OccurrenceKey> Occurrences);
 
     /// <summary>
     /// Reads the pinned, validated definition for a retained possession.
@@ -33,45 +55,6 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
     public ContentElement Element(string id)
     {
         return _pack.Elements[id];
-    }
-
-    /// <summary>
-    /// Evaluates an ordinary tool check. The caller supplies the applicable Ability and, if relevant,
-    /// the skill; this does not infer a check from a tool's name or implement Expertise.
-    /// </summary>
-    internal ToolCheckResult EvaluateToolCheck(ICharacterComposition composition, string toolId,
-        string abilityId, string? applicableSkillId = null)
-    {
-        if (!_pack.Elements.TryGetValue(toolId, out var tool)
-            || tool.Property<ToolProficiencyProperty>() is null
-            || !_pack.Elements.TryGetValue(abilityId, out var ability)
-            || ability.Property<AbilityProperty>() is not { } abilityDefinition
-            || (applicableSkillId is not null
-                && (!_pack.Elements.TryGetValue(applicableSkillId, out var skill) || skill.Type != "skill")))
-        {
-            throw new ArgumentException("The check must reference pinned tool, Ability and applicable skill definitions.");
-        }
-
-        var view = View(composition);
-        var toolSources = view.ToolProficiencies.SingleOrDefault(proficiency => proficiency.ElementId == toolId)?.Sources ?? [];
-        var skillSources = applicableSkillId is null ? [] : view.Occurrences
-            .Where(occurrence => occurrence.Element.Id == applicableSkillId)
-            .Select(occurrence => occurrence.Path).Distinct(StringComparer.Ordinal).ToArray();
-        var toolProficient = toolSources.Count > 0;
-        var skillProficient = skillSources.Length > 0;
-        var score = view.Abilities.SingleOrDefault(result => result.Id == abilityDefinition.Prefix);
-        // Higher-level Ability and proficiency contributions have not yet been integrated into this snapshot.
-        var activeEntries = Facts(composition).Advancement?.Entries.Where(entry => entry.Active).ToArray() ?? [];
-        var advancementUnresolved = activeEntries.Length != 1 || activeEntries[0].ClassLevel != 1
-            || !view.Occurrences.Any(occurrence => occurrence.Element.Id == activeEntries[0].ClassElementId
-                && occurrence.Path == $"{activeEntries[0].GrantOccurrence}/{activeEntries[0].ClassElementId}");
-        var modifier = !advancementUnresolved && score is { IsFallback: false } ? score.Modifier : null;
-        var proficiency = view.Statistics.SingleOrDefault(statistic => statistic.Id == "proficiency-bonus")?.Value;
-        int? bonus = modifier is null || ((toolProficient || skillProficient) && proficiency is null)
-            ? null
-            : modifier + (toolProficient || skillProficient ? proficiency : 0);
-        return new(bonus, toolProficient, skillProficient, toolProficient && skillProficient,
-            Array.AsReadOnly(toolSources.Concat(skillSources).ToArray()));
     }
 
     /// <inheritdoc />
@@ -85,8 +68,7 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
 
     /// <inheritdoc />
     public bool RequiresCompositionReconciliation =>
-        content.PackId == "srd-5.2.1-f05" && content.PackVersion == "1.3.0"
-        && content.CharacterElementId == "srd521:character:default";
+        _ruleset.RequiredValidatorFor(content) is { ContractVersion: 2 };
 
     /// <inheritdoc />
     public Type CompositionType => typeof(CharacterComposition);
@@ -96,12 +78,16 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
     {
         var defaults = new BuildFacts(BuildFacts.Empty.Choices, BuildFacts.Empty.Inputs, BuildFacts.Empty.Receipts,
             null, null, sourceIds: _pack.Sources.Keys.Order(StringComparer.Ordinal).ToArray(),
-            advancement: F05FactVersion switch
-            {
-                1 => FighterAdvancementFacts.Empty,
-                2 => FighterAdvancementFacts.EmptySuccessor,
-                _ => null
-            }, wieldIntents: content.PackVersion is "1.2.0" or "1.3.0" && content.PackId == "srd-5.2.1-f05" ? [] : null);
+            weaponAllocations: _ruleset.SupportsWeaponAllocations(content)
+                ? new WeaponAllocationFacts(1, []) : null)
+        {
+            AuthoredAdvancement = _ruleset.RequiredValidatorFor(content) is { ContractVersion: 2 }
+                ? _ruleset.RequiresNumericFeatDecisions(content)
+                    ? new AuthoredAdvancementFacts(2, [], [])
+                    : AuthoredAdvancementFacts.Empty
+                : null,
+            FeatAbilityDecisions = _ruleset.RequiresNumericFeatDecisions(content) ? new([]) : null
+        };
         return InitializeAbilityAssignments(Compose(defaults));
     }
 
@@ -114,8 +100,7 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
         }
 
         var facts = Facts(composition);
-        ValidateAdvancementPin(facts);
-        new Ruleset().Validate(Content, composition);
+        _ruleset.Validate(Content, composition);
         var sourceIds = ResolveSourceIds(facts);
         var ownedItems = facts.Receipts.SelectMany(receipt => receipt.Items).ToArray();
         if (facts.Receipts.Select(receipt => receipt.SelectionId).Distinct(StringComparer.Ordinal).Count() != facts.Receipts.Count
@@ -127,25 +112,6 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
         {
             throw new InvalidSavedBuildCompositionException("The saved D&D build composition is invalid.");
         }
-
-        if (facts.Advancement is { } advancement)
-        {
-            var classSelectionId = $"{Content.CharacterElementId}/class";
-            if (F05FactVersion == 2 && facts.Choices.Keys.Any(key =>
-                    key == $"{classSelectionId}/srd521:class:fighter/masteries"
-                    || FighterChoiceIdentity.TryReadSelection(key, out _))
-                || advancement.Entries.Any(entry => entry.ClassElementId != "srd521:class:fighter"
-                    || entry.GrantOccurrence != classSelectionId
-                    || entry.Order != 0
-                    || !_pack.Elements.TryGetValue(entry.ClassElementId, out var element)
-                    || element.Type != "class")
-                || advancement.ClassChoices.Any(choice => choice.Answers.Any(answer => !_pack.Elements.ContainsKey(answer))))
-            {
-                throw new InvalidSavedBuildCompositionException("The saved D&D Fighter advancement references unavailable pinned content.");
-            }
-
-            AdvancementLifecycle().RevalidateClassChoices(advancement);
-        }
     }
 
     /// <inheritdoc />
@@ -155,67 +121,20 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
         var facts = Facts(composition);
         var current = View(composition);
         var selection = current.Selections.SingleOrDefault(candidate => candidate.Id == selectionId);
-        // A migrated dormant decision has a durable tuple even when there is no
-        // projected Selection (and an empty decision has no retained answer row).
-        // Only clearing that exact authority is permitted without an offered decision.
-        var dormantMasteryClear = selection is null && answers.Count == 0
-            && IsMigratedAdvancement(facts.Advancement)
-            && IsRootMasterySelection(facts, selectionId, includeInactive: true);
-        if (selection is null && !dormantMasteryClear)
-        {
-            throw new ArgumentException("The Selection is unavailable.");
-        }
-        if (dormantMasteryClear)
-        {
-            Validate(composition);
-        }
-        if (F05FactVersion == 2 && FighterChoiceIdentity.TryReadSelection(selectionId, out _))
-        {
-            var rootMastery = IsRootMasterySelection(facts, selectionId, includeInactive: dormantMasteryClear);
-            if (selection is not null && (answers.Count > selection.Count || answers.Distinct(StringComparer.Ordinal).Count() != answers.Count
-                || answers.Any(answer => !selection.CandidateResults.Any(candidate =>
-                    candidate.Element.Id == answer && candidate.Eligibility.State == EligibilityState.Eligible)
-                    && !(rootMastery && selection.AnswerStatuses.Any(retained =>
-                        retained.AnswerId == answer && retained.State == AnswerState.Active)))))
-            {
-                throw new ArgumentException("The Selection answers are invalid.");
-            }
-
-            if (answers.Any(answer => !IsImplementedNumericFeat(_pack.Elements[answer])
-                && !IsImplementedClassFeat(_pack.Elements[answer])
-                && !IsDeclaredSubclass(selectionId, answer)
-                && !rootMastery))
-            {
-                throw new CharacterDependencyUnavailableException();
-            }
-
-            _ = FighterChoiceIdentity.TryReadSelection(selectionId, out var origin);
-            var advancement = facts.Advancement!;
-            var choices = advancement.ClassChoices.Where(choice =>
-                choice.EntryId != origin!.EntryId.ToString("D") || choice.DecisionId != origin.DecisionId
-                || !choice.GrantPath.SequenceEqual(origin.GrantPath, StringComparer.Ordinal)).ToList();
-            if (answers.Count > 0 || rootMastery && advancement.Version == 5)
-            {
-                var retainedIndex = dormantMasteryClear ? advancement.ClassChoices.ToList().FindIndex(choice =>
-                    choice.EntryId == origin!.EntryId.ToString("D") && choice.DecisionId == origin.DecisionId
-                    && choice.GrantPath.SequenceEqual(origin.GrantPath, StringComparer.Ordinal)) : -1;
-                choices.Insert(retainedIndex >= 0 ? retainedIndex : choices.Count,
-                    new(origin!.EntryId.ToString("D"), origin.GrantPath, origin.DecisionId,
-                        Array.AsReadOnly(answers.ToArray())));
-            }
-            var updated = advancement.With(classChoices: choices);
-            return Compose(new(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
-                facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts), updated, facts.WieldIntents));
-        }
-        // A missing Selection is allowed only by the class-authority branch above.
         if (selection is null)
         {
             throw new ArgumentException("The Selection is unavailable.");
         }
+        if (facts.AuthoredAdvancement is { Version: 2 } authored
+            && authored.Entries.Any(entry => entry.SelectionId == selectionId)
+            && !authored.AllowsClassOwner(selectionId, current.CaptureOwner(selectionId, Content.CharacterElementId)))
+        {
+            throw new ArgumentException("This retained class choice has a different decision owner.");
+        }
         // A replacement discards old answers not included in the requested answer set.
         var without = facts.Choices.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
         without.Remove(selectionId);
-        if (answers.Count > selection.Count || answers.Distinct(StringComparer.Ordinal).Count() != answers.Count
+        if ((selection.Count is null && answers.Count > 0) || answers.Count > selection.Count || answers.Distinct(StringComparer.Ordinal).Count() != answers.Count
             || answers.Any(answer => !_pack.Elements.TryGetValue(answer, out var option)
                 || !ContentPack.Matches(selection.SelectionRule!, option)))
         {
@@ -234,6 +153,8 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
             }
 
             var candidateFacts = WithFacts(facts, choices: candidateChoices);
+            var resolved = ResolveQualifiedChoices(candidateFacts);
+            candidateFacts = WithFacts(candidateFacts, choices: resolved.Choices);
             var candidateComposition = Compose(candidateFacts);
             var decisionPreviewFacts = WithoutDecisionAnswers(candidateFacts, selectionId);
             var decisionPreview = EvaluateSnapshot(Compose(decisionPreviewFacts), decisionPreviewFacts);
@@ -247,7 +168,7 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
             {
                 throw new ArgumentException("The Selection answers are invalid.");
             }
-            if (F05FactVersion == 2 && !priorAnswers.Contains(answer, StringComparer.Ordinal)
+            if (!priorAnswers.Contains(answer, StringComparer.Ordinal)
                 && candidate.Property<FeatDefinitionProperty>() is not null && !HasImplementedFeat(candidate))
             {
                 throw new CharacterDependencyUnavailableException();
@@ -256,7 +177,8 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
 
         without[selectionId] = answers;
         return Compose(new(without, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
-            facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts), facts.Advancement, facts.WieldIntents));
+            facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts), facts.WeaponAllocations)
+            { AuthoredAdvancement = facts.AuthoredAdvancement, FeatAbilityDecisions = facts.FeatAbilityDecisions });
     }
 
     /// <inheritdoc />
@@ -272,7 +194,8 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
         var facts = Facts(composition);
         return Compose(new(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
             facts.AbilityGeneration, facts.OptionOverrides, sourceIds.Order(StringComparer.Ordinal).ToArray(),
-            facts.Advancement, facts.WieldIntents));
+            facts.WeaponAllocations)
+            { AuthoredAdvancement = facts.AuthoredAdvancement, FeatAbilityDecisions = facts.FeatAbilityDecisions });
     }
 
     /// <inheritdoc />
@@ -296,7 +219,8 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
         }
 
         return Compose(new(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
-            facts.AbilityGeneration, overrides, ResolveSourceIds(facts), facts.Advancement, facts.WieldIntents));
+            facts.AbilityGeneration, overrides, ResolveSourceIds(facts), facts.WeaponAllocations)
+            { AuthoredAdvancement = facts.AuthoredAdvancement, FeatAbilityDecisions = facts.FeatAbilityDecisions });
     }
 
     /// <inheritdoc />
@@ -311,7 +235,8 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
         }
 
         return Compose(new(facts.Choices, inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
-            facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts), facts.Advancement, facts.WieldIntents));
+            facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts), facts.WeaponAllocations)
+            { AuthoredAdvancement = facts.AuthoredAdvancement, FeatAbilityDecisions = facts.FeatAbilityDecisions });
     }
 
     /// <inheritdoc />
@@ -333,7 +258,8 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
             ? AbilityGeneration.Roll() : facts.AbilityGeneration.Rolls;
         return InitializeAbilityAssignments(Compose(new(facts.Choices, new Dictionary<string, int>(), facts.Receipts,
             facts.ArmorId, facts.WeaponId, new(method, rolls), facts.OptionOverrides, ResolveSourceIds(facts),
-            facts.Advancement, facts.WieldIntents)));
+            facts.WeaponAllocations)
+            { AuthoredAdvancement = facts.AuthoredAdvancement, FeatAbilityDecisions = facts.FeatAbilityDecisions }));
     }
 
     private ICharacterComposition InitializeAbilityAssignments(ICharacterComposition composition)
@@ -416,7 +342,8 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
         var items = ResolvePackageItems(selectionId, view, package);
         var receipt = new EquipmentReceipt(selectionId, option.Id, package.Gold, items);
         return Compose(new(facts.Choices, facts.Inputs, [.. facts.Receipts, receipt], facts.ArmorId, facts.WeaponId,
-            facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts), facts.Advancement, facts.WieldIntents));
+            facts.AbilityGeneration, facts.OptionOverrides, ResolveSourceIds(facts), facts.WeaponAllocations)
+            { AuthoredAdvancement = facts.AuthoredAdvancement, FeatAbilityDecisions = facts.FeatAbilityDecisions });
     }
 
     private static OwnedItem[] ResolvePackageItems(string selectionId, BuildView view, PackageProperty package)
@@ -442,22 +369,36 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
     public ICharacterComposition Equip(ICharacterComposition composition, string? armorId, string? weaponId)
     {
         var facts = Facts(composition);
-        if (Content.PackId == "srd-5.2.1-f05" && Content.PackVersion is "1.2.0" or "1.3.0"
-            && weaponId != facts.WeaponId)
+        if (_ruleset.SupportsWeaponAllocations(Content) && weaponId != facts.WeaponId)
         {
             throw new CharacterDependencyUnavailableException();
         }
-        var items = facts.Receipts.SelectMany(receipt => receipt.Items).ToDictionary(item => item.Id, StringComparer.Ordinal);
-        if (armorId is not null && (!items.TryGetValue(armorId, out var armor) || _pack.Elements[armor.ElementId].Property<ArmorProperty>() is null)
-            || weaponId is not null && (!items.TryGetValue(weaponId, out var weapon)
-                || _pack.Elements[weapon.ElementId].Property<WeaponProperty>() is null
-                    && _pack.Elements[weapon.ElementId].Property<WeaponProfileProperty>() is null))
+        var weapons = facts.Receipts.SelectMany(receipt => receipt.Items)
+            .Where(item => item.Id == weaponId).Take(2).ToArray();
+        var priorWeapons = facts.Receipts.SelectMany(receipt => receipt.Items)
+            .Where(item => item.Id == facts.WeaponId).Take(2).ToArray();
+        var priorIsProfileBacked = priorWeapons is [var prior]
+            && _pack.Elements.TryGetValue(prior.ElementId, out var priorElement)
+            && priorElement.Property<WeaponProfileProperty>() is not null;
+        var nextIsProfileBacked = weapons is [var allocated]
+            && _pack.Elements.TryGetValue(allocated.ElementId, out var allocation)
+            && allocation.Property<WeaponProfileProperty>() is not null;
+        if (weaponId != facts.WeaponId && (priorIsProfileBacked || nextIsProfileBacked))
+        {
+            // A profile describes a weapon kind, not authority to wield it.
+            throw new CharacterDependencyUnavailableException();
+        }
+        if (armorId is not null && ArmorEquipmentAuthority.Resolve(_pack, facts.Receipts, armorId) is null
+            || weaponId is not null && (weapons is not [var weapon] || weapon.Quantity < 1
+                || !_pack.Elements.TryGetValue(weapon.ElementId, out var element)
+                || element.Property<WeaponProperty>() is null && element.Property<WeaponProfileProperty>() is null))
         {
             throw new ArgumentException("Equipment must refer to owned items with the appropriate equipment property.");
         }
 
         return Compose(new(facts.Choices, facts.Inputs, facts.Receipts, armorId, weaponId, facts.AbilityGeneration,
-            facts.OptionOverrides, ResolveSourceIds(facts), facts.Advancement, facts.WieldIntents));
+            facts.OptionOverrides, ResolveSourceIds(facts), facts.WeaponAllocations)
+            { AuthoredAdvancement = facts.AuthoredAdvancement, FeatAbilityDecisions = facts.FeatAbilityDecisions });
     }
 
     /// <summary>
@@ -465,44 +406,32 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
     /// </summary>
     public BuildView View(ICharacterComposition composition)
     {
-        return ViewInternal(composition, includeClassChoices: true);
+        return BuildViewRequestCache.GetOrCreate(this, composition,
+            () => ViewInternal(composition));
     }
 
-    private BuildView ViewInternal(ICharacterComposition composition, bool includeClassChoices,
-        bool includeClassFeatOccurrences = true)
+    private BuildView ViewInternal(ICharacterComposition composition)
     {
         using var activity = CharactersInstrumentation.StartActivity("Character.Build.DND5E5.View");
-        activity?.SetTag("build.include_class_choices", includeClassChoices);
-        activity?.SetTag("build.include_class_feat_occurrences", includeClassFeatOccurrences);
         var storedFacts = Facts(composition);
         activity?.SetTag("build.choice_count", storedFacts.Choices.Count);
-        activity?.SetTag("build.class_choice_count", storedFacts.Advancement?.ClassChoices.Count ?? 0);
         var sourceIds = ResolveSourceIds(storedFacts);
         var persistedFacts = WithFacts(storedFacts, sourceIds: sourceIds);
-        IReadOnlyList<(string Path, ContentElement Element)> classFeats;
-        using (CharactersInstrumentation.StartActivity("Character.Build.DND5E5.QualifyClassFeats"))
-        {
-            classFeats = includeClassFeatOccurrences ? QualifiedClassFeatOccurrences(persistedFacts) : [];
-        }
-        var facts = RootMasteryEvaluationFacts(persistedFacts);
-        var resolvedChoices = ChoiceQualificationEngine.Resolve(facts.Choices,
-            (initial, excluded) =>
-            {
-                var run = SolveQualifications(facts, initial, excluded, classFeats);
-                return new(run.Choices, run.Cycles);
-            },
+        var facts = persistedFacts;
+        var evaluate = CreateChoiceSnapshotEvaluator(facts);
+        var resolvedChoices = ResolveQualifiedChoices(facts, evaluate,
             count => activity?.SetTag("build.qualification_resolution_count", count));
         var cycleAnswers = resolvedChoices.Cycles;
         var activeChoices = resolvedChoices.Choices;
         var activeFacts = WithFacts(facts, choices: activeChoices);
-        BuildView evaluation = EvaluateSnapshot(Compose(activeFacts), activeFacts, classFeatOverrides: classFeats);
+        BuildView evaluation = evaluate(activeFacts.Choices);
         var projectedSelections = new List<Selection>();
         using (CharactersInstrumentation.StartActivity("Character.Build.DND5E5.ProjectSelections"))
         {
             foreach (var selection in evaluation.Selections)
             {
                 var originalAnswers = facts.Choices.GetValueOrDefault(selection.Id) ?? [];
-                var decisionPreview = EvaluateDecisionPreview((activeFacts, evaluation), selection.Id, classFeats);
+                var decisionPreview = EvaluateDecisionPreview((activeFacts, evaluation), selection.Id, evaluate);
                 var ruleEligibility = EvaluateRequirement(selection.RuleRequirement, decisionPreview.View, decisionPreview.Facts,
                     new("selection", selection.Id, selection.OriginId));
                 if (ruleEligibility.State != EligibilityState.Eligible)
@@ -513,16 +442,47 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
                 var replacingSelection = selection.Answers.Count >= selection.Count;
                 var previewFacts = replacingSelection ? decisionPreview.Facts : activeFacts;
                 var preview = replacingSelection ? decisionPreview.View : evaluation;
+                var answerPreviews = new Dictionary<string, (BuildFacts Facts, BuildView View)>(StringComparer.Ordinal);
+                (BuildFacts Facts, BuildView View) AnswerPreview(string answerId)
+                {
+                    if (!answerPreviews.TryGetValue(answerId, out var answerPreview))
+                    {
+                        answerPreview = EvaluateAnswerPreview((activeFacts, evaluation), decisionPreview,
+                            selection.Id, answerId, evaluate);
+                        answerPreviews.Add(answerId, answerPreview);
+                    }
+                    return answerPreview;
+                }
                 var candidates = _pack.Elements.Values
                     .Where(candidate => ContentPack.Matches(selection.SelectionRule!, candidate)
                         && candidate.SourceId is not null
                         && sourceIds.Contains(candidate.SourceId, StringComparer.Ordinal))
-                    .Select(candidate => new CandidateEvaluation(candidate,
-                        EvaluateCandidate(candidate, selection, preview, previewFacts, ruleEligibility, includeAlreadyApplied: true)))
+                    .Select(candidate =>
+                    {
+                        var candidatePreview = activeFacts.Choices.TryGetValue(selection.Id, out var selected)
+                            && selected.Contains(candidate.Id, StringComparer.Ordinal)
+                            ? AnswerPreview(candidate.Id)
+                            : (previewFacts, preview);
+                        var eligibility = EvaluateCandidate(candidate, selection, candidatePreview.Item2, candidatePreview.Item1,
+                            ruleEligibility, includeAlreadyApplied: true);
+                        if (selection.Count is null)
+                        {
+                            eligibility = Result(EligibilityState.Unresolved,
+                                CapacityUnavailable(selection));
+                        }
+                        if (eligibility.State == EligibilityState.Eligible
+                            && candidate.Property<FeatDefinitionProperty>() is not null && !HasImplementedFeat(candidate))
+                        {
+                            eligibility = Result(EligibilityState.Unresolved,
+                                Reason("feat.dependencies-unavailable", "This feat's required mechanics are not available.",
+                                    new("element", candidate.Id, selection.OriginId)));
+                        }
+                        return new CandidateEvaluation(candidate, eligibility);
+                    })
                     .ToArray();
 
                 var statuses = ProjectAnswerStatuses(selection, originalAnswers, ruleEligibility,
-                    (activeFacts, evaluation), decisionPreview, cycleAnswers, classFeats);
+                    AnswerPreview, cycleAnswers);
                 var selectable = candidates.Where(candidate => candidate.Eligibility.State == EligibilityState.Eligible)
                     .Select(candidate => candidate.Element).ToArray();
                 projectedSelections.Add(selection with
@@ -536,35 +496,31 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
             }
         }
 
-        var classRetained = includeClassChoices && F05FactVersion == 2
-            ? ProjectClassSelections(composition, persistedFacts, projectedSelections)
-            : [];
         var retainedAnswers = Array.AsReadOnly(
-            ProjectRetainedAnswers(facts, projectedSelections, cycleAnswers).Concat(classRetained).ToArray());
+            ProjectRetainedAnswers(facts, projectedSelections, cycleAnswers).ToArray());
         var completionIssues = CompletionIssues(projectedSelections, evaluation.Abilities);
-        if (includeClassChoices && F05FactVersion == 2 && facts.Advancement is { } classFacts)
+        if (_ruleset.RequiresNumericFeatDecisions(Content) && facts.FeatAbilityDecisions is { } numericFacts)
         {
-            var missingNumeric = AdvancementLifecycle().RevalidateClassChoices(classFacts)
-                .Where(parent => parent.Choice.Answers.Count == 1
-                    && IsContributingNumericFeat(persistedFacts, parent, parent.Choice.Answers[0]))
-                .Where(parent => !classFacts.AbilityIncreases!.Any(child =>
-                    child.EntryId == parent.Choice.EntryId && child.DecisionId == parent.Choice.DecisionId
-                    && child.GrantPath.SequenceEqual(parent.Choice.GrantPath, StringComparer.Ordinal)
-                    && child.FeatElementId == parent.Choice.Answers[0]))
-                .Select(parent => Reason("decision.missing", "The feat's Ability increase is incomplete.",
-                    new("selection", FighterChoiceIdentity.Selection(Guid.Parse(parent.Choice.EntryId),
-                        parent.Choice.GrantPath, parent.Choice.DecisionId), null)));
+            var missingNumeric = evaluation.Occurrences.Where(occurrence =>
+                    HasImplementedFeat(occurrence.Element)
+                    && occurrence.Element.Property<FeatDefinitionProperty>()?.AbilityIncrease is not null)
+                .Where(occurrence =>
+                {
+                    if (!evaluation.OccurrencePaths.TryGetValue(occurrence.Path, out var key))
+                    {
+                        return true;
+                    }
+                    var owner = BuildOccurrenceGraph.CaptureNumericOwner(
+                        key, Content.CharacterElementId, evaluation.OccurrenceKeys, evaluation.EdgeProvenances);
+                    var localId = occurrence.Element.Property<FeatDefinitionProperty>()!.AbilityIncrease!.Id;
+                    return !numericFacts.Decisions.Any(item =>
+                        item.DecisionId == localId && NumericFeatDecisionFacts.SameOwner(item.Owner, owner));
+                })
+                .Select(occurrence => Reason("decision.missing", "The feat's Ability increase is incomplete.",
+                    new("element", occurrence.Element.Id, occurrence.Path)));
             completionIssues = Array.AsReadOnly(completionIssues.Concat(missingNumeric).ToArray());
         }
         var readinessIssues = ReadinessIssues(evaluation);
-        if (Content == new CharacterContentBinding("srd-5.2.1-f05", "1.3.0", "srd521:character:default")
-            && _pack.RawPackSha256 == FighterMigrationBaseline.TargetPackDigest)
-        {
-            readinessIssues = Array.AsReadOnly(readinessIssues
-                .Concat(FighterWeaponReadiness.Project(this, composition, evaluation))
-                .Concat(MigrationReadinessIssues(persistedFacts, projectedSelections)).Distinct().ToArray());
-        }
-        if (F05FactVersion == 2)
         {
             var unsupported = evaluation.Occurrences
                 .Where(occurrence => occurrence.Element.Property<FeatDefinitionProperty>() is not null
@@ -589,35 +545,11 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
             && issue.Code != "decision.invalid" && issue.Code != "decision.excess"
             && issue.Code != "input.missing" && issue.Code != "input.invalid");
 
-        var classFeatEntries = projectedSelections.SelectMany(selection =>
-        {
-            if (!FighterChoiceIdentity.TryReadSelection(selection.Id, out var origin) || origin is null)
-            {
-                return Array.Empty<SheetEntry>();
-            }
-
-            return selection.AnswerStatuses.Where(answer => answer.State == AnswerState.Active
-                    && _pack.Elements.TryGetValue(answer.AnswerId, out var element)
-                    && (IsImplementedClassFeat(element) && !IsClassFeatOccurrence(element)
-                        || IsImplementedNumericFeat(element)))
-                .SelectMany(answer =>
-                {
-                    var element = _pack.Elements[answer.AnswerId];
-                    var source = FighterChoiceIdentity.Answer(origin.EntryId, origin.GrantPath,
-                        origin.DecisionId, answer.AnswerId);
-                    return element.Entries.Select(entry => entry with
-                    {
-                        Id = $"{source}/sheet/{entry.Id}",
-                        Sources = [source]
-                    });
-                }).ToArray();
-        }).ToArray();
         activity?.SetTag("build.selection_count", projectedSelections.Count);
         activity?.SetTag("build.occurrence_count", evaluation.Occurrences.Count);
         return evaluation with
         {
             Selections = Array.AsReadOnly(projectedSelections.ToArray()),
-            Entries = Array.AsReadOnly(evaluation.Entries.Concat(classFeatEntries).ToArray()),
             BuildComplete = isComplete,
             SheetReady = readinessIssues.Count == 0,
             Sources = Array.AsReadOnly(sources),
@@ -629,143 +561,20 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
         };
     }
 
-    private bool IsImplementedTruesight(ContentElement element)
-    {
-        if (Content.PackId != "srd-5.2.1-f05" || Content.PackVersion != "1.3.0"
-            || Content.CharacterElementId != "srd521:character:default"
-            || element.Id != "srd521:epic-boon:truesight" || element.Rules.Count != 0
-            || element.Property<FeatDefinitionProperty>() is not
-            {
-                Category: "epic-boon", Repeat.Kind: "once",
-                Prerequisite: { Kind: "character-level", Minimum: 19 },
-                AbilityIncrease: { Id: "ability-increase", Maximum: 30, Options: [{ Count: 1, Amount: 1 }] } ability,
-                Effects: [FeatDefinitionProperty.Sense { Id: "truesight", Name: "truesight", RangeFeet: 60 }]
-            })
-        {
-            return false;
-        }
-
-        return ability.AbilityIds.SequenceEqual(
-            ["srd521:ability:strength", "srd521:ability:dexterity", "srd521:ability:constitution",
-             "srd521:ability:intelligence", "srd521:ability:wisdom", "srd521:ability:charisma"],
-            StringComparer.Ordinal);
-    }
-
-    internal IReadOnlyList<FeatSense> FeatSenses(BuildFacts facts, BuildView view)
-    {
-        const string featId = "srd521:epic-boon:truesight";
-        if (!IsSuccessorAdvancement(facts.Advancement) || facts.Advancement is not { } advancement
-            || !_pack.Elements.TryGetValue(featId, out var feat) || !IsImplementedTruesight(feat))
-        {
-            return [];
-        }
-
-        var choices = AdvancementLifecycle().RevalidateClassChoices(advancement);
-        var live = choices.Where(item => item.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified
-            && item.Choice.Answers.Contains(featId, StringComparer.Ordinal)).ToArray();
-        // A once-only duplicate has no winner, even if one occurrence is otherwise eligible.
-        if (live.Length != 1 || facts.Choices.Values.Any(answers => answers.Contains(featId, StringComparer.Ordinal)))
-        {
-            return [];
-        }
-        var parent = live[0];
-        if (parent.Capacity is not { DeclaredCount: 1, RecordedCount: 1, ExcessCount: 0 }
-            || parent.Choice.DecisionId != "advancement" || parent.Choice.Answers.Count != 1)
-        {
-            return [];
-        }
-        var entryId = Guid.Parse(parent.Choice.EntryId);
-        var selectionId = FighterChoiceIdentity.Selection(entryId, parent.Choice.GrantPath, parent.Choice.DecisionId);
-        var selection = view.Selections.SingleOrDefault(item => item.Id == selectionId);
-        var candidate = selection?.CandidateResults.SingleOrDefault(item => item.Element.Id == featId);
-        if (selection is null || candidate is null || candidate.Eligibility.State == EligibilityState.Unmet)
-        {
-            return [];
-        }
-        var source = FighterChoiceIdentity.Answer(entryId, parent.Choice.GrantPath, parent.Choice.DecisionId, featId);
-        if (candidate.Eligibility.State == EligibilityState.Eligible
-            && selection.AnswerStatuses.Any(answer => answer.AnswerId == featId && answer.State == AnswerState.Active))
-        {
-            return [new("truesight", "truesight", 60, source, [])];
-        }
-        if (candidate.Eligibility.State == EligibilityState.Unresolved && candidate.Eligibility.Reasons.Count > 0)
-        {
-            return [new("truesight", "truesight", null, source, candidate.Eligibility.Reasons)];
-        }
-        return [];
-    }
     private BuildView EvaluateSnapshot(ICharacterComposition composition, BuildFacts facts,
-        bool includeClassFeatOccurrences = true,
-        IReadOnlyList<(string Path, ContentElement Element)>? classFeatOverrides = null)
+        IReadOnlySet<BuildOccurrenceGraph.RuleIdentity>? forcedDisabledRules = null)
     {
-        var classFeats = classFeatOverrides ?? (includeClassFeatOccurrences ? QualifiedClassFeatOccurrences(facts) : []);
         return BuildSnapshotQualification.Evaluate(BuildEvaluationIntent.FromCompositionFacts(facts, ResolveSourceIds(facts)),
-            disabled => EvaluateCore(composition, facts, disabled, classFeats));
-    }
-
-    // Class parents are qualified against a candidate-excluding snapshot that does not
-    // apply class feat occurrences. Never bootstrap a feat from its own benefits.
-    private IReadOnlyList<(string Path, ContentElement Element)> QualifiedClassFeatOccurrences(BuildFacts facts)
-    {
-        if (Content.PackVersion is not ("1.2.0" or "1.3.0")
-            || !IsSuccessorAdvancement(facts.Advancement)
-            || facts.Advancement is not { } advancement)
-        {
-            return [];
-        }
-
-        var lifecycle = AdvancementLifecycle();
-        var result = new List<(string, ContentElement)>();
-        foreach (var parent in lifecycle.RevalidateClassChoices(advancement))
-        {
-            if (parent.Choice.Answers is not { Count: 1 } answers
-                || !_pack.Elements.TryGetValue(answers[0], out var element)
-                || !IsClassFeatOccurrence(element)
-                || !IsQualifiedClassFeatParent(facts, parent, element.Id)
-                || element.SourceId is null || !ResolveSourceIds(facts).Contains(element.SourceId, StringComparer.Ordinal))
-            {
-                continue;
-            }
-
-            var selection = FighterChoiceIdentity.Selection(Guid.Parse(parent.Choice.EntryId),
-                parent.Choice.GrantPath, parent.Choice.DecisionId);
-            var opportunity = lifecycle.ProjectClassOpportunities(advancement)
-                .SingleOrDefault(item => item.SelectionId == selection);
-            if (opportunity?.FeatCategoryScope is not ("any" or "fighting-style"))
-            {
-                continue;
-            }
-            var previewAdvancement = advancement.With(
-                classChoices: advancement.ClassChoices.Where(choice => !ReferenceEquals(choice, parent.Choice)).ToArray());
-            var previewFacts = new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts,
-                facts.ArmorId, facts.WeaponId, facts.AbilityGeneration, facts.OptionOverrides,
-                facts.SourceIds, previewAdvancement, facts.WieldIntents);
-            // This exact Skilled declaration has no prerequisite and is repeatable; unlike
-            // once-only feats, its qualification cannot depend on other feat occurrences.
-            var preview = element.Id == "srd521:origin-feat:skilled"
-                ? EvaluateSnapshot(Compose(previewFacts), previewFacts, includeClassFeatOccurrences: false)
-                : ViewInternal(Compose(previewFacts), includeClassChoices: false, includeClassFeatOccurrences: false);
-            var entry = advancement.Entries.SingleOrDefault(item => item.Active && item.EntryId == parent.Choice.EntryId);
-            if (entry is null || !preview.Occurrences.Any(occurrence =>
-                    occurrence.Path == $"{entry.GrantOccurrence}/{entry.ClassElementId}"
-                    && occurrence.Element.Id == entry.ClassElementId))
-            {
-                continue;
-            }
-            var qualification = QualifySuccessorFeatCandidate(element, element.Property<FeatDefinitionProperty>()!,
-                opportunity.FeatCategoryScope, preview, previewFacts);
-            if (qualification.State == FeatPrerequisiteEvaluator.State.Eligible)
-            {
-                result.Add((FighterChoiceIdentity.Answer(Guid.Parse(parent.Choice.EntryId),
-                    parent.Choice.GrantPath, parent.Choice.DecisionId, element.Id), element));
-            }
-        }
-        return result.AsReadOnly();
+            disabled => EvaluateCore(composition, facts, forcedDisabledRules is null ? disabled
+                : new HashSet<BuildOccurrenceGraph.RuleIdentity>(forcedDisabledRules.Concat(disabled is null
+                    ? Enumerable.Empty<BuildOccurrenceGraph.RuleIdentity>() : disabled))),
+            (requirement, view, subject) => EvaluateRequirement(requirement, view, facts, subject));
     }
 
     private QualificationRun SolveQualifications(BuildFacts facts,
         IReadOnlyDictionary<string, IReadOnlyList<string>> initialChoices,
-        IReadOnlySet<AnswerIdentity> cycleAnswers, IReadOnlyList<(string Path, ContentElement Element)> classFeats)
+        IReadOnlySet<AnswerIdentity> cycleAnswers,
+        Func<IReadOnlyDictionary<string, IReadOnlyList<string>>, BuildView> evaluate)
     {
         using var activity = CharactersInstrumentation.StartActivity("Character.Build.DND5E5.SolveQualifications");
         BuildFacts SnapshotFacts(IReadOnlyDictionary<string, IReadOnlyList<string>> choices)
@@ -773,18 +582,52 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
             return WithFacts(facts, choices: choices);
         }
         var run = ChoiceQualificationEngine.Solve(facts.Choices, initialChoices, cycleAnswers,
-            choices =>
-            {
-                var snapshot = SnapshotFacts(choices);
-                return EvaluateSnapshot(Compose(snapshot), snapshot, classFeatOverrides: classFeats);
-            },
+            evaluate,
             (selection, view, choices) => EvaluateRequirement(selection.RuleRequirement, view, SnapshotFacts(choices),
                 new("selection", selection.Id, selection.OriginId)),
             (candidate, selection, view, choices, eligibility) => EvaluateCandidate(candidate, selection, view,
                 SnapshotFacts(choices), eligibility, includeAlreadyApplied: true),
-            candidate => F05FactVersion != 2 || candidate.Property<FeatDefinitionProperty>() is null || HasImplementedFeat(candidate),
+            candidate => candidate.Property<FeatDefinitionProperty>() is null || HasImplementedFeat(candidate),
             id => _pack.Elements.GetValueOrDefault(id));
         return new(run.Choices, run.Cycles);
+    }
+
+    private ChoiceQualificationEngine.Run ResolveQualifiedChoices(BuildFacts facts,
+        Func<IReadOnlyDictionary<string, IReadOnlyList<string>>, BuildView>? evaluate = null,
+        Action<long>? reportResolution = null)
+    {
+        evaluate ??= CreateChoiceSnapshotEvaluator(facts);
+        return ChoiceQualificationEngine.Resolve(facts.Choices,
+            (initial, excluded) =>
+            {
+                var run = SolveQualifications(facts, initial, excluded, evaluate);
+                return new(run.Choices, run.Cycles);
+            }, reportResolution);
+    }
+
+    private Func<IReadOnlyDictionary<string, IReadOnlyList<string>>, BuildView> CreateChoiceSnapshotEvaluator(
+        BuildFacts facts)
+    {
+        // The fixed-point solver revisits identical choice sets from both its
+        // recorded and independent starts, and projection revisits those sets.
+        // Other facts, content and feat overrides are fixed for this evaluator.
+        var snapshots = new Dictionary<string, BuildView>(StringComparer.Ordinal);
+        BuildView Evaluate(IReadOnlyDictionary<string, IReadOnlyList<string>> choices)
+        {
+            var key = System.Text.Json.JsonSerializer.Serialize(choices.OrderBy(pair => pair.Key, StringComparer.Ordinal));
+            if (snapshots.TryGetValue(key, out var cached))
+            {
+                return cached;
+            }
+            var snapshot = WithFacts(facts, choices: choices);
+            var view = EvaluateSnapshot(Compose(snapshot), snapshot);
+            if (snapshots.Count < 256)
+            {
+                snapshots.Add(key, view);
+            }
+            return view;
+        }
+        return Evaluate;
     }
 
     private static IReadOnlyDictionary<string, IReadOnlyList<string>> WithoutAnswers(
@@ -820,16 +663,100 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
     private EligibilityResult EvaluateCandidate(ContentElement candidate, Selection selection, BuildView preview,
         BuildFacts facts, EligibilityResult ruleEligibility, bool includeAlreadyApplied)
     {
-        return BuildCandidateQualification.Evaluate(candidate, selection, preview,
-            BuildEvaluationIntent.FromCompositionFacts(facts, ResolveSourceIds(facts)), F05FactVersion == 2, ruleEligibility,
-            (element, feat, snapshot, _) => QualifySuccessorFeat(element, feat, snapshot, facts),
-            IsRepeatableTrainingFeat, includeAlreadyApplied);
+        ContentRule? hitPointGrant = null;
+        if (_ruleset.RequiredValidatorFor(Content) is { ContractVersion: 2 }
+            && candidate.Type == "class")
+        {
+            if (facts.AuthoredAdvancement is { Version: 2 } authored
+                && authored.Entries.Any(entry => entry.SelectionId == selection.Id)
+                && (!preview.DecisionOrigins.ContainsKey(selection.Id)
+                    || !authored.AllowsClassOwner(selection.Id, preview.CaptureOwner(selection.Id, Content.CharacterElementId))))
+            {
+                return Result(EligibilityState.Unmet, Reason("class.owner-conflict",
+                    "This class decision conflicts with a retained choice owned by a different occurrence.",
+                    new("element", candidate.Id, selection.OriginId),
+                    [new("selection", selection.Id, selection.OriginId)]));
+            }
+            var shape = AuthoredHitPointGrantShape.Evaluate(_pack, candidate);
+            if (shape.Eligibility.State != EligibilityState.Eligible)
+            {
+                return shape.Eligibility;
+            }
+            hitPointGrant = shape.Grant;
+        }
+        var qualification = BuildCandidateQualification.Evaluate(candidate, selection, preview,
+            BuildEvaluationIntent.FromCompositionFacts(facts, ResolveSourceIds(facts)), ruleEligibility,
+            (element, feat, snapshot, _) => QualifySuccessorFeat(element, feat, snapshot, facts, selection.Id),
+            IsRepeatableTrainingFeat, includeAlreadyApplied,
+            (requirement, subject) => EvaluateRequirement(requirement, preview, facts, subject, selection.Id));
+        if (qualification.State != EligibilityState.Eligible || hitPointGrant?.Requirement is null)
+        {
+            return qualification;
+        }
+        return QualifyConditionalHitPointGrant(candidate, selection, preview, facts, hitPointGrant);
+    }
+
+    private EligibilityResult QualifyConditionalHitPointGrant(ContentElement candidate, Selection selection,
+        BuildView preview, BuildFacts facts, ContentRule grant)
+    {
+        var subject = new DiagnosticSubject("element", candidate.Id, null);
+        var dependency = new DiagnosticSubject("rule", grant.Id, candidate.Id);
+        EligibilityResult unavailable(EligibilityState state, string message)
+        {
+            return Result(state, Reason("class.hit-point-grant-unavailable", message, subject, [dependency]));
+        }
+        if (!preview.DecisionOrigins.TryGetValue(selection.Id, out var decision))
+        {
+            return unavailable(EligibilityState.Unresolved, "The class decision origin is unavailable.");
+        }
+        var choices = facts.Choices.ToDictionary(item => item.Key, item => item.Value, StringComparer.Ordinal);
+        var answers = choices.GetValueOrDefault(selection.Id) ?? [];
+        if (!answers.Contains(candidate.Id, StringComparer.Ordinal))
+        {
+            choices[selection.Id] = Array.AsReadOnly(answers.Append(candidate.Id).ToArray());
+        }
+        if (selection.Count is null || choices[selection.Id].Count > selection.Count)
+        {
+            return unavailable(EligibilityState.Unresolved, "The class decision cannot be evaluated.");
+        }
+        var proposed = WithFacts(facts, choices: choices);
+        if (facts.AuthoredAdvancement is { Version: 2 } authored
+            && authored.Entries.SingleOrDefault(entry => entry.SelectionId == selection.Id
+                && entry.ClassElementId == candidate.Id) is { Active: false } retained)
+        {
+            // This candidate-only snapshot uses the already-matched real owner;
+            // it is never persisted or used as a live class application.
+            proposed = proposed with
+            {
+                AuthoredAdvancement = new(2, authored.Entries.Select(entry =>
+                    entry with { Active = entry.EntryId == retained.EntryId }).ToArray(), authored.Gains)
+            };
+        }
+        var composition = Compose(proposed);
+        var classKey = OccurrenceKey.Answer(decision.Owner, decision.LocalId, candidate.Id);
+        var initial = EvaluateSnapshot(composition, proposed);
+        var classPath = initial.OccurrencePaths.FirstOrDefault(item => item.Value == classKey).Key;
+        if (classPath is null)
+        {
+            return unavailable(EligibilityState.Unresolved, "The class occurrence is unavailable.");
+        }
+        var excludingGrant = EvaluateSnapshot(composition, proposed,
+            forcedDisabledRules: new HashSet<BuildOccurrenceGraph.RuleIdentity>([new(classKey, classPath, grant.Id)]));
+        var result = EvaluateRequirement(grant.Requirement, excludingGrant, proposed,
+            new("occurrence", candidate.Id, classPath));
+        return result.State == EligibilityState.Eligible ? result
+            : new(result.State,
+                Array.AsReadOnly(new[]
+                {
+                    Reason("class.hit-point-grant-unavailable",
+                        "The class's required hit-point Grant condition is not satisfied.", subject, [dependency])
+                }.Concat(result.Reasons).ToArray()));
     }
 
     private EligibilityResult QualifySuccessorFeat(ContentElement candidate, FeatDefinitionProperty feat,
-        BuildView preview, BuildFacts facts)
+        BuildView preview, BuildFacts facts, string decisionId)
     {
-        var qualification = QualifySuccessorFeatCandidate(candidate, feat, "any", preview, facts);
+        var qualification = QualifySuccessorFeatCandidate(candidate, feat, "any", preview, facts, decisionId);
         if (qualification.State == FeatPrerequisiteEvaluator.State.Eligible)
         {
             return EligibilityResult.Eligible;
@@ -844,20 +771,23 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
             new("element", candidate.Id, null))).ToArray()));
     }
 
-    private FighterFeatQualification.Result QualifySuccessorFeatCandidate(
+    private FeatQualification.Result QualifySuccessorFeatCandidate(
         ContentElement candidate, FeatDefinitionProperty feat, string categoryScope,
-        BuildView preview, BuildFacts facts)
+        BuildView preview, BuildFacts facts, string decisionId)
     {
         return QualifySuccessorFeatCandidate(candidate, feat, categoryScope,
-            CreateFeatQualificationContext(preview, facts));
+            CreateFeatQualificationContext(preview, facts), decisionId);
     }
 
-    private static FighterFeatQualification.Result QualifySuccessorFeatCandidate(
+    private static FeatQualification.Result QualifySuccessorFeatCandidate(
         ContentElement candidate, FeatDefinitionProperty feat, string categoryScope,
-        FeatQualificationContext context)
+        FeatQualificationContext context, string decisionId)
     {
-        return FighterFeatQualification.Evaluate(candidate.Id, feat, categoryScope, context.CharacterLevel,
-            context.Abilities, context.Features, context.OtherFeats);
+        var evidence = context.Decisions.TryGetValue(decisionId, out var origin)
+            ? new FeatPrerequisiteEvaluator.DecisionEvidence(decisionId, candidate.Id, origin.Owner, context.Occurrences)
+            : null;
+        return FeatQualification.Evaluate(candidate.Id, feat, categoryScope, context.CharacterLevel,
+            context.Abilities, context.Features, context.OtherFeats, evidence);
     }
 
     private FeatQualificationContext CreateFeatQualificationContext(BuildView preview, BuildFacts facts)
@@ -875,259 +805,88 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
             .Select(occurrence => occurrence.Element.Id).Distinct(StringComparer.Ordinal)
             .ToDictionary(id => id, _ => (bool?)true, StringComparer.Ordinal);
         var otherFeats = preview.Occurrences.Where(occurrence => occurrence.Element.Property<FeatDefinitionProperty>() is not null)
-            .Select(occurrence => new FighterFeatQualification.AcquiredFeat(occurrence.Element.Id, true)).ToList();
-        if (facts.Advancement is { } advancement)
-        {
-            foreach (var choice in AdvancementLifecycle().RevalidateClassChoices(advancement)
-                         .Where(choice => choice.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified))
-            {
-                foreach (var answer in choice.Choice.Answers)
-                {
-                    if (!_pack.Elements.TryGetValue(answer, out var element)
-                        || element.Property<FeatDefinitionProperty>() is not { } selected)
-                    {
-                        continue;
-                    }
-
-                    var verified = IsContributingNumericFeat(facts, choice, answer);
-                    otherFeats.Add(new(answer, verified ? true : null));
-                    if (verified)
-                    {
-                        continue;
-                    }
-                    foreach (var ability in selected.AbilityIncrease?.AbilityIds ?? [])
-                    {
-                        abilities[ability] = null;
-                    }
-                }
-            }
-        }
-
-        return new(characterLevel, abilities, features, otherFeats);
+            .Select(occurrence => new FeatQualification.AcquiredFeat(occurrence.Element.Id, true)).ToList();
+        return new(characterLevel, abilities, features, otherFeats, preview.DecisionOrigins, preview.OccurrenceKeys);
     }
 
     internal int? CharacterLevel(BuildFacts facts, BuildView view)
     {
-        var context = CharacterClassLevelContext.Resolve(facts, _pack, $"{Content.CharacterElementId}/class");
-        var entry = context?.Entries.Single(entry => entry.Active);
-        return entry is not null && view.Occurrences.Any(occurrence => occurrence.Element.Id == entry.ClassElementId
-            && occurrence.Path == $"{entry.GrantOccurrence}/{entry.ClassElementId}")
-                ? context!.CharacterLevel : null;
-    }
-
-    internal bool HasUnverifiedClassChoices(ICharacterComposition composition, BuildView view)
-    {
-        var facts = Facts(composition);
-        return AdvancementLifecycle().RevalidateClassChoices(facts.Advancement!)
-            .Where(item => item.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified
-                && FighterAdvancementReferenceValidator.RootMasteryRule(_pack, item.Choice) is null)
-            .Any(item =>
+        if (facts.AuthoredAdvancement is { } authored)
+        {
+            var active = authored.Entries.SingleOrDefault(entry => entry.Active);
+            if (active is null)
             {
-                var selectionId = FighterChoiceIdentity.Selection(Guid.Parse(item.Choice.EntryId),
-                    item.Choice.GrantPath, item.Choice.DecisionId);
-                var selection = view.Selections.SingleOrDefault(value => value.Id == selectionId);
-                return item.Capacity is not { DeclaredCount: 1, RecordedCount: 1, ExcessCount: 0 }
-                    || item.Choice.Answers.Count != 1
-                    || selection?.AnswerStatuses.SingleOrDefault(answer => answer.AnswerId == item.Choice.Answers[0])?.State
-                        != AnswerState.Active;
-            });
-    }
-
-    // Level-only feats cannot qualify themselves through their numeric children.
-    // Grappler is evaluated against an occurrence-excluding preview instead.
-    internal bool IsContributingNumericFeat(BuildFacts facts, FighterAdvancementLifecycle.ClassChoiceProjection parent, string featId)
-    {
-        if (F05FactVersion != 2 || parent.State != FighterAdvancementLifecycle.ClassChoiceState.Unverified
-            || parent.Capacity is not { DeclaredCount: 1, RecordedCount: 1, ExcessCount: 0 }
-            || parent.Choice.DecisionId != "advancement" || parent.Choice.Answers.Count != 1
-            || parent.Choice.Answers[0] != featId || !_pack.Elements.TryGetValue(featId, out var element)
-            || !IsImplementedNumericFeat(element) || element.SourceId is null
-            || !ResolveSourceIds(facts).Contains(element.SourceId, StringComparer.Ordinal))
-        {
-            return false;
-        }
-
-        var entry = facts.Advancement!.Entries.SingleOrDefault(item => item.Active
-            && item.EntryId == parent.Choice.EntryId);
-        var classSelection = $"{Content.CharacterElementId}/class";
-        if (entry is null || !facts.Choices.TryGetValue(classSelection, out var classes)
-            || classes.Count != 1 || classes[0] != entry.ClassElementId)
-        {
-            return false;
-        }
-
-        var feat = element.Property<FeatDefinitionProperty>()!;
-        if (feat.Repeat.Kind == "once")
-        {
-            var duplicate = AdvancementLifecycle().RevalidateClassChoices(facts.Advancement!)
-                .Any(other => other.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified
-                    && (other.Choice.EntryId != parent.Choice.EntryId
-                        || other.Choice.DecisionId != parent.Choice.DecisionId
-                        || !other.Choice.GrantPath.SequenceEqual(parent.Choice.GrantPath, StringComparer.Ordinal))
-                    && other.Choice.Answers.Contains(featId, StringComparer.Ordinal));
-            if (duplicate || facts.Choices.Values.Any(answers => answers.Contains(featId, StringComparer.Ordinal)))
-            {
-                return false;
+                if (authored.Version == 2 && facts.Choices.Values.SelectMany(answers => answers).Any(id =>
+                    _pack.Elements.TryGetValue(id, out var item) && item.Type == "class"))
+                {
+                    return null;
+                }
+                return 0;
             }
-        }
-
-        if (featId == "srd521:general-feat:grappler")
-        {
-            var selection = FighterChoiceIdentity.Selection(Guid.Parse(parent.Choice.EntryId),
-                parent.Choice.GrantPath, parent.Choice.DecisionId);
-            return QualifyClassAdvancementCandidate(Compose(facts), selection, featId)
-                is { State: FeatPrerequisiteEvaluator.State.Eligible, Reasons.Count: 0 };
-        }
-
-        var context = CharacterClassLevelContext.Resolve(facts, _pack, classSelection);
-        var prerequisite = feat.Prerequisite;
-        return FeatPrerequisiteEvaluator.Evaluate(prerequisite, context?.CharacterLevel,
-            new Dictionary<string, int?>(), new Dictionary<string, bool?>()) == FeatPrerequisiteEvaluator.State.Eligible;
-    }
-
-    private bool IsImplementedNumericFeat(ContentElement element)
-    {
-        return element.Id == "srd521:general-feat:ability-score-improvement"
-                && element.Rules.Count == 0
-                && element.Property<FeatDefinitionProperty>() is
-                {
-                    Category: "general", Repeat.Kind: "repeatable",
-                    Prerequisite.Kind: "character-level", AbilityIncrease.Maximum: 20,
-                    Effects.Count: 0
-                }
-            || Content.PackId == "srd-5.2.1-f05" && Content.PackVersion == "1.3.0"
-                && element.Id == "srd521:general-feat:grappler" && element.Rules.Count == 0
-                && element.Property<FeatDefinitionProperty>() is
-                {
-                    Category: "general", Repeat.Kind: "once", Prerequisite.Kind: "all",
-                    AbilityIncrease: { Maximum: 20, Options: [{ Count: 1, Amount: 1 }] },
-                    Effects.Count: 0
-                }
-            || Content.PackId == "srd-5.2.1-f05" && Content.PackVersion == "1.3.0"
-                && element.Id is ("srd521:epic-boon:combat-prowess" or "srd521:epic-boon:dimensional-travel"
-                    or "srd521:epic-boon:fate" or "srd521:epic-boon:irresistible-offense"
-                    or "srd521:epic-boon:night-spirit")
-                && element.Rules.Count == 0
-                && element.Property<FeatDefinitionProperty>() is
-                {
-                    Category: "epic-boon", Repeat.Kind: "once",
-                    Prerequisite: { Kind: "character-level", Minimum: 19 },
-                    AbilityIncrease: { Maximum: 30, Options: [{ Count: 1, Amount: 1 }] },
-                    Effects.Count: 0
-                }
-            || IsImplementedTruesight(element);
-    }
-
-    internal FighterAdvancementLifecycle.ClassChoiceProjection? QualifiedNumericFeatParent(
-        ICharacterComposition composition, string selectionId, string featId)
-    {
-        var facts = Facts(composition);
-        if (!IsSuccessorAdvancement(facts.Advancement) || facts.Advancement is not { } advancement
-            || !FighterChoiceIdentity.TryReadSelection(selectionId, out var origin) || origin is null)
-        {
-            return null;
-        }
-
-        var parent = AdvancementLifecycle().RevalidateClassChoices(advancement).SingleOrDefault(item =>
-            item.Choice.EntryId == origin.EntryId.ToString("D") && item.Choice.DecisionId == origin.DecisionId
-            && item.Choice.GrantPath.SequenceEqual(origin.GrantPath, StringComparer.Ordinal));
-        if (parent is null || !IsContributingNumericFeat(facts, parent, featId))
-        {
-            return null;
-        }
-
-        var qualification = QualifyClassAdvancementCandidate(composition, selectionId, featId);
-        return qualification is { State: FeatPrerequisiteEvaluator.State.Eligible, Reasons.Count: 0 }
-            ? parent with
-            {
-                State = FighterAdvancementLifecycle.ClassChoiceState.Active,
-                Reasons = [],
-                ContributingAnswerIds = [featId]
-            }
-            : null;
-    }
-
-    // Qualifies an actual active advancement opportunity against a preview without the
-    // candidate or the old answer at that occurrence. This does not claim implementation
-    // support, promote a retained parent to contributing, or perform a write.
-    internal FighterFeatQualification.Result? QualifyClassAdvancementCandidate(
-        ICharacterComposition composition, string selectionId, string candidateId)
-    {
-        return QualifyClassAdvancementCandidate(composition, selectionId, candidateId, null);
-    }
-
-    private FighterFeatQualification.Result? QualifyClassAdvancementCandidate(
-        ICharacterComposition composition, string selectionId, string candidateId,
-        Dictionary<string, FeatQualificationContext>? previews)
-    {
-        ArgumentNullException.ThrowIfNull(composition);
-        ArgumentException.ThrowIfNullOrWhiteSpace(selectionId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(candidateId);
-        var facts = Facts(composition);
-        if (!IsSuccessorAdvancement(facts.Advancement) || facts.Advancement is not { } advancement
-            || !FighterChoiceIdentity.TryReadSelection(selectionId, out var origin) || origin is null
-            || !_pack.Elements.TryGetValue(candidateId, out var candidate)
-            || candidate.Property<FeatDefinitionProperty>() is not { } feat
-            || candidate.SourceId is null || !ResolveSourceIds(facts).Contains(candidate.SourceId, StringComparer.Ordinal))
-        {
-            return null;
-        }
-
-        var lifecycle = AdvancementLifecycle();
-        var opportunity = lifecycle.ProjectClassOpportunities(advancement)
-            .SingleOrDefault(item => item.SelectionId == selectionId
-                && item.FeatCategoryScope is "any" or "fighting-style");
-        var entry = advancement.Entries.SingleOrDefault(item => item.Active
-            && item.EntryId == origin.EntryId.ToString("D"));
-        var proposed = new FighterAdvancementFacts.ClassChoice(origin.EntryId.ToString("D"),
-            origin.GrantPath, origin.DecisionId, [candidateId]);
-        if (opportunity is null || entry is null
-            || !FighterAdvancementReferenceValidator.IsChoiceReferenceSupported(_pack,
-                _pack.Elements[entry.ClassElementId].Property<FighterAdvancementProperty>()!, proposed))
-        {
-            return null;
-        }
-        if (opportunity.ParentRequiringQualification is { } parentId)
-        {
-            var parent = lifecycle.RevalidateClassChoices(advancement).SingleOrDefault(item =>
-                FighterChoiceIdentity.Selection(Guid.Parse(item.Choice.EntryId), item.Choice.GrantPath,
-                    item.Choice.DecisionId) == parentId);
-            if (parent?.Choice.Answers is not { Count: 1 } answers
-                || !IsQualifiedSubclassParent(facts, parent, answers[0]))
+            if (!view.DecisionOrigins.TryGetValue(active.SelectionId, out var decision))
             {
                 return null;
             }
+            var owner = OccurrenceKey.Answer(decision.Owner, decision.LocalId, active.ClassElementId);
+            var anchor = OccurrenceKey.Entry(owner, active.EntryId.ToString("D"));
+            return view.OccurrenceKeys.Contains(owner) && view.OccurrenceKeys.Contains(anchor)
+                ? active.Level : null;
         }
-
-        if (previews is null || !previews.TryGetValue(selectionId, out var cached))
-        {
-            var previewAdvancement = advancement.With(
-                classChoices: advancement.ClassChoices.Where(choice => choice.EntryId != proposed.EntryId
-                    || choice.DecisionId != proposed.DecisionId
-                    || !choice.GrantPath.SequenceEqual(proposed.GrantPath, StringComparer.Ordinal)).ToArray());
-            var previewFacts = new BuildFacts(facts.Choices, facts.Inputs, facts.Receipts,
-                facts.ArmorId, facts.WeaponId, facts.AbilityGeneration, facts.OptionOverrides,
-                facts.SourceIds, previewAdvancement, facts.WieldIntents);
-            var preview = ViewInternal(Compose(previewFacts), includeClassChoices: false, includeClassFeatOccurrences: false);
-            cached = CreateFeatQualificationContext(preview, previewFacts);
-            previews?.Add(selectionId, cached);
-        }
-        return QualifySuccessorFeatCandidate(candidate, feat, opportunity.FeatCategoryScope!, cached);
+        return null;
     }
 
     private EligibilityResult EvaluateRequirement(RequirementDeclaration? requirement, BuildView view,
-        BuildFacts facts, DiagnosticSubject subject)
+        BuildFacts facts, DiagnosticSubject subject, string? decisionId = null)
     {
+        if (requirement is MinimumLevelRequirement level)
+        {
+            var origin = decisionId is not null
+                ? view.DecisionOrigins.GetValueOrDefault(decisionId)?.Owner
+                : view.DecisionOrigins.GetValueOrDefault(subject.Id)?.Owner
+                    ?? (subject.OriginId is null ? null : view.OccurrencePaths.GetValueOrDefault(subject.OriginId));
+            if (origin is null)
+            {
+                return Result(EligibilityState.Unresolved,
+                    Reason("requirement.level-unresolved", "The actual requirement origin is unavailable.", subject));
+            }
+            var active = facts.AuthoredAdvancement?.Entries.SingleOrDefault(entry => entry.Active);
+            var bindings = view.Occurrences.Where(item => item.Element.Property<ProgressionProperty>() is not null)
+                .Select(item =>
+                {
+                    var owner = view.OccurrencePaths[item.Path];
+                    var entry = active is not null && owner.Kind == OccurrenceKind.SelectionAnswer
+                        && owner.Second == active.ClassElementId
+                        && view.OccurrenceKeys.Contains(OccurrenceKey.Entry(owner, active.EntryId.ToString("D")))
+                            ? active.Level : (int?)null;
+                    return new ProgressionBinding(owner, item.Element.Property<ProgressionProperty>()!.Declaration, entry);
+                }).ToArray();
+            var evaluated = LevelRequirementEvaluator.Evaluate(level.Requirement, origin,
+                CharacterLevel(facts, view), view.OccurrenceKeys, bindings);
+            return evaluated.State switch
+            {
+                LevelRequirementState.Satisfied => EligibilityResult.Eligible,
+                LevelRequirementState.NotSatisfied => Result(EligibilityState.Unmet,
+                    Reason("requirement.unmet", "The minimum level has not been reached.", subject)),
+                _ => Result(EligibilityState.Unresolved,
+                    Reason("requirement.level-unresolved", "The required level origin is unavailable.", subject))
+            };
+        }
         return BuildRequirementEvaluation.Evaluate(requirement, view, facts.Inputs, subject);
     }
 
     private IReadOnlyList<RecordedAnswer> ProjectAnswerStatuses(Selection selection,
         IReadOnlyList<string> answers, EligibilityResult decisionEligibility,
-        (BuildFacts Facts, BuildView View) active, (BuildFacts Facts, BuildView View) decisionPreview,
-        IReadOnlySet<AnswerIdentity> cycleAnswers, IReadOnlyList<(string Path, ContentElement Element)> classFeats)
+        Func<string, (BuildFacts Facts, BuildView View)> answerPreviewFor,
+        IReadOnlySet<AnswerIdentity> cycleAnswers)
     {
         var result = new List<RecordedAnswer>(answers.Count);
         var seen = new HashSet<string>(StringComparer.Ordinal);
+        if (selection.Count is null)
+        {
+            return Array.AsReadOnly(answers.Select(answerId => new RecordedAnswer(selection.Id, answerId,
+                AnswerState.Invalid,
+                [CapacityUnavailable(selection)])).ToArray());
+        }
         if (answers.Count > selection.Count)
         {
             return Array.AsReadOnly(answers.Select(answerId => new RecordedAnswer(selection.Id, answerId,
@@ -1163,14 +922,14 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
             var definition = _pack.Elements.GetValueOrDefault(answerId);
             if (definition is not null && ContentPack.Matches(selection.SelectionRule!, definition))
             {
-                var answerPreview = EvaluateAnswerPreview(active, decisionPreview, selection.Id, answerId, classFeats);
+                var answerPreview = answerPreviewFor(answerId);
                 var eligibility = EvaluateCandidate(definition, selection, answerPreview.View, answerPreview.Facts,
                     decisionEligibility, includeAlreadyApplied: true);
                 if (eligibility.State != EligibilityState.Eligible)
                 {
                     result.Add(new(selection.Id, answerId, AnswerState.Invalid, eligibility.Reasons));
                 }
-                else if (F05FactVersion == 2 && definition.Property<FeatDefinitionProperty>() is not null
+                else if (definition.Property<FeatDefinitionProperty>() is not null
                     && !HasImplementedFeat(definition))
                 {
                     result.Add(new(selection.Id, answerId, AnswerState.Invalid,
@@ -1190,150 +949,6 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
         }
 
         return Array.AsReadOnly(result.ToArray());
-    }
-
-    private IReadOnlyList<RecordedAnswer> ProjectClassSelections(
-        ICharacterComposition composition, BuildFacts facts, List<Selection> selections)
-    {
-        using var activity = CharactersInstrumentation.StartActivity("Character.Build.DND5E5.ProjectClassSelections");
-        if (!IsSuccessorAdvancement(facts.Advancement) || facts.Advancement is not { } advancement)
-        {
-            return [];
-        }
-
-        var lifecycle = AdvancementLifecycle();
-        var entry = advancement.Entries.SingleOrDefault(item => item.Active);
-        if (entry is null)
-        {
-            return Array.AsReadOnly(lifecycle.RevalidateClassChoices(advancement).SelectMany(item =>
-            {
-                var selectionId = FighterChoiceIdentity.Selection(Guid.Parse(item.Choice.EntryId),
-                    item.Choice.GrantPath, item.Choice.DecisionId);
-                return item.Choice.Answers.Select(answer => new RecordedAnswer(selectionId, answer,
-                    item.State == FighterAdvancementLifecycle.ClassChoiceState.Invalid ? AnswerState.Invalid : AnswerState.Dormant,
-                    [Reason("decision.unavailable", "The class decision is not currently offered.",
-                        new("selection", selectionId, null))]));
-            }).ToArray());
-        }
-
-        var declaration = _pack.Elements[entry.ClassElementId].Property<FighterAdvancementProperty>()!;
-        var sourceIds = ResolveSourceIds(facts);
-        var retained = lifecycle.RevalidateClassChoices(advancement);
-        var projected = new List<RecordedAnswer>();
-        var previews = new Dictionary<string, FeatQualificationContext>(StringComparer.Ordinal);
-        foreach (var opportunity in lifecycle.ProjectClassOpportunities(advancement))
-        {
-            if (opportunity.ParentRequiringQualification is { } parentId
-                && !selections.Any(selection => selection.Id == parentId
-                    && selection.AnswerStatuses.Any(answer => answer.State == AnswerState.Active)))
-            {
-                continue;
-            }
-            var choice = retained.SingleOrDefault(item => item.Choice.EntryId == entry.EntryId
-                && item.Choice.DecisionId == opportunity.DecisionId
-                && item.Choice.GrantPath.SequenceEqual(opportunity.GrantPath, StringComparer.Ordinal));
-            IEnumerable<ContentElement> candidates;
-            if (opportunity.DecisionId == "subclass")
-            {
-                var subclassId = declaration.ClassLevels.Single(level =>
-                    level.Level == opportunity.GrantingClassLevel).SubclassChoice!;
-                candidates = [_pack.Elements[subclassId]];
-            }
-            else
-            {
-                candidates = _pack.Elements.Values.Where(element =>
-                    element.Property<FeatDefinitionProperty>() is not null);
-            }
-
-            var evaluated = candidates.Where(candidate => candidate.SourceId is not null
-                    && sourceIds.Contains(candidate.SourceId, StringComparer.Ordinal))
-                .OrderBy(candidate => candidate.Id, StringComparer.Ordinal)
-                .Select(candidate =>
-                {
-                    if (opportunity.DecisionId == "subclass")
-                    {
-                        return new CandidateEvaluation(candidate, EligibilityResult.Eligible);
-                    }
-
-                    var qualification = QualifyClassAdvancementCandidate(composition, opportunity.SelectionId, candidate.Id, previews);
-                    if (qualification is null)
-                    {
-                        return new CandidateEvaluation(candidate, Result(EligibilityState.Unresolved,
-                            Reason("feat.qualification-unavailable", "The feat cannot currently be qualified.",
-                                new("element", candidate.Id, null))));
-                    }
-
-                    var state = qualification.State switch
-                    {
-                        FeatPrerequisiteEvaluator.State.Eligible => EligibilityState.Eligible,
-                        FeatPrerequisiteEvaluator.State.Unmet => EligibilityState.Unmet,
-                        _ => EligibilityState.Unresolved
-                    };
-                    return new CandidateEvaluation(candidate, new(state,
-                        qualification.Reasons.Select(reason => Reason(reason.Code,
-                            reason.State == FeatPrerequisiteEvaluator.State.Unmet
-                                ? "The feat's requirements are not met."
-                                : "The feat's requirements cannot yet be verified.",
-                            new("element", candidate.Id, null))).ToArray()));
-                }).ToArray();
-            var answers = choice?.Choice.Answers ?? [];
-            var statuses = answers.Select(answer =>
-            {
-                var result = evaluated.SingleOrDefault(item => item.Element.Id == answer)?.Eligibility;
-                if (choice is not null && result?.State == EligibilityState.Eligible
-                    && (IsContributingNumericFeat(facts, choice, answer)
-                        || IsQualifiedClassFeatParent(facts, choice, answer)
-                        || IsQualifiedSubclassParent(facts, choice, answer)))
-                {
-                    return new RecordedAnswer(opportunity.SelectionId, answer, AnswerState.Active, []);
-                }
-
-                var reasons = result is null
-                    ? [Reason("answer.not-offered", "The retained answer is not offered by this Selection.",
-                        new("element", answer, opportunity.SelectionId))]
-                    : result.State != EligibilityState.Eligible
-                        ? result.Reasons
-                        : choice?.Capacity is { ExcessCount: > 0 }
-                            ? [Reason("decision.excess", "The retained answers exceed this Selection's capacity.",
-                                new("selection", opportunity.SelectionId, null))]
-                        : [Reason("feat.dependencies-unavailable",
-                        "This class-granted choice is not yet implemented.",
-                        new("element", answer, opportunity.SelectionId))];
-                return new RecordedAnswer(opportunity.SelectionId, answer, AnswerState.Invalid, reasons);
-            }).ToArray();
-            projected.AddRange(statuses);
-            selections.Add(new Selection(opportunity.SelectionId,
-                opportunity.DecisionId switch
-                {
-                    "subclass" => "Fighter: subclass",
-                    "fighting-style" => "Champion: fighting style",
-                    _ => "Fighter: advancement"
-                },
-                opportunity.Count, answers,
-                evaluated.Where(item => item.Eligibility.State == EligibilityState.Eligible)
-                    .Select(item => item.Element).ToArray(),
-                false, entry.GrantOccurrence, statuses, evaluated));
-        }
-
-        // Root mastery is already projected from the calculation-only adapter,
-        // including when its Selection is unavailable.
-        foreach (var item in retained.Where(item =>
-                     !IsRootMasterySelection(facts, FighterChoiceIdentity.Selection(Guid.Parse(item.Choice.EntryId),
-                         item.Choice.GrantPath, item.Choice.DecisionId))
-                     && !selections.Any(selection =>
-                         selection.Id == FighterChoiceIdentity.Selection(Guid.Parse(item.Choice.EntryId),
-                             item.Choice.GrantPath, item.Choice.DecisionId))))
-        {
-            var selectionId = FighterChoiceIdentity.Selection(Guid.Parse(item.Choice.EntryId),
-                item.Choice.GrantPath, item.Choice.DecisionId);
-            projected.AddRange(item.Choice.Answers.Select(answer => new RecordedAnswer(
-                selectionId, answer, item.State == FighterAdvancementLifecycle.ClassChoiceState.Invalid
-                    ? AnswerState.Invalid : AnswerState.Dormant,
-                [Reason("decision.unavailable", "The class decision is not currently offered.",
-                    new("selection", selectionId, null))])));
-        }
-
-        return Array.AsReadOnly(projected.ToArray());
     }
 
     private IReadOnlyList<RecordedAnswer> ProjectRetainedAnswers(BuildFacts facts,
@@ -1375,6 +990,10 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
         foreach (var selection in selections)
         {
             var subject = new DiagnosticSubject("selection", selection.Id, selection.OriginId);
+            if (selection.Count is null)
+            {
+                issues.Add(CapacityUnavailable(selection));
+            }
             if (selection.ExcessCount > 0)
             {
                 issues.Add(Reason("decision.excess", "The Selection has more recorded answers than allowed.", subject));
@@ -1413,6 +1032,7 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
     {
         var issues = evaluation.Statistics.SelectMany(statistic => statistic.CalculationIssues)
             .Concat(evaluation.Abilities.SelectMany(ability => ability.CalculationIssues))
+            .Concat(evaluation.OccurrenceIssues)
             .ToList();
         if (!evaluation.SheetReady && issues.Count == 0)
         {
@@ -1422,34 +1042,6 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
 
         var distinct = issues.Distinct().ToArray();
         return Array.AsReadOnly(distinct);
-    }
-
-    private IReadOnlyList<EligibilityReason> MigrationReadinessIssues(
-        BuildFacts facts, IReadOnlyList<Selection> selections)
-    {
-        if (facts.Advancement is not { Version: 5, MigrationBaseline: { } baseline } advancement)
-        {
-            return [];
-        }
-        var issues = new List<EligibilityReason>();
-        if (baseline.Status == FighterMigrationBaselineStatus.Pending)
-        {
-            issues.Add(Reason("migration.hp-pending",
-                "The retained migration starting grant is pending; Hit Points are unresolved.",
-                new("statistic", "hit-points", null)));
-        }
-        foreach (var choice in advancement.ClassChoices.Where(value => value.Answers.Count == 0))
-        {
-            var id = FighterChoiceIdentity.Selection(Guid.Parse(choice.EntryId), choice.GrantPath, choice.DecisionId);
-            if (IsRootMasterySelection(facts, id, includeInactive: true)
-                && !selections.Any(selection => selection.Id == id))
-            {
-                issues.Add(Reason("decision.unavailable",
-                    "The retained empty mastery decision is unavailable in the current Fighter context.",
-                    new("selection", id, null)));
-            }
-        }
-        return Array.AsReadOnly(issues.ToArray());
     }
 
     private IReadOnlyList<CharacterOptionGroupView> ProjectCharacterOptions(BuildFacts facts,
@@ -1568,22 +1160,15 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
 
     private string? StageForDecision(string id)
     {
-        if (F05FactVersion == 2 && FighterChoiceIdentity.TryReadSelection(id, out _))
-        {
-            return "class";
-        }
         var root = Content.CharacterElementId;
         if (id.StartsWith(root + "/option/", StringComparison.Ordinal))
         {
             return "class";
         }
 
-        var equipmentPaths = new[]
-        {
-            $"{root}/class/srd521:class:fighter/equipment",
-            $"{root}/background/srd521:background:soldier/equipment"
-        };
-        if (equipmentPaths.Any(path => id.StartsWith(path, StringComparison.Ordinal)))
+        var path = id.StartsWith(root + "/", StringComparison.Ordinal)
+            ? id[(root.Length + 1)..].Split('/') : [];
+        if (path.Length >= 3 && path[0] is "class" or "background" && path[2] == "equipment")
         {
             return "equipment";
         }
@@ -1661,12 +1246,13 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
     {
         return new(choices ?? facts.Choices, inputs ?? facts.Inputs, receipts ?? facts.Receipts,
             armorId ?? facts.ArmorId, weaponId ?? facts.WeaponId, abilityGeneration ?? facts.AbilityGeneration,
-            optionOverrides ?? facts.OptionOverrides, sourceIds ?? facts.SourceIds, facts.Advancement, facts.WieldIntents);
+            optionOverrides ?? facts.OptionOverrides, sourceIds ?? facts.SourceIds, facts.WeaponAllocations)
+            { AuthoredAdvancement = facts.AuthoredAdvancement, FeatAbilityDecisions = facts.FeatAbilityDecisions };
     }
 
     private (BuildFacts Facts, BuildView View) EvaluateDecisionPreview(
         (BuildFacts Facts, BuildView View) active, string decisionId,
-        IReadOnlyList<(string Path, ContentElement Element)> classFeats)
+        Func<IReadOnlyDictionary<string, IReadOnlyList<string>>, BuildView> evaluate)
     {
         if (!active.Facts.Choices.ContainsKey(decisionId))
         {
@@ -1674,13 +1260,13 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
         }
 
         var facts = WithoutDecisionAnswers(active.Facts, decisionId);
-        return (facts, EvaluateSnapshot(Compose(facts), facts, classFeatOverrides: classFeats));
+        return (facts, evaluate(facts.Choices));
     }
 
     private (BuildFacts Facts, BuildView View) EvaluateAnswerPreview(
         (BuildFacts Facts, BuildView View) active, (BuildFacts Facts, BuildView View) decisionPreview,
         string decisionId, string answerId,
-        IReadOnlyList<(string Path, ContentElement Element)> classFeats)
+        Func<IReadOnlyDictionary<string, IReadOnlyList<string>>, BuildView> evaluate)
     {
         if (!active.Facts.Choices.TryGetValue(decisionId, out var answers)
             || !answers.Contains(answerId, StringComparer.Ordinal))
@@ -1694,7 +1280,7 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
         }
 
         var facts = WithoutAnswer(active.Facts, decisionId, answerId);
-        return (facts, EvaluateSnapshot(Compose(facts), facts, classFeatOverrides: classFeats));
+        return (facts, evaluate(facts.Choices));
     }
 
     private static BuildFacts WithoutDecisionAnswers(BuildFacts facts, string decisionId)
@@ -1745,180 +1331,139 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
         return new(code, message, subject, dependencies ?? []);
     }
 
-    private BuildView EvaluateCore(ICharacterComposition composition, BuildFacts facts,
-        IReadOnlySet<string>? disabledRules = null,
-        IReadOnlyList<(string Path, ContentElement Element)>? classFeats = null)
+    internal static EligibilityReason CapacityUnavailable(Selection selection)
     {
-        var progression = F05FactVersion == 2 && facts.Advancement is not null
-            ? AdvancementLifecycle().ProjectFighterProgression(facts.Advancement) : null;
-        var fighterEntry = progression is null ? null
-            : facts.Advancement!.Entries.Single(entry => entry.EntryId == progression.EntryId);
-        var fighterPath = fighterEntry is null ? null : $"{fighterEntry.GrantOccurrence}/{fighterEntry.ClassElementId}";
+        var (code, message) = selection.SelectionRule?.CountResolution?.Reason switch
+        {
+            ProgressionSelectionCountReason.MissingProgression =>
+                ("decision.capacity-missing-progression", "The Selection's required progression is unavailable."),
+            ProgressionSelectionCountReason.InvalidProgression =>
+                ("decision.capacity-invalid-progression", "The Selection's required progression is invalid or ambiguous."),
+            ProgressionSelectionCountReason.NoApplicableThreshold =>
+                ("decision.capacity-no-threshold", "No Selection capacity threshold applies to the progression."),
+            _ => ("decision.capacity-unresolved", "The Selection capacity cannot be resolved.")
+        };
+        return Reason(code, message, new("selection", selection.Id, selection.OriginId));
+    }
+
+    private BuildView EvaluateCore(ICharacterComposition composition, BuildFacts facts,
+        IReadOnlySet<BuildOccurrenceGraph.RuleIdentity>? disabledRules = null)
+    {
         var graph = new BuildOccurrenceGraph(_pack,
             BuildEvaluationIntent.FromCompositionFacts(facts, ResolveSourceIds(facts)),
-            F05FactVersion, fighterEntry, progression, disabledRules, IsRepeatableTrainingFeat);
+            disabledRules, IsRepeatableTrainingFeat, CanApplyFeatMechanics,
+            facts.AuthoredAdvancement);
         var occurrences = graph.Occurrences;
         var decisions = graph.Decisions;
         var excluded = graph.Excluded;
-        void Apply(string id, string path, int depth, string? decision = null)
+        void Apply(string id, string path, int depth, string? decision = null, OccurrenceKey? key = null,
+            bool isCharacterOption = false)
         {
-            graph.Apply(id, path, depth, decision);
+            graph.Apply(id, path, depth, decision, key, isCharacterOption);
         }
 
-        void ApplyFighterProgression()
+        void ApplyAll()
         {
-            if (F05FactVersion != 2 || facts.Advancement is null)
+            Apply(Content.CharacterElementId, Content.CharacterElementId, 0);
+            foreach (var offer in RootOffers())
             {
-                return;
-            }
-
-            if (progression is null)
-            {
-                return;
-            }
-
-            var entry = facts.Advancement.Entries.Single(candidate => candidate.EntryId == progression.EntryId);
-            var classPath = $"{entry.GrantOccurrence}/{entry.ClassElementId}";
-            if (!occurrences.Any(occurrence => occurrence.Path == classPath
-                && occurrence.Element.Id == entry.ClassElementId))
-            {
-                return;
-            }
-
-            foreach (var grant in progression.Grants)
-            {
-                var path = $"{classPath}/progression/{progression.EntryId}/class-level:{grant.GrantingClassLevel}/{grant.ElementId}";
-                Apply(grant.ElementId, path, 1);
-            }
-            var declaration = _pack.Elements[entry.ClassElementId].Property<FighterAdvancementProperty>()!;
-            var choices = AdvancementLifecycle().RevalidateClassChoices(facts.Advancement);
-            foreach (var subclass in declaration.Subclasses)
-            {
-                var parent = choices.SingleOrDefault(choice => choice.Choice.EntryId == entry.EntryId
-                    && choice.Choice.DecisionId == "subclass"
-                    && choice.Choice.GrantPath.SequenceEqual(
-                        [entry.ClassElementId, $"class-level:{subclass.Level}"], StringComparer.Ordinal));
-                if (parent is null || !IsQualifiedSubclassParent(facts, parent, subclass.Id))
+                if (IsOfferEnabled(offer.Offer, facts))
                 {
-                    continue;
-                }
-
-                foreach (var level in subclass.Levels.Where(level => level.Level <= entry.ClassLevel))
-                {
-                    foreach (var grant in level.Grants)
-                    {
-                        Apply(grant, $"{classPath}/progression/{entry.EntryId}/{subclass.Id}/subclass-level:{level.Level}/{grant}", 1);
-                    }
+                    var origin = $"{Content.CharacterElementId}/option/{offer.Offer.Id}";
+                    Apply(offer.Offer.TargetElementId, origin, 1, key: OccurrenceKey.Grant(
+                        graph.OccurrenceKeys[Content.CharacterElementId], offer.Offer.Id, offer.Offer.TargetElementId),
+                        isCharacterOption: true);
                 }
             }
         }
-
-        Apply(Content.CharacterElementId, Content.CharacterElementId, 0);
-        ApplyFighterProgression();
-        if (fighterPath is not null && occurrences.Any(occurrence => occurrence.Path == fighterPath))
-        {
-            foreach (var (path, element) in classFeats ?? [])
-            {
-                Apply(element.Id, path, 1);
-            }
-        }
-        foreach (var offer in RootOffers())
-        {
-            if (IsOfferEnabled(offer.Offer, facts))
-            {
-                var origin = $"{Content.CharacterElementId}/option/{offer.Offer.Id}";
-                Apply(offer.Offer.TargetElementId, origin, 1);
-            }
-        }
+        ApplyAll();
+        var excludedNumericGrants = ExcludeUnqualifiedNumericFeats(graph, facts);
         graph.ExcludeDuplicateOccurrences();
 
         if (excluded.Count > 0)
         {
-            occurrences.Clear();
-            decisions.Clear();
-            Apply(Content.CharacterElementId, Content.CharacterElementId, 0);
-            ApplyFighterProgression();
-            if (fighterPath is not null && occurrences.Any(occurrence => occurrence.Path == fighterPath))
-            {
-                foreach (var (path, element) in classFeats ?? [])
-                {
-                    Apply(element.Id, path, 1);
-                }
-            }
+            graph.Clear();
+            ApplyAll();
         }
+        graph.UnsupportedFeats.AddRange(excludedNumericGrants);
+
         var selections = BuildSelectionProjection.Project(
-            BuildEvaluationIntent.FromCompositionFacts(facts, ResolveSourceIds(facts)), _pack, graph, F05FactVersion, IsRepeatableTrainingFeat);
+            BuildEvaluationIntent.FromCompositionFacts(facts, ResolveSourceIds(facts)), _pack, graph, IsRepeatableTrainingFeat);
         var inputIssue = InputIssue(facts.AbilityGeneration, facts.Inputs,
             occurrences.Where(occurrence => occurrence.Element.Property<AbilityProperty>() is not null)
                 .Select(occurrence => occurrence.Element.Property<AbilityProperty>()!.Prefix).ToArray());
         var collected = BuildContributionSet.Collect(BuildEvaluationIntent.FromCompositionFacts(facts, ResolveSourceIds(facts)),
-            _pack, occurrences, F05FactVersion, progression, fighterEntry, inputIssue);
+            _pack, occurrences, inputIssue);
+        HitPointProgressionContext? authoredBinding = null;
+        IReadOnlyList<AuthoredHitPointGain> authoredGains = [];
+        if (facts.AuthoredAdvancement is { } authored && graph.UnsupportedMechanics.Count == 1)
+        {
+            // Evaluation can inspect a tentative v2 snapshot. Persisted v2
+            // remains closed until its full transaction boundary is enabled.
+            if (authored.Version == 2)
+            {
+                authored.ValidateV2Structure();
+            }
+            else
+            {
+                authored.ValidateStructure();
+            }
+            var applied = graph.UnsupportedMechanics[0];
+            var binding = AuthoredHitPointBinding.TryCreate(_pack, Content, graph, authored, applied.Path);
+            if (binding is not null)
+            {
+                var gains = authored.Gains.Where(gain => gain.EntryId.ToString("D") == binding.Entry.First).ToArray();
+                if (gains.Any(gain => gain.GrantId != binding.Origin.First
+                    || gain.ElementId != binding.Origin.Second || gain.AttainedLevel > binding.Declaration.Maximum))
+                {
+                    throw new InvalidSavedBuildCompositionException("A saved authored gain does not match its actual Grant.");
+                }
+                var mechanic = binding.AuthoredMechanic!;
+                foreach (var gain in gains)
+                {
+                    var raw = gain.Kind == "automatic-starting" ? mechanic.Die : gain.RawInput!.Value;
+                    if (raw < 1 || raw > mechanic.Die || gain.Kind == "fixed" && raw != mechanic.Fixed
+                        || gain.State == "accepted" && (gain.ModifierAtGain is < -5 or > 10
+                            || gain.AcceptedBase != HitPointGainMechanic.AcceptedBase(raw, gain.ModifierAtGain!.Value,
+                                gain.Kind is "physical-roll" or "application-roll")))
+                    {
+                        throw new InvalidSavedBuildCompositionException("A saved authored gain conflicts with its pinned declaration.");
+                    }
+                }
+                // Persisted/generated provenance is validated at the Character-owned evidence boundary.
+                authoredBinding = binding;
+                authoredGains = Array.AsReadOnly(gains);
+                var registered = _mechanics.Require<IHitPointGainMechanic>(mechanic.Mechanic);
+                var inputs = Array.AsReadOnly(gains.Select(gain => new HitPointGainInput(
+                    gain.EntryId.ToString("D"), gain.AttainedLevel, gain.AcceptedBase, gain.ModifierAtGain)).ToArray());
+                var prefix = mechanic.Modifier[..^".modifier".Length];
+                collected.Add(new(mechanic.Target, applied.Path, [mechanic.Modifier], calculate =>
+                {
+                    if (inputs.Count(gain => gain.AttainedLevel <= binding.Level) != binding.Level)
+                    {
+                        return null;
+                    }
+                    var current = inputIssue is null && facts.Inputs.ContainsKey(prefix)
+                        ? calculate(mechanic.Modifier) : null;
+                    return registered.Evaluate(new(binding, inputs, current)).Contribution;
+                }));
+                graph.UnsupportedMechanics.Clear();
+            }
+        }
         var contributions = collected.Contributions;
         var abilityDefinitions = collected.AbilityDefinitions;
 
-        var numericIncreases = new List<FeatAbilityIncreaseCalculator.Increase>();
         var unresolvedAbilities = new HashSet<string>(StringComparer.Ordinal);
-        if (progression is not null && IsSuccessorAdvancement(facts.Advancement)
-            && facts.Advancement is { } advancement)
-        {
-            foreach (var parent in AdvancementLifecycle().RevalidateClassChoices(advancement)
-                         .Where(item => item.State == FighterAdvancementLifecycle.ClassChoiceState.Unverified))
-            {
-                foreach (var answer in parent.Choice.Answers)
-                {
-                    if (!_pack.Elements.TryGetValue(answer, out var element)
-                        || element.Property<FeatDefinitionProperty>()?.AbilityIncrease is not { } numeric)
-                    {
-                        continue;
-                    }
-
-                    if (!IsContributingNumericFeat(facts, parent, answer))
-                    {
-                        unresolvedAbilities.UnionWith(numeric.AbilityIds);
-                        continue;
-                    }
-
-                    var intent = advancement.AbilityIncreases!.SingleOrDefault(item =>
-                        item.EntryId == parent.Choice.EntryId && item.DecisionId == parent.Choice.DecisionId
-                        && item.GrantPath.SequenceEqual(parent.Choice.GrantPath, StringComparer.Ordinal)
-                        && item.FeatElementId == answer && item.ChildDecisionId == numeric.Id);
-                    if (intent is not null)
-                    {
-                        var level = int.Parse(parent.Choice.GrantPath[1]["class-level:".Length..],
-                            System.Globalization.CultureInfo.InvariantCulture);
-                        var source = FighterChoiceIdentity.Answer(Guid.Parse(parent.Choice.EntryId),
-                            parent.Choice.GrantPath, parent.Choice.DecisionId, answer);
-                        numericIncreases.Add(new(level, source, numeric.Maximum, intent.Increases));
-                    }
-                }
-            }
-        }
-        BuildStatisticCalculation.Override OverrideContribution(
-            string id, string source, Func<string, int?> calculate)
-        {
-            if (progression is not null && id == "hit-points" && source == $"{fighterPath}/hit-points")
-            {
-                var constitution = inputIssue is null
-                    && facts.Inputs.ContainsKey("constitution") ? calculate("constitution.modifier") : null;
-                if (facts.Advancement!.MigrationBaseline is { Status: FighterMigrationBaselineStatus.Pending })
-                {
-                    return new(true, null);
-                }
-                var hitPoints = AdvancementLifecycle().ProjectHitPoints(facts.Advancement!, constitution);
-                return new(true, hitPoints.MaximumHitPoints is null
-                    ? null
-                    : hitPoints.Gains.Where(gain => gain.IsActive).Sum(gain => gain.CurrentContribution!.Value)
-                        + (hitPoints.MigrationBaseline?.Contribution ?? 0));
-            }
-            return default;
-        }
+        var recursiveStatistics = RecursiveStatistics(graph);
+        var authoredIncreases = CollectAuthoredNumericIncreases(graph, facts, unresolvedAbilities);
         var calculation = new BuildStatisticCalculation(contributions,
             abilityDefinitions.Select(occurrence => new BuildStatisticCalculation.Ability(
                 occurrence.Element.Id, occurrence.Element.Property<AbilityProperty>()!.Prefix,
                 occurrence.Element.Property<AbilityProperty>()!.Maximum,
                 inputIssue is null && facts.Inputs.ContainsKey(occurrence.Element.Property<AbilityProperty>()!.Prefix))).ToArray(),
-            numericIncreases, unresolvedAbilities,
-            progression is null ? new HashSet<string>() : new HashSet<string>(["hit-points"]), OverrideContribution);
+            [], unresolvedAbilities,
+            authoredBinding is null ? new HashSet<string>() : new HashSet<string>(["hit-points"]),
+            null, recursiveStatistics, authoredIncreases);
         int? Calculate(string id)
         {
             return calculation.Calculate(id);
@@ -1926,14 +1471,34 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
         var numericContributions = calculation.NumericContributions;
         IEnumerable<string> ProjectStatisticSource(string statistic, string source)
         {
-            return progression is not null && statistic == "hit-points" && source == $"{fighterPath}/hit-points"
-                ? facts.Advancement!.HitPointGains.Where(gain => gain.EntryId == progression.EntryId
-                    && gain.ClassLevel <= progression.ClassLevel).Select(gain => gain.GainId)
-                : [source];
+            if (statistic == "hit-points" && authoredBinding is not null
+                && graph.OccurrenceKeys.GetValueOrDefault(source) == authoredBinding.Origin)
+            {
+                return authoredGains.Where(gain => gain.AttainedLevel <= authoredBinding.Level)
+                    .Select(gain => gain.GainId.ToString("D"));
+            }
+            return [source];
+        }
+        IEnumerable<DiagnosticSubject> UnresolvedSubjects(string statistic)
+        {
+            if (statistic == "hit-points" && authoredBinding is not null)
+            {
+                var modifier = authoredBinding.AuthoredMechanic!.Modifier;
+                var prefix = modifier[..^".modifier".Length];
+                if (inputIssue is not null || !facts.Inputs.ContainsKey(prefix))
+                {
+                    yield return new("ability", prefix, null);
+                }
+                foreach (var gain in authoredGains.Where(gain => gain.AttainedLevel <= authoredBinding.Level
+                    && gain.State == "pending"))
+                {
+                    yield return new("gain", gain.GainId.ToString("D"), null);
+                }
+            }
         }
         var projectedCalculation = BuildCalculationProjection.Project(
             BuildEvaluationIntent.FromCompositionFacts(facts, ResolveSourceIds(facts)), collected,
-            calculation, _pack, inputIssue, ProjectStatisticSource);
+            calculation, _pack, inputIssue, ProjectStatisticSource, UnresolvedSubjects);
         var statistics = projectedCalculation.Statistics.ToArray();
         var abilities = projectedCalculation.Abilities.ToArray();
         var attacks = new List<Attack>();
@@ -1955,26 +1520,13 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
             }
         }
         var presentationReady = !unresolvedWeaponProfile;
-        var toolProficiencies = occurrences
-            .Where(occurrence => occurrence.Element.Property<ToolProficiencyProperty>() is not null)
-            .GroupBy(occurrence => occurrence.Element.Id, StringComparer.Ordinal)
-            .Select(group => new ToolProficiency(group.Key, group.First().Element.Name,
-                Array.AsReadOnly(group.Select(occurrence => occurrence.Path).Distinct(StringComparer.Ordinal).ToArray())))
-            .ToArray();
+        var toolProficiencies = ProjectToolProficiencies(occurrences);
         var presentedTools = new HashSet<string>(StringComparer.Ordinal);
         var entries = occurrences.Where(occurrence => occurrence.Element.Property<ToolProficiencyProperty>() is null
                 || presentedTools.Add(occurrence.Element.Id))
             .SelectMany(occurrence => occurrence.Element.Entries.Select(entry =>
         {
-            // The immutable F05 successor text omits part of Survivor's Defy Death.
-            // Never publish that incomplete reminder as a complete current result.
-            var incompleteSurvivor = Content.PackVersion is "1.1.0" or "1.2.0"
-                && F05FactVersion == 2 && occurrence.Element.Id == "srd521:feature:survivor";
-            var entryResolved = !incompleteSurvivor;
-            if (incompleteSurvivor)
-            {
-                presentationReady = false;
-            }
+            var entryResolved = true;
             var nameDependsOnCalculation = false;
             var dependsOnCalculation = false;
             string? Replace(string? template, bool isName = false)
@@ -2019,9 +1571,7 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
                 NameDependsOnCalculation = nameDependsOnCalculation,
                 DependsOnCalculation = dependsOnCalculation,
                 CalculationIssues = entryResolved ? [] :
-                    [Reason("calculation.unresolved", incompleteSurvivor
-                            ? "The pinned Survivor reminder omits a required Defy Death effect."
-                            : "The reminder depends on an unresolved current calculation.",
+                    [Reason("calculation.unresolved", "The reminder depends on an unresolved current calculation.",
                         new("entry", id, occurrence.Path))]
             };
         })).Concat(toolProficiencies.Select(proficiency => new SheetEntry(proficiency.Name,
@@ -2029,7 +1579,9 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
             { Sources = proficiency.Sources })).ToArray();
         var complete = inputIssue is null && abilities.All(ability => ability.Input.HasValue) && selections.All(selection =>
             selection.Answers.Count == selection.Count && selection.Answers.All(answer => selection.Options.Any(option => option.Id == answer)));
-        var ready = statistics.All(statistic => statistic.Value.HasValue) && presentationReady;
+        var ready = statistics.All(statistic => statistic.Value.HasValue) && presentationReady
+            && graph.RecursiveEdges.Count == 0 && graph.UnsupportedMechanics.Count == 0
+            && graph.UnsupportedFeats.Count == 0;
         IReadOnlyList<int> inputOptions = facts.AbilityGeneration.Method switch
         {
             "standard-array" => _pack.Elements[Content.CharacterElementId].Property<StandardArrayProperty>()?.Values ?? [],
@@ -2045,199 +1597,293 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
             [], [], [], [], [], [])
         {
             Occurrences = Array.AsReadOnly(occurrences.Select(occurrence => (occurrence.Path, occurrence.Element)).ToArray()),
+            DecisionOrigins = new System.Collections.ObjectModel.ReadOnlyDictionary<string, BuildOccurrenceGraph.DecisionOrigin>(
+                new Dictionary<string, BuildOccurrenceGraph.DecisionOrigin>(graph.DecisionOrigins, StringComparer.Ordinal)),
+            OccurrenceKeys = graph.Keys.ToHashSet(),
+            OccurrencePaths = new System.Collections.ObjectModel.ReadOnlyDictionary<string, OccurrenceKey>(
+                new Dictionary<string, OccurrenceKey>(graph.OccurrenceKeys, StringComparer.Ordinal)),
+            EdgeProvenances = new System.Collections.ObjectModel.ReadOnlyDictionary<OccurrenceKey, BuildOccurrenceGraph.EdgeKind?>(
+                new Dictionary<OccurrenceKey, BuildOccurrenceGraph.EdgeKind?>(graph.EdgeProvenances)),
+            OccurrenceIssues = Array.AsReadOnly(graph.RecursiveEdges.Select(edge =>
+                Reason("occurrence.recursion", "An active content occurrence recursively reaches an ancestor.",
+                    new("element", edge.ElementId, null),
+                    RecursionDependencies(edge.RuleId, edge.Origin)))
+                .Concat(graph.UnsupportedFeats.Select(item =>
+                    Reason("feat.dependencies-unavailable", "This feat's required mechanics are not available.",
+                        new("element", item.ElementId, item.Path))))
+                .Concat(graph.UnsupportedMechanics.Select(item =>
+                    Reason("mechanic.unsupported", "The authored Hit Point mechanic is not available for this occurrence.",
+                        new("element", item.ElementId, item.Path)))).ToArray()),
             ToolProficiencies = Array.AsReadOnly(toolProficiencies),
             FeatAbilityContributions = Array.AsReadOnly(numericContributions.ToArray())
         };
     }
 
-    private static string ProficiencyChoiceIdentity(string occurrencePath, string effectId)
+    private static IReadOnlyList<DiagnosticSubject> RecursionDependencies(string ruleId, OccurrenceKey origin)
     {
-        return BuildOccurrenceGraph.ProficiencyChoiceIdentity(occurrencePath, effectId);
+        var chain = new List<DiagnosticSubject>();
+        for (var current = origin; current is not null; current = current.Parent)
+        {
+            if (current.Kind == OccurrenceKind.Root)
+            {
+                chain.Add(new("element", current.First, null));
+            }
+
+            else if (current.Kind is OccurrenceKind.Grant or OccurrenceKind.SelectionAnswer)
+            {
+                chain.Add(new("element", current.Second!, null));
+                chain.Add(new("rule", current.First, null));
+            }
+        }
+        chain.Reverse();
+        chain.Add(new("rule", ruleId, null));
+        return Array.AsReadOnly(chain.ToArray());
     }
 
-    private static bool IsProficiencyChoiceOccurrence(string path)
+    private static IReadOnlySet<string> RecursiveStatistics(BuildOccurrenceGraph graph)
     {
-        return path.StartsWith("dnd5e5-p1.", StringComparison.Ordinal);
+        var affected = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var edge in graph.RecursiveEdges)
+        {
+            OccurrenceKey? ancestor = edge.Origin;
+            while (ancestor is not null && !(ancestor.Kind == OccurrenceKind.Root && ancestor.First == edge.ElementId
+                || ancestor.Kind is OccurrenceKind.Grant or OccurrenceKind.SelectionAnswer && ancestor.Second == edge.ElementId))
+            {
+                ancestor = ancestor.Parent;
+            }
+            if (ancestor is null)
+            {
+                continue;
+            }
+            foreach (var item in graph.Occurrences)
+            {
+                OccurrenceKey? current = graph.OccurrenceKeys[item.Path];
+                while (current is not null && current != ancestor)
+                {
+                    current = current.Parent;
+                }
+                if (current is null)
+                {
+                    continue;
+                }
+                foreach (var rule in item.Element.Rules.Where(rule => rule.Kind == "statistic"))
+                {
+                    affected.Add(rule.Target!);
+                }
+                if (item.Element.Property<AbilityProperty>() is { } ability)
+                {
+                    affected.Add($"{ability.Prefix}.score");
+                    affected.Add($"{ability.Prefix}.modifier");
+                }
+                if (item.Element.Property<HitPointGainComponent>() is { } hitPoints)
+                {
+                    affected.Add(hitPoints.Target);
+                }
+            }
+        }
+        return affected;
     }
 
     private bool IsRepeatableTrainingFeat(ContentElement element)
     {
-        return IsTrainingFeat(element) && element.Property<FeatDefinitionProperty>()!.Repeat.Kind == "repeatable";
+        return element.Property<FeatDefinitionProperty>()?.Repeat.Kind == "repeatable";
     }
 
-    private bool IsTrainingFeat(ContentElement element)
+    internal static ToolProficiency[] ProjectToolProficiencies(
+        IEnumerable<(string Path, ContentElement Element, string? Decision)> occurrences)
     {
-        return F05FactVersion == 2 && element.Rules.Count == 0
-                && element.Property<FeatDefinitionProperty>() is
-                {
-                    Repeat.Kind: "once" or "repeatable", Prerequisite.Kind: "none", AbilityIncrease: null
-                } feat
-                && feat.Effects.Count > 0
-                && feat.Effects.All(effect => effect is FeatDefinitionProperty.ProficiencyChoice);
+        return occurrences
+            .Where(occurrence => occurrence.Element.Property<ToolProficiencyProperty>() is not null)
+            .GroupBy(occurrence => occurrence.Element.Id, StringComparer.Ordinal)
+            .Select(group => new ToolProficiency(group.Key, group.First().Element.Name,
+                Array.AsReadOnly(group.Select(occurrence => occurrence.Path).Distinct(StringComparer.Ordinal).ToArray())))
+            .ToArray();
     }
 
-    private bool HasImplementedFeat(ContentElement element)
+    internal bool CanApplyFeatMechanics(ContentElement element)
     {
-        return element.Id is "srd521:origin-feat:alert" or "srd521:origin-feat:savage-attacker"
-                or "srd521:fighting-style:defense" or "srd521:fighting-style:great-weapon-fighting"
-                || IsTrainingFeat(element) || IsImplementedArchery(element);
+        return HasImplementedFeat(element);
     }
 
-    private bool IsImplementedArchery(ContentElement element)
+    private List<(string Path, string ElementId)> ExcludeUnqualifiedNumericFeats(
+        BuildOccurrenceGraph graph, BuildFacts facts)
     {
-        return Content.PackVersion is "1.2.0" or "1.3.0" && element.Id == "srd521:fighting-style:archery"
-                && element.Rules.Count == 0
-                && element.Property<FeatDefinitionProperty>() is
-                {
-                    Category: "fighting-style", Repeat.Kind: "once", AbilityIncrease: null,
-                    Prerequisite: { Kind: "feature", ElementId: "srd521:feature:fighting-style" },
-                    Effects: [FeatDefinitionProperty.RangedWeaponAttackBonus { Id: "ranged-attack", Value: 2 }]
-                };
-    }
-
-    private bool IsImplementedClassFeat(ContentElement element)
-    {
-        return IsImplementedArchery(element) || IsClassFeatOccurrence(element)
-                || Content.PackVersion is "1.2.0" or "1.3.0"
-                    && element.Id is ("srd521:origin-feat:savage-attacker" or "srd521:fighting-style:great-weapon-fighting")
-                    && element.Rules.Count == 0
-                    && element.Property<FeatDefinitionProperty>() is
-                    {
-                        Repeat.Kind: "once", AbilityIncrease: null, Effects.Count: 0
-                    };
-    }
-
-    private bool IsClassFeatOccurrence(ContentElement element)
-    {
-        if (Content.PackVersion is not ("1.2.0" or "1.3.0")
-            || element.Property<FeatDefinitionProperty>() is not { AbilityIncrease: null } feat)
+        var directGrants = new List<(string Path, string ElementId)>();
+        if (!_ruleset.RequiresNumericFeatDecisions(Content))
         {
-            return false;
+            return directGrants;
         }
 
-        return element.Id switch
+        int? level = null;
+        if (facts.AuthoredAdvancement is { } authored)
         {
-            "srd521:origin-feat:alert" => feat is
-                { Category: "origin", Repeat.Kind: "once", Prerequisite.Kind: "none", Effects.Count: 0 }
-                && element.Rules is
-                    [ { Id: "initiative", Kind: "statistic", Target: "initiative",
-                        Value: "proficiency-bonus", RequiresArmor: false, Requirement: null } ],
-            "srd521:fighting-style:defense" => feat is
-                { Category: "fighting-style", Repeat.Kind: "once", Effects.Count: 0,
-                    Prerequisite: { Kind: "feature", ElementId: "srd521:feature:fighting-style" } }
-                && element.Rules is
-                    [ { Id: "armor", Kind: "statistic", Target: "armor-class",
-                        Value: "1", RequiresArmor: true, Requirement: null } ],
-            "srd521:origin-feat:skilled" => feat is
-                { Category: "origin", Repeat.Kind: "repeatable", Prerequisite.Kind: "none",
-                    Effects: [FeatDefinitionProperty.ProficiencyChoice
-                        { Id: "proficiencies", Count: 3, Types: ["skill", "tool"] }] }
-                && element.Rules.Count == 0,
-            _ => false
-        };
-    }
-
-    private bool IsQualifiedClassFeatParent(BuildFacts facts,
-        FighterAdvancementLifecycle.ClassChoiceProjection parent, string featId)
-    {
-        if (parent.State != FighterAdvancementLifecycle.ClassChoiceState.Unverified
-            || parent.Capacity is not { DeclaredCount: 1, RecordedCount: 1, ExcessCount: 0 }
-            || parent.Choice.Answers.Count != 1 || parent.Choice.Answers[0] != featId
-            || !_pack.Elements.TryGetValue(featId, out var element) || !IsImplementedClassFeat(element))
-        {
-            return false;
-        }
-        if (parent.Choice.DecisionId == "advancement")
-        {
-            return true;
-        }
-        if (parent.Choice.DecisionId != "fighting-style" || parent.Choice.GrantPath.Count != 3)
-        {
-            return false;
-        }
-        var subclassId = parent.Choice.GrantPath[1];
-        var subclassParent = AdvancementLifecycle().RevalidateClassChoices(facts.Advancement!)
-            .SingleOrDefault(choice => choice.Choice.EntryId == parent.Choice.EntryId
-                && choice.Choice.DecisionId == "subclass"
-                && choice.Choice.Answers.Contains(subclassId, StringComparer.Ordinal));
-        return subclassParent is not null && IsQualifiedSubclassParent(facts, subclassParent, subclassId);
-    }
-
-    private bool IsDeclaredSubclass(string selectionId, string subclassId)
-    {
-        if (!FighterChoiceIdentity.TryReadSelection(selectionId, out var origin) || origin is null
-            || origin.DecisionId != "subclass" || origin.GrantPath.Count != 2
-            || !_pack.Elements.TryGetValue(origin.GrantPath[0], out var fighter)
-            || fighter.Property<FighterAdvancementProperty>() is not { } declaration)
-        {
-            return false;
-        }
-
-        return declaration.ClassLevels.Any(level => origin.GrantPath[1] == $"class-level:{level.Level}"
-            && level.SubclassChoice == subclassId);
-    }
-
-    private bool IsRootMasterySelection(BuildFacts facts, string selectionId, bool includeInactive = false)
-    {
-        if (F05FactVersion != 2 || facts.Advancement is not { } advancement
-            || !FighterChoiceIdentity.TryReadSelection(selectionId, out var origin) || origin is null)
-        {
-            return false;
-        }
-
-        var entry = advancement.Entries.SingleOrDefault(item => item.Active || includeInactive && advancement.Version == 5);
-        return entry is not null && entry.EntryId == origin.EntryId.ToString("D")
-            && origin.GrantPath.SequenceEqual([entry.GrantOccurrence, entry.ClassElementId], StringComparer.Ordinal)
-            && FighterAdvancementReferenceValidator.RootMasteryRule(_pack,
-                new(entry.EntryId, origin.GrantPath, origin.DecisionId, [])) is not null;
-    }
-
-    // Calculation-only adapter: persisted ClassChoices remain the sole authority.
-    // Feeding the pinned rule through the existing solver preserves qualification,
-    // over-capacity and retained-answer semantics without a second persisted answer.
-    private BuildFacts RootMasteryEvaluationFacts(BuildFacts facts)
-    {
-        if (F05FactVersion != 2 || facts.Advancement is not { } advancement)
-        {
-            return facts;
-        }
-
-        var choices = facts.Choices.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
-        foreach (var choice in advancement.ClassChoices)
-        {
-            var selectionId = FighterChoiceIdentity.Selection(Guid.Parse(choice.EntryId), choice.GrantPath, choice.DecisionId);
-            if (IsRootMasterySelection(facts, selectionId))
+            var active = authored.Entries.SingleOrDefault(entry => entry.Active);
+            if (active is null)
             {
-                if (!choices.TryAdd(selectionId, choice.Answers))
+                level = facts.Choices.Values.SelectMany(answers => answers).Any(id =>
+                    _pack.Elements.TryGetValue(id, out var item) && item.Type == "class") ? null : 0;
+            }
+            else if (graph.DecisionOrigins.TryGetValue(active.SelectionId, out var decision))
+            {
+                var owner = OccurrenceKey.Answer(decision.Owner, decision.LocalId, active.ClassElementId);
+                var entry = OccurrenceKey.Entry(owner, active.EntryId.ToString("D"));
+                if (graph.Keys.Contains(owner) && graph.Keys.Contains(entry))
                 {
-                    throw new InvalidSavedBuildCompositionException("A class mastery answer has duplicate authority.");
+                    level = active.Level;
                 }
             }
         }
 
-        return WithFacts(facts, choices: choices);
+        foreach (var occurrence in graph.Occurrences.ToArray())
+        {
+            if (!NumericFeatOwnerValidation.Supports(occurrence.Element)
+                || !HasImplementedFeat(occurrence.Element)
+                || occurrence.Element.Property<FeatDefinitionProperty>() is not { } feat
+                || !graph.OccurrenceKeys.TryGetValue(occurrence.Path, out var key))
+            {
+                continue;
+            }
+            var evidence = key.Parent is null ? null : new FeatPrerequisiteEvaluator.DecisionEvidence(
+                occurrence.Decision ?? occurrence.Path, occurrence.Element.Id, key.Parent, graph.Keys);
+            var state = FeatPrerequisiteEvaluator.Evaluate(feat.Prerequisite, level,
+                new Dictionary<string, int?>(), new Dictionary<string, bool?>(), evidence);
+            if (state != FeatPrerequisiteEvaluator.State.Eligible)
+            {
+                graph.Excluded.Add(occurrence.Path);
+                if (occurrence.Decision is null)
+                {
+                    directGrants.Add((occurrence.Path, occurrence.Element.Id));
+                }
+            }
+        }
+        return directGrants;
     }
 
-    private bool IsQualifiedSubclassParent(BuildFacts facts,
-        FighterAdvancementLifecycle.ClassChoiceProjection parent, string subclassId)
+    private IReadOnlyList<NumericFeatAbilityCalculation.Increase> CollectAuthoredNumericIncreases(
+        BuildOccurrenceGraph graph, BuildFacts facts, HashSet<string> unresolvedAbilities)
     {
-        if (parent.State != FighterAdvancementLifecycle.ClassChoiceState.Unverified
-            || parent.Capacity is not { DeclaredCount: 1, RecordedCount: 1, ExcessCount: 0 }
-            || parent.Choice.Answers.Count != 1 || parent.Choice.Answers[0] != subclassId
-            || !Guid.TryParse(parent.Choice.EntryId, out var entryId)
-            || !IsDeclaredSubclass(FighterChoiceIdentity.Selection(entryId, parent.Choice.GrantPath,
-                parent.Choice.DecisionId), subclassId)
-            || !_pack.Elements.TryGetValue(subclassId, out var subclass)
-            || subclass.SourceId is null || !ResolveSourceIds(facts).Contains(subclass.SourceId, StringComparer.Ordinal))
+        if (!_ruleset.RequiresNumericFeatDecisions(Content) || facts.FeatAbilityDecisions is not { } saved)
+        {
+            return [];
+        }
+        var result = new List<NumericFeatAbilityCalculation.Increase>();
+        foreach (var occurrence in graph.Occurrences)
+        {
+            if (!HasImplementedFeat(occurrence.Element)
+                || occurrence.Element.Property<FeatDefinitionProperty>()?.AbilityIncrease is not { } numeric
+                || !graph.OccurrenceKeys.TryGetValue(occurrence.Path, out var key))
+            {
+                continue;
+            }
+            var owner = graph.CaptureNumericOwner(key, Content.CharacterElementId);
+            var decision = saved.Decisions.SingleOrDefault(item =>
+                item.DecisionId == numeric.Id && NumericFeatDecisionFacts.SameOwner(item.Owner, owner));
+            if (decision is null
+                || decision.Increases.Any(increase => !numeric.AbilityIds.Contains(increase.AbilityId, StringComparer.Ordinal))
+                || !numeric.Options.Any(option => option.Count == decision.Increases.Count
+                    && decision.Increases.All(increase => increase.Amount == option.Amount)))
+            {
+                continue;
+            }
+            var order = NumericFeatDecisionIdentity.OrderKey(owner, numeric.Id);
+            var source = NumericFeatDecisionIdentity.Id(owner, numeric.Id);
+            var attainedLevel = NumericFeatAttainedLevel(key);
+            result.AddRange(decision.Increases.Select(increase => new NumericFeatAbilityCalculation.Increase(
+                attainedLevel, order, source, increase.AbilityId, increase.Amount, numeric.Maximum)));
+        }
+        var mixedMaximums = result.GroupBy(item => item.AbilityId, StringComparer.Ordinal)
+            .Where(group => group.Select(item => item.Maximum).Distinct().Count() > 1)
+            .Select(group => group.Key).ToHashSet(StringComparer.Ordinal);
+        unresolvedAbilities.UnionWith(mixedMaximums);
+        return result.Where(item => !mixedMaximums.Contains(item.AbilityId)).ToArray();
+    }
+
+    private int NumericFeatAttainedLevel(OccurrenceKey occurrence)
+    {
+        var level = 0;
+        for (var edge = occurrence; edge.Parent is not null; edge = edge.Parent)
+        {
+            var owner = edge.Parent.Kind == OccurrenceKind.Entry ? edge.Parent.Parent : edge.Parent;
+            var ownerId = owner?.Kind == OccurrenceKind.Root ? owner.First : owner?.Second;
+            if (ownerId is null || !_pack.Elements.TryGetValue(ownerId, out var element))
+            {
+                continue;
+            }
+            var requirement = element.Rules.SingleOrDefault(rule => rule.Id == edge.First)?.Requirement;
+            if (requirement is MinimumLevelRequirement minimum)
+            {
+                level = Math.Max(level, minimum.Requirement.Minimum);
+            }
+        }
+        return level;
+    }
+
+    private bool HasImplementedFeat(ContentElement element)
+    {
+        // Numeric declarations are enabled only for the exact capability binding.
+        // Prerequisites depending on abilities/features remain unavailable until the
+        // cross-graph dependency evaluator is connected; never guess eligibility.
+        if (_ruleset.RequiresNumericFeatDecisions(Content)
+            && NumericFeatOwnerValidation.Supports(element)
+            && element.Requirement is null
+            && element.Property<FeatDefinitionProperty>() is
+            {
+                Prerequisite.Kind: "none" or "character-level",
+                Repeat.Kind: "once" or "repeatable"
+            })
+        {
+            return true;
+        }
+        // The author must attest completeness; presentation is not executable.
+        // Only classify the bounded statistic-only shape with inert markers.
+        // Proficiency choices need generic non-stacking across independent origins
+        // before they can be classified as supported for arbitrary packs.
+        return IsSupportedFightingStyle(element)
+            || element.Property<FeatDefinitionProperty>() is { BenefitsComplete: true, AbilityIncrease: null, Effects.Count: 0 }
+            && element.Properties.Count == 1 && element.CharacterOptions.Count == 0
+            && element.Rules.Any(rule => rule.Kind == "statistic")
+            && element.Rules.All(rule => rule.Kind == "statistic"
+                || rule.Kind == "grant" && rule.Target is not null
+                    && _pack.Elements.TryGetValue(rule.Target, out var target)
+                    && target.Type == "feature" && target.Description is null && target.Entries.Count == 0
+                    && target.SheetValues.Count == 0 && target.CharacterOptions.Count == 0
+                    && target.Properties.Count == 0 && target.Rules.Count == 0);
+    }
+
+    private bool IsSupportedFightingStyle(ContentElement element)
+    {
+        if (element.Property<FeatDefinitionProperty>() is not
+            {
+                BenefitsComplete: true,
+                Category: "fighting-style",
+                Repeat.Kind: "once",
+                AbilityIncrease: null,
+                Prerequisite.Kind: "feature"
+            } feat
+            || element.Properties.Count != 1 || element.CharacterOptions.Count != 0)
         {
             return false;
         }
 
-        var entry = facts.Advancement!.Entries.SingleOrDefault(item =>
-            item.Active && item.EntryId == parent.Choice.EntryId);
-        return entry is not null && parent.Choice.GrantPath[0] == entry.ClassElementId
-            && facts.Choices.TryGetValue(entry.GrantOccurrence, out var selected)
-            && selected.Count == 1 && selected[0] == entry.ClassElementId;
+        if (feat.Effects.Count == 0)
+        {
+            return element.Rules is
+            [
+                {
+                    Kind: "statistic", Target: "armor-class", Value: "1",
+                    RequiresArmor: true, Requirement: null
+                }
+            ];
+        }
+
+        if (!_ruleset.SupportsWeaponAllocations(Content) || element.Rules.Count != 0 || feat.Effects.Count != 1)
+        {
+            return false;
+        }
+
+        return feat.Effects[0] is FeatDefinitionProperty.RangedWeaponAttackBonus
+            or FeatDefinitionProperty.MeleeTwoHandDamageDieMinimum
+            or FeatDefinitionProperty.LightWeaponExtraDamageAbilityModifier;
     }
 
     /// <summary>
@@ -2247,20 +1893,10 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
     public bool IsChoiceImplemented(string selectionId, string optionId)
     {
         var element = Element(optionId);
-        if (F05FactVersion != 2)
+        if (element.Property<FeatDefinitionProperty>() is not null && !HasImplementedFeat(element))
         {
-            return true;
+            return false;
         }
-
-        if (FighterChoiceIdentity.TryReadSelection(selectionId, out _))
-        {
-            _ = FighterChoiceIdentity.TryReadSelection(selectionId, out var origin);
-            var rootRule = FighterAdvancementReferenceValidator.RootMasteryRule(_pack,
-                new(origin!.EntryId.ToString("D"), origin.GrantPath, origin.DecisionId, []));
-            return IsImplementedNumericFeat(element) || IsImplementedClassFeat(element) || IsDeclaredSubclass(selectionId, optionId)
-                || rootRule is not null && ContentPack.Matches(rootRule, element);
-        }
-
         return element.Property<FeatDefinitionProperty>() is null || HasImplementedFeat(element);
     }
 
@@ -2303,7 +1939,6 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
             throw new InvalidSavedBuildCompositionException("The saved D&D build composition is invalid.");
         }
 
-        facts.Advancement?.ValidateStructure();
         return facts;
     }
 
@@ -2321,50 +1956,6 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
     private static CharacterComposition Compose(BuildFacts facts)
     {
         return new(new("awaiting-choices"), facts);
-    }
-
-    private int? F05FactVersion => content.PackId == "srd-5.2.1-f05"
-        && content.CharacterElementId == "srd521:character:default"
-            ? content.PackVersion switch { "1.0.0" => 1, "1.1.0" or "1.2.0" or "1.3.0" => 2, _ => null }
-            : null;
-
-    private void ValidateAdvancementPin(BuildFacts facts)
-    {
-        if (F05FactVersion.HasValue != (facts.Advancement is not null)
-            || (F05FactVersion.HasValue
-                && (facts.Advancement is not { } advancement
-                    || !(advancement.MatchesPinnedFactVersion(F05FactVersion.Value)
-                        || IsMigratedAdvancement(advancement)))))
-        {
-            throw new InvalidSavedBuildCompositionException("Saved Fighter advancement facts do not match the exact content pin.");
-        }
-    }
-
-    private bool IsSuccessorAdvancement(FighterAdvancementFacts? advancement)
-    {
-        return F05FactVersion == 2
-                && (advancement is { Version: 2 or 3 or 4 } && advancement.MatchesPinnedFactVersion(2)
-                    || IsMigratedAdvancement(advancement));
-    }
-
-    private bool IsMigratedAdvancement(FighterAdvancementFacts? advancement)
-    {
-        return advancement is { Version: 5 }
-            && Content == advancement.MigrationBaseline!.Approval.Target.Content
-            && _pack.RawPackSha256 == FighterMigrationBaseline.TargetPackDigest;
-    }
-
-    private FighterAdvancementLifecycle AdvancementLifecycle()
-    {
-        var advancement = _pack.Elements.TryGetValue("srd521:class:fighter", out var fighter)
-            ? fighter.Property<FighterAdvancementProperty>()
-            : null;
-        if (advancement is null)
-        {
-            throw new InvalidSavedBuildCompositionException("The pinned Fighter advancement declaration is unavailable.");
-        }
-
-        return new FighterAdvancementLifecycle(_pack, advancement);
     }
 
     private static string Escape(string text)

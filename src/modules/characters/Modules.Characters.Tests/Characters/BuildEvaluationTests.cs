@@ -5,6 +5,7 @@ using AwesomeAssertions;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
 using Starlights.RuleSets.Core.Content;
+using Starlights.RuleSets.Core.Progression;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Content;
 using Starlights.RuleSets.DND5E5.Rules;
@@ -16,6 +17,43 @@ public sealed class BuildEvaluationTests
 {
     private const string _rootId = "fixture:character:root";
     private static readonly CharacterContentBinding _binding = new("fixture-f04", "1.0.0", _rootId);
+
+    [TestMethod]
+    public void DuplicateRetryReplaysEnabledRootOffersInRegularSnapshots()
+    {
+        var node = JsonNode.Parse(_syntheticPack)!;
+        var root = node["elements"]!.AsArray().Single(element => element!["id"]!.GetValue<string>() == _rootId)!;
+        root["rules"]!.AsArray().Add(JsonNode.Parse(
+            """{"id":"duplicate","kind":"selection","options":{"ids":["fixture:feature:required"]}}"""));
+        var interpreter = new ContentPackInterpreter();
+        var document = new ContentPackReader(new RulesetContentRegistry([interpreter])).Read(node.ToJsonString());
+        var pack = interpreter.Interpret(document);
+        var rules = new BuildRules(pack, _binding);
+        var choices = new Dictionary<string, IReadOnlyList<string>>
+        {
+            [$"{_rootId}/duplicate"] = ["fixture:feature:required"],
+            ["srd521:character:default/class"] = ["srd521:class:fighter"]
+        };
+        var facts = new BuildFacts(choices, new Dictionary<string, int>(), [], null, null,
+            sourceIds: ["source:one", "source:two"]);
+        var graph = new BuildOccurrenceGraph(pack,
+            BuildEvaluationIntent.FromCompositionFacts(facts, ["source:one", "source:two"]),
+            null, _ => false, _ => false);
+        graph.Apply(_rootId, _rootId, 0);
+        var origin = graph.DecisionOrigins[$"{_rootId}/duplicate"];
+        Action duplicate = () => graph.RegisterDecision($"{_rootId}/duplicate", origin.Owner, origin.LocalId);
+        duplicate.Should().Throw<InvalidOperationException>();
+        Action absent = () => graph.RegisterDecision("missing", OccurrenceKey.Root("absent"), "missing");
+        absent.Should().Throw<InvalidOperationException>();
+        var composition = new CharacterComposition(new("awaiting-choices"), facts);
+        var regular = (BuildView)typeof(BuildRules).GetMethod("EvaluateCore",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(rules, [composition, facts, null])!;
+        regular.Occurrences.Should().NotContain(item => item.Path == $"{_rootId}/duplicate/fixture:feature:required");
+        regular.DecisionOrigins.Should().ContainKey($"{_rootId}/option/extra/detail");
+        regular.Selections.Should().Contain(item => item.Id == $"{_rootId}/option/extra/detail");
+    }
+
     [TestMethod]
     public void CandidateEligibilityPreview_IsIndependentAndReportsUnmetAndUnresolvedReasons()
     {

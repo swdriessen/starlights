@@ -1,11 +1,12 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Starlights.Application;
 using Starlights.Application.Content;
 using Starlights.Modules.Characters.Building;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Integration.Tests;
-using Starlights.Modules.Characters.Integration.Tests.Fixtures;
+using Modules.Characters.Integration.Tests.Fixtures;
 using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.TEST;
 
@@ -20,7 +21,7 @@ internal static class CharacterTestContent
     {
         if (testRuleset)
         {
-            F05CharacterAdvancementContent.RemoveForTestOnlyRulesetHost(services);
+            AuthoredCapabilityContent.RemoveForTestOnlyRulesetHost(services);
             services.AddSingleton<IPersistedCompositionContentValidatorResolver,
                 RejectingPersistedCompositionContentValidatorResolver>();
             services.RemoveAll<ICharacterRuleset>();
@@ -72,10 +73,25 @@ internal static class CharacterTestContent
         }
         if (reconstitutionFailure)
         {
+            AuthoredCapabilityContent.RemoveForTestOnlyRulesetHost(services);
+            services.AddSingleton<IPersistedCompositionContentValidatorResolver,
+                RejectingPersistedCompositionContentValidatorResolver>();
+            services.AddSingleton<ICharacterCompositionReconcilerResolver,
+                NoCharacterCompositionReconcilerResolver>();
             services.RemoveAll<ICharacterRuleset>();
-            services.AddSingleton<FailureInjectingCharacterRuleset>();
-            services.AddSingleton<ICharacterRuleset>(provider =>
-                provider.GetRequiredService<FailureInjectingCharacterRuleset>());
+            if (testRuleset)
+            {
+                services.AddSingleton<FailureInjectingCharacterRuleset>(
+                    new FailureInjectingCharacterRuleset(new TestRuleset()));
+                services.AddSingleton<ICharacterRuleset>(provider =>
+                    provider.GetRequiredService<FailureInjectingCharacterRuleset>());
+            }
+            else
+            {
+                services.AddSingleton<FailureInjectingCharacterRuleset>();
+                services.AddSingleton<ICharacterRuleset>(provider =>
+                    provider.GetRequiredService<FailureInjectingCharacterRuleset>());
+            }
             services.RemoveAll<CharacterRulesets>();
             services.AddSingleton<CharacterRulesets>();
         }
@@ -85,13 +101,9 @@ internal static class CharacterTestContent
             services.AddSingleton(provider =>
             {
                 var assembly = typeof(CharacterTestContent).Assembly;
-                var rulesetAssembly = typeof(Starlights.RuleSets.DND5E5.Rules.Ruleset).Assembly;
-                var catalog = new CharacterContentCatalog(
-                    provider.GetRequiredService<ContentPackReader>(),
-                    provider.GetRequiredService<RulesetContentRegistry>(),
-                    provider.GetRequiredService<CharacterRulesets>(),
-                    provider.GetServices<CharacterContentRegistration>(), provider);
-                catalog.AddEmbeddedPack(rulesetAssembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json");
+                var catalog = reconstitutionFailure
+                    ? CreateF04TestCatalog(provider)
+                    : Program.CreateCharacterContentCatalog(provider);
                 if (!replaceWithDeepEvaluationFixture)
                 {
                     catalog.AddEmbeddedPack(assembly, "Starlights.Modules.Characters.Integration.Tests.Fixtures.f04-synthetic.json");
@@ -111,6 +123,18 @@ internal static class CharacterTestContent
         configure?.Invoke(services);
     }
 
+    private static CharacterContentCatalog CreateF04TestCatalog(IServiceProvider provider)
+    {
+        var catalog = new CharacterContentCatalog(
+            provider.GetRequiredService<ContentPackReader>(),
+            provider.GetRequiredService<RulesetContentRegistry>(),
+            provider.GetRequiredService<CharacterRulesets>(),
+            provider.GetServices<CharacterContentRegistration>(), provider);
+        catalog.AddEmbeddedPack(typeof(Starlights.RuleSets.DND5E5.Rules.Ruleset).Assembly,
+            "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json");
+        return catalog;
+    }
+
     private sealed class RejectingPersistedCompositionContentValidatorResolver
         : IPersistedCompositionContentValidatorResolver
     {
@@ -120,6 +144,15 @@ internal static class CharacterTestContent
         {
             throw new CompositionContentValidatorConfigurationException(
                         "The policy-free TEST integration host has no production persisted-content providers.");
+        }
+    }
+
+    private sealed class NoCharacterCompositionReconcilerResolver : ICharacterCompositionReconcilerResolver
+    {
+        public ICharacterCompositionReconciler? Resolve(
+            string rulesetId, CharacterContentBinding content, Type compositionType)
+        {
+            return null;
         }
     }
 

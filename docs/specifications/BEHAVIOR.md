@@ -4,6 +4,67 @@ These agreed examples complement the [specification](./SPECIFICATION.md). They a
 
 The [F00 platform foundation](../ROADMAP.md#f00-establish-the-platform-foundation) is verified before the Character-building slices below. These examples do not require Character functionality to be added to F00.
 
+## Contents
+
+- [F00: Identity and access](#f00-identity-and-access)
+- [F00: Private file library](#f00-private-file-library)
+- [F01.1: Create, list and reopen a Character](#f011-create-list-and-reopen-a-character)
+- [Reliable Character edits](#reliable-character-edits)
+- [Full and concise descriptions](#full-and-concise-descriptions)
+- [Conditional sheet descriptions and inline replacements](#conditional-sheet-descriptions-and-inline-replacements)
+- [Markdown descriptions and sidebars](#markdown-descriptions-and-sidebars)
+- [Sheet action, usage, recovery and text replacements](#sheet-action-usage-recovery-and-text-replacements)
+- [Composable properties and Ruleset-specific mechanics](#composable-properties-and-ruleset-specific-mechanics)
+- [Build a level-1 Wizard](#build-a-level-1-wizard)
+- [Advance and lower a Wizard](#advance-and-lower-a-wizard)
+- [Keep Wizard learning and preparation separate](#keep-wizard-learning-and-preparation-separate)
+- [Mechanically meaningful non-Element choices](#mechanically-meaningful-non-element-choices)
+- [Guided Character building](#guided-character-building)
+- [Restart the local application](#restart-the-local-application)
+- [First checkpoint: Human Fighter Soldier](#first-checkpoint-human-fighter-soldier)
+- [Switch users on a shared browser](#switch-users-on-a-shared-browser)
+- [Preserve a temporarily unavailable choice](#preserve-a-temporarily-unavailable-choice)
+- [Compose and preview Selection matches](#compose-and-preview-selection-matches)
+- [Resolve progression and hit-point gains](#resolve-progression-and-hit-point-gains)
+- [Choose an ability-score generation method](#choose-an-ability-score-generation-method)
+- [Delete a character](#delete-a-character)
+- [Keep and safely delete reusable portraits](#keep-and-safely-delete-reusable-portraits)
+- [Do not duplicate starting equipment](#do-not-duplicate-starting-equipment)
+- [Claim independent starting packages](#claim-independent-starting-packages)
+- [Correct a receipt after currency has been spent](#correct-a-receipt-after-currency-has-been-spent)
+- [Recalculate after removing the first class](#recalculate-after-removing-the-first-class)
+- [Keep spell access sources distinct](#keep-spell-access-sources-distinct)
+- [Distinguish a complete build from an unresolved sheet](#distinguish-a-complete-build-from-an-unresolved-sheet)
+- [Export a long character sheet](#export-a-long-character-sheet)
+- [Detect a conflicting edit](#detect-a-conflicting-edit)
+- [Update a sheet in another tab](#update-a-sheet-in-another-tab)
+- [Preserve text during a temporary disconnection](#preserve-text-during-a-temporary-disconnection)
+- [Finish a submitted edit after closing the browser](#finish-a-submitted-edit-after-closing-the-browser)
+- [Detect an edit interrupted by a server restart](#detect-an-edit-interrupted-by-a-server-restart)
+- [Filter sources without breaking required grants](#filter-sources-without-breaking-required-grants)
+- [Report accidental content conflicts](#report-accidental-content-conflicts)
+- [Preserve partial and excessive selection answers](#preserve-partial-and-excessive-selection-answers)
+- [Keep option preview failures local](#keep-option-preview-failures-local)
+- [Reject an invalid content snapshot](#reject-an-invalid-content-snapshot)
+- [Report recursive grants](#report-recursive-grants)
+- [Resolve dependencies without author scheduling](#resolve-dependencies-without-author-scheduling)
+- [Retain independent feature occurrences](#retain-independent-feature-occurrences)
+- [Apply a conditional rule only once](#apply-a-conditional-rule-only-once)
+- [Recombine independent qualification evidence](#recombine-independent-qualification-evidence)
+- [Choose between conditional alternatives](#choose-between-conditional-alternatives)
+- [Combine signed grouped contributions](#combine-signed-grouped-contributions)
+- [Apply a score-setting effect](#apply-a-score-setting-effect)
+- [Resolve an absent ability input explicitly](#resolve-an-absent-ability-input-explicitly)
+- [Do not let a conditional benefit qualify itself](#do-not-let-a-conditional-benefit-qualify-itself)
+- [Equipment benefits require the right intent](#equipment-benefits-require-the-right-intent)
+- [Retain an unavailable equipment allocation](#retain-an-unavailable-equipment-allocation)
+- [Keep ordinary possessions separate from equipment](#keep-ordinary-possessions-separate-from-equipment)
+- [Preview a safe starting-equipment correction](#preview-a-safe-starting-equipment-correction)
+- [Block a starting-equipment correction with missing receipt property](#block-a-starting-equipment-correction-with-missing-receipt-property)
+- [Refresh a stale starting-equipment correction](#refresh-a-stale-starting-equipment-correction)
+- [Report attunement over capacity without choosing winners](#report-attunement-over-capacity-without-choosing-winners)
+- [Keep a decorator edit atomic](#keep-a-decorator-edit-atomic)
+
 ## F00: Identity and access
 
 These examples exercise the [Identity and access contract](./SPECIFICATION.md#identity-and-access). Use private assets for resource-isolation checks in F00; Character slices carry the same guarantees forward.
@@ -455,6 +516,31 @@ This work includes material from the System Reference Document 5.2.1 (“SRD 5.2
 **Then** the subclass Choice is retained as dormant and its benefits do not apply  
 **When** the Fighter returns to level 3  
 **Then** the Choice is revalidated and, if valid, applies again
+
+## Compose and preview Selection matches
+
+**Given** available subclass definitions tagged `fighter`, including one also tagged `excluded`<br>
+**And** a Selection matches type `subclass` and tag `fighter` but not tag `excluded`<br>
+**When** a content author previews the Selection against a Content Set containing those definitions<br>
+**Then** the preview includes the matching definitions and excludes the tagged exception<br>
+**And** it does not apply those definitions or claim Character-specific eligibility
+
+**Given** a Selection combines that filter with explicit Element identities using an any condition<br>
+**When** an explicitly named available Element does not meet the filter<br>
+**Then** it is still included once in the preview<br>
+**And** an unresolved explicit identity is reported rather than silently ignored
+
+## Resolve progression and hit-point gains
+
+**Given** a class occurrence has an attained level and grants a subclass or feature<br>
+**When** a descendant Requirement asks for the nearest ancestor's progression level<br>
+**Then** it uses that class occurrence's level<br>
+**And** a Requirement explicitly asking for Character Level uses the Character-wide value instead
+
+**Given** a single-class Character records a hit-point gain at a newly attained level<br>
+**When** the player lowers that class below the level and later restores it<br>
+**Then** the recorded gain is retained and revalidated without another roll<br>
+**And** the restored contribution applies only when its required inputs and target resolve
 
 ## Choose an ability-score generation method
 

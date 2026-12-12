@@ -46,7 +46,7 @@ public sealed record WeaponProfileProperty(
 
         var traits = StrictWeaponDeclaration.Array(raw, "traits").Select(value =>
             value.ValueKind == JsonValueKind.String
-                && value.GetString() is "heavy" or "two-handed" or "thrown" or "versatile" or "ammunition" or "finesse"
+                && value.GetString() is "heavy" or "two-handed" or "thrown" or "versatile" or "ammunition" or "finesse" or "light"
                 ? value.GetString()! : throw StrictWeaponDeclaration.Invalid()).ToArray();
         var uses = StrictWeaponDeclaration.Array(raw, "uses").Select(use => ParseUse(use, classification)).ToArray();
         if (uses.Length == 0 || uses.Select(use => use.Id).Distinct(StringComparer.Ordinal).Count() != uses.Length)

@@ -9,7 +9,8 @@ namespace Starlights.RuleSets.Core.Content;
 public sealed class ContentElementDocument
 {
     internal ContentElementDocument(string id, string name, string type, string rulesetId,
-        IReadOnlyList<IContentElementComponent> components, string? sourceId, JsonElement rawElement)
+        IReadOnlyList<IContentElementComponent> components, string? sourceId, JsonElement rawElement,
+        IReadOnlyList<string> tags)
     {
         Id = id;
         Name = name;
@@ -18,6 +19,7 @@ public sealed class ContentElementDocument
         Components = components;
         SourceId = sourceId;
         RawElement = rawElement;
+        Tags = tags;
     }
 
     /// <summary>
@@ -34,6 +36,11 @@ public sealed class ContentElementDocument
     /// Gets the content-defined Element type label.
     /// </summary>
     public string Type { get; }
+
+    /// <summary>
+    /// Gets validated author-defined tags in declaration order.
+    /// </summary>
+    public IReadOnlyList<string> Tags { get; }
 
     /// <summary>
     /// Gets the canonical registered Ruleset identifier.

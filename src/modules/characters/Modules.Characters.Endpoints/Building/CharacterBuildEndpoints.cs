@@ -29,6 +29,31 @@ internal static class CharacterBuildEndpoints
             .WithName("GetCharacterBuild").WithSummary("Read the owned Character's authoritative revision and build status.")
             .Produces(401).ProducesProblem(400)
             .Produces<CharacterConflictProblem>(409, contentType: "application/problem+json");
+        group.MapGet("/build/capabilities", async Task<IResult> (
+            Guid characterId, HttpContext context, ICharacterOwnedSnapshotReader snapshots,
+            IEnumerable<ICharacterCapabilityDiscovery> discoveries, CancellationToken cancellationToken) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            var state = await snapshots.ReadAsync(characterId, cancellationToken);
+            if (state is null)
+            {
+                return Results.NotFound();
+            }
+            var build = state.Character.Build
+                ?? throw new InvalidOperationException("Capability discovery requires an initialized Character build.");
+            var capabilities = discoveries.SelectMany(discovery => discovery.Discover(state)).ToArray();
+            if (capabilities.Any(capability => capability is null || string.IsNullOrWhiteSpace(capability.Id)
+                    || capability.Version < 1)
+                || capabilities.Distinct().Count() != capabilities.Length)
+            {
+                throw new InvalidOperationException("Character capability discovery is invalid or ambiguous.");
+            }
+            return Results.Ok(new CharacterCapabilitiesResponse(state.Revision, build.Content,
+                Array.AsReadOnly(capabilities)));
+        }).WithName("GetCharacterBuildCapabilities")
+            .WithSummary("Discover public capabilities for the owned, exact Character build binding.")
+            .Produces<CharacterCapabilitiesResponse>().Produces(401).Produces(404)
+            .Produces<CharacterConflictProblem>(409, contentType: "application/problem+json");
         group.MapPost("/choices", (Guid characterId, RecordCharacterChoiceRequest request, ICharacterBuildWorkflows workflows, CancellationToken cancellationToken)
             => Edit(characterId, request, workflows, cancellationToken))
             .WithName("RecordCharacterChoice").WithSummary("Record a revision-checked Selection answer.")

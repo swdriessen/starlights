@@ -41,6 +41,18 @@ internal sealed class CharacterBuildStore(
                     character.Id.Value, character.OwnerId, build.RulesetId, build.Content, 0, digest));
         }
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
+        var evidenceValidator = CharacterOperationEvidenceValidation.Resolve(ruleset, build.Content, contentValidatorResolver);
+        if (evidenceValidator is not null)
+        {
+            if (evidenceValidator.RequiredOperationIds(build.Composition).Count != 0)
+            {
+                throw new InvalidCharacterStateException("A new Character cannot contain operation evidence.");
+            }
+            var validationContext = CharacterCompositionValidationContext.Persisted(character.Id.Value, character.OwnerId,
+                build.RulesetId, build.Content, 0, evidenceValidator.ValidatedRawPackSha256!);
+            await CharacterOperationEvidenceValidation.ValidateAsync(context, evidenceValidator, build.Composition,
+                validationContext, CharacterOperationEvidencePhase.Persisted, null, null, cancellationToken);
+        }
         context.Add(character);
         context.Add(new CharacterBuildRecord
         {
@@ -61,40 +73,15 @@ internal sealed class CharacterBuildStore(
     {
         using var activity = CharactersInstrumentation.StartActivity("Character.Persistence.Reconstitute");
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
-        var id = new CharacterId(characterId);
-        var state = await CharacterReconstitution.ReadOwnedAsync(context, characterId, ownerId, cancellationToken);
-        if (state is null)
+        var restored = await CharacterReconstitution.ReadStableAsync(context, characterId, ownerId,
+            rulesets, contentValidatorResolver, legacyIsMissing: true, cancellationToken);
+        if (restored is null)
         {
             return null;
         }
-
-        var rulesetId = CharacterReconstitution.ReadRulesetId(state);
-        CharacterReconstitution.ReadName(state);
-        if (rulesetId is null)
-        {
-            return null;
-        }
-
-        if (!state.HasBuildRecord)
-        {
-            throw new InvalidCharacterStateException("Saved Character initialization state is missing.");
-        }
-
-        if (!rulesets.Contains(rulesetId))
-        {
-            throw new UnsupportedCharacterBuildException("The saved Character's Ruleset policy is unavailable.");
-        }
-
-        var ruleset = rulesets.GetRequired(rulesetId);
-        if (rulesetId != ruleset.Id)
-        {
-            throw new InvalidCharacterStateException("Saved Character Ruleset is not canonical.");
-        }
-
-        var restored = CharacterReconstitution.Reconstitute(
-            state, id, ownerId, ruleset, contentValidatorResolver);
-        logger.LogInformation("Reconstituted Character {CharacterId} with Ruleset {RulesetId}", characterId, ruleset.Id);
-        return restored;
+        logger.LogInformation("Reconstituted Character {CharacterId} with Ruleset {RulesetId}",
+            characterId, restored.Value.Character.Build!.RulesetId);
+        return restored.Value.Character;
     }
 
     public async Task<IReadOnlyList<CharacterHeader>> ListAsync(Guid ownerId, int offset, CancellationToken cancellationToken)
@@ -117,5 +104,17 @@ internal sealed class CharacterBuildStore(
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
         return await context.Set<Character>().AnyAsync(
             character => character.Id == new CharacterId(characterId) && character.RulesetId != null, cancellationToken);
+    }
+
+    public async Task<CharacterContentBinding?> GetContentBindingAsync(
+        Guid characterId, Guid ownerId, CancellationToken cancellationToken)
+    {
+        await using var context = await factory.CreateDbContextAsync(cancellationToken);
+        var binding = await context.Set<CharacterBuildRecord>().AsNoTracking()
+            .Where(record => record.CharacterId == new CharacterId(characterId)
+                && record.Character.OwnerId == ownerId)
+            .Select(record => new { record.PackId, record.PackVersion, record.CharacterElementId })
+            .SingleOrDefaultAsync(cancellationToken);
+        return binding is null ? null : new(binding.PackId, binding.PackVersion, binding.CharacterElementId);
     }
 }

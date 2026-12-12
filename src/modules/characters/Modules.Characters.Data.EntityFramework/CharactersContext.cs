@@ -36,6 +36,45 @@ public class CharactersContext : DbContext, IPersistenceContext
         CancellationToken cancellationToken = default)
     {
         ChangeTracker.DetectChanges();
+        bool IsWholeCharacterDeleted(CharacterId id)
+        {
+            return ChangeTracker.Entries<Character>().Any(character =>
+                character.State == EntityState.Deleted && character.Entity.Id == id);
+        }
+
+        foreach (var entry in ChangeTracker.Entries<CharacterEditOperationRecord>())
+        {
+            if (entry.State == EntityState.Added && entry.Entity.RetainedAsEvidence
+                || entry.State == EntityState.Modified
+                    && !entry.OriginalValues.GetValue<bool>(nameof(CharacterEditOperationRecord.RetainedAsEvidence))
+                    && entry.Entity.RetainedAsEvidence)
+            {
+                throw new InvalidOperationException("Only a validated confirmation can retain operation evidence.");
+            }
+            if (entry.State == EntityState.Deleted
+                && entry.OriginalValues.GetValue<bool>(nameof(CharacterEditOperationRecord.RetainedAsEvidence))
+                && !IsWholeCharacterDeleted(entry.Entity.CharacterId))
+            {
+                throw new InvalidOperationException("Referenced operation evidence is retained for the Character's lifetime.");
+            }
+            if (entry.State == EntityState.Modified
+                && entry.OriginalValues.GetValue<bool>(nameof(CharacterEditOperationRecord.RetainedAsEvidence))
+                && entry.Properties.Any(property => property.IsModified && property.Metadata.Name is not
+                    (nameof(CharacterEditOperationRecord.Status) or nameof(CharacterEditOperationRecord.Sheet)
+                        or nameof(CharacterEditOperationRecord.Failure))))
+            {
+                throw new InvalidOperationException("Referenced operation evidence is immutable.");
+            }
+        }
+        foreach (var build in ChangeTracker.Entries<CharacterBuildRecord>()
+            .Where(entry => entry.State == EntityState.Deleted && !IsWholeCharacterDeleted(entry.Entity.CharacterId)))
+        {
+            if (await Set<CharacterEditOperationRecord>().AnyAsync(operation =>
+                operation.CharacterId == build.Entity.CharacterId && operation.RetainedAsEvidence, cancellationToken))
+            {
+                throw new InvalidOperationException("A build with retained operation evidence cannot be deleted independently.");
+            }
+        }
         foreach (var entry in ChangeTracker.Entries<CharacterEditOperationRecord>()
             .Where(entry => entry.State == EntityState.Deleted
                 && entry.OriginalValues.GetValue<int>(nameof(CharacterEditOperationRecord.FingerprintVersion)) == 3))

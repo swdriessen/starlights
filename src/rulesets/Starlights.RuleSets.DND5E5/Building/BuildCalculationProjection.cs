@@ -9,7 +9,8 @@ internal static class BuildCalculationProjection
 
     internal static Result Project(BuildEvaluationIntent intent, BuildContributionSet collected,
         BuildStatisticCalculation calculation, ContentPack pack, string? inputIssue,
-        Func<string, string, IEnumerable<string>>? sourceProjection = null)
+        Func<string, string, IEnumerable<string>>? sourceProjection = null,
+        Func<string, IEnumerable<DiagnosticSubject>>? unresolvedSubjects = null)
     {
         var statistics = collected.Contributions.Select(pair =>
         {
@@ -20,12 +21,13 @@ internal static class BuildCalculationProjection
                 var cycles = calculation.CycleStatistics;
                 var dependencies = cycles.Contains(pair.Key)
                     ? cycles.Order(StringComparer.Ordinal).Select(id => new DiagnosticSubject("statistic", id, null)).ToArray()
-                    : pair.Value.SelectMany(source => NumericExpression.References(source.Value))
+                    : pair.Value.SelectMany(source => source.Dependencies)
                         .Where(reference => calculation.Calculate(reference) is null).Distinct(StringComparer.Ordinal)
                         .Select(id => new DiagnosticSubject("statistic", id, null)).ToArray();
                 issues.Add(new(cycles.Contains(pair.Key) ? "calculation.cycle" : "calculation.unresolved",
                     "The statistic could not be calculated from the current independent inputs.",
-                    new("statistic", pair.Key, null), dependencies));
+                    new("statistic", pair.Key, null),
+                    dependencies.Concat(unresolvedSubjects?.Invoke(pair.Key) ?? []).Distinct().ToArray()));
             }
             var sources = pair.Value.SelectMany(source =>
                 sourceProjection?.Invoke(pair.Key, source.Source) ?? [source.Source])

@@ -1,10 +1,9 @@
 using System.Collections.ObjectModel;
 using Starlights.RuleSets.DND5E5.Abilities;
-using Starlights.RuleSets.DND5E5.Building.Migration;
 
 namespace Starlights.RuleSets.DND5E5.Building;
 
-// Non-HP read model shared by real composition evaluation and initial migration.
+// Non-HP read model for composition evaluation.
 // It deliberately has no advancement object, gain, baseline or provenance field.
 internal sealed class BuildEvaluationIntent
 {
@@ -35,15 +34,8 @@ internal sealed class BuildEvaluationIntent
 
     internal static BuildEvaluationIntent FromCompositionFacts(BuildFacts facts, IReadOnlyList<string> sourceIds)
     {
-        facts.Advancement?.ValidateStructure();
         return new(facts.Choices, facts.Inputs, facts.Receipts, facts.ArmorId, facts.WeaponId,
             facts.AbilityGeneration, facts.OptionOverrides, sourceIds);
-    }
-
-    internal static BuildEvaluationIntent FromPrepared(PreparedFighterMigrationIntent prepared)
-    {
-        return new(prepared.Choices, prepared.Inputs, prepared.Receipts, prepared.ArmorId, prepared.WeaponId,
-            prepared.AbilityGeneration, prepared.OptionOverrides, prepared.SelectedSourceIds);
     }
 
     internal BuildEvaluationIntent WithChoices(IReadOnlyDictionary<string, IReadOnlyList<string>> choices)

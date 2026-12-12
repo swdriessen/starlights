@@ -1,0 +1,607 @@
+{
+  "elements": [
+    {
+      "id": "srd521:fighter-package:a",
+      "name": "Fighter package A",
+      "type": "fighter-package",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "starting-package",
+          "gold": 4,
+          "items": [
+            {
+              "target": "srd521:item:chain-mail",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:greatsword",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:flail",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:javelin",
+              "quantity": 8
+            },
+            {
+              "target": "srd521:item:dungeoneers-pack",
+              "quantity": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "srd521:fighter-package:b",
+      "name": "Fighter package B",
+      "type": "fighter-package",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Studded Leather Armor, weapons, ammunition, and a Dungeoneer's Pack.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "starting-package",
+          "gold": 11,
+          "items": [
+            {
+              "target": "srd521:item:studded-leather",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:scimitar",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:shortsword",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:longbow",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:arrows",
+              "quantity": 20
+            },
+            {
+              "target": "srd521:item:quiver",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:dungeoneers-pack",
+              "quantity": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "srd521:fighter-package:c",
+      "name": "Fighter package C — 155 GP",
+      "type": "fighter-package",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "starting-package",
+          "gold": 155,
+          "items": []
+        }
+      ]
+    },
+    {
+      "id": "srd521:soldier-package:a",
+      "name": "Soldier package A",
+      "type": "soldier-package",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "starting-package",
+          "gold": 14,
+          "items": [
+            {
+              "target": "srd521:item:spear",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:shortbow",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:arrows",
+              "quantity": 20
+            },
+            {
+              "targetSelection": "srd521:character:authored-fighter/background/srd521:background:soldier/gaming-set",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:healers-kit",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:quiver",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:travelers-clothes",
+              "quantity": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "srd521:soldier-package:b",
+      "name": "Soldier package B — 50 GP",
+      "type": "soldier-package",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "starting-package",
+          "gold": 50,
+          "items": []
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:studded-leather",
+      "name": "Studded Leather Armor",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "armor",
+          "armorClass": 12,
+          "dexterity": "full"
+        },
+        {
+          "kind": "item-role",
+          "role": "worn-armor"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:scimitar",
+      "name": "Scimitar",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Nick",
+          "traits": [
+            "finesse",
+            "light"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength",
+                "dexterity"
+              ],
+              "damage": "1d6",
+              "damageType": "slashing",
+              "hands": 1,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:shortsword",
+      "name": "Shortsword",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Vex",
+          "traits": [
+            "finesse",
+            "light"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength",
+                "dexterity"
+              ],
+              "damage": "1d6",
+              "damageType": "piercing",
+              "hands": 1,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:longbow",
+      "name": "Longbow",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "ranged",
+          "trainingCategory": "martial",
+          "mastery": "Slow",
+          "traits": [
+            "ammunition",
+            "heavy",
+            "two-handed"
+          ],
+          "uses": [
+            {
+              "id": "ranged",
+              "label": "Ranged",
+              "mode": "ranged",
+              "delivery": "ammunition",
+              "abilities": [
+                "dexterity"
+              ],
+              "damage": "1d8",
+              "damageType": "piercing",
+              "hands": 2,
+              "rangeFeet": {
+                "normal": 150,
+                "long": 600
+              },
+              "ammunitionItemId": "srd521:item:arrows"
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:quiver",
+      "name": "Quiver",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:chain-mail",
+      "name": "Chain Mail",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "armor",
+          "armorClass": 16
+        },
+        {
+          "kind": "item-role",
+          "role": "worn-armor"
+        }
+      ],
+      "description": "Heavy armor; base AC 16. Strength below 13 reduces Speed by 10 feet; Stealth checks have Disadvantage. These penalties are reminders, not automated.",
+      "rules": []
+    },
+    {
+      "id": "srd521:item:healers-kit",
+      "name": "Healer's Kit",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ],
+      "rules": []
+    },
+    {
+      "id": "srd521:item:travelers-clothes",
+      "name": "Traveler's Clothes",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ],
+      "rules": []
+    },
+    {
+      "id": "srd521:item:greatsword",
+      "name": "Greatsword",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Graze",
+          "traits": [
+            "heavy",
+            "two-handed"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee (two hands)",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "2d6",
+              "damageType": "slashing",
+              "hands": 2,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:flail",
+      "name": "Flail",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Sap",
+          "traits": [],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d8",
+              "damageType": "bludgeoning",
+              "hands": 1,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:javelin",
+      "name": "Javelin",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "simple",
+          "mastery": "Slow",
+          "traits": [
+            "thrown"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d6",
+              "damageType": "piercing",
+              "hands": 1,
+              "reachFeet": 5
+            },
+            {
+              "id": "thrown",
+              "label": "Thrown",
+              "mode": "ranged",
+              "delivery": "thrown",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d6",
+              "damageType": "piercing",
+              "hands": 1,
+              "rangeFeet": {
+                "normal": 30,
+                "long": 120
+              }
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:spear",
+      "name": "Spear",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:shortbow",
+      "name": "Shortbow",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:greatclub",
+      "name": "Greatclub",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:mace",
+      "name": "Mace",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:greataxe",
+      "name": "Greataxe",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:maul",
+      "name": "Maul",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:arrows",
+      "name": "Arrows",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "ammunition"
+        },
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:dungeoneers-pack",
+      "name": "Dungeoneer's Pack",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    }
+  ]
+}

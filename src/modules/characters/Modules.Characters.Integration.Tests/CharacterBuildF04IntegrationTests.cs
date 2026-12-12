@@ -18,7 +18,7 @@ using Starlights.Modules.Characters.Domain.Characters;
 using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter;
 using Starlights.Modules.Characters.Integration.Tests;
-using Starlights.Modules.Characters.Integration.Tests.Fixtures;
+using Modules.Characters.Integration.Tests.Fixtures;
 using Starlights.Modules.Identity.Accounts;
 using Starlights.Modules.Identity.Features.Antiforgery;
 using Starlights.Modules.Identity.Features.SignIn;
@@ -665,15 +665,21 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()
-            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(testServices, f04Fixture: true, reconstitutionFailure: true))
+            .ConfigureServices(testServices => CharacterTestContent.ConfigureServices(
+                testServices, testRuleset: true, reconstitutionFailure: true))
             .Build();
         using var owner = await SignIn(_host, "owner");
         using var other = await SignIn(_host, "other");
-        var id = await CreateFixture(owner);
-        var initial = await Build(owner, id);
-        var acceptedRequest = new SaveCharacterDetailsRequest(initial.Revision, Guid.NewGuid(),
-            "persisted validator detail", null, null, null);
-        await Action(owner, id, "details", acceptedRequest);
+        var id = await Create(owner, new()
+        {
+            Name = "Synthetic",
+            RulesetId = "TEST",
+            PackId = "test-initialization",
+            PackVersion = "0.1.0",
+            CharacterElementId = "test:character:default"
+        });
+        var acceptedRequest = new SaveCharacterDetailsRequest(0, Guid.NewGuid(),
+            "not accepted", null, null, null);
         var before = await CaptureRawState(id);
         var failingRuleset = _host.Services.GetRequiredService<FailureInjectingCharacterRuleset>();
         switch (failure)
@@ -702,17 +708,17 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
 
         var decoderCountBeforeOwnerRequests = failingRuleset.PersistedDecodeCount;
         using var details = await owner.GetAsync($"/api/characters/{id}", testContext.CancellationToken);
-        await AssertServerError(details, "persisted validator detail");
+        await AssertServerError(details, "Injected test");
         (await CaptureRawState(id)).Should().Be(before);
         using var build = await owner.GetAsync($"/api/characters/{id}/build", testContext.CancellationToken);
-        await AssertServerError(build, "persisted validator detail");
+        await AssertServerError(build, "Injected test");
         (await CaptureRawState(id)).Should().Be(before);
         using var edit = await Write(owner, $"/api/characters/{id}/details",
             new SaveCharacterDetailsRequest(1, Guid.NewGuid(), "not accepted", null, null, null));
-        await AssertServerError(edit, "persisted validator detail");
+        await AssertServerError(edit, "Injected test");
         (await CaptureRawState(id)).Should().Be(before);
         using var replay = await Write(owner, $"/api/characters/{id}/details", acceptedRequest);
-        await AssertServerError(replay, "persisted validator detail");
+        await AssertServerError(replay, "Injected test");
         (await CaptureRawState(id)).Should().Be(before);
         var decoderCountAfterOwnerRequests = failingRuleset.PersistedDecodeCount;
         decoderCountAfterOwnerRequests.Should().BeGreaterThan(decoderCountBeforeOwnerRequests);

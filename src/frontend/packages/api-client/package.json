@@ -20,7 +20,6 @@
     "generate": "node scripts/generate.mjs",
     "dev": "vite",
     "build": "vite build && tsc -p tsconfig.build.json",
-    "test:openapi-http": "node --test tests/dnd-openapi-http.test.mjs",
     "lint": "oxlint --config ../../.oxlintrc.json .",
     "preview": "vite preview"
   },

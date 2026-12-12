@@ -1,0 +1,382 @@
+{
+  "elements": [
+    {
+      "id": "srd521:character:authored-fighter",
+      "name": "Human Fighter/Soldier reference",
+      "type": "character",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "standard-array",
+          "values": [
+            15,
+            14,
+            13,
+            12,
+            10,
+            8
+          ]
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "scope",
+            "name": "Fighter builder",
+            "description": "This bounded content supports the Human Fighter/Soldier reference build and authored Fighter advancement, Champion, equipment, attacks and declared fighting styles. Features and masteries remain informational reminders; actions and resource expenditure are not executed."
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "strength",
+          "kind": "grant",
+          "target": "srd521:ability:strength"
+        },
+        {
+          "id": "dexterity",
+          "kind": "grant",
+          "target": "srd521:ability:dexterity"
+        },
+        {
+          "id": "constitution",
+          "kind": "grant",
+          "target": "srd521:ability:constitution"
+        },
+        {
+          "id": "intelligence",
+          "kind": "grant",
+          "target": "srd521:ability:intelligence"
+        },
+        {
+          "id": "wisdom",
+          "kind": "grant",
+          "target": "srd521:ability:wisdom"
+        },
+        {
+          "id": "charisma",
+          "kind": "grant",
+          "target": "srd521:ability:charisma"
+        },
+        {
+          "id": "class",
+          "kind": "selection",
+          "options": {
+            "type": "class"
+          }
+        },
+        {
+          "id": "reference-body",
+          "kind": "grant",
+          "target": "srd521:species:human"
+        },
+        {
+          "id": "background",
+          "kind": "selection",
+          "options": {
+            "type": "background"
+          }
+        },
+        {
+          "id": "common",
+          "kind": "grant",
+          "target": "srd521:language:common"
+        },
+        {
+          "id": "languages",
+          "kind": "selection",
+          "count": 2,
+          "options": {
+            "ids": [
+              "srd521:language:dwarvish",
+              "srd521:language:elvish"
+            ]
+          }
+        },
+        {
+          "id": "initial-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "proficiency-bonus"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-acrobatics-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "acrobatics-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-animal-handling-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "animal-handling-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-athletics-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "athletics-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-history-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "history-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-insight-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "insight-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-intimidation-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intimidation-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-persuasion-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "persuasion-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-perception-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "perception-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-survival-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "survival-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "acrobatics",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "acrobatics"
+          },
+          "operation": "increase",
+          "value": "dexterity.modifier + acrobatics-proficiency-contribution"
+        },
+        {
+          "id": "animal-handling",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "animal-handling"
+          },
+          "operation": "increase",
+          "value": "wisdom.modifier + animal-handling-proficiency-contribution"
+        },
+        {
+          "id": "athletics",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "athletics"
+          },
+          "operation": "increase",
+          "value": "strength.modifier + athletics-proficiency-contribution"
+        },
+        {
+          "id": "history",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "history"
+          },
+          "operation": "increase",
+          "value": "intelligence.modifier + history-proficiency-contribution"
+        },
+        {
+          "id": "insight",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "insight"
+          },
+          "operation": "increase",
+          "value": "wisdom.modifier + insight-proficiency-contribution"
+        },
+        {
+          "id": "intimidation",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intimidation"
+          },
+          "operation": "increase",
+          "value": "charisma.modifier + intimidation-proficiency-contribution"
+        },
+        {
+          "id": "persuasion",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "persuasion"
+          },
+          "operation": "increase",
+          "value": "charisma.modifier + persuasion-proficiency-contribution"
+        },
+        {
+          "id": "perception",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "perception"
+          },
+          "operation": "increase",
+          "value": "wisdom.modifier + perception-proficiency-contribution"
+        },
+        {
+          "id": "survival",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "survival"
+          },
+          "operation": "increase",
+          "value": "wisdom.modifier + survival-proficiency-contribution"
+        },
+        {
+          "id": "passive-perception",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "passive-perception"
+          },
+          "operation": "increase",
+          "value": "10 + perception"
+        },
+        {
+          "id": "initiative",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "initiative"
+          },
+          "operation": "increase",
+          "value": "dexterity.modifier"
+        }
+      ]
+    },
+    {
+      "id": "srd521:ability:strength",
+      "name": "Strength",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "ability": {
+        "prefix": "strength",
+        "modifier": "floor((strength.score - 10) / 2)"
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:ability:dexterity",
+      "name": "Dexterity",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "ability": {
+        "prefix": "dexterity",
+        "modifier": "floor((dexterity.score - 10) / 2)"
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:ability:constitution",
+      "name": "Constitution",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "ability": {
+        "prefix": "constitution",
+        "modifier": "floor((constitution.score - 10) / 2)"
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:ability:intelligence",
+      "name": "Intelligence",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "ability": {
+        "prefix": "intelligence",
+        "modifier": "floor((intelligence.score - 10) / 2)"
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:ability:wisdom",
+      "name": "Wisdom",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "ability": {
+        "prefix": "wisdom",
+        "modifier": "floor((wisdom.score - 10) / 2)"
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:ability:charisma",
+      "name": "Charisma",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "ability": {
+        "prefix": "charisma",
+        "modifier": "floor((charisma.score - 10) / 2)"
+      },
+      "rules": []
+    }
+  ]
+}

@@ -94,9 +94,8 @@ function buildAnswers(selection: CharacterBuild["selections"][number], local: Pr
   return pending?.kind === "choice" ? pending.answers : selection.answers;
 }
 
-function CandidateList({ section, saved, local, edit, focusedKey, setFocusedKey, visible }: {
+function CandidateList({ section, local, edit, focusedKey, setFocusedKey, visible }: {
   section: ResolvedSection;
-  saved: CharacterBuild;
   local: Props["local"];
   edit: Props["edit"];
   focusedKey: string | null;
@@ -114,8 +113,21 @@ function CandidateList({ section, saved, local, edit, focusedKey, setFocusedKey,
             <h3 className="font-medium">{selection.name}</h3>
             <p className="break-all text-xs text-muted-foreground">{selection.id}</p>
           </div>
-          <Badge variant="outline">{selection.required === false ? "Optional decision" : `${answers.length} / ${selection.count} active answers`}</Badge>
+          <Badge variant="outline">{selection.count == null ? "Choice capacity unavailable"
+            : selection.required === false ? "Optional decision" : `${answers.length} / ${selection.count} recorded answers`}</Badge>
         </div>
+        {selection.count == null && <p className="mt-2 text-sm text-muted-foreground">
+          This required choice cannot be resolved yet. Recorded answers are retained but not applied.
+        </p>}
+        {selection.count != null && answers.length > selection.count && <Alert className="mt-3">
+          <AlertTitle>Too many choices retained</AlertTitle>
+          <AlertDescription>None of these choices apply until this decision is corrected.
+            <Button type="button" variant="outline" className="ml-2 min-h-11"
+              onClick={() => edit(`choice:${selection.id}`, { kind: "choice", selectionId: selection.id, answers: [] })}>
+              Clear choices
+            </Button>
+          </AlertDescription>
+        </Alert>}
         {records.filter((answer) => answer.state !== "active").map((answer, index) =>
           <Alert key={`${answer.decisionId}:${answer.answerId}:${index}`} className="mt-3">
             <AlertTitle>{answer.state === "dormant" ? "Dormant choice retained" : answer.state === "invalid" ? "Invalid choice retained" : "Choice status unavailable"}</AlertTitle>
@@ -131,9 +143,8 @@ function CandidateList({ section, saved, local, edit, focusedKey, setFocusedKey,
             const candidate = options.get(key)!;
             const isChosen = answers.includes(option.id);
             const eligible = option.eligibility?.state === "eligible";
-            const support = saved.dnd?.choiceAnnotations.selections.find((item) => item.selectionId === selection.id)
-              ?.optionSupports.find((item) => item.optionId === option.id)?.implementationSupport;
-            const canChoose = eligible && (!saved.dnd || support?.state === "supported");
+            const count = selection.count;
+            const canChoose = eligible && count != null;
             return <div key={key} className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 py-3 last:border-b-0">
               <Button type="button" variant="ghost" className="h-auto min-h-11 min-w-0 flex-1 justify-start whitespace-normal px-2 py-2 text-left"
                 aria-pressed={focusedKey === key} onFocus={() => setFocusedKey(key)} onMouseEnter={() => setFocusedKey(key)}
@@ -141,18 +152,16 @@ function CandidateList({ section, saved, local, edit, focusedKey, setFocusedKey,
                 <span className="flex min-w-0 flex-col items-start gap-1">
                   <span>{option.name}{isChosen ? " · recorded" : ""}</span>
                   <span className="text-xs text-muted-foreground">{option.sourceId || "Source unavailable"} · {eligibilityLabel(option.eligibility?.state)}</span>
-                  {support && <span className="text-xs text-muted-foreground">Implementation: {support.state}</span>}
                   {option.eligibility?.reasons.map((reason, index) => <span className="text-xs" key={`eligibility:${index}`}>{reason.message}</span>)}
-                  {support?.reasons.map((reason, index) => <span className="text-xs" key={`support:${index}`}>{reason.message}</span>)}
                 </span>
               </Button>
-              {canChoose && <Button type="button" variant="outline" className="min-h-11" disabled={selection.count <= 0}
+              {canChoose && count != null && <Button type="button" variant="outline" className="min-h-11" disabled={count <= 0}
                 aria-label={isChosen ? `Remove ${option.name} from ${selection.name}` : `Choose ${option.name} for ${selection.name}`}
                 onClick={() => {
                   const next = isChosen ? answers.filter((answer) => answer !== option.id)
-                    : answers.length < selection.count ? [...answers, option.id] : [option.id, ...answers.slice(1)];
+                    : answers.length < count ? [...answers, option.id] : [option.id, ...answers.slice(1)];
                   edit(`choice:${selection.id}`, { kind: "choice", selectionId: selection.id, answers: next });
-                }}>{isChosen ? "Remove choice" : answers.length < selection.count ? "Choose" : "Replace first answer"}</Button>}
+                }}>{isChosen ? "Remove choice" : answers.length < count ? "Choose" : "Replace first answer"}</Button>}
               {!canChoose && <span className="px-2 text-sm text-muted-foreground">Preview only · not available to select</span>}
               <span className="sr-only">Preview candidate {candidate.option.name}</span>
             </div>;
@@ -169,9 +178,8 @@ function CandidateList({ section, saved, local, edit, focusedKey, setFocusedKey,
   </div>;
 }
 
-function SelectionSection({ section, saved, local, edit, focusedKey, setFocusedKey, visible }: {
+function SelectionSection({ section, local, edit, focusedKey, setFocusedKey, visible }: {
   section: ResolvedSection;
-  saved: CharacterBuild;
   local: Props["local"];
   edit: Props["edit"];
   focusedKey: string | null;
@@ -179,7 +187,7 @@ function SelectionSection({ section, saved, local, edit, focusedKey, setFocusedK
   visible: BrowseCandidate[];
 }) {
   return <div className="flex flex-col gap-5">
-    <CandidateList section={section} saved={saved} local={local} edit={edit} focusedKey={focusedKey}
+    <CandidateList section={section} local={local} edit={edit} focusedKey={focusedKey}
       setFocusedKey={setFocusedKey} visible={visible} />
   </div>;
 }
@@ -232,7 +240,7 @@ function CharacterOptionsSection({ section, saved, local, edit, focusedKey, setF
             </ul>
           </div>}
           {decisions.length > 0 && <CandidateList
-            section={{ ...section, selections: decisions }} saved={saved} local={local} edit={edit}
+            section={{ ...section, selections: decisions }} local={local} edit={edit}
             focusedKey={focusedKey} setFocusedKey={setFocusedKey} visible={visible} />}
         </CardContent>
       </Card>;
@@ -241,62 +249,11 @@ function CharacterOptionsSection({ section, saved, local, edit, focusedKey, setF
   </div>;
 }
 
-function DndWield({ saved, edit, unsaved }: { saved: CharacterBuild; edit: Props["edit"]; unsaved: boolean }) {
-  const [weapon, setWeapon] = useState("");
-  const [hands, setHands] = useState("");
-  const partial = saved.dnd!.partialResults;
-  const offers = partial.wieldOffers;
-  const offer = offers?.find((item) => item.ownedItemId === weapon);
-  useEffect(() => { setWeapon(""); setHands(""); }, [saved.revision]);
-  if (!offers) return <p className="text-sm">Wield options are unavailable while calculation is {partial.calculationStatus}.</p>;
-  const wield = (weaponOwnedItemId: string | null, handIds: string[] | null) =>
-    edit("wield", { kind: "wield", expectedContent: saved.content, weaponOwnedItemId, handIds });
-  return <div className="space-y-3">
-    <p className="text-sm">Currently wielded: {saved.ownedItems.find((item) => item.id === saved.weaponId)?.name ?? "None"}</p>
-    <label className="block text-sm" htmlFor="dnd-wield-weapon">Choose an owned weapon</label>
-    <NativeSelect id="dnd-wield-weapon" className="min-h-11 w-full" value={weapon} disabled={unsaved}
-      onChange={(event) => {
-        const id = event.target.value; setWeapon(id); setHands("");
-        const selected = offers.find((item) => item.ownedItemId === id);
-        if (selected?.state === "available" && selected.automaticHandIds) wield(id, null);
-      }}>
-      <NativeSelectOption value="">Choose a weapon</NativeSelectOption>
-      {offers.map((item) => <NativeSelectOption key={item.ownedItemId} value={item.ownedItemId}>
-        {saved.ownedItems.find((owned) => owned.id === item.ownedItemId)?.name ?? item.ownedItemId} · {item.state}
-      </NativeSelectOption>)}
-    </NativeSelect>
-    {offer && reasonList(offer.reasons, "Wield availability")}
-    {offer?.state === "available" && offer.choices && offer.choices.length > 1 && <>
-      <label className="block text-sm" htmlFor="dnd-wield-hands">Choose a hand allocation</label>
-      <NativeSelect id="dnd-wield-hands" className="min-h-11 w-full" value={hands} disabled={unsaved}
-        onChange={(event) => setHands(event.target.value)}>
-        <NativeSelectOption value="">Choose hands</NativeSelectOption>
-        {offer.choices.map((choice, index) => <NativeSelectOption key={JSON.stringify(choice.handIds)} value={String(index)}>
-          {choice.hands.map((hand) => hand.label).join(" + ")} · {choice.uses.map((use) => use.label).join(", ")}
-        </NativeSelectOption>)}
-      </NativeSelect>
-      <Button type="button" className="min-h-11" disabled={unsaved || hands === ""}
-        onClick={() => { const choice = offer.choices?.[Number(hands)]; if (choice) wield(offer.ownedItemId, choice.handIds); }}>
-        Wield with selected hands
-      </Button>
-    </>}
-    {saved.weaponId && <Button type="button" variant="outline" className="min-h-11" disabled={unsaved}
-      onClick={() => wield(null, null)}>Unequip weapon</Button>}
-    {partial.handIntents?.map((intent) => <div key={intent.ownedItemId} className="border-t border-border pt-3">
-      <p className="text-sm">Retained hand intent · {intent.state} · {intent.ownedItemId}</p>
-      {reasonList(intent.reasons, "Hand intent")}
-      <Button type="button" variant="outline" className="min-h-11" disabled={unsaved}
-        onClick={() => edit(`clear-wield:${intent.ownedItemId}`, {
-          kind: "clear-wield", expectedContent: saved.content, ownedItemId: intent.ownedItemId,
-        })}>Clear retained hand intent</Button>
-    </div>)}
-  </div>;
-}
-
-function EquipmentSection({ saved, local, edit, unsaved }: { saved: CharacterBuild; local: Props["local"]; edit: Props["edit"]; unsaved: boolean }) {
+function EquipmentSection({ saved, local, edit }: { saved: CharacterBuild; local: Props["local"]; edit: Props["edit"] }) {
   const equipmentEdit = local("equipment");
   const armorId = equipmentEdit?.kind === "equipment" ? equipmentEdit.armorId : saved.armorId;
   const weaponId = equipmentEdit?.kind === "equipment" ? equipmentEdit.weaponId : saved.weaponId;
+  const retainedWeapon = weaponId == null ? null : saved.ownedItems.find((item) => item.id === weaponId && !item.canWield);
   const selectedIds = new Set(saved.selections.filter((selection) => selection.answers.length > 0).map((selection) => selection.id));
   const visibleClaims = saved.equipmentClaims.filter((claim) => claim.claimed || selectedIds.has(claim.selectionId));
   return <Card>
@@ -323,15 +280,17 @@ function EquipmentSection({ saved, local, edit, unsaved }: { saved: CharacterBui
             {saved.ownedItems.filter((item) => item.canWear).map((item) => <NativeSelectOption key={item.id} value={item.id}>{item.name}</NativeSelectOption>)}
           </NativeSelect>
         </Field>
-        {saved.dnd && ["1.2.0", "1.3.0"].includes(saved.content.packVersion)
-          ? <DndWield key={saved.revision} saved={saved} edit={edit} unsaved={unsaved} />
-          : <Field><FieldLabel htmlFor="equipped-weapon">Wield weapon</FieldLabel>
+        <Field><FieldLabel htmlFor="equipped-weapon">Wield weapon</FieldLabel>
           <NativeSelect className="min-h-11 w-full min-w-0" id="equipped-weapon" value={weaponId ?? ""}
             onChange={(event) => edit("equipment", { kind: "equipment", armorId: armorId ?? null, weaponId: event.target.value || null })}>
             <NativeSelectOption value="">No weapon wielded</NativeSelectOption>
+            {retainedWeapon && <NativeSelectOption value={retainedWeapon.id} disabled>
+              {retainedWeapon.name} · retained, wielding unresolved
+            </NativeSelectOption>}
             {saved.ownedItems.filter((item) => item.canWield).map((item) => <NativeSelectOption key={item.id} value={item.id}>{item.name}</NativeSelectOption>)}
           </NativeSelect>
-        </Field>}
+          {retainedWeapon && <FieldDescription>This retained allocation is not verified as wielded. Select “No weapon wielded” to clear it.</FieldDescription>}
+        </Field>
       </FieldGroup>
     </CardContent>
   </Card>;
@@ -398,7 +357,7 @@ function DescriptionPanel({ candidate }: { candidate: BrowseCandidate | undefine
       {candidate.option.decisions && candidate.option.decisions.length > 0 && <div>
         <h3 className="font-medium">Offered decisions</h3>
         <ul className="mt-2 flex flex-col gap-1 text-sm">
-          {candidate.option.decisions.map((decision) => <li key={decision.id}>{decision.name} · {decision.count} choice(s)</li>)}
+          {candidate.option.decisions.map((decision) => <li key={decision.id}>{decision.name} · {decision.count == null ? "capacity unavailable" : `${decision.count} choice(s)`}</li>)}
         </ul>
       </div>}
       {candidate.option.mechanics && candidate.option.mechanics.length > 0 && <div>
@@ -446,7 +405,7 @@ function SavedSheet({ saved, unsaved, latestSnapshotUnavailable }: {
             {statistic.issues && reasonList(statistic.issues, "Calculation issues")}
           </div>)}
         </dl>
-        {saved.dnd?.partialResults.weaponAttacks == null && saved.sheet.attacks.length > 0 && <div className="flex flex-col gap-2">
+        {saved.sheet.attacks.length > 0 && <div className="flex flex-col gap-2">
           <h3 className="font-medium">Attacks</h3>
           {saved.sheet.attacks.map((attack, index) => <p key={`${attack.name}:${index}`} className="text-sm">
             {attack.name}: {attack.toHit >= 0 ? "+" : ""}{attack.toHit} to hit / {attack.damage}{attack.mastery ? ` / ${attack.mastery}` : ""}
@@ -582,14 +541,14 @@ export function GuidedBuildStage({ saved, stageId, onNavigate, onRefresh, local,
           </Alert> : <>
             <h2 id={`section-${index}`} className="text-xl font-semibold">{heading}</h2>
             {section.kind === "details" && detailsFor(saved, edit, local)}
-            {section.kind === "selections" && <SelectionSection section={section} saved={saved} local={local} edit={edit}
+            {section.kind === "selections" && <SelectionSection section={section} local={local} edit={edit}
               focusedKey={focusedKey} setFocusedKey={setFocusedKey}
               visible={visibleCandidates.filter((candidate) => section.selections.some((item) => item.id === candidate.selection.id))} />}
             {section.kind === "character-options" && <CharacterOptionsSection section={section} saved={saved} local={local} edit={edit}
               focusedKey={focusedKey} setFocusedKey={setFocusedKey} visible={visibleCandidates} />}
             {section.kind === "abilities" && <CharacterAbilities saved={saved} inputs={inputs}
               edit={edit} unsaved={unsaved} generationPending={local("ability-generation")?.kind === "ability-generation"} />}
-            {section.kind === "equipment" && <EquipmentSection saved={saved} local={local} edit={edit} unsaved={unsaved || latestSnapshotUnavailable} />}
+            {section.kind === "equipment" && <EquipmentSection saved={saved} local={local} edit={edit} />}
             {section.kind === "review" && <ReviewSection saved={saved} onNavigate={onNavigate} />}
           </>}
         </section>;

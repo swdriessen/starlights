@@ -37,9 +37,9 @@ public sealed class CharacterBrowserFixtureTests
             throw new InvalidOperationException("Use distinct absolute readiness and absent stop-file paths.");
         }
 
-        if (pin is not ("1.2.0" or "1.3.0"))
+        if (pin != "1.2.0")
         {
-            throw new InvalidOperationException("Fixture pin must be 1.2.0 or 1.3.0.");
+            throw new InvalidOperationException("Fixture pin must be the current authored 1.2.0 pack.");
         }
 
         var duration = Environment.GetEnvironmentVariable("STARLIGHTS_FIXTURE_SECONDS") ?? "1800";
@@ -53,12 +53,6 @@ public sealed class CharacterBrowserFixtureTests
         var builder = new IntegrationHostBuilder()
             .WithDriverAssemblies(typeof(CharacterBrowserFixtureTests).Assembly)
             .WithBrowserEnvironment();
-        if (pin == "1.2.0")
-        {
-            // Same production pack and catalog seam used by the existing 1.2 mastery tests.
-            builder.ConfigureServices(services =>
-                CharacterTestContent.ConfigureServices(services, configure: FighterChoiceIntegrationTests.AddWeaponFixture));
-        }
 
         // act
         await using var host = await builder.BuildAsync(TestContext.CancellationToken);

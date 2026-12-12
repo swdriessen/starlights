@@ -128,23 +128,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/characters/{characterId}/advancement/options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Read fixed Fighter advancement options for one saved revision and content pin. */
-        get: operations["GetDndAdvancementOptions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/characters/{characterId}/statistics": {
         parameters: {
             query?: never;
@@ -1220,6 +1203,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{characterId}/build/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Discover public capabilities for the owned, exact Character build binding. */
+        get: operations["GetCharacterBuildCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{characterId}/choices": {
         parameters: {
             query?: never;
@@ -1411,15 +1411,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/characters/{characterId}/advancement/build": {
+    "/api/characters/{characterId}/authored-advancement/build": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Read one current-revision DND F05 build envelope. */
-        get: operations["GetDndF05Build"];
+        get: operations["GetDndAuthoredAdvancementBuild"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1428,24 +1427,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/characters/{characterId}/advancement": {
+    "/api/characters/{characterId}/authored-advancement/options": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["GetDndAuthoredAdvancementOptions"];
         put?: never;
-        /** Edit Fighter level with explicit fixed gains. */
-        post: operations["EditDndFighterLevel"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/characters/{characterId}/advancement/ability-increases": {
+    "/api/characters/{characterId}/authored-advancement/gains": {
         parameters: {
             query?: never;
             header?: never;
@@ -1454,15 +1452,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Edit a selected Fighter feat's numeric Ability increase. */
-        post: operations["EditDndFighterAbilityIncrease"];
+        post: operations["EditDndAuthoredAdvancementGains"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/characters/{characterId}/advancement/wield": {
+    "/api/characters/{characterId}/authored-advancement/gains/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -1471,15 +1468,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Atomically select a weapon and permitted hand allocation. */
-        post: operations["EditDndFighterWield"];
+        post: operations["PreviewDndAuthoredAdvancementGains"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/characters/{characterId}/advancement/wield/clear-intent": {
+    "/api/characters/{characterId}/authored-advancement/gains/corrections": {
         parameters: {
             query?: never;
             header?: never;
@@ -1488,15 +1484,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Clear one retained hand allocation. */
-        post: operations["ClearDndFighterWieldIntent"];
+        post: operations["CorrectDndAuthoredAdvancementGain"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/characters/{characterId}/advancement/gains": {
+    "/api/characters/{characterId}/authored-advancement/gains/corrections/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -1505,15 +1500,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Accept fixed and reported physical Fighter Hit Point gains directly. */
-        post: operations["EditDndFighterHitPointGains"];
+        post: operations["PreviewDndAuthoredAdvancementGainCorrection"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/characters/{characterId}/advancement/gains/preview": {
+    "/api/characters/{characterId}/authored-advancement/operations/{operationId}/confirm": {
         parameters: {
             query?: never;
             header?: never;
@@ -1522,15 +1516,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save a complete proposed Fighter level gain including application-generated rolls. */
-        post: operations["PrepareDndFighterHitPointGains"];
+        post: operations["ConfirmDndAuthoredAdvancement"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/characters/{characterId}/advancement/gains/corrections": {
+    "/api/characters/{characterId}/authored-advancement/operations/{operationId}/cancel": {
         parameters: {
             query?: never;
             header?: never;
@@ -1539,59 +1532,39 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Accept a fixed or reported physical correction for one saved Fighter gain. */
-        post: operations["CorrectDndFighterHitPointGain"];
+        post: operations["CancelDndAuthoredAdvancement"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/characters/{characterId}/advancement/gains/corrections/preview": {
+    "/api/characters/{characterId}/numeric-feat-decisions": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["GetDndNumericFeatDecisions"];
         put?: never;
-        /** Save an application-generated roll for an explicit Fighter gain correction. */
-        post: operations["PrepareDndFighterHitPointGainCorrection"];
+        post: operations["EditDndNumericFeatDecision"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/characters/{characterId}/advancement/operations/{operationId}/confirm": {
+    "/api/characters/{characterId}/authored-wield": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["GetDndAuthoredWeapons"];
         put?: never;
-        /** Confirm only the saved DND Hit Point preview. */
-        post: operations["ConfirmDndFighterHitPointOperation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/characters/{characterId}/advancement/operations/{operationId}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Cancel a saved DND Hit Point preview without changing Character facts. */
-        post: operations["CancelDndFighterHitPointOperation"];
+        post: operations["EditDndAuthoredWeapons"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1602,6 +1575,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AbilityOption: {
+            /** Format: int32 */
+            count: number | string;
+            /** Format: int32 */
+            amount: number | string;
+        };
         AbilityScoreDataModel: {
             /** Format: uuid */
             abilityScoreId?: string;
@@ -1616,38 +1595,6 @@ export interface components {
             /** Format: int32 */
             calculatedModifier?: number | string;
         };
-        AdvancementContentResponse: {
-            packId: string;
-            packVersion: string;
-            characterElementId: string;
-        };
-        AdvancementOptionsResponse: {
-            /** Format: int64 */
-            sourceRevision: number;
-            sourceContent: components["schemas"]["AdvancementContentResponse"];
-            capabilityId: string;
-            /** Format: int32 */
-            capabilityVersion: number;
-            /** Format: uuid */
-            entryId: string;
-            /** Format: int32 */
-            currentClassLevel: number;
-            /** Format: int32 */
-            targetClassLevel: number;
-            restoredClassLevels: number[];
-            requiredNewGains: components["schemas"]["RequiredNewGainResponse"][];
-        };
-        /** @enum {unknown} */
-        AdvancementStatus: "supported";
-        AllowedAbility: {
-            abilityId: string;
-            label: string;
-        };
-        Answer: {
-            answerId: string;
-            answerName: string;
-            answerOccurrenceId: string;
-        };
         AntiforgeryResponse: {
             requestToken: string;
             headerName: string;
@@ -1661,11 +1608,195 @@ export interface components {
                 [key: string]: number | string;
             };
         };
-        /** @enum {unknown} */
-        AvailabilityState: "available" | "unavailable" | "unresolved";
-        AvailabilityValue: {
-            state: components["schemas"]["AvailabilityState"];
+        AuthoredBuildResponse: {
+            /** Format: int64 */
+            revision: number | string;
+            content: components["schemas"]["CharacterContentBinding"];
+            entries: components["schemas"]["AuthoredClassEntry"][];
+            gains: components["schemas"]["AuthoredHitPointGain"][];
+            options: null | components["schemas"]["AuthoredLevelOptions"];
+            /** Format: int32 */
+            hitPoints: null | number | string;
+            issues: components["schemas"]["EligibilityReason"][];
+        };
+        AuthoredClassEntry: {
+            /** Format: uuid */
+            entryId: string;
+            classElementId: string;
+            selectionId: string;
+            /** Format: int32 */
+            level: number;
+            active: boolean;
+            ownerEvidence?: null | components["schemas"]["AuthoredOwnerEvidence"];
+            sourcePreviewOperationIds?: null | string[];
+        };
+        AuthoredGainCorrectionRequest: {
+            /** Format: uuid */
+            operationId: string;
+            /** Format: int64 */
+            expectedRevision: number;
+            expectedContent: {
+                packId: string;
+                packVersion: string;
+                characterElementId: string;
+            } & WithRequired<components["schemas"]["CharacterContentBinding"], "packId" | "packVersion" | "characterElementId">;
+            /** Format: uuid */
+            gainId: string;
+            method: string;
+            /** Format: int32 */
+            rawInput: null | number;
+        };
+        AuthoredHitPointGain: {
+            /** Format: uuid */
+            gainId: string;
+            /** Format: uuid */
+            entryId: string;
+            grantId: string;
+            elementId: string;
+            /** Format: int32 */
+            attainedLevel: number;
+            kind: string;
+            /** Format: int32 */
+            rawInput: null | number;
+            /** Format: uuid */
+            rollOperationId: null | string;
+            state: string;
+            /** Format: int32 */
+            modifierAtGain: null | number;
+            /** Format: int32 */
+            acceptedBase: null | number;
+            /** Format: uuid */
+            lastCorrectionOperationId?: null | string;
+        };
+        AuthoredLevelOptions: {
+            /** Format: uuid */
+            entryId: string;
+            /** Format: int32 */
+            currentLevel: number;
+            /** Format: int32 */
+            targetLevel: number;
+            allowedLevels: number[];
+            /** Format: int32 */
+            die: number;
+            /** Format: int32 */
+            fixed: number;
+            target: string;
+            modifier: string;
+            restoredGains: components["schemas"]["AuthoredHitPointGain"][];
+            requiredNewLevels: number[];
+        };
+        AuthoredLevelRequest: {
+            /** Format: uuid */
+            operationId: string;
+            /** Format: int64 */
+            expectedRevision: number;
+            expectedContent: {
+                packId: string;
+                packVersion: string;
+                characterElementId: string;
+            } & WithRequired<components["schemas"]["CharacterContentBinding"], "packId" | "packVersion" | "characterElementId">;
+            /** Format: uuid */
+            entryId: string;
+            /** Format: int32 */
+            targetLevel: number;
+            newGains: components["schemas"]["GainIntent"][];
+        };
+        AuthoredOperationResponse: {
+            /** Format: uuid */
+            operationId: string;
+            lifecycle: string;
+            /** Format: int64 */
+            expectedRevision: number | string;
+            /** Format: int64 */
+            acceptedRevision: null | number | string;
+            build: components["schemas"]["AuthoredBuildResponse"];
+            previewGains: components["schemas"]["GainItem"][];
+        };
+        AuthoredOptionsResponse: {
+            /** Format: int64 */
+            revision: number | string;
+            content: components["schemas"]["CharacterContentBinding"];
+            options: components["schemas"]["AuthoredLevelOptions"];
+        };
+        AuthoredOwnerEvidence: unknown;
+        AuthoredPreviewLifecycleRequest: {
+            /** Format: int64 */
+            expectedRevision: number;
+            expectedContent: {
+                packId: string;
+                packVersion: string;
+                characterElementId: string;
+            } & WithRequired<components["schemas"]["CharacterContentBinding"], "packId" | "packVersion" | "characterElementId">;
+        };
+        AuthoredWeaponAllocationRequest: {
+            ownedItemId: string;
+            useId: string;
+            handIds: string[];
+        };
+        AuthoredWeaponAllocationResponse: {
+            ownedItemId: string;
+            useId: string;
+            handIds: string[];
+            valid: boolean;
             reasons: components["schemas"]["CharacterReasonResponse"][];
+        };
+        AuthoredWeaponAlternativeResponse: {
+            kind: string;
+            source: string;
+            condition: string;
+            description: string;
+        };
+        AuthoredWeaponAttackResponse: {
+            ownedItemId: string;
+            useId: string;
+            name: string;
+            state: string;
+            /** Format: int32 */
+            toHit: null | number;
+            damage: null | string;
+            issues: components["schemas"]["CharacterReasonResponse"][];
+            alternatives: components["schemas"]["AuthoredWeaponAlternativeResponse"][];
+        };
+        AuthoredWeaponOfferResponse: {
+            ownedItemId: string;
+            state: string;
+            reasons: components["schemas"]["CharacterReasonResponse"][];
+            uses: components["schemas"]["AuthoredWeaponUseResponse"][];
+        };
+        AuthoredWeaponOperationResponse: {
+            /** Format: uuid */
+            operationId: string;
+            /** Format: int64 */
+            expectedRevision: number;
+            /** Format: int64 */
+            acceptedRevision: number;
+            build: components["schemas"]["AuthoredWeaponsResponse"];
+        };
+        AuthoredWeaponRequest: {
+            /** Format: uuid */
+            operationId: string;
+            /** Format: int64 */
+            expectedRevision: number;
+            expectedContent: {
+                packId: string;
+                packVersion: string;
+                characterElementId: string;
+            } & WithRequired<components["schemas"]["CharacterContentBinding"], "packId" | "packVersion" | "characterElementId">;
+            allocations: components["schemas"]["AuthoredWeaponAllocationRequest"][];
+        };
+        AuthoredWeaponsResponse: {
+            /** Format: int64 */
+            revision: number;
+            content: components["schemas"]["CharacterContentBinding"];
+            offers: components["schemas"]["AuthoredWeaponOfferResponse"][];
+            allocations: components["schemas"]["AuthoredWeaponAllocationResponse"][];
+            attacks: components["schemas"]["AuthoredWeaponAttackResponse"][];
+            issues: components["schemas"]["CharacterReasonResponse"][];
+        };
+        AuthoredWeaponUseResponse: {
+            useId: string;
+            label: string;
+            handSets: string[][];
         };
         ChangeCharacterAbilityGenerationRequest: {
             /** Format: int64 */
@@ -1767,6 +1898,12 @@ export interface components {
             reasons: components["schemas"]["CharacterReasonResponse"][];
             sections: components["schemas"]["CharacterBuildSectionResponse"][];
         };
+        CharacterCapabilitiesResponse: {
+            /** Format: int64 */
+            revision: number;
+            content: components["schemas"]["CharacterContentBinding"];
+            capabilities: components["schemas"]["CharacterPublicCapability"][];
+        };
         CharacterClassDataModel: {
             /** Format: uuid */
             characterClassId?: string;
@@ -1806,7 +1943,7 @@ export interface components {
             id: string;
             name: string;
             /** Format: int32 */
-            count: number | string;
+            count: null | number | string;
         };
         CharacterDetailsDataModel: {
             /** Format: uuid */
@@ -1887,6 +2024,11 @@ export interface components {
             url: string;
             description?: null | string;
         };
+        CharacterPublicCapability: {
+            id: string;
+            /** Format: int32 */
+            version: number | string;
+        };
         CharacterReasonResponse: {
             code: string;
             message: string;
@@ -1908,7 +2050,7 @@ export interface components {
             id: string;
             name: string;
             /** Format: int32 */
-            count: number | string;
+            count: null | number | string;
             answers: string[];
             options: components["schemas"]["CharacterOptionResponse"][];
             originId: string;
@@ -1917,9 +2059,9 @@ export interface components {
             /** Format: int32 */
             recordedCount: number | string;
             /** Format: int32 */
-            remainingCount: number | string;
+            remainingCount: null | number | string;
             /** Format: int32 */
-            excessCount: number | string;
+            excessCount: null | number | string;
             recordedAnswers: components["schemas"]["CharacterRecordedAnswerResponse"][];
         };
         CharacterSheetEntryResponse: {
@@ -1949,8 +2091,6 @@ export interface components {
             sources: string[];
             issues: components["schemas"]["CharacterReasonResponse"][];
         };
-        /** @enum {unknown} */
-        ChoiceState: "dormant" | "invalid" | "unresolved";
         ClaimCharacterEquipmentRequest: {
             /** Format: int64 */
             expectedRevision: number | string;
@@ -1976,12 +2116,6 @@ export interface components {
             /** Format: uuid */
             parentId: string;
             description: string;
-        };
-        ClassOriginValue: {
-            /** Format: uuid */
-            entryId: string;
-            grantPath: string[];
-            decisionId: string;
         };
         CreateAbilityScoreRequest: {
             name: string;
@@ -2193,8 +2327,6 @@ export interface components {
             /** Format: uuid */
             id: string;
         };
-        /** @enum {unknown} */
-        DecisionState: "missing" | "valid" | "invalid" | "unresolved" | "inactive";
         DeleteAbilityScoreRequest: {
             /** Format: uuid */
             id: string;
@@ -2223,190 +2355,10 @@ export interface components {
             /** Format: uuid */
             ruleId: string;
         };
-        DndAdvancementEntry: {
-            /** Format: uuid */
-            entryId: string;
-            classElementId: string;
-            label: string;
-            /** Format: int32 */
-            order: number;
-            /** Format: int32 */
-            classLevel: number;
-            active: boolean;
-            isPrimary: boolean;
-        };
-        DndAdvancementResponse: {
-            status: components["schemas"]["AdvancementStatus"];
-            capabilityId: string;
-            /** Format: int32 */
-            capabilityVersion: number;
-            reasons: components["schemas"]["CharacterReasonResponse"][];
-            /** Format: int32 */
-            characterLevel: null | number;
-            entries: components["schemas"]["DndAdvancementEntry"][];
-            gains: components["schemas"]["Gain"][];
-        };
-        DndAttackContribution: {
-            kind: components["schemas"]["DndAttackContributionKind"];
-            source: string;
-            /** Format: int32 */
-            value: null | number;
-        };
-        /** @enum {unknown} */
-        DndAttackContributionKind: "item-use" | "ability" | "proficiency" | "feat";
-        /** @enum {unknown} */
-        DndAttackDelivery: "melee" | "thrown" | "ammunition";
-        /** @enum {unknown} */
-        DndAttackMode: "melee" | "ranged";
-        DndChoiceAnnotations: {
-            selections: components["schemas"]["Selection"][];
-            retainedAnswers: components["schemas"]["RetainedAnswer"][];
-        };
-        DndF05BuildResponse: {
-            build: components["schemas"]["CharacterBuildResponse"];
-            advancement: components["schemas"]["DndAdvancementResponse"];
-            partialResults: components["schemas"]["DndPartialResults"];
-            choiceAnnotations: components["schemas"]["DndChoiceAnnotations"];
-            numericDecisions: components["schemas"]["DndNumericDecisionResponse"][];
-            historicalClassChoices: components["schemas"]["DndHistoricalClassChoice"][];
-        };
-        DndHandIntent: {
-            ownedItemId: string;
-            handIds: string[];
-            state: components["schemas"]["DndHandState"];
-            reasons: components["schemas"]["CharacterReasonResponse"][];
-        };
-        /** @enum {unknown} */
-        DndHandState: "active" | "inactive" | "invalid" | "unresolved";
-        DndHistoricalClassChoice: {
-            selectionId: string;
-            classOrigin: components["schemas"]["ClassOriginValue"];
-            state: components["schemas"]["ChoiceState"];
-            reasons: components["schemas"]["CharacterReasonResponse"][];
-            answers: components["schemas"]["Answer"][];
-        };
-        DndHitPointGainResponse: {
-            /** Format: int32 */
-            classLevel: number;
-            method: string;
-            /** Format: int32 */
-            rawInput: null | number;
-            /** Format: uuid */
-            gainId: null | string;
-            /** Format: int32 */
-            acceptedBase: null | number;
-        };
-        DndHitPointOperationResponse: {
-            /** Format: uuid */
-            operationId: string;
-            lifecycleState: components["schemas"]["DndHitPointOperationState"];
-            /** Format: int64 */
-            expectedRevision: number;
-            /** Format: int64 */
-            acceptedRevision: null | number;
-            processingStatus: null | string;
-            build: components["schemas"]["DndF05BuildResponse"];
-            gains: components["schemas"]["DndHitPointGainResponse"][];
-        };
-        /** @enum {unknown} */
-        DndHitPointOperationState: "preview-ready" | "preview-stale" | "preview-cancelled" | "accepted";
-        DndNumericDecisionResponse: {
-            selectionId: string;
-            classOrigin: components["schemas"]["ClassOriginValue"];
-            featId: string;
-            answerOccurrenceId: string;
-            childDecisionId: string;
-            parentRelationship: components["schemas"]["ParentRelationshipState"];
-            parentEligibility: null | components["schemas"]["ParentEligibilityValue"];
-            implementationSupport: components["schemas"]["ImplementationSupportValue"];
-            availability: components["schemas"]["AvailabilityValue"];
-            allowedAbilities: components["schemas"]["AllowedAbility"][];
-            options: components["schemas"]["Option"][];
-            /** Format: int32 */
-            maximum: number;
-            state: components["schemas"]["DecisionState"];
-            reasons: components["schemas"]["CharacterReasonResponse"][];
-            intent: null | components["schemas"]["RetainedIntent"];
-        };
-        DndPartialResults: {
-            /** Format: int64 */
-            calculationRevision: number;
-            calculationStatus: components["schemas"]["ProcessingStatus"];
-            statistics: null | components["schemas"]["Statistic"][];
-            entries: null | components["schemas"]["DndReminderEntry"][];
-            weaponAttacks?: null | components["schemas"]["DndWeaponAttack"][];
-            handIntents?: null | components["schemas"]["DndHandIntent"][];
-            wieldOffers?: null | components["schemas"]["DndWieldOffer"][];
-            featSenses?: null | components["schemas"]["FeatSense"][];
-        };
-        DndReminderEntry: {
+        DiagnosticSubject: {
+            kind: string;
             id: string;
-            name: string;
-            state: components["schemas"]["ResultState"];
-            description: null | string;
-            usage: null | string;
-            sources: string[];
-            issues: components["schemas"]["CharacterReasonResponse"][];
-        };
-        DndWeaponAttack: {
-            ownedItemId: string;
-            elementId: string;
-            useId: string;
-            name: string;
-            mode: components["schemas"]["DndAttackMode"];
-            delivery: components["schemas"]["DndAttackDelivery"];
-            /** Format: int32 */
-            reachFeet: null | number;
-            /** Format: int32 */
-            normalRangeFeet: null | number;
-            /** Format: int32 */
-            longRangeFeet: null | number;
-            state: components["schemas"]["ResultState"];
-            /** Format: int32 */
-            toHit: null | number;
-            damage: null | string;
-            contributions: components["schemas"]["DndAttackContribution"][];
-            issues: components["schemas"]["CharacterReasonResponse"][];
-            mastery: components["schemas"]["DndWeaponMasteryResult"];
-        };
-        /** @enum {unknown} */
-        DndWeaponMasteryKind: "cleave" | "graze" | "nick" | "push" | "sap" | "slow" | "topple" | "vex";
-        DndWeaponMasteryResult: {
-            state: components["schemas"]["DndWeaponMasteryState"];
-            effect: null | components["schemas"]["DndWeaponMasteryKind"];
-            sources: components["schemas"]["DndWeaponMasterySource"][];
-            issues: components["schemas"]["CharacterReasonResponse"][];
-        };
-        DndWeaponMasterySource: {
-            selectionId: string;
-            answerId: string;
-            answerOccurrenceId: string;
-        };
-        /** @enum {unknown} */
-        DndWeaponMasteryState: "absent" | "resolved" | "unavailable" | "unsupported";
-        DndWieldChoice: {
-            handIds: string[];
-            hands: components["schemas"]["DndWieldHand"][];
-            uses: components["schemas"]["DndWieldUse"][];
-        };
-        DndWieldHand: {
-            id: string;
-            label: string;
-        };
-        DndWieldOffer: {
-            ownedItemId: string;
-            elementId: string;
-            state: components["schemas"]["DndWieldOfferState"];
-            reasons: components["schemas"]["CharacterReasonResponse"][];
-            choices: null | components["schemas"]["DndWieldChoice"][];
-            automaticHandIds: null | string[];
-        };
-        /** @enum {unknown} */
-        DndWieldOfferState: "available" | "unavailable" | "unresolved";
-        DndWieldUse: {
-            id: string;
-            label: string;
-            mode: components["schemas"]["DndAttackMode"];
+            originId: null | string;
         };
         ElementComponentId: {
             /** Format: uuid */
@@ -2419,6 +2371,12 @@ export interface components {
             type: string;
             description: string;
         };
+        EligibilityReason: {
+            code: string;
+            message: string;
+            subject: components["schemas"]["DiagnosticSubject"];
+            dependencies: components["schemas"]["DiagnosticSubject"][];
+        };
         EquipCharacterRequest: {
             /** Format: int64 */
             expectedRevision: number | string;
@@ -2426,6 +2384,16 @@ export interface components {
             operationId: string;
             armorId: null | string;
             weaponId: null | string;
+        };
+        FeatAbilityContribution: {
+            sourceOccurrenceId: string;
+            abilityElementId: string;
+            /** Format: int32 */
+            requested: number | string;
+            /** Format: int32 */
+            applied: null | number | string;
+            /** Format: int32 */
+            suppressed: null | number | string;
         };
         FeatCategoryDataModel: {
             /** Format: uuid */
@@ -2445,142 +2413,6 @@ export interface components {
             prerequisites?: null | string;
             isRepeatable?: boolean;
         };
-        FeatSense: {
-            effectId: string;
-            kind: components["schemas"]["SenseKind"];
-            state: components["schemas"]["ResultState"];
-            /** Format: int32 */
-            rangeFeet: null | number;
-            sources: string[];
-            issues: components["schemas"]["CharacterReasonResponse"][];
-        };
-        FighterAbilityIncreaseEditRequest: {
-            /** Format: int64 */
-            expectedRevision: number;
-            expectedContent: {
-                packId: string;
-                packVersion: string;
-                characterElementId: string;
-            } & WithRequired<components["schemas"]["CharacterContentBinding"], "packId" | "packVersion" | "characterElementId">;
-            /** Format: uuid */
-            operationId: string;
-            selectionId: string;
-            featId: string;
-            childDecisionId: string;
-            increases: components["schemas"]["FighterAbilityIncreaseRequest"][];
-        };
-        FighterAbilityIncreaseRequest: {
-            abilityId: string;
-            /** Format: int32 */
-            amount: number;
-        };
-        FighterAdvancementEditRequest: {
-            /** Format: int64 */
-            expectedRevision: number;
-            expectedContent: {
-                packId: string;
-                packVersion: string;
-                characterElementId: string;
-            } & WithRequired<components["schemas"]["CharacterContentBinding"], "packId" | "packVersion" | "characterElementId">;
-            /** Format: uuid */
-            operationId: string;
-            /** Format: uuid */
-            entryId: string;
-            /** Format: int32 */
-            targetClassLevel: number;
-            newGains: components["schemas"]["FighterFixedGainRequest"][];
-        };
-        FighterClearWieldEditRequest: {
-            /** Format: int64 */
-            expectedRevision: number;
-            expectedContent: {
-                packId: string;
-                packVersion: string;
-                characterElementId: string;
-            } & WithRequired<components["schemas"]["CharacterContentBinding"], "packId" | "packVersion" | "characterElementId">;
-            /** Format: uuid */
-            operationId: string;
-            ownedItemId: string;
-        };
-        FighterFixedGainRequest: {
-            /** Format: int32 */
-            classLevel: number;
-            method: components["schemas"]["FixedGainMethod"];
-        };
-        /** @description A method and optional reported result for correcting one saved Fighter gain. Direct corrections accept fixed and physical-roll methods; correction previews may also request an application-roll generated by the server. */
-        FighterGainCorrectionRequest: {
-            /** Format: int64 */
-            expectedRevision: number;
-            expectedContent: {
-                packId: string;
-                packVersion: string;
-                characterElementId: string;
-            } & WithRequired<components["schemas"]["CharacterContentBinding"], "packId" | "packVersion" | "characterElementId">;
-            /** Format: uuid */
-            operationId: string;
-            /** Format: uuid */
-            gainId: string;
-            method: components["schemas"]["FighterHitPointGainMethod"];
-            /**
-             * Format: int32
-             * @description Must be null for fixed and application-roll methods. For physical-roll, provide the player-reported integer result from 1 through 10. Application-roll results are generated by the server during preview.
-             */
-            rawInput: null | number;
-        };
-        /**
-         * @description Writable Fighter gain methods. Fixed uses the pinned fixed value; application-roll is generated by the server during preview; physical-roll reports a die result from 1 through 10. The response-only starting method is not writable. Method availability depends on the operation.
-         * @enum {string}
-         */
-        FighterHitPointGainMethod: "fixed" | "application-roll" | "physical-roll";
-        /** @description A method and optional reported result for one newly gained Fighter level. Direct edits accept fixed and physical-roll methods; previews may also request an application-roll generated by the server. */
-        FighterHitPointGainRequest: {
-            /** Format: int32 */
-            classLevel: number;
-            method: components["schemas"]["FighterHitPointGainMethod"];
-            /**
-             * Format: int32
-             * @description Must be null for fixed and application-roll methods. For physical-roll, provide the player-reported integer result from 1 through 10. Application-roll results are generated by the server during preview.
-             */
-            rawInput: null | number;
-        };
-        FighterHitPointLevelEditRequest: {
-            /** Format: int64 */
-            expectedRevision: number;
-            expectedContent: {
-                packId: string;
-                packVersion: string;
-                characterElementId: string;
-            } & WithRequired<components["schemas"]["CharacterContentBinding"], "packId" | "packVersion" | "characterElementId">;
-            /** Format: uuid */
-            operationId: string;
-            /** Format: uuid */
-            entryId: string;
-            /** Format: int32 */
-            targetClassLevel: number;
-            newGains: components["schemas"]["FighterHitPointGainRequest"][];
-        };
-        FighterPreviewLifecycleRequest: {
-            /** Format: int64 */
-            expectedRevision: number;
-            expectedContent: {
-                packId: string;
-                packVersion: string;
-                characterElementId: string;
-            } & WithRequired<components["schemas"]["CharacterContentBinding"], "packId" | "packVersion" | "characterElementId">;
-        };
-        FighterWieldEditRequest: {
-            /** Format: int64 */
-            expectedRevision: number;
-            expectedContent: {
-                packId: string;
-                packVersion: string;
-                characterElementId: string;
-            } & WithRequired<components["schemas"]["CharacterContentBinding"], "packId" | "packVersion" | "characterElementId">;
-            /** Format: uuid */
-            operationId: string;
-            weaponOwnedItemId: null | string;
-            handIds: null | string[];
-        };
         FileListResponse: {
             files: components["schemas"]["FileResponse"][];
             /** Format: int32 */
@@ -2598,41 +2430,22 @@ export interface components {
             contentUrl: string;
             isDeleting: boolean;
         };
-        /** @enum {unknown} */
-        FixedGainMethod: "fixed";
-        FixedGainMethodResponse: {
-            method: components["schemas"]["FixedGainMethod"];
-            label: string;
+        GainIntent: {
             /** Format: int32 */
-            rawInput: number;
+            attainedLevel: number;
+            method: string;
+            /** Format: int32 */
+            rawInput: null | number;
         };
-        Gain: {
+        GainItem: {
             /** Format: uuid */
             gainId: string;
-            /** Format: uuid */
-            entryId: string;
             /** Format: int32 */
-            classLevel: number;
-            role: components["schemas"]["HitPointGainRole"];
-            method: components["schemas"]["HitPointGainMethod"];
+            attainedLevel: number;
+            method: string;
             /** Format: int32 */
             rawInput: number;
-            state: components["schemas"]["HitPointGainState"];
-            activity: components["schemas"]["GainActivity"];
-            /** Format: int32 */
-            constitutionModifierAtGain: null | number;
-            /** Format: int32 */
-            acceptedBase: null | number;
-            /** Format: int32 */
-            currentConstitutionModifier: null | number;
-            /** Format: int32 */
-            currentAdjustment: null | number;
-            /** Format: int32 */
-            currentContribution: null | number;
-            issues: components["schemas"]["CharacterReasonResponse"][];
         };
-        /** @enum {unknown} */
-        GainActivity: "active" | "dormant";
         GetAbilityScoreByIdRequest: {
             /** Format: uuid */
             id: string;
@@ -2808,12 +2621,6 @@ export interface components {
         GetSubClassesResponse: {
             items: components["schemas"]["SubClassDataModel"][];
         };
-        /** @enum {unknown} */
-        HitPointGainMethod: "starting" | "fixed" | "application-roll" | "physical-roll";
-        /** @enum {unknown} */
-        HitPointGainRole: "primary-starting" | "class-level-gain";
-        /** @enum {unknown} */
-        HitPointGainState: "pending" | "accepted";
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -2824,10 +2631,6 @@ export interface components {
             errors?: {
                 [key: string]: string[];
             };
-        };
-        ImplementationSupportValue: {
-            state: components["schemas"]["SupportState"];
-            reasons: components["schemas"]["CharacterReasonResponse"][];
         };
         IncludeRuleItem: {
             /** Format: uuid */
@@ -2840,16 +2643,6 @@ export interface components {
             displayName: null | string;
             /** Format: int32 */
             orderSequence: number | string;
-        };
-        Increase: {
-            abilityId: string;
-            /** Format: int32 */
-            amount: number;
-            /** Format: int32 */
-            applied: null | number;
-            /** Format: int32 */
-            suppressed: null | number;
-            source: string;
         };
         LanguageDataModel: {
             /** Format: uuid */
@@ -2869,24 +2662,50 @@ export interface components {
             operationId: string;
             name: string;
         };
-        Option: {
+        NumericFeatAbilityTarget: {
+            id: string;
+            name: string;
+        };
+        NumericFeatDecisionOperationResponse: {
+            /** Format: uuid */
+            operationId: string;
+            /** Format: int64 */
+            acceptedRevision: number | string;
+            build: components["schemas"]["NumericFeatDecisionsResponse"];
+        };
+        NumericFeatDecisionRequest: {
+            /** Format: uuid */
+            operationId: string;
+            /** Format: int64 */
+            expectedRevision: number | string;
+            expectedContent: components["schemas"]["CharacterContentBinding"];
+            decisionId: string;
+            increases: components["schemas"]["NumericFeatIncrease"][];
+        };
+        NumericFeatDecisionsResponse: {
+            /** Format: int64 */
+            revision: number | string;
+            content: components["schemas"]["CharacterContentBinding"];
+            decisions: components["schemas"]["NumericFeatDecisionView"][];
+        };
+        NumericFeatDecisionView: {
+            decisionId: string;
+            featId: string;
+            featName: string;
+            origin: string;
+            state: string;
             /** Format: int32 */
-            count: number;
+            maximum: number | string;
+            abilities: components["schemas"]["NumericFeatAbilityTarget"][];
+            options: components["schemas"]["AbilityOption"][];
+            increases: components["schemas"]["NumericFeatIncrease"][];
+            contributions: components["schemas"]["FeatAbilityContribution"][];
+        };
+        NumericFeatIncrease: {
+            abilityId: string;
             /** Format: int32 */
-            amount: number;
+            amount: number | string;
         };
-        OptionSupport: {
-            optionId: string;
-            implementationSupport: components["schemas"]["ImplementationSupportValue"];
-        };
-        /** @enum {unknown} */
-        OriginKind: "class" | "other";
-        ParentEligibilityValue: {
-            state: components["schemas"]["QualificationState"];
-            reasons: components["schemas"]["CharacterReasonResponse"][];
-        };
-        /** @enum {unknown} */
-        ParentRelationshipState: "selected" | "replaced" | "absent";
         ProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -2895,8 +2714,6 @@ export interface components {
             detail?: null | string;
             instance?: null | string;
         };
-        /** @enum {unknown} */
-        ProcessingStatus: "pending" | "ready" | "failed";
         ProficiencyListItem: {
             /** Format: uuid */
             id: string;
@@ -2904,8 +2721,6 @@ export interface components {
             proficiencyType: string;
             description: string;
         };
-        /** @enum {unknown} */
-        QualificationState: "eligible" | "unmet" | "unresolved";
         RecordCharacterChoiceRequest: {
             /** Format: int64 */
             expectedRevision: number | string;
@@ -2945,23 +2760,6 @@ export interface components {
             elementId?: string;
             ruleIds: string[];
         };
-        RequiredNewGainResponse: {
-            /** Format: int32 */
-            classLevel: number;
-            methods: components["schemas"]["FixedGainMethodResponse"][];
-        };
-        /** @enum {unknown} */
-        ResultState: "resolved" | "unresolved";
-        RetainedAnswer: {
-            decisionId: string;
-            answerId: string;
-            originKind: components["schemas"]["OriginKind"];
-            classOrigin: null | components["schemas"]["ClassOriginValue"];
-            answerOccurrenceId: null | string;
-        };
-        RetainedIntent: {
-            increases: components["schemas"]["Increase"][];
-        };
         RulesetOptionResponse: {
             rulesetId: string;
             name: string;
@@ -2999,12 +2797,6 @@ export interface components {
             /** Format: int32 */
             calculatedBonus?: number | string;
         };
-        Selection: {
-            selectionId: string;
-            originKind: components["schemas"]["OriginKind"];
-            classOrigin: null | components["schemas"]["ClassOriginValue"];
-            optionSupports: components["schemas"]["OptionSupport"][];
-        };
         SelectionRuleDataModel: {
             /** Format: uuid */
             registrationId?: string;
@@ -3020,10 +2812,6 @@ export interface components {
             elementId: string;
             name: string;
         };
-        /** @enum {unknown} */
-        SemanticRole: "character-level" | "maximum-hit-points";
-        /** @enum {unknown} */
-        SenseKind: "truesight";
         SessionResponse: {
             /** Format: uuid */
             userId: string;
@@ -3080,17 +2868,6 @@ export interface components {
             materialComponent?: null | string;
             description: string;
         };
-        Statistic: {
-            id: string;
-            name: string;
-            semanticRole: null | components["schemas"]["SemanticRole"];
-            state: components["schemas"]["ResultState"];
-            /** Format: int32 */
-            value: null | number;
-            unit: null | string;
-            sources: string[];
-            issues: components["schemas"]["CharacterReasonResponse"][];
-        };
         StatisticGroupDataModel: {
             groupName: string;
             /** Format: int32 */
@@ -3132,8 +2909,6 @@ export interface components {
             parentName: string;
             description: string;
         };
-        /** @enum {unknown} */
-        SupportState: "supported" | "unsupported" | "unresolved";
         UnregisterSelectionRuleRequest: {
             /** Format: uuid */
             parentRegistration: string;
@@ -3657,67 +3432,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    GetDndAdvancementOptions: {
-        parameters: {
-            query: {
-                entryId: string;
-                targetClassLevel: number;
-                expectedRevision: number;
-                expectedPackId: string;
-                expectedPackVersion: string;
-                expectedCharacterElementId: string;
-            };
-            header?: never;
-            path: {
-                characterId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdvancementOptionsResponse"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
-                };
             };
         };
     };
@@ -5862,6 +5576,51 @@ export interface operations {
             };
         };
     };
+    GetCharacterBuildCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                characterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterCapabilitiesResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+        };
+    };
     RecordCharacterChoice: {
         parameters: {
             query?: never;
@@ -6480,7 +6239,7 @@ export interface operations {
             };
         };
     };
-    GetDndF05Build: {
+    GetDndAuthoredAdvancementBuild: {
         parameters: {
             query?: never;
             header?: never;
@@ -6497,7 +6256,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DndF05BuildResponse"];
+                    "application/json": components["schemas"]["AuthoredBuildResponse"];
                 };
             };
             /** @description Unauthorized */
@@ -6525,20 +6284,20 @@ export interface operations {
             };
         };
     };
-    EditDndFighterLevel: {
+    GetDndAuthoredAdvancementOptions: {
         parameters: {
-            query?: never;
+            query: {
+                entryId: string;
+                targetLevel: number;
+                expectedRevision: number;
+            };
             header?: never;
             path: {
                 characterId: string;
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FighterAdvancementEditRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {
@@ -6546,7 +6305,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DndF05BuildResponse"];
+                    "application/json": components["schemas"]["AuthoredOptionsResponse"];
                 };
             };
             /** @description Bad Request */
@@ -6583,7 +6342,7 @@ export interface operations {
             };
         };
     };
-    EditDndFighterAbilityIncrease: {
+    EditDndAuthoredAdvancementGains: {
         parameters: {
             query?: never;
             header?: never;
@@ -6594,7 +6353,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FighterAbilityIncreaseEditRequest"];
+                "application/json": components["schemas"]["AuthoredLevelRequest"];
             };
         };
         responses: {
@@ -6604,7 +6363,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DndF05BuildResponse"];
+                    "application/json": components["schemas"]["AuthoredOperationResponse"];
                 };
             };
             /** @description Bad Request */
@@ -6641,7 +6400,7 @@ export interface operations {
             };
         };
     };
-    EditDndFighterWield: {
+    PreviewDndAuthoredAdvancementGains: {
         parameters: {
             query?: never;
             header?: never;
@@ -6652,7 +6411,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FighterWieldEditRequest"];
+                "application/json": components["schemas"]["AuthoredLevelRequest"];
             };
         };
         responses: {
@@ -6662,7 +6421,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DndF05BuildResponse"];
+                    "application/json": components["schemas"]["AuthoredOperationResponse"];
                 };
             };
             /** @description Bad Request */
@@ -6699,7 +6458,7 @@ export interface operations {
             };
         };
     };
-    ClearDndFighterWieldIntent: {
+    CorrectDndAuthoredAdvancementGain: {
         parameters: {
             query?: never;
             header?: never;
@@ -6710,7 +6469,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FighterClearWieldEditRequest"];
+                "application/json": components["schemas"]["AuthoredGainCorrectionRequest"];
             };
         };
         responses: {
@@ -6720,7 +6479,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DndF05BuildResponse"];
+                    "application/json": components["schemas"]["AuthoredOperationResponse"];
                 };
             };
             /** @description Bad Request */
@@ -6757,7 +6516,7 @@ export interface operations {
             };
         };
     };
-    EditDndFighterHitPointGains: {
+    PreviewDndAuthoredAdvancementGainCorrection: {
         parameters: {
             query?: never;
             header?: never;
@@ -6768,7 +6527,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FighterHitPointLevelEditRequest"];
+                "application/json": components["schemas"]["AuthoredGainCorrectionRequest"];
             };
         };
         responses: {
@@ -6778,7 +6537,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DndHitPointOperationResponse"];
+                    "application/json": components["schemas"]["AuthoredOperationResponse"];
                 };
             };
             /** @description Bad Request */
@@ -6815,181 +6574,7 @@ export interface operations {
             };
         };
     };
-    PrepareDndFighterHitPointGains: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                characterId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FighterHitPointLevelEditRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DndHitPointOperationResponse"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
-                };
-            };
-        };
-    };
-    CorrectDndFighterHitPointGain: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                characterId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FighterGainCorrectionRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DndHitPointOperationResponse"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
-                };
-            };
-        };
-    };
-    PrepareDndFighterHitPointGainCorrection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                characterId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FighterGainCorrectionRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DndHitPointOperationResponse"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
-                };
-            };
-        };
-    };
-    ConfirmDndFighterHitPointOperation: {
+    ConfirmDndAuthoredAdvancement: {
         parameters: {
             query?: never;
             header?: never;
@@ -7001,7 +6586,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FighterPreviewLifecycleRequest"];
+                "application/json": components["schemas"]["AuthoredPreviewLifecycleRequest"];
             };
         };
         responses: {
@@ -7011,7 +6596,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DndHitPointOperationResponse"];
+                    "application/json": components["schemas"]["AuthoredOperationResponse"];
                 };
             };
             /** @description Bad Request */
@@ -7048,7 +6633,7 @@ export interface operations {
             };
         };
     };
-    CancelDndFighterHitPointOperation: {
+    CancelDndAuthoredAdvancement: {
         parameters: {
             query?: never;
             header?: never;
@@ -7060,7 +6645,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FighterPreviewLifecycleRequest"];
+                "application/json": components["schemas"]["AuthoredPreviewLifecycleRequest"];
             };
         };
         responses: {
@@ -7070,7 +6655,213 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DndHitPointOperationResponse"];
+                    "application/json": components["schemas"]["AuthoredOperationResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+        };
+    };
+    GetDndNumericFeatDecisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                characterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumericFeatDecisionsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+        };
+    };
+    EditDndNumericFeatDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                characterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NumericFeatDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumericFeatDecisionOperationResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+        };
+    };
+    GetDndAuthoredWeapons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                characterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthoredWeaponsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+        };
+    };
+    EditDndAuthoredWeapons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                characterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthoredWeaponRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthoredWeaponOperationResponse"];
                 };
             };
             /** @description Bad Request */

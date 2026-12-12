@@ -16,6 +16,7 @@ This roadmap defines the target delivery sequence and acceptance boundaries for 
   - [F03-a: Start with assigned ability scores](#f03-a-start-with-assigned-ability-scores)
   - [F04: Choose an origin and navigate the build](#f04-choose-an-origin-and-navigate-the-build)
   - [F05: Advance a Fighter and revisit earlier decisions](#f05-advance-a-fighter-and-revisit-earlier-decisions)
+  - [F05-v2: Generalize class progression](#f05-v2-generalize-class-progression)
   - [F06: Manage ordinary possessions and equipment](#f06-manage-ordinary-possessions-and-equipment)
   - [F07: Build the first spellcaster](#f07-build-the-first-spellcaster)
   - [F08: Build a prepared divine spellcaster](#f08-build-a-prepared-divine-spellcaster)
@@ -71,6 +72,7 @@ This table is the current status summary for the roadmap. Keep detailed executio
 | F03-a: Start with assigned ability scores | Done (requester-confirmed) | Marked complete at requester direction; no further confirmation required. |
 | F04: Choose an origin and navigate the build | Done (requester-confirmed) | Marked complete at requester direction; no further confirmation required. |
 | F05: Advance a Fighter and revisit earlier decisions | Done (requester-confirmed) | Requester confirmed the remaining F05 items work and asked to mark F05 complete; independent verification remains limited to the recorded bounded increments. |
+| F05-v2: Generalize class progression | Planned | Consolidate the current content into v2, preserve Fighter behavior and validate generic progression with a content-only Barbarian increment. |
 | F06-F20 | Planned | No completion or acceptance status is recorded for these slices. |
 
 ## Milestones
@@ -175,6 +177,20 @@ Resolve the minimum aggregate, initialization, content-format, evaluation and Ch
 **Depends on:** F02, F03, F04.
 
 **Acceptance examples:** [retaining temporarily unavailable Choices](./specifications/BEHAVIOR.md#preserve-a-temporarily-unavailable-choice) and [recalculating after removing the first class](./specifications/BEHAVIOR.md#recalculate-after-removing-the-first-class).
+
+### F05-v2: Generalize class progression
+
+**User story:** As a player and content author, I want class advancement to use reusable Element composition and Ruleset mechanics, so that another class using supported mechanics can be added as content without Fighter-specific implementation.
+
+**Scope:** consolidate the current supported content in a v2 pack; replace Fighter-specific progression declarations and behavior with generic occurrence-based progression, matching, Grants, Selections and Requirements; integrate the D&D hit-point mechanic into shared evaluation; preserve supported Fighter and Champion journeys. The final story adds a bounded single-class Barbarian progression as content only, including hit points and representative level-gated choices or features. It does not claim full Barbarian support.
+
+**Done when:** current-increment Fighter behavior is preserved; the player selects a level and required gain decisions, saves and reopens, and can lower and restore levels without losing or rerolling intent. The completed shared implementation loads and evaluates the final Barbarian content without a new class-specific implementation, registration, configuration or generic-engine change. Match preview, ancestry-based progression context and unresolved inputs follow the [content contracts](./specifications/CONTENT-AND-COMPUTATION.md). Verify both class journeys, invalid declarations and retained decisions.
+
+**Excludes:** multiclass creation, full Barbarian mechanics or subclass coverage, companion management and a complete content-authoring UI. Existing first-release targets remain unchanged. Apply the [prototype compatibility policy](./development/PROTOTYPING.md#content-and-schema-compatibility); do not silently reset, overwrite or repin saved data.
+
+**Depends on:** F05.
+
+**Acceptance examples:** [Selection matching and preview](./specifications/BEHAVIOR.md#compose-and-preview-selection-matches), [progression and hit-point gains](./specifications/BEHAVIOR.md#resolve-progression-and-hit-point-gains) and [retained Choices](./specifications/BEHAVIOR.md#preserve-a-temporarily-unavailable-choice).
 
 ### F06: Manage ordinary possessions and equipment
 

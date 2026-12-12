@@ -1,4 +1,5 @@
 using Starlights.RuleSets.DND5E5.Content;
+using Starlights.RuleSets.Core.Computation;
 
 namespace Starlights.RuleSets.DND5E5.Building;
 
@@ -8,72 +9,72 @@ internal sealed class BuildStatisticCalculation
     internal sealed record Ability(string ElementId, string Prefix, int Maximum, bool HasValidInput);
     internal readonly record struct Override(bool Handled, int? Value);
 
-    private readonly IReadOnlyDictionary<string, IReadOnlyList<(string Value, string Source)>> _contributions;
     private readonly IReadOnlyDictionary<string, Ability> _abilities;
     private readonly IReadOnlyList<FeatAbilityIncreaseCalculator.Increase> _increases;
+    private readonly IReadOnlyList<NumericFeatAbilityCalculation.Increase> _authoredIncreases;
     private readonly IReadOnlySet<string> _unresolvedAbilities;
-    private readonly Func<string, string, Func<string, int?>, Override>? _override;
     private readonly IReadOnlySet<string> _minimumOne;
-    private readonly Dictionary<string, int?> _evaluated = new(StringComparer.Ordinal);
+    private readonly IReadOnlySet<string> _unresolvedStatistics;
     private readonly Dictionary<string, int?> _ordinaryScores = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _visiting = new(StringComparer.Ordinal);
-    private readonly List<string> _stack = [];
-    private readonly HashSet<string> _cycles = new(StringComparer.Ordinal);
     private readonly List<FeatAbilityContribution> _numericContributions = [];
+    private readonly StatisticDependencyEvaluator _evaluator;
 
     internal BuildStatisticCalculation(
         IReadOnlyDictionary<string, List<(string Value, string Source)>> contributions,
         IReadOnlyList<Ability> abilities,
         IReadOnlyList<FeatAbilityIncreaseCalculator.Increase> increases,
         IReadOnlySet<string> unresolvedAbilities,
-        IReadOnlySet<string> minimumOne,
-        Func<string, string, Func<string, int?>, Override>? contributionOverride = null)
+        IReadOnlySet<string> minimumOne)
+        : this(contributions.ToDictionary(pair => pair.Key, pair => pair.Value.Select(source =>
+        {
+            var expression = NumericExpression.Parse(source.Value);
+            return new CompiledStatisticContribution(pair.Key, source.Source, NumericExpression.References(source.Value),
+                calculate => expression.Evaluate(reference => calculate(reference)));
+        }).ToList(), StringComparer.Ordinal), abilities, increases, unresolvedAbilities, minimumOne)
     {
-        _contributions = contributions.ToDictionary(pair => pair.Key,
-            pair => (IReadOnlyList<(string, string)>)Array.AsReadOnly(pair.Value.ToArray()), StringComparer.Ordinal);
-        _abilities = abilities.ToDictionary(ability => ability.Prefix + ".score", StringComparer.Ordinal);
-        _increases = Array.AsReadOnly(increases.ToArray());
-        _unresolvedAbilities = unresolvedAbilities.ToHashSet(StringComparer.Ordinal);
-        _minimumOne = minimumOne.ToHashSet(StringComparer.Ordinal);
-        _override = contributionOverride;
     }
 
-    internal IReadOnlySet<string> CycleStatistics => _cycles;
+    internal BuildStatisticCalculation(
+        IReadOnlyDictionary<string, List<CompiledStatisticContribution>> contributions,
+        IReadOnlyList<Ability> abilities,
+        IReadOnlyList<FeatAbilityIncreaseCalculator.Increase> increases,
+        IReadOnlySet<string> unresolvedAbilities,
+        IReadOnlySet<string> minimumOne,
+        Func<string, string, Func<string, int?>, Override>? contributionOverride = null,
+        IReadOnlySet<string>? unresolvedStatistics = null,
+        IReadOnlyList<NumericFeatAbilityCalculation.Increase>? authoredIncreases = null)
+    {
+        _abilities = abilities.ToDictionary(ability => ability.Prefix + ".score", StringComparer.Ordinal);
+        _increases = Array.AsReadOnly(increases.ToArray());
+        _authoredIncreases = Array.AsReadOnly((authoredIncreases ?? []).ToArray());
+        _unresolvedAbilities = unresolvedAbilities.ToHashSet(StringComparer.Ordinal);
+        _minimumOne = minimumOne.ToHashSet(StringComparer.Ordinal);
+        _unresolvedStatistics = (unresolvedStatistics ?? new HashSet<string>()).ToHashSet(StringComparer.Ordinal);
+        var compiled = contributions.Values.SelectMany(items => items).Select(source =>
+            contributionOverride is null ? source : new CompiledStatisticContribution(
+                source.Output, source.Source, source.Dependencies, calculate =>
+                {
+                    var overridden = contributionOverride(source.Output, source.Source, calculate);
+                    return overridden.Handled ? overridden.Value : source.Evaluate(calculate);
+                })).ToArray();
+        _evaluator = new(compiled, Finish);
+    }
+
+    internal IReadOnlySet<string> CycleStatistics => _evaluator.CycleStatistics;
     internal IReadOnlyDictionary<string, int?> OrdinaryScores => _ordinaryScores;
     internal IReadOnlyList<FeatAbilityContribution> NumericContributions => _numericContributions.AsReadOnly();
 
     internal int? Calculate(string id)
     {
-        if (_evaluated.TryGetValue(id, out var value))
-        {
-            return value;
-        }
-        if (!_contributions.TryGetValue(id, out var sources))
-        {
-            return null;
-        }
-        if (!_visiting.Add(id))
-        {
-            var start = _stack.IndexOf(id);
-            foreach (var cycleId in _stack.Skip(Math.Max(0, start)))
-            {
-                _cycles.Add(cycleId);
-            }
-            _cycles.Add(id);
-            return null;
-        }
+        return _evaluator.Calculate(id);
+    }
 
-        _stack.Add(id);
-        int? total = 0;
-        foreach (var source in sources)
+    private int? Finish(string id, int? total)
+    {
+        if (_unresolvedStatistics.Contains(id))
         {
-            var overridden = _override?.Invoke(id, source.Source, Calculate) ?? default;
-            total += overridden.Handled
-                ? overridden.Value
-                : NumericExpression.Parse(source.Value).Evaluate(reference => Calculate(reference));
+            total = null;
         }
-        _visiting.Remove(id);
-        _stack.RemoveAt(_stack.Count - 1);
         if (_minimumOne.Contains(id) && total is not null)
         {
             total = Math.Max(1, total.Value);
@@ -98,8 +99,20 @@ internal sealed class BuildStatisticCalculation
                     .Select(contribution => new FeatAbilityContribution(contribution.SourceOccurrenceId,
                         contribution.AbilityElementId, contribution.Requested, contribution.Applied, contribution.Suppressed)));
             }
+            var authored = _authoredIncreases.Where(increase => increase.AbilityId == ability.ElementId).ToArray();
+            if (authored.Length > 0)
+            {
+                if (affecting.Length > 0)
+                {
+                    // This bounded implementation does not combine legacy and authored maximum policies.
+                    total = null;
+                }
+                var calculated = NumericFeatAbilityCalculation.Calculate(
+                    ability.ElementId, ability.HasValidInput ? total : null, authored);
+                total = calculated.Score;
+                _numericContributions.AddRange(calculated.Contributions);
+            }
         }
-        _evaluated[id] = total;
         return total;
     }
 }

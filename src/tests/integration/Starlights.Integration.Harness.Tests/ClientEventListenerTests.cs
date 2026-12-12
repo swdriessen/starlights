@@ -509,8 +509,8 @@ public sealed class ClientEventListenerTests(TestContext testContext)
         return new()
         {
             RulesetId = "DND5E5",
-            PackId = "srd-5.2.1-f05",
-            PackVersion = "1.3.0",
+            PackId = "srd-5.2.1",
+            PackVersion = "0.2.0",
             CharacterElementId = "srd521:character:default",
             Name = name
         };

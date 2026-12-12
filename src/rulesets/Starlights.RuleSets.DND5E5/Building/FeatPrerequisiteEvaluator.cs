@@ -1,10 +1,13 @@
 using Starlights.RuleSets.DND5E5.Content;
+using Starlights.RuleSets.Core.Progression;
 
 namespace Starlights.RuleSets.DND5E5.Building;
 
 /// <summary>Evaluates feat prerequisites without treating unavailable dependencies as false or zero.</summary>
 internal static class FeatPrerequisiteEvaluator
 {
+    internal sealed record DecisionEvidence(
+        string DecisionId, string CandidateId, OccurrenceKey Owner, IReadOnlySet<OccurrenceKey> Occurrences);
     internal enum State
     {
         Eligible,
@@ -21,18 +24,19 @@ internal static class FeatPrerequisiteEvaluator
         FeatDefinitionProperty.Requirement requirement,
         int? characterLevel,
         IReadOnlyDictionary<string, int?> abilityScores,
-        IReadOnlyDictionary<string, bool?> features)
+        IReadOnlyDictionary<string, bool?> features,
+        DecisionEvidence? evidence)
     {
         return requirement.Kind switch
         {
             "none" => State.Eligible,
-            "character-level" => Compare(characterLevel, requirement.Minimum!.Value),
+            "character-level" => CharacterLevel(characterLevel, requirement.Minimum!.Value, evidence),
             "ability-score" => Compare(
                 abilityScores.TryGetValue(requirement.ElementId!, out var score) ? score : null,
                 requirement.Minimum!.Value),
             "feature" => Feature(features.TryGetValue(requirement.ElementId!, out var present) ? present : null),
-            "all" => All(requirement.Terms.Select(term => Evaluate(term, characterLevel, abilityScores, features))),
-            "any" => Any(requirement.Terms.Select(term => Evaluate(term, characterLevel, abilityScores, features))),
+            "all" => All(requirement.Terms.Select(term => Evaluate(term, characterLevel, abilityScores, features, evidence))),
+            "any" => Any(requirement.Terms.Select(term => Evaluate(term, characterLevel, abilityScores, features, evidence))),
             _ => State.Unresolved
         };
     }
@@ -40,6 +44,23 @@ internal static class FeatPrerequisiteEvaluator
     private static State Compare(int? actual, int minimum)
     {
         return actual is null ? State.Unresolved : actual >= minimum ? State.Eligible : State.Unmet;
+    }
+
+    private static State CharacterLevel(int? level, int minimum, DecisionEvidence? evidence)
+    {
+        if (evidence is null)
+        {
+            return State.Unresolved;
+        }
+        var result = LevelRequirementEvaluator.Evaluate(
+            new(new LevelSubject.CharacterLevel(), minimum), evidence.Owner, level,
+            evidence.Occurrences, []);
+        return result.State switch
+        {
+            LevelRequirementState.Satisfied => State.Eligible,
+            LevelRequirementState.NotSatisfied => State.Unmet,
+            _ => State.Unresolved
+        };
     }
 
     private static State Feature(bool? present)

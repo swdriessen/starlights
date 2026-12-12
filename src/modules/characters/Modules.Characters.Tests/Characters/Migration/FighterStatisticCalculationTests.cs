@@ -9,6 +9,18 @@ namespace Starlights.Modules.Characters.Tests.Characters.Migration;
 [TestClass]
 public sealed class FighterStatisticCalculationTests
 {
+    [TestMethod]
+    [DataRow(2, 1)]
+    [DataRow(10, 7)]
+    public void HitPointFloorAppliesAfterIndependentContributions(int independent, int expected)
+    {
+        var calculation = new BuildStatisticCalculation(new Dictionary<string, List<(string, string)>>
+        {
+            ["hit-points"] = [("-3", "ledger"), (independent.ToString(), "independent")]
+        }, [], [], new HashSet<string>(), new HashSet<string>(["hit-points"]));
+        calculation.Calculate("hit-points").Should().Be(expected);
+    }
+
     /// <summary>
     /// Verifies actual effective increases, caps, modifiers and unknown dependencies.
     /// </summary>

@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
@@ -277,6 +278,98 @@ internal static class CharacterReconstitution
         return Character.Reconstitute(id, ownerId, ReadName(state), build, navigation);
     }
 
+    internal static async Task<Character> ReconstituteAsync(CharactersContext db, SavedState state,
+        CharacterId id, Guid ownerId, ICharacterRuleset ruleset,
+        IPersistedCompositionContentValidatorResolver validators, CancellationToken cancellationToken)
+    {
+        var character = Reconstitute(state, id, ownerId, ruleset, validators);
+        var build = character.Build!;
+        var evidenceValidator = CharacterOperationEvidenceValidation.Resolve(ruleset, build.Content, validators);
+        if (evidenceValidator is not null)
+        {
+            var validationContext = CharacterCompositionValidationContext.Persisted(id.Value, ownerId,
+                ruleset.Id, build.Content, state.ReadRevision(), evidenceValidator.ValidatedRawPackSha256!);
+            await CharacterOperationEvidenceValidation.ValidateAsync(db, evidenceValidator, build.Composition,
+                validationContext, CharacterOperationEvidencePhase.Persisted, null, null, cancellationToken);
+        }
+        return character;
+    }
+
+    internal static async Task<(SavedState State, Character Character)?> ReadStableAsync(
+        CharactersContext db, Guid characterId, Guid ownerId, CharacterRulesets rulesets,
+        IPersistedCompositionContentValidatorResolver validators, bool legacyIsMissing, CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            var state = await ReadOwnedAsync(db, characterId, ownerId, cancellationToken);
+            if (state is null)
+            {
+                return null;
+            }
+            var rulesetId = ReadRulesetId(state);
+            ReadName(state);
+            if (rulesetId is null)
+            {
+                return legacyIsMissing ? null
+                    : throw new UnsupportedCharacterBuildException("Legacy Characters do not support build operations.");
+            }
+            if (!state.HasBuildRecord)
+            {
+                throw new InvalidCharacterStateException("Saved Character initialization state is missing.");
+            }
+            if (!rulesets.Contains(rulesetId))
+            {
+                throw new UnsupportedCharacterBuildException("The saved Character's Ruleset policy is unavailable.");
+            }
+            var ruleset = rulesets.GetRequired(rulesetId);
+            if (rulesetId != ruleset.Id)
+            {
+                throw new InvalidCharacterStateException("Saved Character Ruleset is not canonical.");
+            }
+            Character? character = null;
+            ExceptionDispatchInfo? failure = null;
+            try
+            {
+                character = await ReconstituteAsync(db, state, new CharacterId(characterId),
+                    ownerId, ruleset, validators, cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                failure = ExceptionDispatchInfo.Capture(exception);
+            }
+            var latest = await ReadOwnedAsync(db, characterId, ownerId, cancellationToken);
+            if (latest is null)
+            {
+                return null;
+            }
+            if (!SameAuthority(state, latest))
+            {
+                continue;
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            failure?.Throw();
+            return (state, character!);
+        }
+        throw new CharacterOperationConflictException();
+    }
+
+    private static bool SameAuthority(SavedState first, SavedState second)
+    {
+        return first.HasBuildRecord == second.HasBuildRecord
+            && SameValue(first.CharacterId, second.CharacterId) && SameValue(first.OwnerId, second.OwnerId)
+            && SameValue(first.RulesetId, second.RulesetId) && SameValue(first.PackId, second.PackId)
+            && SameValue(first.PackVersion, second.PackVersion)
+            && SameValue(first.CharacterElementId, second.CharacterElementId)
+            && SameValue(first.Revision, second.Revision);
+    }
+
+    private static bool SameValue(object? first, object? second)
+    {
+        return first is byte[] firstBytes && second is byte[] secondBytes
+            ? firstBytes.AsSpan().SequenceEqual(secondBytes)
+            : Equals(first, second);
+    }
+
     internal static void ValidatePersistedContent(
         ICharacterRuleset ruleset,
         CharacterContentBinding binding,
@@ -287,9 +380,11 @@ internal static class CharacterReconstitution
     {
         var contextualKey = (ruleset as IRequiredContextualCompositionContentValidation)
             ?.RequiredContextualValidatorFor(binding);
+        var evidenceKey = (ruleset as IRequiredOperationEvidenceValidation)
+            ?.RequiredOperationEvidenceValidatorFor(binding);
         if (ruleset is not IRequiredCompositionContentValidation policy)
         {
-            if (contextualKey is not null)
+            if (contextualKey is not null || evidenceKey is not null)
             {
                 throw new CompositionContentValidatorConfigurationException("Contextual validation has no required validator policy.");
             }
@@ -304,7 +399,8 @@ internal static class CharacterReconstitution
         }
 
         var key = policy.RequiredValidatorFor(binding);
-        if (contextualKey is not null && contextualKey != key)
+        if (contextualKey is not null && contextualKey != key
+            || evidenceKey is not null && (evidenceKey != key || contextualKey != key))
         {
             throw new CompositionContentValidatorConfigurationException("The contextual validator key does not match the exact required key.");
         }
@@ -338,6 +434,11 @@ internal static class CharacterReconstitution
         {
             throw new CompositionContentValidatorConfigurationException(
                 "The resolved persisted-composition validator does not match the exact Ruleset content binding.");
+        }
+        if ((evidenceKey is not null) != (validator is IOperationEvidenceCompositionValidator))
+        {
+            throw new CompositionContentValidatorConfigurationException(
+                "The exact validator and required operation evidence policy are mismatched.");
         }
 
         if (contextualKey is not null)

@@ -3,7 +3,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { ThemeProvider } from "@starlights/ui-framework/theme-provider";
-import type { components } from "@starlights/api-client";
 import "../src/index.css";
 
 type TestBuild = {
@@ -34,7 +33,7 @@ type TestBuild = {
   completionIssues: unknown[];
   readinessIssues: unknown[];
   sheet: {
-    statistics: { id: string; name: string; value: number; sources: string[]; issues: unknown[] }[];
+    statistics: { id: string; name: string; value: number | null; sources: string[]; issues: unknown[] }[];
     attacks: unknown[];
     entries: unknown[];
     gold: number;
@@ -44,7 +43,7 @@ type TestBuild = {
     lastStageStatus: string;
     details: { concept: string | null; appearance: null; personality: null; backstory: null };
   };
-  armorId: null;
+  armorId: string | null;
   weaponId: null;
 };
 
@@ -167,11 +166,12 @@ const mockFetch: typeof fetch = async (input, init) => {
   if (method === "GET" && url.pathname === "/api/characters")
     return jsonResponse({ characters: state.collection, nextOffset: null });
 
-  if (method === "GET" && /^\/api\/characters\/[^/]+\/advancement\/build$/.test(url.pathname))
-    return new Response(JSON.stringify({
-      type: "urn:starlights:character:capability-unavailable", title: "Advancement unavailable",
-      status: 409, detail: "Advancement is unavailable for this binding.", code: "character.capability-unavailable",
-    }), { status: 409, headers: { "content-type": "application/problem+json" } });
+  const capabilitiesMatch = url.pathname.match(/^\/api\/characters\/([^/]+)\/build\/capabilities$/);
+  if (method === "GET" && capabilitiesMatch) {
+    const id = decodeURIComponent(capabilitiesMatch[1]);
+    const build = state.builds.get(id) ?? makeBuild(id);
+    return jsonResponse({ revision: build.revision, content: build.content, capabilities: [] });
+  }
 
   const buildMatch = url.pathname.match(/^\/api\/characters\/([^/]+)\/build$/);
   if (method === "GET" && buildMatch) {
@@ -275,6 +275,106 @@ function setField(selector: string, value: string) {
 
 function buttonNamed(name: string) {
   return [...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === name);
+}
+
+async function runDefenseStyleScenario() {
+  // Mocked response/interaction contract only. The backend tests own the real calculation.
+  const id = "authored-defense-ui";
+  const fighter = "srd521:character:authored-fighter/class/srd521:class:fighter";
+  const style = `${fighter}/fighting-style`;
+  const equipment = `${fighter}/equipment`;
+  const defense = "srd521:fighting-style:defense";
+  const packageA = "srd521:fighter-package:a";
+  const armor = `${equipment}/item-0`;
+  function snapshot(phase: number): TestBuild {
+    const build = makeBuild(id, { revision: phase + 1 });
+    build.content = { rulesetId: "DND5E5", packId: "srd-5.2.1-fighter-authored",
+      packVersion: "1.2.0", characterElementId: "srd521:character:authored-fighter" };
+    build.navigation.lastStageId = "defense-fixture";
+    const selection = (selectionId: string, name: string, optionId: string, optionName: string, selected: boolean) => ({
+      id: selectionId, name, count: 1, answers: selected ? [optionId] : [], originId: fighter,
+      stageId: "defense-fixture", required: true, recordedCount: selected ? 1 : 0,
+      remainingCount: selected ? 0 : 1, excessCount: 0, recordedAnswers: [],
+      options: [{ id: optionId, name: optionName, description: null, sourceId: "source:srd-5.2.1",
+        eligibility: { state: "eligible", reasons: [] }, decisions: [], mechanics: [] }],
+    });
+    build.selections = [
+      selection(style, "Fighting Style", defense, "Defense", phase >= 1),
+      selection(equipment, "Fighter equipment", packageA, "Fighter package A", phase >= 2),
+    ];
+    build.stages = [{ id: "defense-fixture", label: "Class and equipment fixture", state: "incomplete", reasons: [],
+      sections: [
+        { id: "choices", kind: "selections", decisionIds: [style, equipment], abilityIds: [], offerIds: [] },
+        { id: "equipment", kind: "equipment", decisionIds: [], abilityIds: [], offerIds: [] },
+      ] }];
+    build.equipmentClaims = [{ selectionId: equipment, name: "Fighter equipment", claimed: phase >= 3 }];
+    build.ownedItems = phase >= 3 && phase < 6
+      ? [{ id: armor, name: "Chain Mail", quantity: 1, canWear: true, canWield: false }] : [];
+    build.armorId = phase === 4 || phase === 6 ? armor : null;
+    build.sheet!.statistics = [{ id: "armor-class", name: "Armor Class", value: phase === 4 ? 17 : 12,
+      sources: phase === 4 ? ["Chain Mail 16", `${style}/${defense}/armor`] : ["unarmored"], issues: [] }];
+    if (phase === 6) {
+      build.sheetReady = false;
+      build.sheet = null;
+      build.readinessIssues = [{ code: "calculation.unresolved", message: "Armor Class cannot be calculated.",
+        subject: { kind: "statistic", id: "armor-class", originId: null },
+        dependencies: [{ kind: "statistic", id: "invalid.input", originId: null }] }];
+    }
+    return build;
+  }
+  function armorValue() {
+    return [...document.querySelectorAll("dt")].find((dt) => dt.textContent === "Armor Class")
+      ?.nextElementSibling?.textContent;
+  }
+  state.builds.set(id, snapshot(0));
+  let mounted = await mount(`/characters/${id}/build`);
+  await waitFor(() => Boolean(document.querySelector('[aria-label="Choose Defense for Fighting Style"]')),
+    "generic Defense candidate is selectable");
+  invariant(armorValue() === "12", "The unarmored fixture did not render AC 12.");
+  invariant(document.querySelector<HTMLSelectElement>("#equipped-armor")?.options.length === 1,
+    "Unclaimed armor was offered for wearing.");
+  async function accept(phase: number, path: string, body: Record<string, unknown>, action: () => void) {
+    const count = state.heldEdits.length;
+    await act(async () => action());
+    await waitFor(() => state.heldEdits.length === count + 1, `Defense fixture ${path} submission`);
+    const sent = state.edits.at(-1)!;
+    invariant(sent.path === `/api/characters/${id}/${path}`, `Unexpected Defense edit route: ${sent.path}`);
+    for (const [key, value] of Object.entries({ expectedRevision: phase, ...body }))
+      invariant(JSON.stringify(sent.body[key]) === JSON.stringify(value), `Incorrect Defense request field ${key}`);
+    invariant(typeof sent.body.operationId === "string", "The generic edit omitted its operation identity.");
+    const next = snapshot(phase);
+    state.builds.set(id, next);
+    await act(async () => state.heldEdits[count].resolve(jsonResponse(next)));
+    await waitFor(() => textIncludes(`Revision ${phase + 1}`) && !textIncludes("Saving changes..."),
+      `Defense fixture accepts revision ${phase + 1}`);
+  }
+  await accept(1, "choices", { selectionId: style, answers: [defense] }, () =>
+    document.querySelector<HTMLButtonElement>('[aria-label="Choose Defense for Fighting Style"]')!.click());
+  invariant(armorValue() === "12", "Selecting Defense invented an unarmored bonus.");
+  await accept(2, "choices", { selectionId: equipment, answers: [packageA] }, () =>
+    document.querySelector<HTMLButtonElement>('[aria-label="Choose Fighter package A for Fighter equipment"]')!.click());
+  await accept(3, "equipment-claims", { selectionId: equipment }, () => buttonNamed("Claim package")!.click());
+  invariant(armorValue() === "12", "Claiming armor silently equipped it.");
+  function wear(value: string) {
+    const select = document.querySelector<HTMLSelectElement>("#equipped-armor")!;
+    select.value = value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  await accept(4, "equipment", { armorId: armor, weaponId: null }, () => wear(armor));
+  invariant(armorValue() === "17" && textIncludes(`${style}/${defense}/armor`),
+    "The accepted armored result or its Defense provenance was not displayed.");
+  await mounted.unmount();
+  mounted = await mount(`/characters/${id}/build`);
+  await waitFor(() => armorValue() === "17", "mocked reopen renders the accepted armored snapshot");
+  await accept(5, "equipment", { armorId: null, weaponId: null }, () => wear(""));
+  invariant(armorValue() === "12" && !textIncludes(`${style}/${defense}/armor`),
+    "Removing armor retained the Defense bonus.");
+  state.builds.set(id, snapshot(6));
+  await act(async () => { await mounted.queryClient.refetchQueries({ queryKey: characterBuildKey(id), exact: true }); });
+  await waitFor(() => textIncludes("Armor Class cannot be calculated."), "stale armor readiness issue is visible");
+  invariant(armorValue() === undefined && !textIncludes("Chain Mail 16"),
+    "The UI presented fabricated or stale Armor Class after an unresolved response.");
+  await mounted.unmount();
 }
 
 function conflictProblem(kind: "recognized" | "unknown") {
@@ -586,26 +686,7 @@ async function runChecks() {
   invariant(!textIncludes("SHEET FOR REVISION 4"), "The prior completed sheet remained current after an incomplete GET.");
 
   await mounted.unmount();
-  const { DndWeaponAttacks } = await import("../src/features/characters/dnd-advancement");
-  const attack: components["schemas"]["DndWeaponAttack"] = {
-    ownedItemId: "sword", elementId: "weapon", useId: "two-handed", name: "Greatsword",
-    mode: "melee", delivery: "melee", reachFeet: 5, normalRangeFeet: null, longRangeFeet: null,
-    state: "resolved", toHit: 5, damage: "2d6+3 slashing", contributions: [], issues: [],
-    mastery: { state: "resolved", effect: "graze",
-      sources: [{ selectionId: "selection", answerId: "answer", answerOccurrenceId: "source" }], issues: [] },
-  };
-  const attackRoot = createRoot(app);
-  await act(async () => attackRoot.render(<DndWeaponAttacks attacks={[attack]} />));
-  invariant(textIncludes("Greatsword") && textIncludes("+5 to hit") && textIncludes("2d6+3 slashing")
-    && textIncludes("Mastery: Graze"), "The current mastery attack was not displayed.");
-  await act(async () => attackRoot.render(<DndWeaponAttacks attacks={[{ ...attack, mastery: {
-    state: "unavailable", effect: null, sources: [],
-    issues: [{ code: "mastery.unavailable", message: "Mastery cannot be established.",
-      subject: { kind: "element", id: "weapon", originId: null }, dependencies: [] }],
-  } }]} />));
-  invariant(textIncludes("Mastery unavailable; not resolved.") && textIncludes("Mastery cannot be established.")
-    && !textIncludes("Graze"), "An unavailable mastery was displayed as resolved.");
-  await act(async () => attackRoot.unmount());
+  await runDefenseStyleScenario();
   const failures = observedErrors.filter((error) => !error.toLowerCase().includes("failed to start the connection"));
   invariant(failures.length === 0, `Unexpected browser errors: ${failures.join(" | ")}`);
   invariant(state.unexpectedRequests.length === 0,
@@ -614,7 +695,7 @@ async function runChecks() {
 
 void runChecks().then(() => {
   result.dataset.status = "passed";
-  result.textContent = "PASS: legacy/F04 routes, owner/build read conflicts, paused active/queued edits, explicit recovery, cross-tab completion, and safe transitions.";
+  result.textContent = "PASS: routes, read conflicts, reliable edits, cross-tab completion, and mocked generic Defense selection/claim/wear/remove/unresolved results.";
 }, (error: unknown) => {
   result.dataset.status = "failed";
   result.textContent = error instanceof Error ? error.stack ?? error.message : String(error);

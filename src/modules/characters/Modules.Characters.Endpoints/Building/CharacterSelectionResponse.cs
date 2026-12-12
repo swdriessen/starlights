@@ -6,7 +6,7 @@ namespace Starlights.Modules.Characters.Endpoints.Building;
 public sealed record CharacterSelectionResponse(
     [property: JsonRequired] string Id,
     [property: JsonRequired] string Name,
-    [property: JsonRequired] int Count,
+    [property: JsonRequired] int? Count,
     [property: JsonRequired] IReadOnlyList<string> Answers,
     [property: JsonRequired] IReadOnlyList<CharacterOptionResponse> Options)
 {
@@ -28,11 +28,11 @@ public sealed record CharacterSelectionResponse(
 
     /// <summary>Gets the number of required valid answers remaining.</summary>
     [JsonRequired]
-    public required int RemainingCount { get; init; }
+    public required int? RemainingCount { get; init; }
 
     /// <summary>Gets the number of retained answers beyond the declared count.</summary>
     [JsonRequired]
-    public required int ExcessCount { get; init; }
+    public required int? ExcessCount { get; init; }
 
     /// <summary>Gets the active, invalid or dormant state of each recorded answer.</summary>
     [JsonRequired]

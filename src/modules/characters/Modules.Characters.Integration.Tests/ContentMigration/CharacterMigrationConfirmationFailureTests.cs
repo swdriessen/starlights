@@ -115,7 +115,7 @@ public sealed class CharacterMigrationConfirmationFailureTests(TestContext testC
         try
         {
             // act - the receipt INSERT trigger blocks after the target build UPDATE and INSERT.
-            await WaitForProbeWaitAsync(fixture, blocker.ServerProcessId);
+            await WaitForProbeWaitAsync(fixture, blocker.ServerProcessId, confirmation);
             Func<Task> attempt = async () => await confirmation;
             var unknown = (await attempt.Should().ThrowAsync<CharacterOperationOutcomeUnknownException>()).Which;
 
@@ -146,7 +146,7 @@ public sealed class CharacterMigrationConfirmationFailureTests(TestContext testC
             fixture.Operation, token, testContext.CancellationToken), testContext.CancellationToken);
         try
         {
-            await WaitForProbeWaitAsync(fixture, blocker.ServerProcessId);
+            await WaitForProbeWaitAsync(fixture, blocker.ServerProcessId, confirmation);
 
             // act - reverse the lock order: migration owns Character/build and wants the probe;
             // this higher-priority transaction owns the probe and now wants Character.
@@ -230,7 +230,7 @@ public sealed class CharacterMigrationConfirmationFailureTests(TestContext testC
         await hold.ExecuteNonQueryAsync(testContext.CancellationToken);
     }
 
-    private async Task WaitForProbeWaitAsync(MigrationFixture fixture, int blocker)
+    private async Task WaitForProbeWaitAsync(MigrationFixture fixture, int blocker, Task confirmation)
     {
         await using var monitor = new SqlConnection(fixture.ConnectionString);
         await monitor.OpenAsync(testContext.CancellationToken);
@@ -245,6 +245,11 @@ public sealed class CharacterMigrationConfirmationFailureTests(TestContext testC
         var deadline = DateTimeOffset.UtcNow.AddSeconds(10);
         while (Convert.ToInt32(await query.ExecuteScalarAsync(testContext.CancellationToken)) == 0)
         {
+            if (confirmation.IsCompleted)
+            {
+                await confirmation;
+                throw new InvalidOperationException("The confirmation completed before blocking on the owned receipt probe.");
+            }
             if (DateTimeOffset.UtcNow >= deadline)
             {
                 throw new TimeoutException("The confirmation did not block on the owned receipt probe.");

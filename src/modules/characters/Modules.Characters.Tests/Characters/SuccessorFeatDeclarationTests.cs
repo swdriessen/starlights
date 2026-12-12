@@ -100,7 +100,7 @@ public sealed class SuccessorFeatDeclarationTests
     }
 
     [TestMethod]
-    public void SyntheticSuccessorChecksCategoryReferencesAndSourceConditionWhileLegacyRejectsNewProperty()
+    public void SyntheticFeatChecksCategoryAndReferencesAcrossInterpretedVersions()
     {
         var successor = Fixture("1.1.0", _grappler, "general-feat");
         var pack = Interpret(successor);
@@ -121,8 +121,8 @@ public sealed class SuccessorFeatDeclarationTests
         };
         Action missingFeature = () => Interpret(Fixture("1.1.0", featurePrerequisite.ToJsonString(), "general-feat"));
         missingFeature.Should().Throw<InvalidOperationException>();
-        Action legacy = () => Interpret(Fixture("1.0.0", _grappler, "general-feat"));
-        legacy.Should().Throw<InvalidOperationException>();
+        Interpret(Fixture("1.0.0", _grappler, "general-feat"))
+            .Elements["synthetic:feat:grappler"].Property<FeatDefinitionProperty>().Should().NotBeNull();
     }
 
     private static FeatDefinitionProperty Parse(string json)
@@ -134,7 +134,7 @@ public sealed class SuccessorFeatDeclarationTests
     private static string Fixture(string version, string property, string elementType)
     {
         using var stream = typeof(Ruleset).Assembly.GetManifestResourceStream(
-            "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-f05.json")!;
+            "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-fighter-authored-1.8.0.json")!;
         using var reader = new StreamReader(stream);
         var root = JsonNode.Parse(reader.ReadToEnd())!.AsObject();
         root["version"] = version;

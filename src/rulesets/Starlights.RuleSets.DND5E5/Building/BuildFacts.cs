@@ -7,6 +7,7 @@ namespace Starlights.RuleSets.DND5E5.Building;
 /// <summary>
 /// Immutable player facts, independent of the recalculable sheet.
 /// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record BuildFacts
 {
 
@@ -18,7 +19,7 @@ public sealed record BuildFacts
         IReadOnlyDictionary<string, int> inputs, IReadOnlyList<EquipmentReceipt> receipts,
         string? armorId, string? weaponId, AbilityGeneration? abilityGeneration = null,
         IReadOnlyDictionary<string, bool>? optionOverrides = null, IReadOnlyList<string>? sourceIds = null,
-        FighterAdvancementFacts? advancement = null, IReadOnlyList<WieldIntent>? wieldIntents = null)
+        WeaponAllocationFacts? weaponAllocations = null)
     {
         // Preserve malformed nulls from rehydration so the Ruleset validator can classify them before use.
         Choices = choices is null ? null! : new ReadOnlyDictionary<string, IReadOnlyList<string>>(choices.ToDictionary(
@@ -36,10 +37,8 @@ public sealed record BuildFacts
             : new ReadOnlyDictionary<string, bool>((optionOverrides ?? new Dictionary<string, bool>())
                 .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal));
         SourceIds = sourceIds is null ? null : Array.AsReadOnly(sourceIds.ToArray());
-        Advancement = advancement;
-        WieldIntents = wieldIntents is null ? null : Array.AsReadOnly(wieldIntents.Select(intent =>
-            intent is null ? null! : new WieldIntent(intent.OwnedItemId,
-                intent.HandIds is null ? null! : Array.AsReadOnly(intent.HandIds.ToArray()))).ToArray());
+        WeaponAllocations = weaponAllocations is null ? null : new WeaponAllocationFacts(
+            weaponAllocations.Version, weaponAllocations.Entries);
     }
 
     /// <summary>
@@ -107,17 +106,19 @@ public sealed record BuildFacts
     }
 
     /// <summary>
-    /// Gets versioned DND-owned class and Hit Point advancement facts; absence preserves older content pins.
+    /// Gets authored advancement facts when the exact binding supports them.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public FighterAdvancementFacts? Advancement
-    {
-        get;
-    }
+    public AuthoredAdvancementFacts? AuthoredAdvancement { get; init; }
 
-    /// <summary>Gets exact-pin retained hand intent; null denotes a prior binding.</summary>
+    // The pinned Ruleset provider validates this part against the content and owner graph.
+    [JsonInclude]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public IReadOnlyList<WieldIntent>? WieldIntents { get; }
+    internal NumericFeatDecisionFacts? FeatAbilityDecisions { get; init; }
+
+    /// <summary>Gets the exact-pin versioned allocation set; absence denotes an earlier binding.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WeaponAllocationFacts? WeaponAllocations { get; init; }
 
     /// <summary>
     /// Creates a new uncompleted build.

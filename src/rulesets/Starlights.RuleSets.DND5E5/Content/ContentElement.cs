@@ -10,6 +10,10 @@ public sealed record ContentElement(string Id, string Name, string Type, string?
     IReadOnlyDictionary<string, SheetValue> SheetValues, RequirementDeclaration? Requirement,
     IReadOnlyList<CharacterOptionGroupDefinition> CharacterOptions, bool? OptionDefault)
 {
+    /// <summary>
+    /// Gets validated author-defined tags.
+    /// </summary>
+    public IReadOnlyList<string> Tags { get; init; } = Array.Empty<string>();
 
     /// <summary>
     /// Reads a supported composition contract without reinterpreting raw JSON.

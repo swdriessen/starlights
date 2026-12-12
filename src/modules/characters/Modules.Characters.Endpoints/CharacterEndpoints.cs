@@ -29,6 +29,12 @@ public static class CharacterEndpoints
                     RewriteScalarProperty(conflictSchema, "status", JsonSchemaType.Integer, "int32");
                     RewriteScalarProperty(conflictSchema, "traceId", JsonSchemaType.String, null);
                 }
+                if (schemas is not null
+                    && schemas.TryGetValue(nameof(CharacterCapabilitiesResponse), out var capabilitySchema)
+                    && capabilitySchema is OpenApiSchema capabilities)
+                {
+                    RewriteScalarProperty(capabilities, "revision", JsonSchemaType.Integer, "int64");
+                }
 
                 return Task.CompletedTask;
             }));

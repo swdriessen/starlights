@@ -6,7 +6,7 @@ namespace Starlights.RuleSets.DND5E5.Building;
 /// <summary>
 /// An occurrence-qualified decision with current eligible candidates and retained recorded answers.
 /// </summary>
-public sealed record Selection(string Id, string Name, int Count, IReadOnlyList<string> Answers,
+public sealed record Selection(string Id, string Name, int? Count, IReadOnlyList<string> Answers,
     IReadOnlyList<ContentElement> Options, bool IsPackage, string? OriginId = null,
     IReadOnlyList<RecordedAnswer>? RecordedAnswers = null,
     IReadOnlyList<CandidateEvaluation>? CandidateEvaluations = null)
@@ -21,10 +21,10 @@ public sealed record Selection(string Id, string Name, int Count, IReadOnlyList<
     public int RecordedCount => Answers.Count;
 
     /// <summary>Gets the remaining required answer count after valid active answers.</summary>
-    public int RemainingCount => Math.Max(0, Count - (RecordedAnswers?.Count(answer => answer.State == AnswerState.Active) ?? 0));
+    public int? RemainingCount => Count is { } count ? Math.Max(0, count - (RecordedAnswers?.Count(answer => answer.State == AnswerState.Active) ?? 0)) : null;
 
     /// <summary>Gets the number of retained answers beyond the declared Selection count.</summary>
-    public int ExcessCount => Math.Max(0, Answers.Count - Count);
+    public int? ExcessCount => Count is { } count ? Math.Max(0, Answers.Count - count) : null;
 
     /// <summary>Gets the projected retained-answer status for this available decision.</summary>
     public IReadOnlyList<RecordedAnswer> AnswerStatuses => RecordedAnswers ?? [];

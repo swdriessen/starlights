@@ -6,12 +6,13 @@ namespace Starlights.RuleSets.DND5E5.Content;
 public sealed record FeatDefinitionProperty : IElementProperty
 {
     private FeatDefinitionProperty(string category, Repeatability repeatability, Requirement prerequisite,
-        AbilityDecision? abilityIncrease, IReadOnlyList<Effect> effects)
+        AbilityDecision? abilityIncrease, bool benefitsComplete, IReadOnlyList<Effect> effects)
     {
         Category = category;
         Repeat = repeatability;
         Prerequisite = prerequisite;
         AbilityIncrease = abilityIncrease;
+        BenefitsComplete = benefitsComplete;
         Effects = effects;
     }
 
@@ -27,13 +28,18 @@ public sealed record FeatDefinitionProperty : IElementProperty
     /// <summary>Gets the optional numeric Ability decision.</summary>
     public AbilityDecision? AbilityIncrease { get; }
 
+    /// <summary>
+    /// Gets the author's assertion that every benefit is represented in the declaration and Rules.
+    /// </summary>
+    public bool BenefitsComplete { get; }
+
     /// <summary>Gets typed non-reminder effect declarations.</summary>
     public IReadOnlyList<Effect> Effects { get; }
 
     /// <summary>Parses the bounded, strict successor feat declaration.</summary>
     public static FeatDefinitionProperty Parse(JsonElement raw)
     {
-        Fields(raw, "kind", "category", "repeatability", "prerequisite", "abilityIncrease", "effects");
+        Fields(raw, "kind", "category", "repeatability", "prerequisite", "abilityIncrease", "benefitsComplete", "effects");
         if (Text(raw, "kind") != "feat-definition")
         {
             throw Invalid();
@@ -48,13 +54,20 @@ public sealed record FeatDefinitionProperty : IElementProperty
         var repeatability = ParseRepeatability(Required(raw, "repeatability"));
         var prerequisite = ParseRequirement(Required(raw, "prerequisite"), 0);
         var ability = raw.TryGetProperty("abilityIncrease", out var numeric) ? ParseAbility(numeric) : null;
+        var complete = raw.TryGetProperty("benefitsComplete", out var attestation)
+            && attestation.ValueKind switch
+            {
+                JsonValueKind.True => true,
+                JsonValueKind.False => false,
+                _ => throw Invalid()
+            };
         var effects = Array(raw, "effects").Select(ParseEffect).ToArray();
         if (effects.Select(effect => effect.Id).Distinct(StringComparer.Ordinal).Count() != effects.Length)
         {
             throw Invalid();
         }
 
-        return new(category, repeatability, prerequisite, ability, System.Array.AsReadOnly(effects));
+        return new(category, repeatability, prerequisite, ability, complete, System.Array.AsReadOnly(effects));
     }
 
     internal void ValidateReferences(string elementType, IReadOnlyDictionary<string, ContentElement> elements)
@@ -125,6 +138,9 @@ public sealed record FeatDefinitionProperty : IElementProperty
 
     /// <summary>Describes adding an Ability modifier to eligible Light-weapon extra damage only if absent.</summary>
     public sealed record LightWeaponExtraDamageAbilityModifier(string Id) : Effect(Id);
+
+    /// <summary>Describes a qualifying two-handed melee die's minimum instruction.</summary>
+    public sealed record MeleeTwoHandDamageDieMinimum(string Id, int RolledAtMost, int TreatedAs) : Effect(Id);
 
     private static Repeatability ParseRepeatability(JsonElement raw)
     {
@@ -239,6 +255,16 @@ public sealed record FeatDefinitionProperty : IElementProperty
         {
             Fields(raw, "kind", "id");
             return new LightWeaponExtraDamageAbilityModifier(Text(raw, "id"));
+        }
+
+        if (kind == "melee-two-hand-damage-die-minimum")
+        {
+            Fields(raw, "kind", "id", "rolledAtMost", "treatedAs");
+            var rolledAtMost = Integer(raw, "rolledAtMost");
+            var treatedAs = Integer(raw, "treatedAs");
+            return rolledAtMost == 2 && treatedAs == 3
+                ? new MeleeTwoHandDamageDieMinimum(Text(raw, "id"), rolledAtMost, treatedAs)
+                : throw Invalid();
         }
 
         if (kind == "proficiency-choice")

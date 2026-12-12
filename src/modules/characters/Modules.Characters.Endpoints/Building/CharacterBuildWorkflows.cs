@@ -176,6 +176,7 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
                 $"character-capability-edit:{request.GetType().Name}",
                 request,
                 command,
+                true,
                 cancellationToken);
     }
 
@@ -188,7 +189,7 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
         CancellationToken cancellationToken)
     {
         return await EditCapabilityAsync(
-                characterId, request, operationKind, fingerprintIntent, command, cancellationToken);
+                characterId, request, operationKind, fingerprintIntent, command, false, cancellationToken);
     }
 
     private async Task<CharacterCapabilityEditResult?> EditCapabilityAsync<TCommand>(
@@ -197,6 +198,7 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
         string operationKind,
         object fingerprintIntent,
         TCommand command,
+        bool allowLegacyReplay,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -235,7 +237,7 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
         var prior = await store.FindOperationAsync(characterId, OwnerId, request.OperationId, cancellationToken);
         if (prior is not null)
         {
-            if (!MatchesDirectReplay(prior, operation, legacyFingerprint))
+            if (!MatchesDirectReplay(prior, operation, allowLegacyReplay ? legacyFingerprint : null))
             {
                 throw new CharacterCapabilityEditConflictException("character.operation-id-reuse");
             }
@@ -297,7 +299,7 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
                 throw new CharacterCapabilityEditConflictException("character.stale-revision");
             }
 
-            if (!MatchesDirectReplay(prior, operation, legacyFingerprint))
+            if (!MatchesDirectReplay(prior, operation, allowLegacyReplay ? legacyFingerprint : null))
             {
                 throw new CharacterCapabilityEditConflictException("character.operation-id-reuse");
             }
@@ -471,11 +473,11 @@ internal sealed class CharacterBuildWorkflows(ICurrentUser user, ICharacterEditS
     private static bool MatchesDirectReplay(
         CharacterOperationResult result,
         CharacterEditOperationRequest operation,
-        string legacyFingerprint)
+        string? legacyFingerprint)
     {
         return result switch
         {
-            CharacterLegacyOperationReceipt legacy => legacy.Fingerprint == legacyFingerprint,
+            CharacterLegacyOperationReceipt legacy => legacyFingerprint is not null && legacy.Fingerprint == legacyFingerprint,
             CharacterAcceptedOperationReceipt accepted =>
                 accepted.Fingerprint == operation.Fingerprint
                 && accepted.OperationKind == operation.OperationKind

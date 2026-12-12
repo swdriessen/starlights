@@ -17,6 +17,7 @@ internal sealed class CharacterEditOperationRecord
     public string? Status { get; set; } = CharacterEditOperationStatuses.Pending;
     public string? CapabilityPayload { get; set; }
     public string? CapabilityPayloadDigest { get; set; }
+    public bool RetainedAsEvidence { get; set; }
     public string? Failure { get; set; }
     public string? Sheet { get; set; }
     public Guid? OwnerIdAtAcceptance { get; set; }
@@ -28,7 +29,10 @@ internal sealed class CharacterEditOperationRecord
             or CharacterEditOperationLifecycle.PreviewStale
             or CharacterEditOperationLifecycle.PreviewCancelled;
 
-        if (!accepted && !preview)
+        if (!accepted && !preview
+            || RetainedAsEvidence && (!accepted || FingerprintVersion != 2
+                || OperationOrigin != CharacterEditOperationOrigins.Preview
+                || string.IsNullOrWhiteSpace(CapabilityPayload)))
         {
             throw InvalidLifecycle();
         }

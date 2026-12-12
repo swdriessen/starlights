@@ -239,6 +239,16 @@ internal sealed class CharacterMigrationStore(
     private bool TryResolve(CharacterMigrationPair pair, out CharacterMigrationDescriptor? descriptor,
         out ICharacterMigrationPlanner? planner, out ICharacterMigrationPreviewDetailValidator? detailValidator)
     {
+        if (rulesets.Contains(pair.RulesetId)
+            && rulesets.GetRequired(pair.RulesetId) is IRequiredOperationEvidenceValidation evidencePolicy
+            && (evidencePolicy.RequiredOperationEvidenceValidatorFor(pair.Source) is not null
+                || evidencePolicy.RequiredOperationEvidenceValidatorFor(pair.Target) is not null))
+        {
+            descriptor = null;
+            planner = null;
+            detailValidator = null;
+            return false;
+        }
         var matches = _descriptors.Where(value => value.Pair == pair).ToArray();
         var providers = _planners.Where(value => value.Pair == pair).ToArray();
         var detailProviders = services.GetServices<ICharacterMigrationPreviewDetailValidator>()

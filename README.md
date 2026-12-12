@@ -121,7 +121,7 @@ With the development API running, regenerate the typed client contracts from `sr
 npm run generate -w @starlights/api-client -- http://localhost:5240/openapi/v1.json
 ```
 
-Use the API's actual HTTP address when Aspire assigns a different port. Generation produces TypeScript contracts from the published OpenAPI document and the JSON schema used by the DND envelope runtime validator. Character features also validate conditional response rules before displaying results; see the [Truesight compatibility contract](src/frontend/packages/api-client/TRUESIGHT-COMPATIBILITY.md). The pinned generator runs with its own TypeScript 5 peer via `npm exec`, isolated from the application's TypeScript 7. Commit both generated outputs alongside endpoint changes. [Identity.http](src/apps/Starlights.Application/Identity.http) demonstrates token, sign-in, session and sign-out requests.
+Use the API's actual HTTP address when Aspire assigns a different port. Set `STARLIGHTS_OPENAPI_TYPESCRIPT` to the CLI script of a locally installed `openapi-typescript` 7.13.0 before running generation. The command produces TypeScript contracts from the published OpenAPI document; use the live API contract as the source for request and response shapes. [Identity.http](src/apps/Starlights.Application/Identity.http) demonstrates token, sign-in, session and sign-out requests.
 
 ### Private File Library
 
@@ -174,8 +174,9 @@ pwsh -File .\tools\diagnostics\benchmark-tests.ps1 -Configuration Release -Profi
 This builds the solution once, then runs the full .NET suite without rebuilding,
 using the test runner's default module parallelism. It retains build/test logs,
 TRX reports, counts and timings in a unique Git-ignored output directory.
-Final QA also requires the [frontend tests](#frontend-tests); this command does
-not run them. SQL/browser checks remain opt-in; report skips separately. See the
+When full-tier verification is required, final QA also requires the
+[frontend tests](#frontend-tests); this command does not run them. SQL/browser
+checks remain opt-in; report skips separately. See the
 [diagnostics guide](tools/diagnostics/README.md) for output and comparison details.
 
 ### Test timing benchmarks

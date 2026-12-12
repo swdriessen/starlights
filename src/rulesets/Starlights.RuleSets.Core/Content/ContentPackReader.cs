@@ -189,8 +189,26 @@ public sealed class ContentPackReader
                 throw new InvalidOperationException("Content Element Source metadata requires a pack Sources declaration.");
             }
 
+            var tags = Array.Empty<string>();
+            if (rawElement.TryGetProperty("tags", out var rawTags))
+            {
+                if (rawTags.ValueKind != JsonValueKind.Array)
+                {
+                    throw Invalid();
+                }
+
+                var entries = rawTags.EnumerateArray().ToArray();
+                if (entries.Any(entry => entry.ValueKind != JsonValueKind.String
+                    || string.IsNullOrWhiteSpace(entry.GetString())))
+                {
+                    throw Invalid();
+                }
+
+                tags = entries.Select(entry => entry.GetString()!).ToArray();
+            }
+
             var element = new ContentElementDocument(elementId, elementName, type, canonicalRulesetId,
-                Array.AsReadOnly(components.ToArray()), sourceId, rawElement.Clone());
+                Array.AsReadOnly(components.ToArray()), sourceId, rawElement.Clone(), Array.AsReadOnly(tags));
             if (!builder.TryAdd(elementId, element))
             {
                 throw new InvalidOperationException("Content contains duplicate Element identities.");

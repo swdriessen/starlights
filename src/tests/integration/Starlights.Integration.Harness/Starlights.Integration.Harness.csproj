@@ -16,6 +16,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="..\..\..\rulesets\Starlights.RuleSets.DND5E5.Tests\Fixtures\us02b-authored.json"
+                      LogicalName="Starlights.Integration.Fixtures.us02b-authored.json" />
+    <EmbeddedResource Include="Fixtures\us02b-third-class.json"
+                      LogicalName="Starlights.Integration.Fixtures.us02b-third-class.json" />
+    <EmbeddedResource Include="Fixtures\us02b-owner-collision.json"
+                      LogicalName="Starlights.Integration.Fixtures.us02b-owner-collision.json" />
+    <EmbeddedResource Include="Fixtures\us02b-conditional-grant.json"
+                      LogicalName="Starlights.Integration.Fixtures.us02b-conditional-grant.json" />
     <ProjectReference Include="..\..\..\apps\Starlights.Application\Starlights.Application.csproj" />
   </ItemGroup>
 

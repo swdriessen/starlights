@@ -75,6 +75,40 @@ public sealed class RuleInterpretationTests
     }
 
     [TestMethod]
+    [DataRow(1)]
+    [DataRow(20)]
+    public void Interpret_PreservesProgressionCountBoundaryValues(int count)
+    {
+        // arrange
+        var interpreter = new ContentPackInterpreter();
+        var document = Read(Rule("selection", extra: $$"""
+            ,"countByProgression":{"subject":"current-or-nearest","progression":"class-level",
+            "thresholds":[{"atLeast":1,"count":{{count}}}]}
+            """));
+
+        // act
+        var pack = interpreter.Interpret(document);
+
+        // assert
+        pack.Elements["demo:feature:root"].Rules.OfType<SelectionContentRule>().Single()
+            .CountByProgression!.Thresholds.Single().Count.Should().Be(count);
+    }
+
+    [TestMethod]
+    public void Interpret_RejectsProgressionCountAboveExistingBound()
+    {
+        var interpreter = new ContentPackInterpreter();
+        var document = Read(Rule("selection", extra: """
+            ,"countByProgression":{"subject":"current-or-nearest","progression":"class-level",
+            "thresholds":[{"atLeast":1,"count":1},{"atLeast":4,"count":21}]}
+            """));
+
+        var interpret = () => interpreter.Interpret(document);
+
+        interpret.Should().Throw<InvalidOperationException>();
+    }
+
+    [TestMethod]
     [DataRow("grant")]
     [DataRow("statistic")]
     public void Interpret_RejectsCountOnNonSelectionRules(string kind)

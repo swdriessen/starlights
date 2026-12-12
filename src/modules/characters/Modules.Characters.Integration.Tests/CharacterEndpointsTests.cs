@@ -345,8 +345,8 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         options.Should().HaveCount(2);
         options.Should().ContainSingle(option => option.Content.PackId == "srd-5.2.1")
             .Which.Content.PackVersion.Should().Be("0.2.0");
-        options.Should().ContainSingle(option => option.Content.PackId == "srd-5.2.1-f05")
-            .Which.Content.PackVersion.Should().Be("1.3.0");
+        options.Should().ContainSingle(option => option.Content.PackId == "srd-5.2.1-fighter-authored")
+            .Which.Content.PackVersion.Should().Be("1.9.0");
         var routes = _host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .SelectMany(endpoint => endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods
                 .Select(method => $"{method} {endpoint.RoutePattern.RawText}") ?? [])
@@ -661,6 +661,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
                     provider.GetServices<CharacterContentRegistration>(), provider);
                 var assembly = typeof(ContentPackInterpreter).Assembly;
                 catalog.AddEmbeddedPack(assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json");
+                catalog.AddEmbeddedPack(assembly, "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-fighter-authored-1.8.0.json");
                 using var stream = assembly.GetManifestResourceStream(
                     "Starlights.RuleSets.DND5E5.Content.srd-5.2.1-reference.json")!;
                 using var reader = new StreamReader(stream);
@@ -676,7 +677,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         using var reopened = await SignIn("owner");
         var available = await reopened.GetFromJsonAsync<RulesetOptionResponse[]>(
             "/api/characters/rulesets", testContext.CancellationToken);
-        available.Should().ContainSingle().Which.Content.PackVersion.Should().Be("0.2.1");
+        available.Should().ContainSingle(option => option.Content.PackVersion == "0.2.1");
         var details = await reopened.GetFromJsonAsync<GetCharacterDetailsResponse>(
             $"/api/characters/{id}", testContext.CancellationToken);
         details!.Character.Content!.PackVersion.Should().Be("0.2.0");

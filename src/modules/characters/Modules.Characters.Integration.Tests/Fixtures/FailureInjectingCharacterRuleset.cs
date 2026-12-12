@@ -1,16 +1,25 @@
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.RuleSets.DND5E5.Rules;
 
-namespace Starlights.Modules.Characters.Integration.Tests.Fixtures;
+namespace Modules.Characters.Integration.Tests.Fixtures;
 
 internal sealed class FailureInjectingCharacterRuleset : ICharacterRuleset,
     IContentBoundCharacterCompositionValidator, IRequiredCompositionContentValidation,
     IPersistedCharacterCompositionDecoder, IRequiredContextualCompositionContentValidation
 {
-    private readonly Ruleset _inner = new();
+    private readonly ICharacterRuleset _inner;
     private int _validationFailureKind;
     private int _decoderFailureKind;
     private int _persistedDecodeCount;
+
+    public FailureInjectingCharacterRuleset() : this(new Ruleset())
+    {
+    }
+
+    public FailureInjectingCharacterRuleset(ICharacterRuleset inner)
+    {
+        _inner = inner;
+    }
 
     public string Id => _inner.Id;
 
@@ -18,16 +27,21 @@ internal sealed class FailureInjectingCharacterRuleset : ICharacterRuleset,
 
     public int PersistedDecodeCount => Volatile.Read(ref _persistedDecodeCount);
 
-    public IReadOnlyList<CharacterCapabilityKey> RequiredValidatorKeys => _inner.RequiredValidatorKeys;
+    public IReadOnlyList<CharacterCapabilityKey> RequiredValidatorKeys =>
+        _inner is IRequiredCompositionContentValidation policy ? policy.RequiredValidatorKeys : [];
 
     public CharacterCapabilityKey? RequiredValidatorFor(CharacterContentBinding content)
     {
-        return _inner.RequiredValidatorFor(content);
+        return _inner is IRequiredCompositionContentValidation policy
+            ? policy.RequiredValidatorFor(content)
+            : null;
     }
 
     public CharacterCapabilityKey? RequiredContextualValidatorFor(CharacterContentBinding content)
     {
-        return _inner.RequiredContextualValidatorFor(content);
+        return _inner is IRequiredContextualCompositionContentValidation policy
+            ? policy.RequiredContextualValidatorFor(content)
+            : null;
     }
 
     public ICharacterComposition Initialize(CharacterContentBinding content)
@@ -77,9 +91,13 @@ internal sealed class FailureInjectingCharacterRuleset : ICharacterRuleset,
             case 3:
                 return null!;
             case 4:
-                return new Starlights.RuleSets.TEST.TestCharacterComposition("initialized-by-test");
+                return _inner.CompositionType == typeof(Starlights.RuleSets.TEST.TestCharacterComposition)
+                    ? new Ruleset().Initialize(new("srd-5.2.1", "0.2.0", "srd521:character:default"))
+                    : new Starlights.RuleSets.TEST.TestCharacterComposition("initialized-by-test");
             default:
-                return _inner.DeserializePersistedComposition(json);
+                return (_inner as IPersistedCharacterCompositionDecoder
+                    ?? throw new InvalidOperationException("The wrapped Ruleset does not decode persisted compositions."))
+                    .DeserializePersistedComposition(json);
         }
     }
 
@@ -92,7 +110,13 @@ internal sealed class FailureInjectingCharacterRuleset : ICharacterRuleset,
     public void Validate(CharacterContentBinding content, ICharacterComposition composition)
     {
         ThrowConfiguredValidationFailure();
-        _inner.Validate(content, composition);
+        if (_inner is IContentBoundCharacterCompositionValidator validator)
+        {
+            validator.Validate(content, composition);
+            return;
+        }
+
+        _inner.Validate(composition);
     }
 
     private void ThrowConfiguredValidationFailure()
