@@ -1,6 +1,6 @@
 ---
 name: msbuild
-description: "Use before MSBuild custom-target or incremental-generation repairs, XML/import/hook review, .binlog capture/replay, or assessing supported/unsupported build-speedup claims and controlled timings, even without a checkout. For MSBuild authoring itself, activate before reviewing/editing .proj/.props/.targets/.csproj/.fsproj/.vbproj or Directory.Build files, including no-change import reviews. Framework/API/.NET/ASP.NET upgrade plans and working non-SDK-to-SDK/packages.config conversions are migrations, even if they mention .csproj/NuGet: DO NOT activate. A failing assertion after a successful build is code/test debugging: DO NOT activate. Check Import/Exists, required and NuGet build/buildTransitive/nuspec imports, conditions, Inputs/Outputs, stale outputs and incorrect skips. Build checks use copies; source inputs stay read-only. Diagnose failed dotnet build/restore/pack/publish or slow evaluation/compilation/copying. Exclude SDK installation alone, C# refactoring, runtime CPU profiling and non-MSBuild builds."
+description: "Use before MSBuild custom-target or incremental-generation repairs, XML/import/hook review, .binlog capture/replay, or assessing supported/unsupported build-speedup claims and controlled timings, even without a checkout. For MSBuild authoring itself, activate before reviewing/editing .proj/.props/.targets/.csproj/.fsproj/.vbproj or Directory.Build files, including no-change import reviews. Framework/API/.NET/ASP.NET upgrade plans and working non-SDK-to-SDK/packages.config conversions are migrations, even if they mention .csproj/NuGet: DO NOT activate. A failing assertion after a successful build is code/test debugging: DO NOT activate. Check Import/Exists, required and NuGet build/buildTransitive/nuspec imports, conditions, Inputs/Outputs, stale outputs and incorrect skips. Follow repository checkout and output ownership rules; source inputs stay read-only for build-wiring-only checks. Diagnose failed dotnet build/restore/pack/publish or slow evaluation/compilation/copying. Exclude SDK installation alone, C# refactoring, runtime CPU profiling and non-MSBuild builds."
 license: MIT
 ---
 
@@ -46,23 +46,18 @@ logger-option, toolset, or privacy question.
 | Outputs are stale or required work is skipped | [incremental-build](references/incremental-build.md) | Track input-set membership as well as file timestamps; apply the repair contract below. |
 
 For build-wiring-only work, generator and source inputs are **read-only throughout**, not restored
-after tests; edit the original only as the requested repair requires.
-Allocate disposable scratch as a uniquely named directory **outside the project tree**, normally
-the OS temporary directory from `mktemp -d`; a copy inside the project can be matched by SDK
-default globs and break the later confirming build. Print the path once and write every copy, log,
-and hash under it: no fixed leaf names, pointer files, pre-deleting, or globbing to recover it.
-After the checks, remove exactly that path (never a pattern) and keep it in the report.
-Copy the project/input tree and required imports; run every scenario that adds, deletes, empties,
-or retimes inputs, or deletes `obj`/outputs, with **the copy as working directory**. A backup is not
-a verification copy, nor is an original project already under a temporary path. Compare original
-hashes before/after; equal final hashes do not excuse intermediate mutation. A confirming build of
-the repaired original must not delete outputs. If the copy cannot reproduce the environment, report
-blocked checks.
+after tests; edit them only as the requested repair requires. Follow the repository's checkout and
+output ownership rules for implementation, review and builds. For scenarios that add, delete, empty
+or retime inputs, use purpose-built test inputs only when they faithfully exercise the actual build
+contract without mutating existing source. Restrict output deletion to explicitly authorized, owned
+paths. Keep test inputs out of unintended SDK globs and remove only owned fixtures after use.
+Do not copy the project or source tree to perform these checks unless the requester explicitly
+authorizes it. If a safe, faithful check is unavailable, report it as not run and explain why.
 
 For input-set changes, prefer a persisted membership list written with `WriteLinesToFile` and
 `WriteOnlyWhenDifferent`, plus actual files in `Inputs`. A path list is not a content hash.
 Verify first/unchanged builds, deletion, older addition, empty inputs, and missing-output recovery
-on the copy. End the repair report, however brief, with three labeled explanations, not only a checklist:
+under those safety constraints. End the repair report, however brief, with three labeled explanations, not only a checklist:
 
 - **Cause:** state both blind spots: a deleted input vanishes from the timestamp comparison; an
   added input older than the output never looks newer; either skips required regeneration.

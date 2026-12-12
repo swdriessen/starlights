@@ -46,8 +46,8 @@ answering a self-contained advisory question.
 No previous output exists for the selected build. An end-to-end cold-output
 measurement includes restore, compilation, and all required work.
 
-Use an agreed disposable workspace or explicitly authorized cleanup of known
-generated paths. Inspect custom Clean behavior and shared outputs first. Do not
+Use the assigned checkout and explicitly authorized cleanup of known generated
+paths. Inspect custom Clean behavior and shared outputs first. Do not
 recursively delete every directory named `bin` or `obj`, clear shared NuGet caches,
 or stop shared build servers. If safe preparation is unavailable, report the cold
 scenario as unmeasured.
