@@ -5,5 +5,6 @@
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <ProjectReference Include="..\Starlights.RuleSets.DND5E5\Starlights.RuleSets.DND5E5.csproj" />
     <ProjectReference Include="..\..\modules\characters\Modules.Characters.Endpoints\Modules.Characters.Endpoints.csproj" />
+    <ProjectReference Include="..\..\platform\Starlights.Platform.Hosting.Abstractions\Starlights.Platform.Hosting.Abstractions.csproj" />
   </ItemGroup>
 </Project>

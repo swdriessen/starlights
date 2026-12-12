@@ -1,9 +1,7 @@
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using Starlights.RuleSets.DND5E5.Building;
-using Starlights.RuleSets.DND5E5.Endpoints.Advancement;
-
-namespace Starlights.Application.Content;
+namespace Starlights.RuleSets.DND5E5.Endpoints.Advancement;
 
 // Scope the authored D&D wire contract to authored schemas. Common Character
 // schemas remain unchanged.

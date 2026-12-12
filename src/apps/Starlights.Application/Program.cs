@@ -8,8 +8,6 @@ using Starlights.Modules.Characters.Endpoints;
 using Starlights.Modules.Characters.Building;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.RuleSets.DND5E5.Rules;
-using Starlights.RuleSets.DND5E5.Content;
-using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.Core.Content;
 using Starlights.Modules.Characters.Services.Processing;
 using Starlights.Modules.Elements;
@@ -21,8 +19,7 @@ using Starlights.Platform.Components.Serilog;
 using Starlights.Platform.Eventing.EventPublisher;
 using Starlights.Platform.Hosting;
 using Starlights.Application.Content;
-using Starlights.RuleSets.DND5E5.Endpoints.Advancement;
-using Starlights.RuleSets.DND5E5.Endpoints.Building;
+using Starlights.RuleSets.DND5E5.Endpoints;
 
 namespace Starlights.Application;
 
@@ -35,10 +32,7 @@ public sealed class Program
         builder.AddServiceDefaults();
 
         builder.Services.AddAuthorization();
-        builder.Services.AddOpenApi(options =>
-        {
-            options.AddSchemaTransformer<AuthoredAdvancementOpenApiSchemaTransformer>();
-        });
+        builder.Services.AddOpenApi();
         builder.Services.AddValidation();
         builder.Services.AddProblemDetails();
 
@@ -53,21 +47,12 @@ public sealed class Program
         {
             options.AddDefaultPolicy(policy => policy.AllowAnyHeader().AllowAnyMethod());
         });
-        builder.Services.AddSingleton<ICharacterRuleset>(services =>
-            new Ruleset(services.GetRequiredService<AuthoredCapabilityManifest>().Keys));
-        builder.Services.AddSingleton<IHitPointDieRoller, HitPointDieRoller>();
-        builder.Services.AddSingleton(DndMechanicRegistry.CreateDefault());
-        builder.Services.AddSingleton<IRulesetContentInterpreter<ContentPack>, ContentPackInterpreter>();
-        builder.Services.AddSingleton<IRulesetContentRegistration>(services =>
-            services.GetRequiredService<IRulesetContentInterpreter<ContentPack>>());
-        builder.Services.AddSingleton<CharacterContentRegistration, CharacterContentRegistration<ContentPack>>();
         builder.Services.AddSingleton<RulesetContentRegistry>();
         builder.Services.AddSingleton<ContentPackReader>();
         builder.Services.AddSingleton<CharacterRulesets>();
         AuthoredCapabilityContent.AddTo(builder.Services);
+        builder.Services.AddSingleton(CreateAuthoredCapabilityKeys);
         builder.Services.AddSingleton(CreateCharacterContentCatalog);
-        builder.Services.AddDndBuildProjection();
-        builder.Services.AddAuthoredAdvancementOptions();
 
         // add the platform services and its modules
         builder.AddStarlightsPlatform(options =>
@@ -75,6 +60,7 @@ public sealed class Program
             options.AddComponent<IdentityPlatformComponent>();
             options.AddComponent<FileManagementPlatformComponent>();
             options.AddComponent<CharacterPlatformComponent>();
+            options.AddComponent<DndPlatformComponent>();
 
             // characters module
             options.AdditionalAssemblies.Add(typeof(CharactersContext).Assembly);
@@ -99,9 +85,6 @@ public sealed class Program
         app.UseExceptionHandler();
         app.UseAuthentication();
         app.UseAuthorization();
-        app.MapAuthoredAdvancement();
-        app.MapNumericFeatDecisions();
-        app.MapAuthoredWeapons();
         _ = app.Services.GetRequiredService<CharacterContentCatalog>();
         app.MapDefaultEndpoints();
 
@@ -129,6 +112,14 @@ public sealed class Program
         app.UseHttpsRedirection();
         await app.RunAsync();
         return 0;
+    }
+
+    internal static AuthoredCapabilityKeys CreateAuthoredCapabilityKeys(IServiceProvider services)
+    {
+        var keys = services.GetRequiredService<AuthoredCapabilityManifest>().Keys;
+        return keys.Keys.Count > 0
+            ? keys
+            : throw new InvalidOperationException("The application requires authored DND5E5 capability keys.");
     }
 
     internal static CharacterContentCatalog CreateCharacterContentCatalog(IServiceProvider services)

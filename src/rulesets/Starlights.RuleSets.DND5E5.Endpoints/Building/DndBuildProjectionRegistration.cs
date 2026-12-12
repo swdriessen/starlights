@@ -13,6 +13,12 @@ public static class DndBuildProjectionRegistration
     /// </summary>
     public static void AddDndBuildProjection(this IServiceCollection services)
     {
+        if (services.Any(service => service.ServiceType == typeof(RegistrationMarker)))
+        {
+            throw new InvalidOperationException("The DND build projection is already registered.");
+        }
+
+        services.AddSingleton(new RegistrationMarker());
         services.AddSingleton<ICharacterBuildPolicyResolver, DndBuildPolicyResolver>();
         services.AddSingleton<DndAuthoredCapabilityDiscovery>();
         services.AddSingleton<ICharacterCapabilityDiscovery>(provider =>
@@ -20,4 +26,6 @@ public static class DndBuildProjectionRegistration
         services.AddSingleton<ICharacterBuildSnapshotProjector, DndCharacterBuildSnapshotProjector>();
         services.AddSingleton<ICharacterSheetCalculation, DndCharacterSheetCalculation>();
     }
+
+    private sealed class RegistrationMarker;
 }

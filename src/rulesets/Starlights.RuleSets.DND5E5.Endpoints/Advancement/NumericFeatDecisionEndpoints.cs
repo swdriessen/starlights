@@ -18,6 +18,11 @@ public static class NumericFeatDecisionEndpoints
     /// <summary>Maps the numeric feat decision operations.</summary>
     public static void MapNumericFeatDecisions(this WebApplication app)
     {
+        if (!((IApplicationBuilder)app).Properties.TryAdd(typeof(NumericFeatDecisionEndpoints).FullName + ".Endpoints", true))
+        {
+            throw new InvalidOperationException("DND numeric feat decision endpoints are already mapped.");
+        }
+
         var group = app.MapGroup("/api/characters/{characterId:guid}/numeric-feat-decisions")
             .RequireAuthorization().WithTags("DND numeric feat decisions");
         group.MapGet("", Read).WithName("GetDndNumericFeatDecisions")

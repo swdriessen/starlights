@@ -18,6 +18,11 @@ public static class AuthoredWeaponEndpoints
     /// <summary>Maps the bounded authored weapon capability.</summary>
     public static void MapAuthoredWeapons(this WebApplication app)
     {
+        if (!((IApplicationBuilder)app).Properties.TryAdd(typeof(AuthoredWeaponEndpoints).FullName + ".Endpoints", true))
+        {
+            throw new InvalidOperationException("DND authored weapon endpoints are already mapped.");
+        }
+
         var group = app.MapGroup("/api/characters/{characterId:guid}/authored-wield")
             .RequireAuthorization().WithTags("DND authored weapons");
         group.MapGet("", Read).WithName("GetDndAuthoredWeapons")

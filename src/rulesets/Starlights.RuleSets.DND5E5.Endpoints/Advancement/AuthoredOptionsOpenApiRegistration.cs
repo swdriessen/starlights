@@ -10,6 +10,12 @@ public static class AuthoredOptionsOpenApiRegistration
     /// <summary>Configures the mapped authored options operation's query parameters.</summary>
     public static void AddAuthoredAdvancementOptions(this IServiceCollection services)
     {
+        if (services.Any(service => service.ServiceType == typeof(RegistrationMarker)))
+        {
+            throw new InvalidOperationException("DND authored advancement options are already registered.");
+        }
+
+        services.AddSingleton(new RegistrationMarker());
         services.Configure<OpenApiOptions>("v1", options =>
         {
             options.AddOperationTransformer((operation, context, _) =>
@@ -43,4 +49,6 @@ public static class AuthoredOptionsOpenApiRegistration
             });
         });
     }
+
+    private sealed class RegistrationMarker;
 }

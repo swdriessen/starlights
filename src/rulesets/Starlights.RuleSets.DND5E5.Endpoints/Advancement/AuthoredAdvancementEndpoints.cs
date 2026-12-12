@@ -20,6 +20,11 @@ public static class AuthoredAdvancementEndpoints
     /// <summary>Maps the authenticated authored advancement operations.</summary>
     public static void MapAuthoredAdvancement(this WebApplication app)
     {
+        if (!((IApplicationBuilder)app).Properties.TryAdd(typeof(AuthoredAdvancementEndpoints).FullName + ".Endpoints", true))
+        {
+            throw new InvalidOperationException("DND authored advancement endpoints are already mapped.");
+        }
+
         var group = app.MapGroup("/api/characters/{characterId:guid}/authored-advancement")
             .RequireAuthorization().WithTags("DND authored advancement");
         group.MapGet("/build", ReadBuild)

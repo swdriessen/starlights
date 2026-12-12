@@ -269,12 +269,16 @@ owns the technology stack, module responsibilities and engineering boundaries.
 The [product specification](docs/specifications/SPECIFICATION.md) defines the
 target behavior; retained implementation is not proof of target compliance.
 
-The application selects Identity, FileManagement and Character workflow
+The application selects Identity, FileManagement, Character workflow and DND5E5
 components with `PlatformBuilderOptions.AddComponent<T>()`. Selected components
 configure services during `AddStarlightsPlatform` and the same components
 configure the host during `UseStarlightsPlatform`, even when automatic discovery
 is disabled. Do not combine a selected component with its direct module
 registration or endpoint mapping: duplicate composition fails explicitly.
+The DND5E5 component requires host-provided authored capability keys; the
+host also supplies the shared content registries and catalog. The application
+retains its independently declared content bindings and digest checks. Selecting
+the component does not enable automatic multi-Ruleset dispatch.
 
 ## Acknowledgements
 
