@@ -4,6 +4,7 @@
 
 - [Features and responsibilities](#features-and-responsibilities)
 - [Names and files](#names-and-files)
+- [Clean code principles](#clean-code-principles)
 - [Style and verification](#style-and-verification)
 
 These requirements apply to new and changed C# code, including agent-authored code.
@@ -64,19 +65,61 @@ an unrequested refactor.
   data separately; preserve and test required payloads without assuming the old
   CLR type is needed.
 
+## Clean code principles
+
+Apply these principles associated with Robert C. Martin as strong design
+guidelines within the assigned scope. Numeric targets are review signals, not
+mechanical limits; preserve cohesive responsibilities, explicit dependencies and
+documented behavior.
+
+- **Boy Scout Rule:** Leave changed code clearer than you found it. Fix small,
+  directly related smells in touched code when the cleanup preserves behavior
+  and remains within scope. Record unrelated or risky cleanup separately rather
+  than expanding the task.
+- **Meaningful names:** Choose intention-revealing, pronounceable names that
+  explain their role without mental mapping. Avoid obscure abbreviations,
+  type encodings and names such as `data` or `temp` when a domain name is
+  available. Retain established domain terms and widely understood technical
+  abbreviations where they are clearer.
+- **Small functions:** A function should do one thing, do it well and express
+  one level of abstraction. Aim for fewer than 20 lines of function body.
+  Extract meaningful responsibilities rather than splitting cohesive logic
+  into trivial wrappers solely to meet the target.
+- **Command-query separation:** Separate state-changing commands from queries
+  that answer questions. Queries must not change domain or persisted business
+  state.
+  Commands may return their documented outcome, such as an identifier,
+  acceptance receipt or authoritative snapshot; this does not make them queries
+  or permit hidden mutations in a lookup.
+- **Minimal arguments:** Aim for zero to two function arguments. With three or
+  more, consider whether related values form a well-named parameter object.
+  Framework-bound endpoint signatures, explicit technical dependencies such as
+  cancellation tokens and DI constructors may exceed this target. Keep
+  dependencies visible rather than hiding them in catch-all bundles.
+  Aim for no more than eight parameters in a constructor. Treat a larger
+  parameter list as a prompt to reconsider the design, not as an absolute
+  prohibition. Group related primitive values into a cohesive value object or
+  record when that better represents the domain (for example, use a `Point`
+  with `X` and `Y` instead of separate `x` and `y` parameters). Do not group
+  unrelated values solely to reduce the parameter count.
+- **No hidden side effects:** A name that implies a check or lookup must not
+  conceal unexpected state changes. Make mutations explicit in the operation's name and
+  contract, including effects on referenced mutable objects.
+- **Comments as a last resort:** Express intent through clear function and
+  variable names. Implementation comments should explain why a non-obvious
+  business rule or workaround is necessary, rather than narrating the code.
+  Required XML API documentation and Arrange-Act-Assert test labels remain
+  mandatory.
+- **F.I.R.S.T. unit tests:** Follow the
+  [unit-test design principles](./TESTING.md#unit-test-design) in the testing
+  standard; it owns test focus, isolation and validation requirements.
+
 ## Style and verification
 
 - Prefer immutable values, explicit access modifiers, nullable reference types,
   async I/O and constructor injection. Trust non-nullable DI parameters; add
   null checks only where runtime input requires them.
 - When changing source generators, retain analyzer references in generator tests.
-
-- Aim for no more than eight parameters in a constructor. Treat a larger
-  parameter list as a prompt to reconsider the design, not as an absolute
-  prohibition. Group related primitive values into a cohesive value object or
-  record when that better represents the domain (for example, use a `Point`
-  with `X` and `Y` instead of separate `x` and `y` parameters). Do not group
-  unrelated values solely to reduce the parameter count.
 
 - Add XML summaries to public types and members; use `<inheritdoc />` when
   implementing documented interfaces. Write summaries on separate lines, even
@@ -98,14 +141,31 @@ an unrequested refactor.
 - Treat `.editorconfig` as the source of truth for configured style preferences
   and severities. Use braces for applicable control-flow statements, including
   `if`, `else`, loops and `using` statements.
+- Use explicit guard clauses and early returns for invalid runtime inputs and
+  missing required state. Check prerequisites before dependent work; each guard
+  must immediately throw or return the appropriate error, using braces. Keep
+  validation separate from assignments, constructor arguments and conditional
+  expressions, and keep the happy path unnested. When restructuring existing
+  checks, preserve exception types, messages, error responses and evaluation
+  order.
+
+  ```csharp
+  var requestToken = tokens.RequestToken;
+  if (requestToken is null)
+  {
+      throw new InvalidOperationException("No antiforgery token was generated.");
+  }
+  ```
+
 - Exclude EF migration files and other generated files from style and naming
   cleanup; do not edit them by hand to satisfy analyzer rules.
 - Resolve warnings introduced by the change and warnings in changed code before
   completion; report unrelated pre-existing warnings rather than fixing them
   incidentally. Use judgment for suggestions and silent preferences, favoring
   consistency with nearby code.
-- Prefer simple conditional expressions for a clear two-branch choice; prefer
-  readable control flow over dense or nested expressions.
+- For ordinary value selection, prefer simple conditional expressions for a
+  clear two-branch choice; use guard clauses for validation and failure paths.
+  Prefer readable control flow over dense or nested expressions.
 - Apply this guidance during behavior-preserving refactoring as well as new
   work; preserve external contracts and verify behavior when moving or renaming
   code.

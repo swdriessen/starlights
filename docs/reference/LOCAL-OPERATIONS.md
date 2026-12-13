@@ -30,6 +30,13 @@ Create and reset prompt for the password twice without echoing it; redirected pa
 
 ### Sessions and ownership
 
+The [Identity endpoint composition](../../src/modules/identity/Modules.Identity/Features/IdentityEndpoints.cs)
+registers four operation slices under
+[`Features`](../../src/modules/identity/Modules.Identity/Features/):
+`Antiforgery`, `SignIn`, `Session` and `SignOut`. Each slice owns its endpoint
+and any operation-specific request or response contracts; session services
+and API protection remain shared.
+
 Sign in through the builder. Sessions have an eight-hour inactivity timeout and no remember-me option. Application restarts preserve valid sessions; sign-out revokes only the current session, while password reset and disabling revoke every account session by the next API request. Re-enabling requires a new sign-in. Keep the database, its persisted authentication keys and its backups private to the application and authorized operators.
 
 The retained Character routes now require sign-in and enforce owner isolation, including lists and nested selections. The ownership migration leaves pre-existing ownerless development Characters inaccessible rather than assigning them to an arbitrary account. Reset disposable development data if needed; new Characters receive the authenticated user's stable GUID. This is a security adapter for the retained model, not the target Character redesign.

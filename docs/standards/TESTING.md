@@ -3,6 +3,7 @@
 ## Contents
 
 - [Scope and test levels](#scope-and-test-levels)
+- [Unit-test design](#unit-test-design)
 - [Frameworks and shared infrastructure](#frameworks-and-shared-infrastructure)
 - [Browser verification](#browser-verification)
 - [Execution and evidence](#execution-and-evidence)
@@ -38,6 +39,28 @@ not waive current-increment safety or acceptance.
   [verification gates](../agentic-workflow/LOCAL-WORKFLOW.md#gates-and-local-delivery).
   Preserve the prototype policy's distinction between useful coverage and
   repetitive tests for individual names or entries.
+
+## Unit-test design
+
+Apply the F.I.R.S.T. principles to unit tests:
+
+- **Fast:** Keep unit tests quick to run with in-memory, controlled dependencies.
+  Verify real database, network and host behavior at the appropriate integration
+  or end-to-end level instead.
+- **Independent:** Each test owns its mutable state and can run alone or in any
+  order without relying on another test's setup or outcome.
+- **Repeatable:** Use deterministic inputs and control time, randomness and
+  external dependencies so the same conditions produce the same result.
+- **Self-validating:** Assertions determine success or failure automatically,
+  with useful failure messages; logs and manual inspection are not the verdict.
+- **Timely:** Write focused tests alongside the behavior they introduce or fix.
+  This principle does not mandate a test-first workflow for every task.
+
+Each unit test should verify one logical behavior with one logical assertion.
+Multiple concrete assertions may establish that single outcome; keep them
+together rather than splitting related facts into repetitive tests. Integration
+and end-to-end journeys may span several operations and outcomes, while retaining
+the isolation and automatic validation required by their test level.
 
 ## Frameworks and shared infrastructure
 
