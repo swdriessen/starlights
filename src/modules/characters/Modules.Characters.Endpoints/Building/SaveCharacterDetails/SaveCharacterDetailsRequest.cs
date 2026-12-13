@@ -2,7 +2,9 @@ using System.Text.Json.Serialization;
 
 namespace Starlights.Modules.Characters.Endpoints.Building;
 
-/// <summary>Revision-checked request to save optional personal details.</summary>
+/// <summary>
+/// Revision-checked request to save optional personal details.
+/// </summary>
 public sealed record SaveCharacterDetailsRequest(
     [property: JsonRequired] long ExpectedRevision,
     Guid OperationId,

@@ -1,0 +1,9 @@
+# Moved transport contracts retain their public CLR identities.
+[Building/*/*Request.cs]
+dotnet_diagnostic.IDE0130.severity = none
+
+[Building/GetCharacterBuildCapabilities/CharacterCapabilitiesResponse.cs]
+dotnet_diagnostic.IDE0130.severity = none
+
+[Characters/GetCharacterRulesets/RulesetOptionResponse.cs]
+dotnet_diagnostic.IDE0130.severity = none

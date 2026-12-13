@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.OpenApi;
@@ -8,6 +7,7 @@ using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter;
 using Starlights.Modules.Characters.Endpoints.Characters.GetCharacterDetails;
 using Starlights.Modules.Characters.Endpoints.Characters.GetCharacters;
+using Starlights.Modules.Characters.Endpoints.Characters.GetCharacterRulesets;
 using Starlights.Modules.Characters.Endpoints.Middleware;
 
 namespace Starlights.Modules.Characters.Endpoints;
@@ -79,34 +79,10 @@ public static class CharacterEndpoints
 
         CharacterBuildEndpoints.MapBuild(app);
         var group = app.MapGroup("/api/characters").WithTags("Characters").RequireAuthorization();
-        group.MapPost("", async (CreateCharacterRequest request, ICharacterWorkflows workflows, CancellationToken cancellationToken) =>
-        {
-            var id = await workflows.CreateAsync(request, cancellationToken);
-            return TypedResults.Created($"/api/characters/{id}", new CreateCharacterResponse(id));
-        }).WithName("CreateCharacter").WithSummary("Create and durably initialize an owned Character.")
-            .WithDescription("Commits the selected Ruleset's initial composition and exact content binding atomically. No sheet is calculated.")
-            .ProducesProblem(400).Produces(401);
-
-        group.MapGet("", async Task<Results<Ok<GetCharactersResponse>, ProblemHttpResult>> (
-            ICharacterWorkflows workflows, CancellationToken cancellationToken, int offset = 0) =>
-        {
-            if (offset < 0 || offset > int.MaxValue - 50)
-            {
-                return TypedResults.Problem(statusCode: 400, title: "The Character offset is outside the supported range.");
-            }
-
-            return TypedResults.Ok(await workflows.ListAsync(offset, cancellationToken));
-        }).WithName("ListCharacters").WithSummary("List a page of the authenticated owner's Characters.").Produces(401);
-
-        group.MapGet("/{characterId:guid}", async Task<Results<Ok<GetCharacterDetailsResponse>, NotFound>> (
-            Guid characterId, ICharacterWorkflows workflows, CancellationToken cancellationToken) =>
-            await workflows.GetAsync(characterId, cancellationToken) is { } character
-                ? TypedResults.Ok(character) : TypedResults.NotFound())
-            .WithName("GetCharacter").WithSummary("Reopen an owned Character without reinitializing its saved state.")
-            .Produces(401).Produces<CharacterConflictProblem>(409, contentType: "application/problem+json");
-
-        group.MapGet("/rulesets", (ICharacterWorkflows workflows) => TypedResults.Ok(workflows.Options))
-            .WithName("GetCharacterRulesets").WithSummary("List supported content-defined Character creation options.").Produces(401);
+        CreateCharacterEndpoint.Map(group);
+        GetCharactersEndpoint.Map(group);
+        GetCharacterDetailsEndpoint.Map(group);
+        GetCharacterRulesetsEndpoint.Map(group);
     }
 
     private sealed class RegistrationMarker;
