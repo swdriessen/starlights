@@ -119,6 +119,10 @@ documented behavior.
 - Prefer immutable values, explicit access modifiers, nullable reference types,
   async I/O and constructor injection. Trust non-nullable DI parameters; add
   null checks only where runtime input requires them.
+- Classes with more than three constructor parameters must use explicit
+  constructors rather than primary constructors. This is a constructor-syntax
+  requirement, separate from the argument-count design targets; it does not
+  apply to positional records or structs.
 - When changing source generators, retain analyzer references in generator tests.
 
 - Add XML summaries to public types and members; use `<inheritdoc />` when
