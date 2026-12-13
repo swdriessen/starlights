@@ -225,10 +225,10 @@ the code files that currently read, interpret, evaluate and present it.
 - [`ContentPackReader`](../../src/modules/rulesets/Modules.Rulesets/Content/ContentPackReader.cs)
   no longer reads `description` directly: it loops the registered component
   readers over each raw Element and attaches matching components.
-- [`ContentDescriptionComponentReader`](../../src/modules/rulesets/Modules.Rulesets/Content/Components/ContentDescriptionComponentReader.cs)
+- [`ContentDescriptionComponentReader`](../../src/modules/rulesets/Modules.Rulesets/Content/Components/Description/ContentDescriptionComponentReader.cs)
   is the description slice's reader: it claims the `description` field and
   parses it into a
-  [`ContentDescriptionComponent`](../../src/modules/rulesets/Modules.Rulesets/Content/Components/ContentDescriptionComponent.cs).
+  [`ContentDescriptionComponent`](../../src/modules/rulesets/Modules.Rulesets/Content/Components/Description/ContentDescriptionComponent.cs).
 - [`IContentElementComponentReader`](../../src/modules/rulesets/Modules.Rulesets/Content/Components/IContentElementComponentReader.cs)
   and
   [`IContentElementComponent`](../../src/modules/rulesets/Modules.Rulesets/Content/Components/IContentElementComponent.cs)

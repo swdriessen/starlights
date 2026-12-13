@@ -163,6 +163,19 @@ csharp_style_var_for_built_in_types = true:silent
 csharp_style_var_when_type_is_apparent = true:silent
 csharp_style_var_elsewhere = true:silent
 
+# Preserve public component namespaces while organizing concrete slices by responsibility.
+[**/Content/Components/Description/*.cs]
+dotnet_style_namespace_match_folder = false
+
+[**/Content/Components/Requirement/*.cs]
+dotnet_style_namespace_match_folder = false
+
+[**/Content/Components/Sheet/*.cs]
+dotnet_style_namespace_match_folder = false
+
+[**/Content/Components/Sorting/*.cs]
+dotnet_style_namespace_match_folder = false
+
 # Treat EF migration files as generated code for analyzers.
 [**/Migrations/*.cs]
 generated_code = true

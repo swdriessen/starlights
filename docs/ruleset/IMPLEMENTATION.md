@@ -24,7 +24,7 @@ The current implementation follows the generic/Ruleset boundary in two steps:
   implementations into
   [`IContentElementComponent`](../../src/modules/rulesets/Modules.Rulesets/Content/Components/IContentElementComponent.cs)
   values on the Element; the description is the first such slice
-  ([`ContentDescriptionComponent`](../../src/modules/rulesets/Modules.Rulesets/Content/Components/ContentDescriptionComponent.cs)).
+  ([`ContentDescriptionComponent`](../../src/modules/rulesets/Modules.Rulesets/Content/Components/Description/ContentDescriptionComponent.cs)).
   Hosts add extension readers by registering
   [`ContentElementComponentReaders`](../../src/modules/rulesets/Modules.Rulesets/Content/Components/ContentElementComponentReaders.cs);
   the built-in common readers always remain active.
