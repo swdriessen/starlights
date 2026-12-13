@@ -91,6 +91,46 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task ProductionRuleset_CreateEditRestartAndEdit_PreservesExactPack()
+    {
+        // arrange
+        var binding = new CharacterContentBinding("srd-5.2.1", "0.2.0", "srd521:character:default");
+        var catalog = _host.Services.GetRequiredService<CharacterContentCatalog>();
+        var digest = catalog.GetContentPackDocument(binding).RawPackSha256;
+        var interpreter = _host.Services.GetRequiredService<IRulesetContentInterpreter<ContentPack>>();
+        _host.Services.GetServices<IRulesetContentRegistration>().Single(item => item.RulesetId == "DND5E5")
+            .Should().BeSameAs(interpreter);
+        using var browser = await SignIn("owner");
+
+        // act - create and edit
+        var id = await Create(browser, ReferenceContent("Pinned journey"));
+        var initial = await Build(browser, id);
+        var species = initial.Selections.Single(item => item.Id.EndsWith("/species", StringComparison.Ordinal));
+        var edited = await Action(browser, id, "choices", new RecordCharacterChoiceRequest(
+            initial.Revision, Guid.NewGuid(), species.Id, ["srd521:species:human"]));
+
+        // act - restart and edit again
+        await _host.DisposeAsync();
+        _host = (await new IntegrationHostBuilder()
+            .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
+            .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
+            .WithRealAuthentication()
+            .Build();
+        using var reopened = await SignIn("owner");
+        var restored = await Build(reopened, id);
+        var size = restored.Selections.Single(item => item.Id.EndsWith("/size", StringComparison.Ordinal));
+        var further = await Action(reopened, id, "choices", new RecordCharacterChoiceRequest(
+            restored.Revision, Guid.NewGuid(), size.Id, ["srd521:size:medium"]));
+
+        // assert
+        restored.Should().BeEquivalentTo(edited, options => options.Excluding(snapshot => snapshot.AcceptedRevision));
+        further.Revision.Should().BeGreaterThan(restored.Revision);
+        further.Content.Should().Be(new CharacterBuildContentResponse(binding.PackId, binding.PackVersion, binding.CharacterElementId));
+        _host.Services.GetRequiredService<CharacterContentCatalog>().GetContentPackDocument(binding).RawPackSha256
+            .Should().Be(digest);
+    }
+
+    [TestMethod]
     [DataRow(null, "The Nameless One")]
     [DataRow("", "The Nameless One")]
     [DataRow("  ", "The Nameless One")]

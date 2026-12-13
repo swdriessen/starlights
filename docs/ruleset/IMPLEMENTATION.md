@@ -16,17 +16,17 @@ direction; it is not itself authorization to change the serialized format.
 
 The current implementation follows the generic/Ruleset boundary in two steps:
 
-- [`ContentPackReader`](../../src/rulesets/Starlights.RuleSets.Core/Content/ContentPackReader.cs)
+- [`ContentPackReader`](../../src/modules/rulesets/Modules.Rulesets/Content/ContentPackReader.cs)
   reads common pack and Element identity into
-  [`ContentElementDocument`](../../src/rulesets/Starlights.RuleSets.Core/Content/ContentElementDocument.cs).
+  [`ContentElementDocument`](../../src/modules/rulesets/Modules.Rulesets/Content/ContentElementDocument.cs).
   Optional composable parts are parsed by registered
-  [`IContentElementComponentReader`](../../src/rulesets/Starlights.RuleSets.Core/Content/Components/IContentElementComponentReader.cs)
+  [`IContentElementComponentReader`](../../src/modules/rulesets/Modules.Rulesets/Content/Components/IContentElementComponentReader.cs)
   implementations into
-  [`IContentElementComponent`](../../src/rulesets/Starlights.RuleSets.Core/Content/Components/IContentElementComponent.cs)
+  [`IContentElementComponent`](../../src/modules/rulesets/Modules.Rulesets/Content/Components/IContentElementComponent.cs)
   values on the Element; the description is the first such slice
-  ([`ContentDescriptionComponent`](../../src/rulesets/Starlights.RuleSets.Core/Content/Components/ContentDescriptionComponent.cs)).
+  ([`ContentDescriptionComponent`](../../src/modules/rulesets/Modules.Rulesets/Content/Components/ContentDescriptionComponent.cs)).
   Hosts add extension readers by registering
-  [`ContentElementComponentReaders`](../../src/rulesets/Starlights.RuleSets.Core/Content/Components/ContentElementComponentReaders.cs);
+  [`ContentElementComponentReaders`](../../src/modules/rulesets/Modules.Rulesets/Content/Components/ContentElementComponentReaders.cs);
   the built-in common readers always remain active.
 - The D&D 5e5 interpreter creates
   [`ContentElement`](../../src/rulesets/Starlights.RuleSets.DND5E5/Content/ContentElement.cs)
@@ -40,9 +40,9 @@ top-level component reader is registered.
 
 Named properties have a separate owner-scoped path:
 
-- [`IRulesetContentPropertyRegistration`](../../src/rulesets/Starlights.RuleSets.Core/Content/IRulesetContentPropertyRegistration.cs)
+- [`IRulesetContentPropertyRegistration`](../../src/modules/rulesets/Modules.Rulesets/Content/IRulesetContentPropertyRegistration.cs)
   supplies readers for keys inside an Element's `properties` object.
-- [`RulesetContentRegistry`](../../src/rulesets/Starlights.RuleSets.Core/Content/RulesetContentRegistry.cs)
+- [`RulesetContentRegistry`](../../src/modules/rulesets/Modules.Rulesets/Content/RulesetContentRegistry.cs)
   snapshots these claims per Ruleset and rejects
   blank or duplicate names within that owner.
 - `ContentPackReader` dispatches object values only to the selected owner's
@@ -69,8 +69,9 @@ for the DND-owned verification.
 The current implementation is a working content-loading slice, not the final
 type layout:
 
-- Core owns common parsing, `ContentElementDocument` and the composable
-  content-component seam.
+- The compiled Rulesets module owns common parsing, `ContentElementDocument`
+  and the composable content-component seam. Its assembly and namespaces
+  retain the `Starlights.RuleSets.Core` identity.
 - D&D 5e5 currently owns the validated `ContentElement` record and all
   `IElementProperty` implementations.
 - The type name and namespace of the validated model are currently
@@ -83,20 +84,20 @@ for the implemented pipeline.
 
 ## Shared Rule slices
 
-Core owns the shared Grant, Selection and Statistic definition slices under
-[`Content/Rules`](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules).
+The Rulesets module owns the shared Grant, Selection and Statistic definition slices under
+[`Content/Rules`](../../src/modules/rulesets/Modules.Rulesets/Content/Rules).
 Their data records derive from
-[`ContentRuleDefinition`](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/ContentRuleDefinition.cs),
+[`ContentRuleDefinition`](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/ContentRuleDefinition.cs),
 which retains only identity and cloned unevaluated Requirement data.
 `Kind` is discriminator metadata; `SelectionRuleDefinition` alone carries
 the number of answers in `Count`. Grant and Statistic readers reject a
 declared `count` field.
 Each slice implements
-[`IContentRuleReader`](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/IContentRuleReader.cs).
-[`ContentRuleReaders`](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/ContentRuleReaders.cs)
+[`IContentRuleReader`](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/IContentRuleReader.cs).
+[`ContentRuleReaders`](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/ContentRuleReaders.cs)
 registers the built-in readers plus extensions, dispatches by exact `kind`
 and snapshots the ordered result in
-[`ContentRulesComponent`](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/ContentRulesComponent.cs).
+[`ContentRulesComponent`](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/ContentRulesComponent.cs).
 
 Rule parsing is explicitly requested at strict interpretation, rather than
 added to common catalog loading. `ContentPackReader` and
@@ -114,7 +115,7 @@ summaries. DND5E5 owns the 1..20 Selection count bound, allowed Statistic subjec
 and operation, expression parsing, armor-condition interpretation,
 Requirement translation and all reference, cycle and evaluation checks.
 Only the dedicated
-[`ContentRuleReadException`](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/ContentRuleReadException.cs)
+[`ContentRuleReadException`](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/ContentRuleReadException.cs)
 is translated to the existing DND invalid-declaration error, retaining the
 original exception as its cause.
 

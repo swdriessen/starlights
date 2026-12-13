@@ -1,4 +1,5 @@
 using Starlights.RuleSets.DND5E5.Content;
+using Starlights.Modules.Characters.Domain.Building.Computation;
 using Starlights.RuleSets.Core.Progression;
 
 namespace Starlights.RuleSets.DND5E5.Building;
@@ -52,7 +53,7 @@ internal static class FeatPrerequisiteEvaluator
         {
             return State.Unresolved;
         }
-        var result = LevelRequirementEvaluator.Evaluate(
+        var result = CharacterLevelRequirementEvaluator.Evaluate(
             new(new LevelSubject.CharacterLevel(), minimum), evidence.Owner, level,
             evidence.Occurrences, []);
         return result.State switch

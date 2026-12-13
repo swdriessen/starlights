@@ -5,7 +5,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Starlights.RuleSets.Core\Starlights.RuleSets.Core.csproj" />
+    <ProjectReference Include="..\..\modules\rulesets\Modules.Rulesets\Modules.Rulesets.csproj" />
   </ItemGroup>
 
 </Project>

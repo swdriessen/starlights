@@ -219,22 +219,22 @@ the code files that currently read, interpret, evaluate and present it.
 
 **Generic reading (Core):**
 
-- [`ContentPackReader`](../../src/rulesets/Starlights.RuleSets.Core/Content/ContentPackReader.cs)
+- [`ContentPackReader`](../../src/modules/rulesets/Modules.Rulesets/Content/ContentPackReader.cs)
   no longer reads `description` directly: it loops the registered component
   readers over each raw Element and attaches matching components.
-- [`ContentDescriptionComponentReader`](../../src/rulesets/Starlights.RuleSets.Core/Content/Components/ContentDescriptionComponentReader.cs)
+- [`ContentDescriptionComponentReader`](../../src/modules/rulesets/Modules.Rulesets/Content/Components/ContentDescriptionComponentReader.cs)
   is the description slice's reader: it claims the `description` field and
   parses it into a
-  [`ContentDescriptionComponent`](../../src/rulesets/Starlights.RuleSets.Core/Content/Components/ContentDescriptionComponent.cs).
-- [`IContentElementComponentReader`](../../src/rulesets/Starlights.RuleSets.Core/Content/Components/IContentElementComponentReader.cs)
+  [`ContentDescriptionComponent`](../../src/modules/rulesets/Modules.Rulesets/Content/Components/ContentDescriptionComponent.cs).
+- [`IContentElementComponentReader`](../../src/modules/rulesets/Modules.Rulesets/Content/Components/IContentElementComponentReader.cs)
   and
-  [`IContentElementComponent`](../../src/rulesets/Starlights.RuleSets.Core/Content/Components/IContentElementComponent.cs)
+  [`IContentElementComponent`](../../src/modules/rulesets/Modules.Rulesets/Content/Components/IContentElementComponent.cs)
   are the generic contracts; new component slices register through
-  [`ContentElementComponentReaders`](../../src/rulesets/Starlights.RuleSets.Core/Content/Components/ContentElementComponentReaders.cs)
+  [`ContentElementComponentReaders`](../../src/modules/rulesets/Modules.Rulesets/Content/Components/ContentElementComponentReaders.cs)
   without changing Core.
-- [`ContentElementDocument`](../../src/rulesets/Starlights.RuleSets.Core/Content/ContentElementDocument.cs)
+- [`ContentElementDocument`](../../src/modules/rulesets/Modules.Rulesets/Content/ContentElementDocument.cs)
   carries the parsed components and exposes them through `GetComponent<T>()`.
-- [`ContentPackDocument`](../../src/rulesets/Starlights.RuleSets.Core/Content/ContentPackDocument.cs)
+- [`ContentPackDocument`](../../src/modules/rulesets/Modules.Rulesets/Content/ContentPackDocument.cs)
   validates the envelope against its base fields plus the registered
   component fields.
 
@@ -333,9 +333,9 @@ with a Core-owned model, reader and focused test file:
 
 | Kind | Definition | Reader | Tests |
 | --- | --- | --- | --- |
-| `grant` | [GrantRuleDefinition](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/Grant/GrantRuleDefinition.cs) | [GrantRuleReader](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/Grant/GrantRuleReader.cs) | [GrantRuleTests](../../src/rulesets/Starlights.RuleSets.Core.Tests/Content/Rules/Grant/GrantRuleTests.cs) |
-| `selection` | [SelectionRuleDefinition](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/Selection/SelectionRuleDefinition.cs) | [SelectionRuleReader](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/Selection/SelectionRuleReader.cs) | [SelectionRuleTests](../../src/rulesets/Starlights.RuleSets.Core.Tests/Content/Rules/Selection/SelectionRuleTests.cs) |
-| `statistic` | [StatisticRuleDefinition](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/Statistic/StatisticRuleDefinition.cs) | [StatisticRuleReader](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/Statistic/StatisticRuleReader.cs) | [StatisticRuleTests](../../src/rulesets/Starlights.RuleSets.Core.Tests/Content/Rules/Statistic/StatisticRuleTests.cs) |
+| `grant` | [GrantRuleDefinition](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/Grant/GrantRuleDefinition.cs) | [GrantRuleReader](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/Grant/GrantRuleReader.cs) | [GrantRuleTests](../../src/rulesets/Starlights.RuleSets.Core.Tests/Content/Rules/Grant/GrantRuleTests.cs) |
+| `selection` | [SelectionRuleDefinition](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/Selection/SelectionRuleDefinition.cs) | [SelectionRuleReader](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/Selection/SelectionRuleReader.cs) | [SelectionRuleTests](../../src/rulesets/Starlights.RuleSets.Core.Tests/Content/Rules/Selection/SelectionRuleTests.cs) |
+| `statistic` | [StatisticRuleDefinition](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/Statistic/StatisticRuleDefinition.cs) | [StatisticRuleReader](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/Statistic/StatisticRuleReader.cs) | [StatisticRuleTests](../../src/rulesets/Starlights.RuleSets.Core.Tests/Content/Rules/Statistic/StatisticRuleTests.cs) |
 
 - A Grant names an exact Element `target`; parsing does not resolve or
   apply that reference.
@@ -397,11 +397,11 @@ inside negated and short-circuited branches; missing IDs make the preview
 unsuccessful and are returned in `MissingIds`. This is not a Content Set or
 dependency-resolution preview, and it does not imply full SRD coverage.
 
-[`ContentRuleReaders`](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/ContentRuleReaders.cs)
+[`ContentRuleReaders`](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/ContentRuleReaders.cs)
 dispatches through registered
-[`IContentRuleReader`](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/IContentRuleReader.cs)
+[`IContentRuleReader`](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/IContentRuleReader.cs)
 implementations and returns a
-[`ContentRulesComponent`](../../src/rulesets/Starlights.RuleSets.Core/Content/Rules/ContentRulesComponent.cs).
+[`ContentRulesComponent`](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/ContentRulesComponent.cs).
 It rejects unsupported kinds and duplicate local Rule IDs. Extensions are
 additive; they do not replace the built-in readers. The registration and
 deferred-validation behavior is covered by
@@ -576,10 +576,10 @@ preparation, matching, sheet projection and casting are outside this slice.
   owns parsing and structural validation of `properties.spell`.
 - [`ContentPackInterpreter`](../../src/rulesets/Starlights.RuleSets.DND5E5/Content/ContentPackInterpreter.cs)
   registers that reader through the Ruleset-neutral
-  [`IRulesetContentPropertyRegistration`](../../src/rulesets/Starlights.RuleSets.Core/Content/IRulesetContentPropertyRegistration.cs)
+  [`IRulesetContentPropertyRegistration`](../../src/modules/rulesets/Modules.Rulesets/Content/IRulesetContentPropertyRegistration.cs)
   contract. Registering the DND5E5 interpreter makes its parser available
   automatically, only for that owner.
-- [`ContentPackReader`](../../src/rulesets/Starlights.RuleSets.Core/Content/ContentPackReader.cs)
+- [`ContentPackReader`](../../src/modules/rulesets/Modules.Rulesets/Content/ContentPackReader.cs)
   dispatches named property values through the selected owner's registry;
   Core has no spell-specific parsing.
 - [`ContentPack`](../../src/rulesets/Starlights.RuleSets.DND5E5/Content/ContentPack.cs)

@@ -1,4 +1,5 @@
 using Starlights.Modules.Characters.Domain.Building;
+using Starlights.Modules.Characters.Domain.Building.Computation;
 using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.Core.Progression;
 using Starlights.RuleSets.DND5E5.Content;
@@ -244,7 +245,7 @@ internal sealed class BuildOccurrenceGraph(
                             return new ProgressionBinding(occurrence,
                                 item.Element.Property<ProgressionProperty>()!.Declaration, level);
                         }).ToArray();
-                    selection = selection with { CountResolution = count.Resolve(ruleOwner, Keys, bindings) };
+                    selection = selection with { CountResolution = CharacterProgressionSelectionCountEvaluator.Resolve(count, ruleOwner, Keys, bindings) };
                 }
                 RegisterDecision(origin, ruleOwner, rule.Id);
                 Decisions.Add((origin, element, selection, path));

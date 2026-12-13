@@ -163,6 +163,27 @@ public sealed class ContentLoadingTests
     }
 
     [TestMethod]
+    public void CharacterCatalog_DoesNotPublishRejectedFeatureOnlyPack()
+    {
+        // arrange
+        var (catalog, _, _) = CreateTestCatalog();
+        var featureOnly = _testPack.Replace("\"type\": \"character\"", "\"type\": \"feature\"", StringComparison.Ordinal);
+        var binding = new CharacterContentBinding("test-initialization", "1.0.0", "test:character:default");
+
+        // act
+        Action reject = () => catalog.AddPack(featureOnly);
+
+        // assert
+        reject.Should().Throw<InvalidOperationException>()
+            .WithMessage("Bundled content has no Character Element or duplicates an existing binding.");
+        catalog.Options.Should().BeEmpty();
+        Action missing = () => catalog.GetContentPackDocument(binding);
+        missing.Should().Throw<KeyNotFoundException>();
+        catalog.AddPack(_testPack);
+        catalog.GetContentPackDocument(binding).Id.Should().Be("test-initialization");
+    }
+
+    [TestMethod]
     public void ContentReader_RequiresAnExplicitRegistrationForEveryOwner()
     {
         var registry = new RulesetContentRegistry([new TestContentPackInterpreter()]);

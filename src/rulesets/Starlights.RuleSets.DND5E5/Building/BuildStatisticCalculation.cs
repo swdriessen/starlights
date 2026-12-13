@@ -1,5 +1,6 @@
 using Starlights.RuleSets.DND5E5.Content;
 using Starlights.RuleSets.Core.Computation;
+using Starlights.Modules.Characters.Domain.Building.Computation;
 
 namespace Starlights.RuleSets.DND5E5.Building;
 
@@ -17,7 +18,7 @@ internal sealed class BuildStatisticCalculation
     private readonly IReadOnlySet<string> _unresolvedStatistics;
     private readonly Dictionary<string, int?> _ordinaryScores = new(StringComparer.Ordinal);
     private readonly List<FeatAbilityContribution> _numericContributions = [];
-    private readonly StatisticDependencyEvaluator _evaluator;
+    private readonly CharacterStatisticDependencyEvaluator _evaluator;
 
     internal BuildStatisticCalculation(
         IReadOnlyDictionary<string, List<(string Value, string Source)>> contributions,

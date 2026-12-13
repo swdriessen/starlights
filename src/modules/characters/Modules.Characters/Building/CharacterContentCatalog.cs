@@ -9,7 +9,7 @@ namespace Starlights.Modules.Characters.Building;
 public sealed class CharacterContentCatalog
 {
     private readonly List<CharacterCreationOption> _options = [];
-    private readonly Dictionary<(string Id, string Version), ContentPackDocument> _packs = [];
+    private readonly ContentPackCatalog _packs = new();
     private readonly ContentPackReader _reader;
     private readonly CharacterRulesets _characterRulesets;
 
@@ -64,7 +64,7 @@ public sealed class CharacterContentCatalog
     /// <returns>The shared validated document for that exact pack version.</returns>
     public ContentPackDocument GetContentPackDocument(CharacterContentBinding binding)
     {
-        return _packs[(binding.PackId, binding.PackVersion)];
+        return _packs.GetRequired(binding.PackId, binding.PackVersion);
     }
 
     /// <summary>Loads an embedded pack, surfacing missing content rather than inventing defaults.</summary>
@@ -84,7 +84,7 @@ public sealed class CharacterContentCatalog
     private void AddPack(ContentPackDocument pack)
     {
         _characterRulesets.GetRequired(pack.RulesetId);
-        if (_packs.ContainsKey((pack.Id, pack.Version)))
+        if (_packs.Contains(pack.Id, pack.Version))
         {
             throw new InvalidOperationException("Bundled content duplicates an exact pack identity.");
         }
@@ -110,7 +110,7 @@ public sealed class CharacterContentCatalog
             throw new InvalidOperationException("Bundled content has no Character Element or duplicates an existing binding.");
         }
 
-        _packs.Add((pack.Id, pack.Version), pack);
+        _packs.Add(pack);
         _options.AddRange(additions.Select(option => new CharacterCreationOption(option.RulesetId, option.Name,
             pack.Name, option.Content, option.Definition.Clone())));
     }

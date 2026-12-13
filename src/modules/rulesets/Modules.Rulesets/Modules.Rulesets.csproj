@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Starlights.RuleSets.Core</AssemblyName>
+    <RootNamespace>Starlights.RuleSets.Core</RootNamespace>
+    <Company>Starlights.RuleSets.Core</Company>
+    <Product>Starlights.RuleSets.Core</Product>
+    <AssemblyTitle>Starlights.RuleSets.Core</AssemblyTitle>
+  </PropertyGroup>
+</Project>

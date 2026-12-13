@@ -1,4 +1,5 @@
 using Starlights.Modules.Characters.Domain.Building;
+using Starlights.Modules.Characters.Domain.Building.Computation;
 using Starlights.RuleSets.Core.Progression;
 using Starlights.RuleSets.DND5E5.Content;
 
@@ -39,7 +40,7 @@ internal static class AuthoredHitPointBinding
             .Select(item => new ProgressionBinding(graph.OccurrenceKeys[item.Path],
                 item.Element.Property<ProgressionProperty>()!.Declaration,
                 graph.OccurrenceKeys[item.Path] == owner ? entry.Level : null)).ToArray();
-        var resolved = ProgressionResolver.Resolve(origin, mechanic.Progression, graph.Keys, bindings);
+        var resolved = CharacterProgressionResolver.Resolve(origin, mechanic.Progression, graph.Keys, bindings);
         if (resolved.State != ProgressionResolutionState.Resolved || resolved.OwnerOccurrence != owner
             || resolved.Level != entry.Level)
         {

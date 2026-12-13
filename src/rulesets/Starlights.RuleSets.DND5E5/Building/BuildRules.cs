@@ -1,5 +1,6 @@
 using Starlights.Modules.Characters.Domain;
 using Starlights.Modules.Characters.Domain.Building;
+using Starlights.Modules.Characters.Domain.Building.Computation;
 using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.Core.Content.Rules.Selection;
 using Starlights.RuleSets.Core.Progression;
@@ -860,7 +861,7 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
                             ? active.Level : (int?)null;
                     return new ProgressionBinding(owner, item.Element.Property<ProgressionProperty>()!.Declaration, entry);
                 }).ToArray();
-            var evaluated = LevelRequirementEvaluator.Evaluate(level.Requirement, origin,
+            var evaluated = CharacterLevelRequirementEvaluator.Evaluate(level.Requirement, origin,
                 CharacterLevel(facts, view), view.OccurrenceKeys, bindings);
             return evaluated.State switch
             {

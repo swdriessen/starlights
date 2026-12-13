@@ -71,6 +71,9 @@
   <Folder Name="/src/modules/identity/tests/">
     <Project Path="src/modules/identity/Modules.Identity.Tests/Modules.Identity.Tests.csproj" />
   </Folder>
+  <Folder Name="/src/modules/rulesets/">
+    <Project Path="src/modules/rulesets/Modules.Rulesets/Modules.Rulesets.csproj" />
+  </Folder>
   <Folder Name="/src/platform/">
     <Project Path="src/platform/Starlights.Platform.Data/Starlights.Platform.Data.csproj" />
     <Project Path="src/platform/Starlights.Platform.Hosting.Abstractions/Starlights.Platform.Hosting.Abstractions.csproj" />
@@ -88,7 +91,6 @@
     <Project Path="src/platform/Starlights.Platform.Tests/Starlights.Platform.Tests.csproj" />
   </Folder>
   <Folder Name="/src/rulesets/">
-    <Project Path="src/rulesets/Starlights.RuleSets.Core/Starlights.RuleSets.Core.csproj" />
     <Project Path="src/rulesets/Starlights.RuleSets.DND5E5.Endpoints/Starlights.RuleSets.DND5E5.Endpoints.csproj" />
     <Project Path="src/rulesets/Starlights.RuleSets.DND5E5/Starlights.RuleSets.DND5E5.csproj" />
     <Project Path="src/rulesets/Starlights.RuleSets.TEST/Starlights.RuleSets.TEST.csproj" />

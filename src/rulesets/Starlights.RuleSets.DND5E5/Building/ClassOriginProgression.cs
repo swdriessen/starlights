@@ -1,4 +1,5 @@
 using Starlights.RuleSets.Core.Progression;
+using Starlights.Modules.Characters.Domain.Building.Computation;
 
 namespace Starlights.RuleSets.DND5E5.Building;
 
@@ -17,7 +18,7 @@ internal static class ClassOriginProgression
             }
             if (classes.Contains(current))
             {
-                return ProgressionResolver.Resolve(current, progressionKey, occurrences,
+                return CharacterProgressionResolver.Resolve(current, progressionKey, occurrences,
                     bindings.Where(binding => binding.OwnerOccurrence == current).ToArray());
             }
         }
