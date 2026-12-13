@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Starlights.Integration.Drivers.Characters</RootNamespace>
+    <NoWarn>$(NoWarn);MSTEST0001</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\modules\characters\Modules.Characters.Endpoints\Modules.Characters.Endpoints.csproj" />
+    <ProjectReference Include="..\..\Starlights.Integration.Harness\Starlights.Integration.Harness.csproj" />
+  </ItemGroup>
+</Project>
