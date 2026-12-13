@@ -131,6 +131,14 @@ advancement operations under
 | POST | `/operations/{operationId}/confirm`, `/operations/{operationId}/cancel` | Saved preview lifecycle |
 
 See the [authored advancement endpoints](../../src/rulesets/Starlights.RuleSets.DND5E5.Endpoints/Advancement/AuthoredAdvancementEndpoints.cs).
+Each DND5E5 HTTP operation has its own slice under
+[`Advancement`](../../src/rulesets/Starlights.RuleSets.DND5E5.Endpoints/Advancement/):
+build and options reads, gain edits and previews, corrections, preview lifecycle,
+numeric feat decisions and weapon allocations. Operation-specific contracts are
+colocated; contracts used by paired operations and shared projection/lifecycle
+logic live in their nearest common capability folder. The three endpoint
+composition classes retain the existing authenticated route groups.
+
 These operations have capability-specific request and response types and are
 bound to the saved authored content. A saved preview is not an accepted
 Character edit. Shared Character build reads remain under `/build`; there is
