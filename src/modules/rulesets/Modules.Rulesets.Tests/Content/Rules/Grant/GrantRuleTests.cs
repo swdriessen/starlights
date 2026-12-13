@@ -3,7 +3,7 @@ using AwesomeAssertions;
 using Starlights.RuleSets.Core.Content.Rules;
 using Starlights.RuleSets.Core.Content.Rules.Grant;
 
-namespace Starlights.RuleSets.Core.Tests.Content.Rules.Grant;
+namespace Modules.Rulesets.Tests.Content.Rules.Grant;
 
 [TestClass]
 public sealed class GrantRuleTests

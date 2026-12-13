@@ -1,7 +1,7 @@
 using AwesomeAssertions;
 using Starlights.RuleSets.Core.Progression;
 
-namespace Starlights.RuleSets.Core.Tests.Progression;
+namespace Modules.Rulesets.Tests.Progression;
 
 [TestClass]
 public sealed class ProgressionResolverTests

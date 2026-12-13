@@ -1,7 +1,7 @@
 using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.Core.Content.Rules;
 
-namespace Starlights.RuleSets.Core.Tests.Content.Rules;
+namespace Modules.Rulesets.Tests.Content.Rules;
 
 internal static class RuleTestContent
 {

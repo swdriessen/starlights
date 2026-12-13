@@ -268,20 +268,20 @@ the code files that currently read, interpret, evaluate and present it.
 
 **Unit tests for these parts:**
 
-- [`DescriptionTests`](../../src/rulesets/Starlights.RuleSets.Core.Tests/Content/DescriptionTests.cs)
+- [`DescriptionTests`](../../src/modules/rulesets/Modules.Rulesets.Tests/Content/DescriptionTests.cs)
   covers the description slice in isolation: parsing a demo pack string into
   a description component, the omitted case and the invalid-value case,
   without any Ruleset or module dependencies.
-- [`ComponentRegistrationTests`](../../src/rulesets/Starlights.RuleSets.Core.Tests/Content/ComponentRegistrationTests.cs)
+- [`ComponentRegistrationTests`](../../src/modules/rulesets/Modules.Rulesets.Tests/Content/ComponentRegistrationTests.cs)
   covers the extension seam: registering a test-only component reader
   without Core changes, envelope acceptance and rejection, reserved and
   duplicate field claims, and default host composition.
-  New generic parsing tests belong in `Starlights.RuleSets.Core.Tests`.
+  New generic parsing tests belong in `Modules.Rulesets.Tests`.
 - [`ContentLoadingTests`](../../src/modules/characters/Modules.Characters.Tests/Characters/ContentLoadingTests.cs)
   covers the generic reader: common metadata validation and retaining
   unknown declarations for the interpreter. These tests currently live in
   the Characters module tests; migrating them to
-  `Starlights.RuleSets.Core.Tests` is part of the restructuring direction.
+  `Modules.Rulesets.Tests` is part of the restructuring direction.
 - [`ContentDeclarationTests`](../../src/modules/characters/Modules.Characters.Tests/Characters/ContentDeclarationTests.cs)
   covers D&D interpretation of authored fixtures, including Elements with
   descriptions and rejected invalid declarations.
@@ -333,9 +333,9 @@ with a Core-owned model, reader and focused test file:
 
 | Kind | Definition | Reader | Tests |
 | --- | --- | --- | --- |
-| `grant` | [GrantRuleDefinition](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/Grant/GrantRuleDefinition.cs) | [GrantRuleReader](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/Grant/GrantRuleReader.cs) | [GrantRuleTests](../../src/rulesets/Starlights.RuleSets.Core.Tests/Content/Rules/Grant/GrantRuleTests.cs) |
-| `selection` | [SelectionRuleDefinition](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/Selection/SelectionRuleDefinition.cs) | [SelectionRuleReader](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/Selection/SelectionRuleReader.cs) | [SelectionRuleTests](../../src/rulesets/Starlights.RuleSets.Core.Tests/Content/Rules/Selection/SelectionRuleTests.cs) |
-| `statistic` | [StatisticRuleDefinition](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/Statistic/StatisticRuleDefinition.cs) | [StatisticRuleReader](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/Statistic/StatisticRuleReader.cs) | [StatisticRuleTests](../../src/rulesets/Starlights.RuleSets.Core.Tests/Content/Rules/Statistic/StatisticRuleTests.cs) |
+| `grant` | [GrantRuleDefinition](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/Grant/GrantRuleDefinition.cs) | [GrantRuleReader](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/Grant/GrantRuleReader.cs) | [GrantRuleTests](../../src/modules/rulesets/Modules.Rulesets.Tests/Content/Rules/Grant/GrantRuleTests.cs) |
+| `selection` | [SelectionRuleDefinition](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/Selection/SelectionRuleDefinition.cs) | [SelectionRuleReader](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/Selection/SelectionRuleReader.cs) | [SelectionRuleTests](../../src/modules/rulesets/Modules.Rulesets.Tests/Content/Rules/Selection/SelectionRuleTests.cs) |
+| `statistic` | [StatisticRuleDefinition](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/Statistic/StatisticRuleDefinition.cs) | [StatisticRuleReader](../../src/modules/rulesets/Modules.Rulesets/Content/Rules/Statistic/StatisticRuleReader.cs) | [StatisticRuleTests](../../src/modules/rulesets/Modules.Rulesets.Tests/Content/Rules/Statistic/StatisticRuleTests.cs) |
 
 - A Grant names an exact Element `target`; parsing does not resolve or
   apply that reference.
@@ -405,7 +405,7 @@ implementations and returns a
 It rejects unsupported kinds and duplicate local Rule IDs. Extensions are
 additive; they do not replace the built-in readers. The registration and
 deferred-validation behavior is covered by
-[`RuleRegistrationTests`](../../src/rulesets/Starlights.RuleSets.Core.Tests/Content/Rules/RuleRegistrationTests.cs).
+[`RuleRegistrationTests`](../../src/modules/rulesets/Modules.Rulesets.Tests/Content/Rules/RuleRegistrationTests.cs).
 
 Common pack reading still retains unevaluated Rules. A strict interpreter
 explicitly calls `ContentRuleReaders.Read(elementDocument)`; Rules are not

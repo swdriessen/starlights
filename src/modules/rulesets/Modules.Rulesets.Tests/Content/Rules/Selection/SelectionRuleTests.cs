@@ -3,7 +3,7 @@ using Starlights.RuleSets.Core.Content.Rules;
 using Starlights.RuleSets.Core.Content.Rules.Selection;
 using Starlights.RuleSets.Core.Progression;
 
-namespace Starlights.RuleSets.Core.Tests.Content.Rules.Selection;
+namespace Modules.Rulesets.Tests.Content.Rules.Selection;
 
 [TestClass]
 public sealed class SelectionRuleTests

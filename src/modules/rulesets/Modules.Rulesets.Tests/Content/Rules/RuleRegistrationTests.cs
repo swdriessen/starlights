@@ -2,7 +2,7 @@ using System.Text.Json;
 using AwesomeAssertions;
 using Starlights.RuleSets.Core.Content.Rules;
 
-namespace Starlights.RuleSets.Core.Tests.Content.Rules;
+namespace Modules.Rulesets.Tests.Content.Rules;
 
 [TestClass]
 public sealed class RuleRegistrationTests

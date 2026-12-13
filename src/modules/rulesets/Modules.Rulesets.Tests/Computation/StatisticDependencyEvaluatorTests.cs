@@ -1,7 +1,7 @@
 using AwesomeAssertions;
 using Starlights.RuleSets.Core.Computation;
 
-namespace Starlights.RuleSets.Core.Tests.Computation;
+namespace Modules.Rulesets.Tests.Computation;
 
 [TestClass]
 public sealed class StatisticDependencyEvaluatorTests

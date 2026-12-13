@@ -145,7 +145,7 @@ reader and structural validation, registration and focused tests:
 4. Keep interpretation and applicability validation in the owning Ruleset.
    The spell slice also implements DND5E5's `IElementProperty` to retain the
    component in its interpreted model; that interface is not a Core contract.
-5. Put shared parsing tests in `Starlights.RuleSets.Core.Tests`, and
+5. Put shared parsing tests in `Modules.Rulesets.Tests`, and
    Ruleset-specific tests in that Ruleset's test project, such as
    `Starlights.RuleSets.DND5E5.Tests`. Load demo JSON through the registered
    reader and assert the component under test, not unrelated Element fields.

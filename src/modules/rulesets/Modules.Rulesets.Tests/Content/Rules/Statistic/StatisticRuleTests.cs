@@ -2,7 +2,7 @@ using AwesomeAssertions;
 using Starlights.RuleSets.Core.Content.Rules;
 using Starlights.RuleSets.Core.Content.Rules.Statistic;
 
-namespace Starlights.RuleSets.Core.Tests.Content.Rules.Statistic;
+namespace Modules.Rulesets.Tests.Content.Rules.Statistic;
 
 [TestClass]
 public sealed class StatisticRuleTests

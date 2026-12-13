@@ -1,7 +1,7 @@
 using AwesomeAssertions;
 using Starlights.RuleSets.Core.Content;
 
-namespace Starlights.RuleSets.Core.Tests.Content;
+namespace Modules.Rulesets.Tests.Content;
 
 [TestClass]
 public sealed class ContentPackCatalogTests

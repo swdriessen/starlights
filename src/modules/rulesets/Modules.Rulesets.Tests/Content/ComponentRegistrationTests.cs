@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.Core.Content.Components;
 
-namespace Starlights.RuleSets.Core.Tests.Content;
+namespace Modules.Rulesets.Tests.Content;
 
 [TestClass]
 public sealed class ComponentRegistrationTests
