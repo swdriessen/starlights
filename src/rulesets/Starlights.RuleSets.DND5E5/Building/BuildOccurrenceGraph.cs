@@ -232,7 +232,7 @@ internal sealed class BuildOccurrenceGraph(
             {
                 if (selection.CountByProgression is { } count)
                 {
-                    var bindings = Occurrences.Where(item => item.Element.Property<ProgressionProperty>() is not null)
+                    var bindings = Occurrences.Where(item => item.Element.GetComponent<ProgressionComponent>() is not null)
                         .Select(item =>
                         {
                             var occurrence = OccurrenceKeys[item.Path];
@@ -243,7 +243,7 @@ internal sealed class BuildOccurrenceGraph(
                                 && Keys.Contains(OccurrenceKey.Entry(occurrence, entry.EntryId.ToString("D")))
                                     ? entry.Level : (int?)null;
                             return new ProgressionBinding(occurrence,
-                                item.Element.Property<ProgressionProperty>()!.Declaration, level);
+                                item.Element.GetComponent<ProgressionComponent>()!.Declaration, level);
                         }).ToArray();
                     selection = selection with { CountResolution = CharacterProgressionSelectionCountEvaluator.Resolve(count, ruleOwner, Keys, bindings) };
                 }

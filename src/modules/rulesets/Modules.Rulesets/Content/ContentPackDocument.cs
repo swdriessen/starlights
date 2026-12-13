@@ -14,8 +14,8 @@ public sealed class ContentPackDocument
 
     private static readonly HashSet<string> _elementFields = new(StringComparer.Ordinal)
     {
-        "id", "name", "type", "ruleset", "rules", "ability", "properties", "sheet",
-        "source", "requirement", "characterOptions", "optionDefault", "tags"
+        "id", "name", "type", "ruleset", "ability", "properties",
+        "source", "characterOptions", "optionDefault", "tags"
     };
 
     private readonly IReadOnlySet<string> _componentFields;

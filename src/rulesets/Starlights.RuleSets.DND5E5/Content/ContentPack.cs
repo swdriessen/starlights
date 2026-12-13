@@ -43,8 +43,6 @@ public sealed class ContentPack
             ("tool-proficiency", ParseToolProficiency),
             ("feat-definition", FeatDefinitionProperty.Parse));
 
-    private static readonly ContentRuleReaders _ruleReaders = new();
-
     private static readonly IReadOnlyDictionary<string, Func<JsonElement, SheetValue>> _sheetValueHandlers =
         RegisterHandlers(
             ("text", ParseTextValue),
@@ -107,8 +105,8 @@ public sealed class ContentPack
                 characterOptions = ParseCharacterOptions(optionGroups);
             }
 
-            var requirement = raw.TryGetProperty("requirement", out var declaredRequirement)
-                ? ParseRequirement(declaredRequirement)
+            var requirement = commonElement.GetComponent<ContentRequirementComponent>() is { } declaredRequirement
+                ? ParseRequirement(declaredRequirement.Declaration)
                 : null;
 
             var properties = new List<IElementProperty>();
@@ -124,15 +122,14 @@ public sealed class ContentPack
             {
                 foreach (var part in namedParts.EnumerateObject())
                 {
-                    IElementProperty property = part.Name switch
+                    IElementProperty? property = part.Name switch
                     {
                         "spell" when commonElement.Type == "spell"
                             && commonElement.GetComponent<SpellDefinitionComponent>() is { } spell => spell,
                         "spell" when commonElement.Type != "spell" =>
                             throw new InvalidOperationException("DND5E5 spell properties require a parsed spell component on a spell Element."),
                         "progression" when commonElement.Type == "class"
-                            && commonElement.GetComponent<ProgressionComponent>() is { } progression =>
-                                new ProgressionProperty(progression.Declaration),
+                            && commonElement.GetComponent<ProgressionComponent>() is not null => null,
                         "hitPointGain" when commonElement.GetComponent<HitPointGainComponent>() is { } gain => gain,
                         "weaponProficiency" when commonElement.Type is "class" or "feature"
                             && commonElement.GetComponent<WeaponProficiencyProperty>() is { } weaponProficiency =>
@@ -140,7 +137,10 @@ public sealed class ContentPack
                         _ => throw new InvalidOperationException(
                             "DND5E5 named properties have missing or mismatched parsed components.")
                     };
-                    properties.Add(property);
+                    if (property is not null)
+                    {
+                        properties.Add(property);
+                    }
                 }
             }
             else if (raw.TryGetProperty("properties", out var parts))
@@ -203,47 +203,41 @@ public sealed class ContentPack
 
             var entries = new List<SheetEntry>();
             var values = new Dictionary<string, SheetValue>(StringComparer.Ordinal);
-            if (raw.TryGetProperty("sheet", out var sheet))
+            if (commonElement.GetComponent<ContentSheetComponent>() is { } sheet)
             {
-                Fields(sheet, "entries", "values");
-                if (sheet.TryGetProperty("values", out var declaredValues))
+                foreach (var (name, binding) in sheet.Values)
                 {
-                    foreach (var value in declaredValues.EnumerateObject())
-                    {
-                        if (!System.Text.RegularExpressions.Regex.IsMatch(value.Name, "^[a-z][a-z0-9-]*$"))
-                        {
-                            throw Invalid();
-                        }
-
-                        var binding = value.Value;
-                        if (binding.ValueKind == JsonValueKind.Object)
-                        {
-                            var kind = Text(binding, "kind");
-                            if (!_sheetValueHandlers.TryGetValue(kind, out var handler))
-                            {
-                                throw Invalid();
-                            }
-
-                            values.Add(value.Name, handler(binding));
-                        }
-                        else
-                        {
-                            var expression = binding.ValueKind == JsonValueKind.Number ? binding.GetInt32().ToString(CultureInfo.InvariantCulture) : binding.GetString() ?? throw Invalid();
-                            _ = NumericExpression.Parse(expression);
-                            values.Add(value.Name, new("numeric", expression));
-                        }
-                    }
-                }
-                var entryIds = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var entry in sheet.GetProperty("entries").EnumerateArray())
-                {
-                    Fields(entry, "id", "name", "description", "usage");
-                    if (!entryIds.Add(Text(entry, "id")))
+                    if (!System.Text.RegularExpressions.Regex.IsMatch(name, "^[a-z][a-z0-9-]*$"))
                     {
                         throw Invalid();
                     }
 
-                    entries.Add(new(Optional(entry, "name") ?? Text(raw, "name"), Optional(entry, "description"), Optional(entry, "usage"), Text(entry, "id")));
+                    if (binding.ValueKind == JsonValueKind.Object)
+                    {
+                        var kind = Text(binding, "kind");
+                        if (!_sheetValueHandlers.TryGetValue(kind, out var handler))
+                        {
+                            throw Invalid();
+                        }
+
+                        values.Add(name, handler(binding));
+                    }
+                    else
+                    {
+                        var expression = binding.ValueKind == JsonValueKind.Number
+                            ? binding.GetInt32().ToString(CultureInfo.InvariantCulture)
+                            : binding.GetString() ?? throw Invalid();
+                        _ = NumericExpression.Parse(expression);
+                        values.Add(name, new("numeric", expression));
+                    }
+                }
+
+                foreach (var entry in sheet.Entries)
+                {
+                    var name = entry.Name is { Length: > 0 } ? entry.Name : commonElement.Name;
+                    var description = entry.Description is { Length: > 0 } ? entry.Description : null;
+                    var usage = entry.Usage is { Length: > 0 } ? entry.Usage : null;
+                    entries.Add(new(name, description, usage, entry.Id));
                 }
             }
             var sourceId = commonElement.SourceId ?? (isReferencePackIdentity ? _referenceSourceId : null);
@@ -251,7 +245,8 @@ public sealed class ContentPack
                 commonElement.GetComponent<ContentDescriptionComponent>()?.Text, sourceId, Array.AsReadOnly(rules),
                 properties.AsReadOnly(),
                 entries.AsReadOnly(), new System.Collections.ObjectModel.ReadOnlyDictionary<string, SheetValue>(values),
-                requirement, Array.AsReadOnly(characterOptions), optionDefault) { Tags = commonElement.Tags };
+                requirement, Array.AsReadOnly(characterOptions), optionDefault, commonElement.Components)
+            { Tags = commonElement.Tags };
             ValidateText(element.Description, null);
             foreach (var entry in entries)
             {
@@ -657,7 +652,8 @@ public sealed class ContentPack
         var missing = expression.ExplicitIds.Distinct(StringComparer.Ordinal)
             .Where(id => !Elements.ContainsKey(id)).ToArray();
         var matches = missing.Length == 0
-            ? Elements.Values.Where(element => expression.Matches(element.Id, element.Type, element.Tags))
+            ? ContentElement.SortSemantically(
+                    Elements.Values.Where(element => expression.Matches(element.Id, element.Type, element.Tags)))
                 .Select(element => new SelectionPreviewMatch(element.Id, element.Name)).ToArray()
             : [];
         return new(PackId, Version, Array.AsReadOnly(matches), Array.AsReadOnly(missing));
@@ -667,7 +663,9 @@ public sealed class ContentPack
     {
         try
         {
-            return _ruleReaders.Read(element).Rules.Select(InterpretRule).ToArray();
+            var component = element.GetComponent<ContentRulesComponent>()
+                ?? throw new InvalidOperationException("The Element Rules component is unavailable.");
+            return component.Rules.Select(InterpretRule).ToArray();
         }
         catch (ContentRuleReadException exception)
         {

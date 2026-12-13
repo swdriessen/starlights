@@ -114,16 +114,11 @@ public sealed class RuleInterpretationTests
     public void Interpret_RejectsCountOnNonSelectionRules(string kind)
     {
         // arrange
-        var interpreter = new ContentPackInterpreter();
-        var document = Read(Rule(kind, "1"));
-
         // act
-        var interpret = () => interpreter.Interpret(document);
+        var read = () => Read(Rule(kind, "1"));
 
         // assert
-        interpret.Should().Throw<InvalidOperationException>()
-            .WithMessage("*D&D mechanics content contains an unsupported or invalid declaration*")
-            .WithInnerException<Starlights.RuleSets.Core.Content.Rules.ContentRuleReadException>();
+        read.Should().Throw<Starlights.RuleSets.Core.Content.Rules.ContentRuleReadException>();
     }
 
     [TestMethod]
@@ -145,7 +140,7 @@ public sealed class RuleInterpretationTests
     }
 
     [TestMethod]
-    public void Interpret_TranslatesStructuralErrorsWithoutLosingTheirCause()
+    public void Interpret_RejectsUnevaluatedRuleKinds()
     {
         // arrange
         var interpreter = new ContentPackInterpreter();
@@ -156,8 +151,7 @@ public sealed class RuleInterpretationTests
 
         // assert
         interpret.Should().Throw<InvalidOperationException>()
-            .WithMessage("*D&D mechanics content contains an unsupported or invalid declaration*")
-            .WithInnerException<Starlights.RuleSets.Core.Content.Rules.ContentRuleReadException>();
+            .WithMessage("*D&D mechanics content contains an unsupported or invalid declaration*");
     }
 
     private static string Rule(string kind, string? count = null, string extra = "")

@@ -60,6 +60,16 @@ public sealed class ContentRuleReaders
     /// <returns>The parsed Rules component.</returns>
     public ContentRulesComponent Read(JsonElement declarations)
     {
+        return Read(declarations, false);
+    }
+
+    internal ContentRulesComponent ReadCommon(JsonElement declarations)
+    {
+        return Read(declarations, true);
+    }
+
+    private ContentRulesComponent Read(JsonElement declarations, bool retainUnsupported)
+    {
         if (declarations.ValueKind != JsonValueKind.Array)
         {
             throw RuleDeclaration.Invalid();
@@ -77,7 +87,20 @@ public sealed class ContentRuleReaders
             var kind = RuleDeclaration.Text(declaration, "kind");
             if (!_readers.TryGetValue(kind, out var reader))
             {
-                throw new ContentRuleReadException($"The Rule kind '{kind}' is not registered.");
+                if (!retainUnsupported)
+                {
+                    throw new ContentRuleReadException($"The Rule kind '{kind}' is not registered.");
+                }
+
+                var unsupported = new UnevaluatedContentRuleDefinition(
+                    RuleDeclaration.Text(declaration, "id"), kind, declaration.Clone());
+                if (!ids.Add(unsupported.Id))
+                {
+                    throw new ContentRuleReadException("The Element contains duplicate local Rule identities.");
+                }
+
+                rules.Add(unsupported);
+                continue;
             }
 
             var rule = reader.Read(declaration);

@@ -484,8 +484,9 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
 
                 var statuses = ProjectAnswerStatuses(selection, originalAnswers, ruleEligibility,
                     AnswerPreview, cycleAnswers);
-                var selectable = candidates.Where(candidate => candidate.Eligibility.State == EligibilityState.Eligible)
-                    .Select(candidate => candidate.Element).ToArray();
+                var selectable = ContentElement.SortSemantically(
+                    candidates.Where(candidate => candidate.Eligibility.State == EligibilityState.Eligible)
+                        .Select(candidate => candidate.Element)).ToArray();
                 projectedSelections.Add(selection with
                 {
                     Answers = Array.AsReadOnly(originalAnswers.ToArray()),
@@ -851,7 +852,7 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
                     Reason("requirement.level-unresolved", "The actual requirement origin is unavailable.", subject));
             }
             var active = facts.AuthoredAdvancement?.Entries.SingleOrDefault(entry => entry.Active);
-            var bindings = view.Occurrences.Where(item => item.Element.Property<ProgressionProperty>() is not null)
+            var bindings = view.Occurrences.Where(item => item.Element.GetComponent<ProgressionComponent>() is not null)
                 .Select(item =>
                 {
                     var owner = view.OccurrencePaths[item.Path];
@@ -859,7 +860,7 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
                         && owner.Second == active.ClassElementId
                         && view.OccurrenceKeys.Contains(OccurrenceKey.Entry(owner, active.EntryId.ToString("D")))
                             ? active.Level : (int?)null;
-                    return new ProgressionBinding(owner, item.Element.Property<ProgressionProperty>()!.Declaration, entry);
+                    return new ProgressionBinding(owner, item.Element.GetComponent<ProgressionComponent>()!.Declaration, entry);
                 }).ToArray();
             var evaluated = CharacterLevelRequirementEvaluator.Evaluate(level.Requirement, origin,
                 CharacterLevel(facts, view), view.OccurrenceKeys, bindings);

@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Starlights.RuleSets.Core.Content.Components;
+using Starlights.RuleSets.Core.Content.Rules;
 
 namespace Starlights.RuleSets.Core.Content;
 
@@ -32,7 +33,14 @@ public sealed class ContentPackReader
     public ContentPackReader(RulesetContentRegistry rulesets, ContentElementComponentReaders componentReaders)
     {
         _rulesets = rulesets;
-        var readers = new List<IContentElementComponentReader> { new ContentDescriptionComponentReader() };
+        var readers = new List<IContentElementComponentReader>
+        {
+            new ContentDescriptionComponentReader(),
+            new ContentRulesComponentReader(),
+            new ContentRequirementComponentReader(),
+            new ContentSheetComponentReader(),
+            new ContentSortingComponentReader()
+        };
         readers.AddRange(componentReaders.Extensions);
         var fields = new HashSet<string>(StringComparer.Ordinal);
         foreach (var reader in readers)
@@ -147,6 +155,10 @@ public sealed class ContentPackReader
             var declaredRulesetId = RequiredText(rawElement, "ruleset");
             var canonicalRulesetId = _rulesets.GetRequiredRulesetId(declaredRulesetId);
             var components = new List<IContentElementComponent>();
+            if (!rawElement.TryGetProperty("rules", out _))
+            {
+                throw Invalid();
+            }
             foreach (var componentReader in _componentReaders)
             {
                 if (rawElement.TryGetProperty(componentReader.FieldName, out var componentValue))

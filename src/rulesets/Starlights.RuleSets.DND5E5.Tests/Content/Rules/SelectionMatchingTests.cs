@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.RuleSets.Core.Content;
@@ -78,6 +79,55 @@ public sealed class SelectionMatchingTests
         preview.PackId.Should().Be("srd-5.2.1");
         preview.Version.Should().Be("0.2.0");
         preview.Matches.Should().Contain(match => match.Id == "srd521:class:fighter");
+    }
+
+    [TestMethod]
+    public void Preview_PreservesDeclarationOrderWhenEveryCandidateIsUnsorted()
+    {
+        // arrange
+        var pack = Load("""{"type":"subclass"}""");
+
+        // act
+        var matches = pack.PreviewSelection(pack.Elements["demo:root"].Rules.Single().Expression).Matches;
+
+        // assert
+        matches.Select(match => match.Id).Should().Equal("demo:chosen", "demo:excluded", "demo:case");
+    }
+
+    [TestMethod]
+    public void PreviewAndBuild_PutSortedCandidatesBeforeUnsortedCandidates()
+    {
+        // arrange
+        var json = WithSorting("""{"type":"subclass"}""",
+            ("demo:excluded", 2));
+        var pack = LoadJson(json);
+        var facts = new BuildFacts(
+            new Dictionary<string, IReadOnlyList<string>>(), new Dictionary<string, int>(), [],
+            null, null, new AbilityGeneration("physical-dice", []), sourceIds: ["one", "two"]);
+        var composition = new CharacterComposition(new BuildPart("awaiting-choices"), facts);
+        var rules = new BuildRules(pack, new("demo-pack", "2.0.0", "demo:root"));
+
+        // act
+        var preview = pack.PreviewSelection(pack.Elements["demo:root"].Rules.Single().Expression);
+        var selection = rules.View(composition).Selections.Single();
+
+        // assert
+        preview.Matches.Select(match => match.Id).Should().Equal("demo:excluded", "demo:chosen", "demo:case");
+        selection.Options.Select(option => option.Id).Should().Equal("demo:excluded", "demo:chosen", "demo:case");
+    }
+
+    [TestMethod]
+    public void Preview_UsesNumericOrderThenOrdinalIdentityForSortedTies()
+    {
+        // arrange
+        var pack = LoadJson(WithSorting("""{"type":"subclass"}""",
+            ("demo:chosen", 3), ("demo:excluded", 1), ("demo:case", 1)));
+
+        // act
+        var matches = pack.PreviewSelection(pack.Elements["demo:root"].Rules.Single().Expression).Matches;
+
+        // assert
+        matches.Select(match => match.Id).Should().Equal("demo:case", "demo:excluded", "demo:chosen");
     }
 
     [TestMethod]
@@ -204,9 +254,26 @@ public sealed class SelectionMatchingTests
 
     private static ContentPack Load(string selector)
     {
+        return LoadJson(Pack(selector));
+    }
+
+    private static ContentPack LoadJson(string json)
+    {
         var interpreter = new ContentPackInterpreter();
         var reader = new ContentPackReader(new RulesetContentRegistry([interpreter]));
-        return interpreter.Interpret(reader.Read(Pack(selector)));
+        return interpreter.Interpret(reader.Read(json));
+    }
+
+    private static string WithSorting(string selector, params (string Id, double Order)[] sorting)
+    {
+        var document = JsonNode.Parse(Pack(selector))!;
+        var elements = document["elements"]!.AsArray();
+        foreach (var (id, order) in sorting)
+        {
+            elements.Single(element => element!["id"]!.GetValue<string>() == id)!["sorting"] = order;
+        }
+
+        return document.ToJsonString();
     }
 
     private static string Pack(string selector)

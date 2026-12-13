@@ -13,7 +13,7 @@ public sealed class ContentDescriptionComponentReader : IContentElementComponent
     /// <inheritdoc />
     public IContentElementComponent Read(JsonElement value)
     {
-        if (value.ValueKind != JsonValueKind.String)
+        if (value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(value.GetString()))
         {
             throw new InvalidOperationException("The content pack has invalid common metadata or Element structure.");
         }

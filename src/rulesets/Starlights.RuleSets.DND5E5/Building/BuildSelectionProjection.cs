@@ -11,13 +11,13 @@ internal static class BuildSelectionProjection
         return graph.Decisions.Select(decision =>
         {
             var answers = intent.Choices.GetValueOrDefault(decision.Id) ?? [];
-            var options = pack.Elements.Values.Where(candidate => ContentPack.Matches(decision.Rule, candidate)
+            var options = ContentElement.SortSemantically(pack.Elements.Values.Where(candidate => ContentPack.Matches(decision.Rule, candidate)
                 && candidate.SourceId is not null && intent.SourceIds.Contains(candidate.SourceId, StringComparer.Ordinal)
                 && (candidate.Property<ToolProficiencyProperty>() is not null || candidate.Property<FeatDefinitionProperty>() is not null || repeatableTraining(candidate)
                     || !graph.Occurrences.Any(occurrence => occurrence.Element.Id == candidate.Id
-                        && !occurrence.Path.StartsWith(decision.Id + "/", StringComparison.Ordinal)))).ToArray();
+                        && !occurrence.Path.StartsWith(decision.Id + "/", StringComparison.Ordinal)))));
             return new Selection(decision.Id, $"{decision.Element.Name}: {decision.Rule.Id.Replace('-', ' ')}",
-                decision.Rule.EffectiveCount, answers, Array.AsReadOnly(options), options.Any(option => option.Property<PackageProperty>() is not null),
+                decision.Rule.EffectiveCount, answers, options, options.Any(option => option.Property<PackageProperty>() is not null),
                 decision.OriginId) { Declaration = decision.Rule };
         }).ToArray();
     }

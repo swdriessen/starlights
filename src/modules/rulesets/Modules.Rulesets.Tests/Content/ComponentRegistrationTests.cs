@@ -81,14 +81,18 @@ public sealed class ComponentRegistrationTests
     }
 
     [TestMethod]
-    public void Construction_RejectsAReservedBaseFieldClaim()
+    [DataRow("rules")]
+    [DataRow("requirement")]
+    [DataRow("sheet")]
+    [DataRow("sorting")]
+    public void Construction_RejectsAReservedBaseOrCommonFieldClaim(string field)
     {
         // arrange
         var registry = new RulesetContentRegistry([new DemoRulesetRegistration()]);
 
         // act
         var reservedClaim = () => new ContentPackReader(registry,
-            new ContentElementComponentReaders(new ClaimingComponentReader("rules")));
+            new ContentElementComponentReaders(new ClaimingComponentReader(field)));
 
         // assert
         reservedClaim.Should().Throw<InvalidOperationException>();

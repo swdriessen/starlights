@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Starlights.RuleSets.Core.Content;
 using Starlights.RuleSets.Core.Content.Rules;
 
@@ -5,7 +6,22 @@ namespace Modules.Rulesets.Tests.Content.Rules;
 
 internal static class RuleTestContent
 {
-    internal static ContentElementDocument ReadElement(string rules)
+    internal static JsonElement ReadElement(string rules)
+    {
+        var json = $$"""
+            {
+              "id": "demo:feature:example",
+              "name": "Example",
+              "type": "feature",
+              "ruleset": "DEMO",
+              "rules": {{rules}}
+            }
+            """;
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.GetProperty("rules").Clone();
+    }
+
+    internal static ContentElementDocument ReadCommonElement(string rules)
     {
         var json = $$"""
             {

@@ -12,7 +12,7 @@ internal static class AuthoredHitPointGrantShape
     internal static (EligibilityResult Eligibility, ContentRule? Grant) Evaluate(
         ContentPack pack, ContentElement classElement)
     {
-        var progression = classElement.Property<ProgressionProperty>()?.Declaration;
+        var progression = classElement.GetComponent<ProgressionComponent>()?.Declaration;
         if (classElement.Type != "class" || progression is null
             || progression.Key != "class-level" || progression.Minimum != 1
             || progression.Maximum is < 1 or > 20)

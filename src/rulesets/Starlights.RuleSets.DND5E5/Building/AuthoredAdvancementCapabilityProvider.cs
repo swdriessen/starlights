@@ -81,7 +81,7 @@ public sealed partial class AuthoredAdvancementCapabilityProvider : ICharacterCa
         var entry = advancement.Entries.SingleOrDefault(item => item.Active && item.EntryId == entryId)
             ?? throw new AuthoredEntryUnavailableException();
         RequireAppliedEntry(composition, advancement, entry);
-        var progression = _pack.Elements[entry.ClassElementId].Property<ProgressionProperty>()!;
+        var progression = _pack.Elements[entry.ClassElementId].GetComponent<ProgressionComponent>()!;
         if (targetLevel < 1 || targetLevel > progression.Declaration.Maximum)
         {
             throw new ArgumentException("The authored target level is invalid.", nameof(targetLevel));
@@ -119,7 +119,7 @@ public sealed partial class AuthoredAdvancementCapabilityProvider : ICharacterCa
             ?? throw new AuthoredEntryUnavailableException();
         RequireAppliedEntry(before, advancement, entry);
         if (intent.TargetLevel < 1
-            || _pack.Elements[entry.ClassElementId].Property<ProgressionProperty>() is not { } progression
+            || _pack.Elements[entry.ClassElementId].GetComponent<ProgressionComponent>() is not { } progression
             || intent.TargetLevel > progression.Declaration.Maximum)
         {
             throw new ArgumentException("The authored target level is invalid.", nameof(intent));
@@ -307,7 +307,7 @@ public sealed partial class AuthoredAdvancementCapabilityProvider : ICharacterCa
             ?? throw new AuthoredEntryUnavailableException();
         RequireAppliedEntry(before, authored, entry);
         if (command.TargetLevel < 1 || command.NewGains is null
-            || _pack.Elements[entry.ClassElementId].Property<ProgressionProperty>() is not { } progression
+            || _pack.Elements[entry.ClassElementId].GetComponent<ProgressionComponent>() is not { } progression
             || command.TargetLevel > progression.Declaration.Maximum)
         {
             throw new ArgumentException("The authored target level is invalid.", nameof(command));
@@ -350,7 +350,7 @@ public sealed partial class AuthoredAdvancementCapabilityProvider : ICharacterCa
             || command.RawPackSha256 != ExpectedRawPackSha256
             || command.ClassElementId != entry.ClassElementId || command.SelectionId != entry.SelectionId
             || command.Gains is null || command.OriginalIntent is null
-            || _pack.Elements[entry.ClassElementId].Property<ProgressionProperty>() is not { } progression
+            || _pack.Elements[entry.ClassElementId].GetComponent<ProgressionComponent>() is not { } progression
             || command.TargetLevel < 1 || command.TargetLevel > progression.Declaration.Maximum)
         {
             throw new ArgumentException("The authored preview does not match the active entry.", nameof(command));
@@ -1123,7 +1123,7 @@ public sealed partial class AuthoredAdvancementCapabilityProvider : ICharacterCa
         {
             entry.OwnerEvidence!.ValidateDeclarations(_pack, Content, entry.ClassElementId);
             if (!_pack.Elements.TryGetValue(entry.ClassElementId, out var classElement)
-                || classElement.Property<ProgressionProperty>()?.Declaration is not { } progression
+                || classElement.GetComponent<ProgressionComponent>()?.Declaration is not { } progression
                 || AuthoredHitPointGrantShape.Evaluate(_pack, classElement).Grant is not { } grant
                 || !_pack.Elements.TryGetValue(grant.Target!, out var target)
                 || target.Property<HitPointGainComponent>() is not { } mechanic)

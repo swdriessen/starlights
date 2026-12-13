@@ -173,8 +173,11 @@ The bundled pack includes size Elements with no extra fields or mechanics:
 }
 ```
 
-The common Element reader requires `id`, `name`, `type` and `ruleset`. The
-Ruleset interpreter validates additional fields and references.
+The common Element reader requires `id`, `name`, `type`, `ruleset` and `rules`.
+It attaches fixed shared components for `description`, `rules`, Element-level
+`requirement`, `sheet` and `sorting`. Extension component readers remain
+additive and cannot replace those fixed readers. The Ruleset interpreter
+validates additional fields, supported meanings and references.
 
 ### What the fields mean
 
@@ -208,7 +211,7 @@ does not grant spellcasting.
 }
 ```
 
-Core reads `description` through the registered
+Core reads `description` through the fixed
 `ContentDescriptionComponentReader`. It is descriptive text, not a Rule or
 mechanical declaration.
 
@@ -229,9 +232,9 @@ the code files that currently read, interpret, evaluate and present it.
 - [`IContentElementComponentReader`](../../src/modules/rulesets/Modules.Rulesets/Content/Components/IContentElementComponentReader.cs)
   and
   [`IContentElementComponent`](../../src/modules/rulesets/Modules.Rulesets/Content/Components/IContentElementComponent.cs)
-  are the generic contracts; new component slices register through
+  are the generic contracts; additional component slices register through
   [`ContentElementComponentReaders`](../../src/modules/rulesets/Modules.Rulesets/Content/Components/ContentElementComponentReaders.cs)
-  without changing Core.
+  without replacing the fixed common fields.
 - [`ContentElementDocument`](../../src/modules/rulesets/Modules.Rulesets/Content/ContentElementDocument.cs)
   carries the parsed components and exposes them through `GetComponent<T>()`.
 - [`ContentPackDocument`](../../src/modules/rulesets/Modules.Rulesets/Content/ContentPackDocument.cs)
@@ -289,11 +292,8 @@ the code files that currently read, interpret, evaluate and present it.
   covers evaluation, including sheet values and `{{placeholder}}` resolution
   in sheet-facing text.
 
-The restructuring observation: the generic read side now owns description
-parsing as a registered component slice. The remaining D&D-owned steps are
-interpretation-time text validation and presentation projection; a generic
-validated Element in Core could take over text validation, leaving only
-presentation projection in the Ruleset module.
+The restructuring observation is limited: Core owns description structure,
+while DND5E5 retains Markdown/presentation interpretation and display.
 
 ## 3. Add a rule
 
@@ -407,12 +407,14 @@ additive; they do not replace the built-in readers. The registration and
 deferred-validation behavior is covered by
 [`RuleRegistrationTests`](../../src/modules/rulesets/Modules.Rulesets.Tests/Content/Rules/RuleRegistrationTests.cs).
 
-Common pack reading still retains unevaluated Rules. A strict interpreter
-explicitly calls `ContentRuleReaders.Read(elementDocument)`; Rules are not
-automatically attached to the common document during catalog loading.
-DND5E5 consumes the typed component and retains its existing Selection count limit,
-`character` / `increase` Statistic restrictions, numeric-expression grammar,
-armor condition and prerequisite interpretation. See
+Common pack reading now attaches a `ContentRulesComponent`. Shared `grant`,
+`selection` and `statistic` kinds are structurally parsed; an unknown kind is
+retained as an unevaluated declaration so common loading does not silently
+discard it. A strict interpreter rejects that declaration if it does not support
+the kind. DND5E5 consumes the attached definitions and retains its existing
+Selection count limit, `character` / `increase` Statistic restrictions,
+numeric-expression grammar, armor condition and prerequisite interpretation.
+Direct `ContentRuleReaders` extension remains additive. See
 [`RuleInterpretationTests`](../../src/rulesets/Starlights.RuleSets.DND5E5.Tests/Content/Rules/RuleInterpretationTests.cs).
 This extraction does not add new mechanics, Rule kinds, groups or
 Requirement variants.
@@ -434,6 +436,13 @@ Statistic Rule. The DND5E5 parser currently accepts this specific
 This is not a general Requirement grammar. Although other Requirement shapes
 exist in DND-owned declarations, adding a new shape requires parser support and
 validation; a Statistic Rule cannot use an arbitrary condition.
+
+Core attaches an Element-level Requirement as a cloned
+`ContentRequirementComponent`. It validates only that the declaration is a
+structured object. Core does not infer the meaning of `subject`, `fact`,
+`is`, `atLeast`, progression or statistic/ability references. DND5E5 interprets
+supported variants; feat prerequisite semantics remain inside the D&D-owned
+feat definition.
 
 ## 5. Add a named, Ruleset-specific property
 
@@ -484,9 +493,17 @@ Rule supplies the parsed numeric contribution.
 }
 ```
 
-This is an excerpt from `srd521:feature:second-wind`. The content parser
-accepts numeric expressions in `sheet.values`; placeholder validation checks
-that referenced value names exist.
+This is an excerpt from `srd521:feature:second-wind`. Core attaches the
+ordered entry identities/text and cloned named values as
+`ContentSheetComponent`; it does not assign meaning to a value or placeholder.
+The DND5E5 interpreter accepts the currently supported numeric/text values,
+validates placeholders and projects the runtime sheet entries.
+
+An optional top-level `"sorting": <finite-number>` attaches a shared
+`ContentSortingComponent`. It is semantic presentation order for options such
+as ability scores or rarities, not Rule execution priority. Sorted candidates
+come before unsorted candidates, equal numeric values use ordinal Element ID,
+and unsorted candidates retain declaration order.
 
 ## 7. A weapon Element
 
@@ -601,6 +618,7 @@ rather than retaining them for later interpretation.
 | Stable Element identity | Yes | Validates supported identity rules | References it |
 | Name, type and description | Yes | May impose Ruleset constraints | Displays it |
 | Rule declaration and local identity | Carries it | Validates and evaluates it | Receives its effects |
+| Element Requirement, sheet structure and sorting | Carries structure | Assigns supported meanings and validates references | Receives projected presentation |
 | Typed property envelope | Carries it | Defines and interprets property kinds | Uses resulting capabilities |
 | Class hit die | No universal meaning | Bounded `fighter-advancement` property | Stores resulting advancement facts |
 | Weapon profile | No universal meaning | Version-gated `weapon` / `weapon-v2` properties | Owns possession and equipment state |

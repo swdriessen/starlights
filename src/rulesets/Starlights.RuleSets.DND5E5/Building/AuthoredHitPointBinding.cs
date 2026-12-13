@@ -24,7 +24,7 @@ internal static class AuthoredHitPointBinding
             || !graph.Keys.Contains(owner) || !graph.Keys.Contains(anchor) || !graph.Keys.Contains(origin)
             || !pack.Elements.TryGetValue(entry.ClassElementId, out var classElement)
             || classElement.Type != "class"
-            || classElement.Property<ProgressionProperty>()?.Declaration is not { } declaration
+            || classElement.GetComponent<ProgressionComponent>()?.Declaration is not { } declaration
             || !pack.Elements.TryGetValue(origin.Second!, out var mechanicElement)
             || mechanicElement.Property<HitPointGainComponent>() is not { } mechanic
             || classElement.Rules.SingleOrDefault(rule => rule.Id == origin.First) is not { Kind: "grant" } grant
@@ -36,9 +36,9 @@ internal static class AuthoredHitPointBinding
             return null;
         }
 
-        var bindings = graph.Occurrences.Where(item => item.Element.Property<ProgressionProperty>() is not null)
+        var bindings = graph.Occurrences.Where(item => item.Element.GetComponent<ProgressionComponent>() is not null)
             .Select(item => new ProgressionBinding(graph.OccurrenceKeys[item.Path],
-                item.Element.Property<ProgressionProperty>()!.Declaration,
+                item.Element.GetComponent<ProgressionComponent>()!.Declaration,
                 graph.OccurrenceKeys[item.Path] == owner ? entry.Level : null)).ToArray();
         var resolved = CharacterProgressionResolver.Resolve(origin, mechanic.Progression, graph.Keys, bindings);
         if (resolved.State != ProgressionResolutionState.Resolved || resolved.OwnerOccurrence != owner

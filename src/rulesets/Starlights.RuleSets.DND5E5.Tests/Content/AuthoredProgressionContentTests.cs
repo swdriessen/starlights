@@ -98,7 +98,7 @@ public sealed class AuthoredProgressionContentTests
         var reader = new ContentPackReader(new RulesetContentRegistry([interpreter]));
         var pack = interpreter.Interpret(reader.Read(_content));
 
-        var progression = pack.Elements["test:class:umbra"].Property<ProgressionProperty>();
+        var progression = pack.Elements["test:class:umbra"].GetComponent<ProgressionComponent>();
         progression.Should().NotBeNull();
         progression!.Declaration.Key.Should().Be("class-level");
         progression.Declaration.Maximum.Should().Be(4);

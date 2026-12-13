@@ -3,6 +3,7 @@ using Moq;
 using Starlights.Modules.Characters.Building;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.RuleSets.Core.Content;
+using Starlights.RuleSets.Core.Content.Rules;
 using Starlights.RuleSets.DND5E5.Content;
 using Starlights.RuleSets.DND5E5.Rules;
 using Starlights.RuleSets.TEST;
@@ -242,8 +243,7 @@ public sealed class ContentLoadingTests
         var invalidPacks = new[]
         {
             _testPack.Replace("\"kind\": \"test-marker\"", "\"kind\": \"unknown\"", StringComparison.Ordinal),
-            _testPack.Replace("\"value\": \"registered\"", "\"value\": 5", StringComparison.Ordinal),
-            _testPack.Replace("\"rules\": []", "\"rules\": [{\"id\":\"unsupported\"}]", StringComparison.Ordinal)
+            _testPack.Replace("\"value\": \"registered\"", "\"value\": 5", StringComparison.Ordinal)
         };
 
         foreach (var json in invalidPacks)
@@ -253,6 +253,11 @@ public sealed class ContentLoadingTests
             interpret.Should().Throw<InvalidOperationException>()
                 .WithMessage("*TEST content contains an unsupported or invalid declaration*");
         }
+
+        var malformed = _testPack.Replace("\"rules\": []",
+            "\"rules\": [{\"id\":\"unsupported\"}]", StringComparison.Ordinal);
+        var read = () => reader.Read(malformed);
+        read.Should().Throw<ContentRuleReadException>();
     }
 
     [TestMethod]

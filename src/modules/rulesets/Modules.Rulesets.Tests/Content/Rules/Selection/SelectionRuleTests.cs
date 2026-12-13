@@ -100,7 +100,7 @@ public sealed class SelectionRuleTests
             """;
 
         // act
-        var read = () => RuleTestContent.ReadRule<SelectionRuleDefinition>(json);
+        var read = () => RuleTestContent.ReadCommonElement($"[{json}]");
 
         // assert
         read.Should().Throw<System.Text.Json.JsonException>();
