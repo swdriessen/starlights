@@ -6,6 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using OpenTelemetry.Trace;
 using Starlights.Modules.FileManagement.Data;
 using Starlights.Modules.FileManagement.Features;
 using Starlights.Modules.FileManagement.Middleware;
@@ -25,6 +26,9 @@ public static class FileManagementModule
         }
 
         builder.Services.AddSingleton(new RegistrationMarker());
+        builder.Services.AddOpenTelemetry()
+            .WithTracing(tracing => tracing.AddSource(PrivateFiles.ActivitySource.Name));
+
         builder.Services.AddDbContext<FileManagementContext>(options => options.UseSqlServer(
             builder.Configuration.GetConnectionString("starlights-db")
                 ?? throw new InvalidOperationException("FileManagement requires the starlights-db connection."),

@@ -67,7 +67,7 @@ public static class Extensions
             })
             .WithTracing(tracing =>
             {
-                tracing.AddSource(builder.Environment.ApplicationName, "Starlights.Modules.Characters", "Starlights.Modules.Elements", "Starlights.Modules.Identity", "Starlights.Modules.FileManagement") // TODO: use configuration or something from the platform
+                tracing.AddSource(builder.Environment.ApplicationName)
                     .AddAspNetCoreInstrumentation(tracing =>
                         // Exclude health check requests from tracing
                         tracing.Filter = context =>

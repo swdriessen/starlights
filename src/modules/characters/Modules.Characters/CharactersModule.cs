@@ -1,5 +1,7 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using OpenTelemetry.Trace;
+using Starlights.Modules.Characters.Domain;
 using Starlights.Modules.Characters.Domain.Services;
 using Starlights.Modules.Characters.Services.Processing;
 using Starlights.Modules.Characters.Services.Processing.Behaviors;
@@ -17,6 +19,9 @@ internal class CharactersModule : IPlatformServiceComponent
 
     public void ConfigureServices(IHostApplicationBuilder builder)
     {
+        builder.Services.AddOpenTelemetry()
+            .WithTracing(tracing => tracing.AddSource(CharactersInstrumentation.ActivitySourceName));
+
         builder.Services.AddScoped<IRegistrationProcessor, RegistrationProcessor>();
         builder.Services.AddScoped<IRegistrationManager, RegistrationManager>();
 

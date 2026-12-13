@@ -8,6 +8,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using OpenTelemetry.Trace;
 using Starlights.Modules.Identity.Accounts;
 using Starlights.Modules.Identity.Data;
 using Starlights.Modules.Identity.Features;
@@ -28,6 +29,9 @@ public static class IdentityModule
         }
 
         builder.Services.AddSingleton(new RegistrationMarker());
+        builder.Services.AddOpenTelemetry()
+            .WithTracing(tracing => tracing.AddSource(IdentitySessions.ActivitySource.Name));
+
         builder.Services.AddDbContext<IdentityContext>(options =>
         {
             var connectionString = builder.Configuration.GetConnectionString("starlights-db");
