@@ -1,4 +1,7 @@
 <Project Sdk="MSTest.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Starlights.Modules.Identity.Tests</RootNamespace>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />

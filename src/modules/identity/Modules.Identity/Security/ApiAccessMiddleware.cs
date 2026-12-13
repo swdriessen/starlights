@@ -16,18 +16,19 @@ internal sealed class ApiAccessMiddleware(RequestDelegate next, ILogger<ApiAcces
         }
 
         context.Response.Headers.CacheControl = "no-store";
-        var anonymous = context.Request.Path.Equals("/api/identity/antiforgery")
+        var isAnonymousEndpoint = context.Request.Path.Equals("/api/identity/antiforgery")
             || context.Request.Path.Equals("/api/identity/sign-in");
 
-        if (!anonymous && context.User.Identity?.IsAuthenticated != true)
+        if (!isAnonymousEndpoint && context.User.Identity?.IsAuthenticated != true)
         {
             await context.ChallengeAsync();
             return;
         }
 
-        if (!HttpMethods.IsGet(context.Request.Method)
+        var requiresAntiforgeryValidation = !HttpMethods.IsGet(context.Request.Method)
             && !HttpMethods.IsHead(context.Request.Method)
-            && !HttpMethods.IsOptions(context.Request.Method))
+            && !HttpMethods.IsOptions(context.Request.Method);
+        if (requiresAntiforgeryValidation)
         {
             try
             {
