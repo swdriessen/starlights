@@ -40,9 +40,7 @@ public sealed class IdentityDriverTests
             .WithDriverAssemblies(typeof(IdentityDriver).Assembly)
             .ConfigureServices(services =>
             {
-                services.AddSingleton(TestContext);
                 services.AddSingleton(identityContext);
-                services.AddSingleton(provider => (IntegrationHost)provider.GetRequiredService<IIntegrationHost>());
                 services.RemoveAll<DbContextOptions<IdentityContext>>();
                 services.RemoveAll<IDbContextOptionsConfiguration<IdentityContext>>();
                 services.AddDbContext<IdentityContext>(options =>

@@ -549,7 +549,6 @@ public sealed class ClientEventListenerTests(TestContext testContext)
             .ConfigureServices(services =>
             {
                 services.AddSingleton(testContext);
-                services.AddSingleton(provider => (IntegrationHost)provider.GetRequiredService<IIntegrationHost>());
                 services.AddSingleton<ListenerTransportProbe>();
                 services.AddSingleton<IStartupFilter>(provider => provider.GetRequiredService<ListenerTransportProbe>());
                 services.RemoveAll<DbContextOptions<IdentityContext>>();

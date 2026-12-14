@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Starlights.Integration.Authentication;
 using Starlights.Modules.Identity.Accounts;
 using Starlights.Modules.Identity.Features.Session;
@@ -16,7 +15,7 @@ namespace Starlights.Integration.Drivers.Identity;
 public sealed class IdentityDriver(
     IntegrationHost host,
     IdentityDriverContext context,
-    TestContext testContext,
+    IntegrationTestContext testContext,
     BrowserRequestHandler writes) : IDriver
 {
     /// <summary>

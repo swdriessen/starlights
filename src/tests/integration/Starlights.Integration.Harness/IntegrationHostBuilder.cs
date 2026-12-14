@@ -213,7 +213,10 @@ public class IntegrationHostBuilder
                     // auto register all IDriver implementations
                     services.RegisterDrivers(options.DriverAssemblies);
 
-                    services.AddSingleton(_ => hostAccessor.Host ?? throw new InvalidOperationException("IntegrationHost is not initialized."));
+                    services.AddSingleton(
+                        _ => hostAccessor.Host ?? throw new InvalidOperationException("IntegrationHost is not initialized."));
+                    services.AddSingleton(provider =>
+                        (IntegrationHost)provider.GetRequiredService<IIntegrationHost>());
 
                     foreach (var configureServices in _configureServices)
                     {
