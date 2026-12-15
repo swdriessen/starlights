@@ -8,9 +8,7 @@ public static partial class IntegrationHostBuilderExtensions
     /// <param name="builder">The integration host builder.</param>
     /// <param name="environment">The test-owned environment shared by the hosts.</param>
     /// <returns>The configured builder.</returns>
-    public static IntegrationHostBuilder WithTestEnvironment(
-        this IntegrationHostBuilder builder,
-        IntegrationTestEnvironment environment)
+    public static IntegrationHostBuilder WithTestEnvironment(this IntegrationHostBuilder builder, IntegrationTestEnvironment environment)
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(environment);

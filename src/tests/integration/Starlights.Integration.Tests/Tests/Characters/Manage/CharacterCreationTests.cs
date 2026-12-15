@@ -8,58 +8,31 @@ using Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter;
 namespace Starlights.Integration.Tests.Characters.Manage;
 
 [TestClass]
-public sealed class NewCharacterCreationTests
+public sealed class NewCharacterCreationTests : NewIntegrationTestBase
 {
-    private IntegrationTestEnvironment _environment = default!;
-    private IIntegrationHost _integration = default!;
-
-    [TestInitialize]
-    public async Task Initialize()
+    protected override void ConfigureIntegrationHost(IntegrationHostBuilder builder)
     {
-        _environment = new IntegrationTestEnvironment();
-        var builder = IntegrationHost.CreateBuilder()
-            .WithTestEnvironment(_environment)
+        builder
             .WithRealAuthentication()
-            .RegisterDriverContext<IdentityDriverContext>()
-            .WithDriverAssemblies(
-                typeof(IdentityDriver).Assembly,
-                typeof(CharacterCreationDriver).Assembly)
-            .WithTestContext(TestContext);
-
-        await builder.WithIsolatedApplicationStorageAsync(_environment.DataDirectory, TestContext.CancellationToken);
-        _integration = builder.Build();
+            .WithDriver<IdentityDriver>()
+            .WithDriver<CharacterCreationDriver>();
     }
-
-    [TestCleanup]
-    public async Task Cleanup()
-    {
-        if (_integration is IAsyncDisposable asyncDisposable)
-        {
-            await asyncDisposable.DisposeAsync();
-        }
-
-        if (_environment is not null)
-        {
-            await _environment.DisposeAsync();
-        }
-    }
-
-    public TestContext TestContext { get; set; } = default!;
 
     [TestMethod]
     [Timeout(TestConstants.Timeout, CooperativeCancellation = true)]
     public async Task CreateDefaultCharacter()
     {
+        // setup drivers
+        var identity = Host.GetDriver<IdentityDriver>();
+        var characters = Host.GetDriver<CharacterCreationDriver>();
+        var notifications = Host.GetDriver<CharacterNotificationsDriver>();
+
         // arrange
-        var identity = _integration.GetDriver<IdentityDriver>();
-        var creation = _integration.GetDriver<CharacterCreationDriver>();
-        var notifications = _integration.GetDriver<CharacterNotificationsDriver>();
-        await identity.CreateAccount();
-        using var owner = await identity.SignIn();
-        await using var events = await notifications.ListenAsync<CharacterCreatedNotification>(owner);
+        await using var session = await identity.OpenSessionAsync();
+        await using var events = await notifications.ListenAsync(session.Client);
 
         // act
-        var id = await creation.Create(owner, new CreateCharacterRequest
+        var id = await characters.Create(session.Client, new CreateCharacterRequest
         {
             Name = "Default Character",
             RulesetId = "DND5E5",
@@ -68,12 +41,11 @@ public sealed class NewCharacterCreationTests
             CharacterElementId = "srd521:character:default"
         });
 
+        await events.WaitForEventsAsync<CharacterCreatedNotification>(e => e.CharacterId == id);
+        var character = await characters.GetCharacter(session.Client, id);
+
         // assert
-        id.Should().NotBe(Guid.Empty);
-        var created = await events.WaitForEventsAsync(
-            notification => notification.CharacterId == id,
-            timeout: TimeSpan.FromSeconds(30));
-        created.Should().ContainSingle()
-            .Which.CharacterId.Should().Be(id);
+        character.CharacterId.Should().Be(id);
+        character.Name.Should().Be("Default Character");
     }
 }

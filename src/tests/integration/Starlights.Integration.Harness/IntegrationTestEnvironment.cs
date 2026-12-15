@@ -13,7 +13,7 @@ public sealed class IntegrationTestEnvironment : IAsyncDisposable
     /// <param name="temporaryDataRoot">An optional root directory for test data.</param>
     public IntegrationTestEnvironment(string? temporaryDataRoot = null)
     {
-        UniqueIntegrationIdentifier = Guid.NewGuid().ToString("N");
+        UniqueIntegrationIdentifier = Guid.NewGuid().ToString("N")[..12];
         var root = string.IsNullOrWhiteSpace(temporaryDataRoot)
             ? Path.Combine(Path.GetTempPath(), "Starlights", "Integration")
             : Path.GetFullPath(temporaryDataRoot);
@@ -24,12 +24,18 @@ public sealed class IntegrationTestEnvironment : IAsyncDisposable
     /// <summary>
     /// Gets the stable identifier shared by hosts built for this test.
     /// </summary>
-    public string UniqueIntegrationIdentifier { get; }
+    public string UniqueIntegrationIdentifier
+    {
+        get;
+    }
 
     /// <summary>
     /// Gets the temporary data directory shared by hosts built for this test.
     /// </summary>
-    public string DataDirectory { get; }
+    public string DataDirectory
+    {
+        get;
+    }
 
     internal void ThrowIfDisposed()
     {

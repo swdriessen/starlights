@@ -22,5 +22,14 @@ public static class IntegrationHostBuilderExtensions
                 .WithTestContext(testBase.TestContext)
                 .RegisterDriverContext<ElementsDriverContext>();
         }
+
+
+        public static IntegrationHostBuilder CreateNewDefaultBuilder(IntegrationTestBase testBase)
+        {
+            return IntegrationHost.CreateBuilder()
+                .WithDriverAssemblies(Assembly.GetExecutingAssembly(), typeof(ManageSpellsDriver).Assembly)
+                .WithTestContext(testBase.TestContext)
+                .RegisterDriverContext<ElementsDriverContext>();
+        }
     }
 }

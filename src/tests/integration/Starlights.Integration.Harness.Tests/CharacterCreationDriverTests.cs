@@ -110,6 +110,104 @@ public sealed class CharacterCreationDriverTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task GetCharacter_ValidResponse_ReturnsCharacterAndDisposesResponse()
+    {
+        // arrange
+        var id = Guid.NewGuid();
+        var content = new TrackingContent(
+            "{\"character\":{\"characterId\":\"" + id + "\",\"name\":\"Default Character\"}}");
+        using var browser = CreateGetBrowser(HttpStatusCode.OK, content);
+
+        // act
+        var result = await _driver.GetCharacter(browser, id);
+
+        // assert
+        Assert.AreEqual(id, result.CharacterId);
+        Assert.AreEqual("Default Character", result.Name);
+        Assert.IsTrue(content.IsDisposed);
+    }
+
+    [TestMethod]
+    [DataRow(HttpStatusCode.NotFound)]
+    [DataRow(HttpStatusCode.Unauthorized)]
+    public async Task GetCharacter_UnexpectedStatus_ReportsStatusAndBody(HttpStatusCode status)
+    {
+        // arrange
+        var content = new TrackingContent("retrieval problem");
+        using var browser = CreateGetBrowser(status, content);
+
+        // act
+        var exception = await Assert.ThrowsExactlyAsync<HttpRequestException>(
+            () => _driver.GetCharacter(browser, Guid.NewGuid()));
+
+        // assert
+        Assert.AreEqual(status, exception.StatusCode);
+        Assert.Contains(((int)status).ToString(), exception.Message);
+        Assert.Contains("retrieval problem", exception.Message);
+        Assert.IsTrue(content.IsDisposed);
+    }
+
+    [TestMethod]
+    [DataRow("null")]
+    [DataRow("{}")]
+    [DataRow("{\"character\":null}")]
+    [DataRow("{")]
+    public async Task GetCharacter_InvalidResponse_FailsInsteadOfReturningDetails(string body)
+    {
+        // arrange
+        var content = new TrackingContent(body);
+        using var browser = CreateGetBrowser(HttpStatusCode.OK, content);
+
+        // act
+        var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+            () => _driver.GetCharacter(browser, Guid.NewGuid()));
+
+        // assert
+        Assert.Contains("Character retrieval", exception.Message);
+        Assert.IsTrue(content.IsDisposed);
+    }
+
+    [TestMethod]
+    public async Task GetCharacter_DifferentCharacterId_Fails()
+    {
+        // arrange
+        var requestedId = Guid.NewGuid();
+        var returnedId = Guid.NewGuid();
+        var content = new TrackingContent(
+            "{\"character\":{\"characterId\":\"" + returnedId + "\",\"name\":\"Different Character\"}}");
+        using var browser = CreateGetBrowser(HttpStatusCode.OK, content);
+
+        // act
+        var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+            () => _driver.GetCharacter(browser, requestedId));
+
+        // assert
+        Assert.Contains(requestedId.ToString(), exception.Message);
+        Assert.Contains(returnedId.ToString(), exception.Message);
+        Assert.IsTrue(content.IsDisposed);
+    }
+
+    [TestMethod]
+    public async Task GetCharacterRaw_FailureResponse_RemainsAvailableUntilCallerDisposesIt()
+    {
+        // arrange
+        var content = new TrackingContent("not found");
+        using var browser = CreateGetBrowser(HttpStatusCode.NotFound, content);
+
+        // act
+        var response = await _driver.GetCharacterRaw(browser, Guid.NewGuid());
+
+        // assert
+        using (response)
+        {
+            Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
+            Assert.AreEqual("not found", await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+            Assert.IsFalse(content.IsDisposed);
+        }
+        Assert.IsTrue(content.IsDisposed);
+    }
+
+    [TestMethod]
     [DataRow(HttpStatusCode.Created)]
     [DataRow(HttpStatusCode.BadRequest)]
     public async Task Create_IntegrationTimeoutDuringResponseValidation_Cancels(HttpStatusCode status)
@@ -138,6 +236,14 @@ public sealed class CharacterCreationDriverTests(TestContext testContext)
         };
     }
 
+    private static HttpClient CreateGetBrowser(HttpStatusCode status, TrackingContent content)
+    {
+        return new HttpClient(new GetHandler(new HttpResponseMessage(status) { Content = content }))
+        {
+            BaseAddress = new Uri("https://localhost")
+        };
+    }
+
     private sealed class CreationHandler(HttpResponseMessage response) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -150,6 +256,16 @@ public sealed class CharacterCreationDriverTests(TestContext testContext)
                 });
             }
 
+            return Task.FromResult(response);
+        }
+    }
+
+    private sealed class GetHandler(HttpResponseMessage response) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Assert.AreEqual(HttpMethod.Get, request.Method);
+            Assert.StartsWith("/api/characters/", request.RequestUri?.AbsolutePath);
             return Task.FromResult(response);
         }
     }

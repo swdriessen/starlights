@@ -28,8 +28,25 @@ public sealed class IdentityDriver(
         using var scope = host.Services.CreateScope();
         var accounts = scope.ServiceProvider.GetRequiredService<IAccountAdministration>();
         var id = await accounts.CreateAsync(username, password, testContext.CancellationToken);
+        context.AccountIds.Add(username, id);
         context.Passwords.Add(username, password);
         return id;
+    }
+
+    /// <summary>
+    /// Opens a signed-in session, creating the account when this driver does not already know it.
+    /// </summary>
+    public async Task<IdentitySession> OpenSessionAsync(
+        string username = IdentityDriverContext.DefaultUsername,
+        string password = IdentityDriverContext.DefaultPassword)
+    {
+        if (!context.AccountIds.TryGetValue(username, out var accountId))
+        {
+            accountId = await CreateAccount(username, password);
+        }
+
+        var client = await SignIn(username);
+        return new IdentitySession(username, accountId, client);
     }
 
     /// <summary>
@@ -43,12 +60,20 @@ public sealed class IdentityDriver(
         }
 
         var browser = host.CreateBrowserClient();
-        using var response = await writes.PostJson(browser, "/api/identity/sign-in",
-            new SignInRequest { Username = username, Password = password });
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent,
-            await response.Content.ReadAsStringAsync(testContext.CancellationToken));
-        await writes.ClearAntiforgeryToken(browser);
-        return browser;
+        try
+        {
+            using var response = await writes.PostJson(browser, "/api/identity/sign-in",
+                new SignInRequest { Username = username, Password = password });
+            response.StatusCode.Should().Be(HttpStatusCode.NoContent,
+                await response.Content.ReadAsStringAsync(testContext.CancellationToken));
+            await writes.ClearAntiforgeryToken(browser);
+            return browser;
+        }
+        catch
+        {
+            browser.Dispose();
+            throw;
+        }
     }
 
     /// <summary>

@@ -103,6 +103,23 @@ public sealed class IdentityDriverTests
     }
 
     [TestMethod]
+    public async Task IdentityDriverOpensSessionAndReusesItsAccount()
+    {
+        var identity = _host.GetDriver<IdentityDriver>();
+
+        await using var first = await identity.OpenSessionAsync("session-owner");
+        var firstSession = await identity.GetSession(first.Client);
+        await using var reopened = await identity.OpenSessionAsync("session-owner");
+        var reopenedSession = await identity.GetSession(reopened.Client);
+
+        first.Username.Should().Be("session-owner");
+        first.AccountId.Should().NotBeEmpty();
+        firstSession.UserId.Should().Be(first.AccountId);
+        reopened.AccountId.Should().Be(first.AccountId);
+        reopenedSession.UserId.Should().Be(first.AccountId);
+    }
+
+    [TestMethod]
     public async Task BrowserRequestHandlerCachesAntiforgeryTokensPerBrowserUntilCleared()
     {
         var writes = _host.Services.GetRequiredService<BrowserRequestHandler>();

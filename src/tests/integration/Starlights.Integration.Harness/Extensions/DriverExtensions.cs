@@ -1,5 +1,6 @@
 ﻿using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Starlights.Integration.Extensions;
 
@@ -18,6 +19,31 @@ public static class DriverExtensions
 
     extension(IntegrationHostBuilder builder)
     {
+        /// <summary>
+        /// Registers a driver assembly and the contexts required directly by the driver.
+        /// </summary>
+        public IntegrationHostBuilder WithDriver<TDriver>()
+            where TDriver : class, IDriver
+        {
+            var driverType = typeof(TDriver);
+            var contextTypes = driverType.GetConstructors()
+                .SelectMany(constructor => constructor.GetParameters())
+                .Select(parameter => parameter.ParameterType)
+                .Where(type => typeof(IDriverContext).IsAssignableFrom(type))
+                .Distinct()
+                .ToArray();
+
+            return builder
+                .WithDriverAssemblies(driverType.Assembly)
+                .ConfigureServices(services =>
+                {
+                    foreach (var contextType in contextTypes)
+                    {
+                        services.TryAddSingleton(contextType);
+                    }
+                });
+        }
+
         /// <summary>
         /// Adds the specified assemblies to the list of driver assemblies in the integration host options, allowing the host to discover and register drivers from those assemblies.
         /// </summary>
