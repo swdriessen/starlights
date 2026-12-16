@@ -17,6 +17,19 @@ public sealed class CharacterCreationDriver(
     IntegrationTestContext testContext,
     CharacterCreationDriverContext context) : IDriver
 {
+    private Guid CurrentCharacterId
+    {
+        get
+        {
+            if (context.LastCreatedCharacterId is not { } characterId)
+            {
+                throw new InvalidOperationException("No Character has been created in this driver context.");
+            }
+
+            return characterId;
+        }
+    }
+
     /// <summary>
     /// Creates a standalone driver with its own creation context.
     /// </summary>
@@ -84,6 +97,14 @@ public sealed class CharacterCreationDriver(
     }
 
     /// <summary>
+    /// Gets the most recently created Character.
+    /// </summary>
+    public Task<CharacterDetailsDataModel> GetCharacter(HttpClient browser)
+    {
+        return GetCharacter(browser, CurrentCharacterId);
+    }
+
+    /// <summary>
     /// Gets an owned Character by identifier after validating the response.
     /// </summary>
     public async Task<CharacterDetailsDataModel> GetCharacter(HttpClient browser, Guid characterId)
@@ -138,6 +159,14 @@ public sealed class CharacterCreationDriver(
     {
         using var response = await browser.GetAsync($"/api/characters/{characterId}/build", testContext.CancellationToken);
         return await ReadBuildResponse(response, characterId, "Character build retrieval");
+    }
+
+    /// <summary>
+    /// Reads the authoritative build of the most recently created Character.
+    /// </summary>
+    public Task<CharacterBuildResponse> GetBuild(HttpClient browser)
+    {
+        return GetBuild(browser, CurrentCharacterId);
     }
 
     /// <summary>

@@ -32,8 +32,8 @@ public class CharacterCreationStepDefinitions
         single.Should().NotBeNull($"the ruleset '{ruleset}' should exist");
     }
 
-    [Given(@"I am authenticated as a user")]
-    public async Task GivenIAmAuthenticatedAsAUserAsync()
+    [Given(@"the user is authenticated")]
+    public async Task GivenTheUserIsAuthenticatedAsync()
     {
         if (_sessionContext.Session is not null)
         {
@@ -87,4 +87,34 @@ public class CharacterCreationStepDefinitions
             .Should().HaveCount(2, $"the user's character collection should include two characters named '{name}'");
     }
 
+    [When(@"the user creates a character")]
+    public async Task WhenTheUserCreatesACharacterAsync()
+    {
+        await _characters.Create(_sessionContext.Client, "the name is not relevant");
+    }
+
+    [Then(@"the character should have the ""(.*)"" ability score generation method")]
+    public async Task ThenTheCharacterShouldHaveTheStandardArrayAbilityScoreGenerationMethodAsync(string method)
+    {
+        var build = await _characters.GetBuild(_sessionContext.Client);
+
+        build.AbilityGeneration.Method.Should()
+            .Be(method, $"the character should have the '{method}' ability score generation method");
+    }
+
+    [Then(@"the character should have the following ability scores:")]
+    public async Task ThenTheCharacterShouldHaveTheFollowingAbilityScoresAsync(DataTable dataTable)
+    {
+        var build = await _characters.GetBuild(_sessionContext.Client);
+
+        foreach (var row in dataTable.Rows)
+        {
+            var ability = row["ability"];
+            var baseScore = int.Parse(row["base score"]);
+
+            build.Abilities.Should()
+                .ContainSingle(a => a.Name == ability && a.Score == baseScore, $"the character should have {ability} with base score {baseScore}");
+
+        }
+    }
 }

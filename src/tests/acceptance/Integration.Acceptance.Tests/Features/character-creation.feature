@@ -1,11 +1,11 @@
-Feature: character creation
+Feature: character builder - creation
 
     As a user
     I want to create characters
     So that I can use them in games
 
 Background:
-    Given I am authenticated as a user
+    Given the user is authenticated
     And the "SRD 5.2.1 catalog" ruleset exists
 
 Rule: The user can create a new character
