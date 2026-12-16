@@ -264,11 +264,13 @@ Adapt the generator step and declared dependencies to the repository's real tool
   outputs as well as updating the input-set state.
 
 Verify initial generation, an unchanged skip, ordinary edits, older-file additions,
-removals, missing outputs, and the contract's empty-input behavior. Follow the
-[skill's checkout and safety rules](../SKILL.md#1-troubleshoot-build-issues):
-use purpose-built test inputs for destructive scenarios only when they faithfully
-exercise the actual build contract; do not mutate existing source inputs. Report
-checks that cannot be run safely and faithfully.
+removals, missing outputs, and the contract's empty-input behavior. Run every
+destructive check on a disposable copy of the project and its required imports,
+never on the original inputs, even if they would be restored afterward. Make the
+copy byte-for-byte; `Get-Content`/`Set-Content` round-trips can change encodings
+and line endings. If the copy cannot reproduce the build, report those checks as
+blocked. Compare original hashes before and after as a final confirmation, not as
+permission to mutate them.
 Explain separately what the manifest tracks and what the file timestamps track.
 
 ### Common Mistakes to Avoid
@@ -356,9 +358,8 @@ Do not include generated outputs in their own input set.
 ## Validation
 
 Compare equivalent ordinary builds using the
-[baseline](build-perf-baseline.md). In the assigned checkout, subject to the
-[safety rules](../SKILL.md#1-troubleshoot-build-issues), verify: a no-change
-second build; input modification, addition, and removal;
+[baseline](build-perf-baseline.md). In an authorized disposable/scoped workspace,
+verify: a no-change second build; input modification, addition, and removal;
 property/template/tool changes; deletion of a real generated output; downstream
 compilation and required diagnostics; relevant configuration/TFM/RID variants;
 and approved Clean behavior. For copied content, include destination mutation.

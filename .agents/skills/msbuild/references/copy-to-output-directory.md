@@ -158,7 +158,7 @@ than inferring support from the common build-target version alone.
 
 ## Verify the Choice
 
-In the assigned checkout, using explicitly scoped, owned test files, check an
+In an approved disposable workspace or on explicitly scoped files, check an
 ordinary no-change build, a source edit, a missing destination, and destination
 mutations with newer and older timestamps. Check same-size/same-timestamp mutation
 when strict reset matters. Also test source addition/removal and the intended
