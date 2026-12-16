@@ -14,6 +14,7 @@
     "**/.agent-artifacts": false,
     "**/bin": true,
     "**/obj": true,
-    "**/*.csproj.user": true
+    "**/*.csproj.user": true,
+    "**/Features/**/*.feature.cs": true
   }
 }
