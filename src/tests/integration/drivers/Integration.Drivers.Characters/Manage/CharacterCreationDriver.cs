@@ -14,6 +14,21 @@ namespace Starlights.Integration.Drivers.Characters.Manage;
 public sealed class CharacterCreationDriver(BrowserRequestHandler writes, IntegrationTestContext testContext) : IDriver
 {
     /// <summary>
+    /// Creates a Character using the default DND5E5 SRD content and returns its identifier.
+    /// </summary>
+    public Task<Guid> Create(HttpClient browser, string name)
+    {
+        return Create(browser, new CreateCharacterRequest
+        {
+            Name = name,
+            RulesetId = "DND5E5",
+            PackId = "srd-5.2.1",
+            PackVersion = "0.2.0",
+            CharacterElementId = "srd521:character:default"
+        });
+    }
+
+    /// <summary>
     /// Creates a Character and returns its identifier after validating the response.
     /// </summary>
     public async Task<Guid> Create(HttpClient browser, CreateCharacterRequest request)

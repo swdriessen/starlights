@@ -3,7 +3,6 @@ using Starlights.Integration.Drivers.Characters.Manage;
 using Starlights.Integration.Drivers.Characters.Notifications;
 using Starlights.Integration.Drivers.Identity;
 using Starlights.Integration.Drivers.Rulesets;
-using Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter;
 
 namespace Starlights.Integration.Acceptance.Tests.StepDefinitions;
 
@@ -60,14 +59,7 @@ public class CharacterCreationStepDefinitions
     [When(@"the user creates a character with the name ""([^""]*)""")]
     public async Task WhenTheUserCreatesACharacterWithTheNameAsync(string name)
     {
-        await _characters.Create(_sessionContext.Client, new CreateCharacterRequest
-        {
-            Name = name,
-            RulesetId = "DND5E5",
-            PackId = "srd-5.2.1",
-            PackVersion = "0.2.0",
-            CharacterElementId = "srd521:character:default"
-        });
+        await _characters.Create(_sessionContext.Client, name);
     }
 
     [Then(@"the user's character collection should include the character ""([^""]*)""")]
@@ -77,4 +69,24 @@ public class CharacterCreationStepDefinitions
         // assert
         characters.Should().Contain(c => c.Name == name, $"the user's character collection should include the character '{name}'");
     }
+
+    [Given(@"the user's character collection includes a character named ""([^""]*)""")]
+    public async Task GivenTheUsersCharacterCollectionIncludesACharacterNamedAsync(string name)
+    {
+        var characters = await _characters.GetCharacters(_sessionContext.Client);
+        if (!characters.Any(character => character.Name == name))
+        {
+            await _characters.Create(_sessionContext.Client, name);
+        }
+    }
+
+    [Then(@"the user's character collection should include two characters named ""([^""]*)""")]
+    public async Task ThenTheUsersCharacterCollectionShouldIncludeTwoCharactersNamedAsync(string name)
+    {
+        var characters = await _characters.GetCharacters(_sessionContext.Client);
+
+        characters.Where(character => character.Name == name)
+            .Should().HaveCount(2, $"the user's character collection should include two characters named '{name}'");
+    }
+
 }
