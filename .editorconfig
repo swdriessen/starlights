@@ -195,6 +195,8 @@ indent_size = 2
 
 [*.feature]
 charset = utf-8
+indent_style = space
+indent_size = 4
 gherkin_indent_feature_children = false
 gherkin_indent_rule_children = true
 gherkin_indent_steps = true

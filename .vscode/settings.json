@@ -1,4 +1,14 @@
 {
+  "files.associations": {
+    "*.feature": "reqnroll"
+  },
+  "[reqnroll]": {
+    "editor.defaultFormatter": "Reqnroll.reqnroll-ide-support-vscode",
+    "editor.detectIndentation": false,
+    "editor.insertSpaces": true,
+    "editor.tabSize": 4,
+    "editor.formatOnSave": true
+  },
   "files.exclude": {
     "**/.git": true,
     "**/.svn": true,
