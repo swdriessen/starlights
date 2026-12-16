@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Starlights.Integration.Authentication;
 using Starlights.Integration.Drivers.Characters.Manage;
 using Starlights.Integration.Extensions;
+using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter;
 
 namespace Starlights.Integration.Harness.Tests;
@@ -17,7 +18,7 @@ public sealed class CharacterCreationDriverTests(TestContext testContext)
     public void Initialize()
     {
         _host = new IntegrationHostBuilder()
-            .WithDriverAssemblies(typeof(CharacterCreationDriver).Assembly)
+            .WithDriver<CharacterCreationDriver>()
             .WithTestContext(testContext)
             .Build();
         _driver = _host.GetDriver<CharacterCreationDriver>();
@@ -33,18 +34,25 @@ public sealed class CharacterCreationDriverTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task Create_ValidResponse_ReturnsIdAndDisposesResponse()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task Create_ValidResponse_RemembersIdAndDisposesResponse(bool useName)
     {
         // arrange
         var id = Guid.NewGuid();
         var content = new TrackingContent($"{{\"id\":\"{id}\"}}");
         using var browser = CreateBrowser(HttpStatusCode.Created, content);
+        var context = _host.GetDriver<CharacterCreationDriverContext>();
+        context.LastCreatedCharacterId = Guid.NewGuid();
 
         // act
-        var result = await _driver.Create(browser, new CreateCharacterRequest());
+        var result = useName
+            ? await _driver.Create(browser, "Created Character")
+            : await _driver.Create(browser, new CreateCharacterRequest());
 
         // assert
         Assert.AreEqual(id, result);
+        Assert.AreEqual(id, context.LastCreatedCharacterId);
         Assert.IsTrue(content.IsDisposed);
     }
 
@@ -56,6 +64,9 @@ public sealed class CharacterCreationDriverTests(TestContext testContext)
         // arrange
         var content = new TrackingContent("creation problem");
         using var browser = CreateBrowser(status, content);
+        var context = _host.GetDriver<CharacterCreationDriverContext>();
+        var previousId = Guid.NewGuid();
+        context.LastCreatedCharacterId = previousId;
 
         // act
         var exception = await Assert.ThrowsExactlyAsync<HttpRequestException>(
@@ -66,6 +77,7 @@ public sealed class CharacterCreationDriverTests(TestContext testContext)
         Assert.Contains(((int)status).ToString(), exception.Message);
         Assert.Contains("creation problem", exception.Message);
         Assert.IsTrue(content.IsDisposed);
+        Assert.AreEqual(previousId, context.LastCreatedCharacterId);
     }
 
     [TestMethod]
@@ -79,6 +91,9 @@ public sealed class CharacterCreationDriverTests(TestContext testContext)
         // arrange
         var content = new TrackingContent(body);
         using var browser = CreateBrowser(HttpStatusCode.Created, content);
+        var context = _host.GetDriver<CharacterCreationDriverContext>();
+        var previousId = Guid.NewGuid();
+        context.LastCreatedCharacterId = previousId;
 
         // act
         var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(
@@ -87,14 +102,20 @@ public sealed class CharacterCreationDriverTests(TestContext testContext)
         // assert
         Assert.Contains("Character creation", exception.Message);
         Assert.IsTrue(content.IsDisposed);
+        Assert.AreEqual(previousId, context.LastCreatedCharacterId);
     }
 
     [TestMethod]
-    public async Task CreateRaw_FailureResponse_RemainsAvailableUntilCallerDisposesIt()
+    [DataRow(HttpStatusCode.BadRequest)]
+    [DataRow(HttpStatusCode.Created)]
+    public async Task CreateRaw_Response_RemainsUnvalidatedAndCallerOwned(HttpStatusCode status)
     {
         // arrange
         var content = new TrackingContent("invalid request");
-        using var browser = CreateBrowser(HttpStatusCode.BadRequest, content);
+        using var browser = CreateBrowser(status, content);
+        var context = _host.GetDriver<CharacterCreationDriverContext>();
+        var previousId = Guid.NewGuid();
+        context.LastCreatedCharacterId = previousId;
 
         // act
         var response = await _driver.CreateRaw(browser, new CreateCharacterRequest());
@@ -102,11 +123,12 @@ public sealed class CharacterCreationDriverTests(TestContext testContext)
         // assert
         using (response)
         {
-            Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.AreEqual(status, response.StatusCode);
             Assert.AreEqual("invalid request", await response.Content.ReadAsStringAsync(testContext.CancellationToken));
             Assert.IsFalse(content.IsDisposed);
         }
         Assert.IsTrue(content.IsDisposed);
+        Assert.AreEqual(previousId, context.LastCreatedCharacterId);
     }
 
     [TestMethod]
@@ -300,7 +322,9 @@ public sealed class CharacterCreationDriverTests(TestContext testContext)
     {
         // arrange
         using var context = new IntegrationTestContext(testContext, TimeSpan.FromMilliseconds(100));
-        var driver = new CharacterCreationDriver(new BrowserRequestHandler(context), context);
+        var previousId = Guid.NewGuid();
+        var creationContext = new CharacterCreationDriverContext { LastCreatedCharacterId = previousId };
+        var driver = new CharacterCreationDriver(new BrowserRequestHandler(context), context, creationContext);
         using var response = new HttpResponseMessage(status)
         {
             Content = new DelayedBufferContent()
@@ -312,6 +336,108 @@ public sealed class CharacterCreationDriverTests(TestContext testContext)
 
         // assert
         await Assert.ThrowsAsync<OperationCanceledException>(() => create);
+        Assert.AreEqual(previousId, creationContext.LastCreatedCharacterId);
+    }
+
+    [TestMethod]
+    public async Task Create_StandaloneConstructor_RemainsUsable()
+    {
+        // arrange
+        var context = _host.GetDriver<IntegrationTestContext>();
+        var driver = new CharacterCreationDriver(new BrowserRequestHandler(context), context);
+        var id = Guid.NewGuid();
+        using var browser = CreateBrowser(HttpStatusCode.Created, new TrackingContent($"{{\"id\":\"{id}\"}}"));
+
+        // act
+        var result = await driver.Create(browser, "Standalone Character");
+
+        // assert
+        Assert.AreEqual(id, result);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task BuildOperations_UnexpectedStatus_ReportStatusAndBodyAndDisposeResponse(bool recordChoice)
+    {
+        // arrange
+        var content = new TrackingContent("build problem");
+        using var browser = recordChoice
+            ? CreateBrowser(HttpStatusCode.Conflict, content)
+            : CreateGetBrowser(HttpStatusCode.Conflict, content);
+        var characterId = Guid.NewGuid();
+
+        // act
+        var exception = await Assert.ThrowsExactlyAsync<HttpRequestException>(
+            () => InvokeBuildOperation(browser, characterId, recordChoice));
+
+        // assert
+        Assert.AreEqual(HttpStatusCode.Conflict, exception.StatusCode);
+        Assert.Contains("409", exception.Message);
+        Assert.Contains("build problem", exception.Message);
+        Assert.IsTrue(content.IsDisposed);
+    }
+
+    [TestMethod]
+    [DataRow(false, "null")]
+    [DataRow(true, "null")]
+    [DataRow(false, "{")]
+    [DataRow(true, "{")]
+    [DataRow(false, "other-character")]
+    [DataRow(true, "other-character")]
+    public async Task BuildOperations_InvalidResponse_FailInsteadOfReturningBuild(bool recordChoice, string body)
+    {
+        // arrange
+        var content = new TrackingContent(body == "other-character" ? OtherCharacterBuild() : body);
+        using var browser = recordChoice
+            ? CreateBrowser(HttpStatusCode.OK, content)
+            : CreateGetBrowser(HttpStatusCode.OK, content);
+        var characterId = Guid.NewGuid();
+
+        // act
+        var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+            () => InvokeBuildOperation(browser, characterId, recordChoice));
+
+        // assert
+        Assert.Contains("Character", exception.Message);
+        if (body == "other-character")
+        {
+            Assert.Contains($"for requested Character '{characterId}'", exception.Message);
+        }
+        Assert.IsTrue(content.IsDisposed);
+    }
+
+    private Task<CharacterBuildResponse> InvokeBuildOperation(HttpClient browser, Guid characterId, bool recordChoice)
+    {
+        return recordChoice
+            ? _driver.RecordChoice(browser, characterId, new RecordCharacterChoiceRequest(
+                0, Guid.NewGuid(), "character/class", ["fighter"]))
+            : _driver.GetBuild(browser, characterId);
+    }
+
+    private static string OtherCharacterBuild()
+    {
+        return $$"""
+            {
+                "characterId": "{{Guid.NewGuid()}}",
+                "content": {
+                    "packId": "srd-5.2.1",
+                    "packVersion": "0.2.0",
+                    "characterElementId": "srd521:character:default"
+                },
+                "navigation": {
+                    "lastStageId": "class",
+                    "lastStageStatus": "available",
+                    "details": { "concept": null, "appearance": null, "personality": null, "backstory": null }
+                },
+                "stages": [],
+                "sources": [],
+                "characterOptionGroups": [],
+                "retainedAnswers": [],
+                "completionIssues": [],
+                "readinessIssues": []
+            }
+            """;
     }
 
     private static HttpClient CreateBrowser(HttpStatusCode status, TrackingContent content)

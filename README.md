@@ -21,6 +21,7 @@ current delivery status and implementation references.
 - [Running Tests](#running-tests)
   - [Using Visual Studio 2026](#using-visual-studio-2026)
   - [.NET CLI](#net-cli)
+  - [Character-creation acceptance](#character-creation-acceptance)
   - [Final .NET QA](#final-net-qa)
   - [Test timing benchmarks](#test-timing-benchmarks)
   - [Frontend tests](#frontend-tests)
@@ -162,6 +163,27 @@ Character API integration fixtures use local console logging instead of the
 production Serilog OTLP exporter, avoiding collector connection and flush waits
 during host disposal. Authentication, background workers and isolated databases
 remain enabled.
+
+### Character-creation acceptance
+
+Run the API-backed [character-creation scenarios](src/tests/acceptance/Integration.Acceptance.Tests/Features/character-creation.feature):
+
+```powershell
+dotnet test --project src\tests\acceptance\Integration.Acceptance.Tests\Integration.Acceptance.Tests.csproj
+```
+
+These scenarios use the shared harness with isolated storage and real cookie
+authentication, not browser UI automation. The driver records the latest
+successfully created Character ID in a scenario-owned
+[CharacterCreationDriverContext](src/tests/integration/drivers/Integration.Drivers.Characters/Manage/CharacterCreationDriverContext.cs).
+The same singleton is shared by the Character drivers in that scenario.
+The [creation driver](src/tests/integration/drivers/Integration.Drivers.Characters/Manage/CharacterCreationDriver.cs)
+owns creation, build-read and Choice-write transport; its operations take explicit
+Character IDs so other tests can compose multiple Characters without this context.
+The [class driver](src/tests/integration/drivers/Integration.Drivers.Characters/Classes/CharacterClassDriver.cs)
+owns class-selection lookup and edits, including revision and notification handling.
+Its no-ID overloads use the latest created Character; explicit-ID overloads support
+multi-Character scenarios. Steps retain the scenario's expected class and saved-answer assertions.
 
 ### Final .NET QA
 

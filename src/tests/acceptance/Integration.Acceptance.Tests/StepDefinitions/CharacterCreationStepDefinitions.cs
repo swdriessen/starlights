@@ -10,16 +10,14 @@ namespace Starlights.Integration.Acceptance.Tests.StepDefinitions;
 public class CharacterCreationStepDefinitions
 {
     private readonly IIntegrationHost _host;
-    private readonly ScenarioContext _scenarioContext;
     private readonly ScenarioSessionContext _sessionContext;
     private readonly IdentityDriver _identity;
     private readonly CharacterCreationDriver _characters;
     private readonly CharacterNotificationsDriver _notifications;
 
-    public CharacterCreationStepDefinitions(IIntegrationHost host, ScenarioContext scenarioContext, ScenarioSessionContext sessionContext)
+    public CharacterCreationStepDefinitions(IIntegrationHost host, ScenarioSessionContext sessionContext)
     {
         _host = host;
-        _scenarioContext = scenarioContext;
         _sessionContext = sessionContext;
         _identity = _host.GetDriver<IdentityDriver>();
         _characters = _host.GetDriver<CharacterCreationDriver>();

@@ -91,9 +91,15 @@ verification.
   returns caller-owned responses, and uses the integration test cancellation
   token. Identity sign-in invalidates its browser's cached token after success;
   other drivers must not depend on Identity for transport.
-- Keep core driver inputs explicit and drivers free of a shared current
-  Character. BDD steps may use an opt-in, scenario-owned context and wrapper
-  or extension to remember identifiers without affecting other scenarios.
+- Provide explicit target Character IDs for driver operations. Convenience
+  overloads may omit the ID and use the latest successfully created Character
+  from the shared driver context; they must fail clearly before I/O when no
+  Character has been created. Use explicit-ID overloads for multi-Character work;
+  those overloads must not depend on or change the remembered target. Drivers may maintain
+  strongly typed, host-scoped `IDriverContext` state after validating a successful
+  operation. BDD hosts must scope that context to one scenario and share the same
+  instance with its steps. A remembered ID does not select an owner session;
+  steps must pass the intended browser explicitly, including in multi-owner scenarios.
 - The happy-path creation operation returns after validating the response;
   it does not wait for an event. Tests that need an event must establish
   observation before creation and verify its own milestone.

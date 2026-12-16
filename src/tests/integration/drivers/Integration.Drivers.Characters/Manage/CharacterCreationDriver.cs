@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Starlights.Integration.Authentication;
+using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter;
 using Starlights.Modules.Characters.Endpoints.Characters.GetCharacterDetails;
 using Starlights.Modules.Characters.Endpoints.Characters.GetCharacters;
@@ -9,10 +10,21 @@ using Starlights.Modules.Characters.Endpoints.Characters.GetCharacters;
 namespace Starlights.Integration.Drivers.Characters.Manage;
 
 /// <summary>
-/// Creates and reads Characters through the current HTTP API.
+/// Creates and reads Characters and records build Choices through the current HTTP API.
 /// </summary>
-public sealed class CharacterCreationDriver(BrowserRequestHandler writes, IntegrationTestContext testContext) : IDriver
+public sealed class CharacterCreationDriver(
+    BrowserRequestHandler writes,
+    IntegrationTestContext testContext,
+    CharacterCreationDriverContext context) : IDriver
 {
+    /// <summary>
+    /// Creates a standalone driver with its own creation context.
+    /// </summary>
+    public CharacterCreationDriver(BrowserRequestHandler writes, IntegrationTestContext testContext)
+        : this(writes, testContext, new CharacterCreationDriverContext())
+    {
+    }
+
     /// <summary>
     /// Creates a Character using the default DND5E5 SRD content and returns its identifier.
     /// </summary>
@@ -29,7 +41,7 @@ public sealed class CharacterCreationDriver(BrowserRequestHandler writes, Integr
     }
 
     /// <summary>
-    /// Creates a Character and returns its identifier after validating the response.
+    /// Creates a Character and remembers and returns its identifier after validating the response.
     /// </summary>
     public async Task<Guid> Create(HttpClient browser, CreateCharacterRequest request)
     {
@@ -59,6 +71,7 @@ public sealed class CharacterCreationDriver(BrowserRequestHandler writes, Integr
             throw new InvalidOperationException("Character creation returned a response without a valid Character ID.");
         }
 
+        context.LastCreatedCharacterId = created.Id;
         return created.Id;
     }
 
@@ -119,6 +132,24 @@ public sealed class CharacterCreationDriver(BrowserRequestHandler writes, Integr
     }
 
     /// <summary>
+    /// Reads an owned Character's authoritative build through the HTTP API.
+    /// </summary>
+    public async Task<CharacterBuildResponse> GetBuild(HttpClient browser, Guid characterId)
+    {
+        using var response = await browser.GetAsync($"/api/characters/{characterId}/build", testContext.CancellationToken);
+        return await ReadBuildResponse(response, characterId, "Character build retrieval");
+    }
+
+    /// <summary>
+    /// Records a revision-checked Choice and returns its authoritative build response.
+    /// </summary>
+    public async Task<CharacterBuildResponse> RecordChoice(HttpClient browser, Guid characterId, RecordCharacterChoiceRequest request)
+    {
+        using var response = await writes.PostJson(browser, $"/api/characters/{characterId}/choices", request);
+        return await ReadBuildResponse(response, characterId, "Character choice recording");
+    }
+
+    /// <summary>
     /// Gets all pages of the authenticated owner's Character summaries.
     /// </summary>
     public async Task<IReadOnlyList<CharacterDetailsDataModel>> GetCharacters(HttpClient browser)
@@ -151,6 +182,42 @@ public sealed class CharacterCreationDriver(BrowserRequestHandler writes, Integr
 
             offset = page.NextOffset.Value;
         }
+    }
+
+    private async Task<CharacterBuildResponse> ReadBuildResponse(HttpResponseMessage response, Guid characterId, string operation)
+    {
+        testContext.CancellationToken.ThrowIfCancellationRequested();
+        if (response.StatusCode != HttpStatusCode.OK)
+        {
+            var body = await response.Content.ReadAsStringAsync(testContext.CancellationToken);
+            throw new HttpRequestException(
+                $"{operation} expected HTTP 200 OK, but received {(int)response.StatusCode} {response.StatusCode}: {body}",
+                null,
+                response.StatusCode);
+        }
+
+        CharacterBuildResponse? build;
+        try
+        {
+            build = await response.Content.ReadFromJsonAsync<CharacterBuildResponse>(testContext.CancellationToken);
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidOperationException($"{operation} returned a malformed response.", exception);
+        }
+
+        if (build is null)
+        {
+            throw new InvalidOperationException($"{operation} returned no Character build.");
+        }
+
+        if (build.CharacterId != characterId)
+        {
+            throw new InvalidOperationException(
+                $"{operation} returned Character '{build.CharacterId}' for requested Character '{characterId}'.");
+        }
+
+        return build;
     }
 
     private async Task<CharacterPage> GetCharactersPage(HttpClient browser, int offset)

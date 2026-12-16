@@ -156,6 +156,8 @@ These examples exercise the [Identity and access contract](./SPECIFICATION.md#id
 
 These examples refine the [first F01 increment](./F01-01-CREATE-LIST-REOPEN.md),
 not the complete reference build. They require F00's verified foundation.
+The [character-creation feature](../../src/tests/acceptance/Integration.Acceptance.Tests/Features/character-creation.feature)
+also specifies the class-selection acceptance journey.
 
 **Given** a signed-in owner and the bundled, pinned SRD 5.2.1 content  
 **When** they create a DND5E5 Character named `Mira` through the real UI  

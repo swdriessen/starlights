@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Starlights.Integration.Drivers.Characters.Classes;
 using Starlights.Integration.Drivers.Characters.Manage;
 using Starlights.Integration.Drivers.Characters.Notifications;
 using Starlights.Integration.Drivers.Identity;
@@ -31,6 +32,7 @@ public class IntegrationHostBuilderHooks
             .WithRealAuthentication()
             .WithDriver<IdentityDriver>()
             .WithDriver<CharacterCreationDriver>()
+            .WithDriver<CharacterClassDriver>()
             .WithDriver<CharacterNotificationsDriver>()
             .WithDriver<RulesetDriver>();
     }
@@ -57,9 +59,16 @@ public class IntegrationHostBuilderHooks
         }
         finally
         {
-            if (_host is not null)
+            try
             {
-                await _host.DisposeAsync();
+                if (_host is not null)
+                {
+                    await _host.DisposeAsync();
+                }
+            }
+            finally
+            {
+                await _environment.DisposeAsync();
             }
         }
     }
