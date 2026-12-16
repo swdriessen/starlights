@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Starlights.Integration.Drivers.Characters.Manage;
 using Starlights.Integration.Drivers.Characters.Notifications;
 using Starlights.Integration.Drivers.Identity;
+using Starlights.Integration.Drivers.Rulesets;
 using Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter;
 
 namespace Starlights.Integration.Acceptance.Tests.StepDefinitions;
@@ -27,15 +28,11 @@ public class CharacterCreationStepDefinitions
     }
 
     [Given(@"the ""([^""]*)"" ruleset exists")]
-    public Task GivenTheRulesetExistsAsync(string ruleset)
+    public async Task GivenTheRulesetExistsAsync(string ruleset)
     {
-        // we only have one at the moment, so we can ignore the ruleset name for now
-        ruleset.Should().NotBeNullOrWhiteSpace("a valid ruleset name must be provided");
-
-        // check if 'srd-5.2.1' exists
-
-        // this step is not implemented currently
-        return Task.CompletedTask;
+        var rulesets = _host.GetDriver<RulesetDriver>();
+        var single = await rulesets.GetRulesetByPackName(_sessionContext.Client, ruleset);
+        single.Should().NotBeNull($"the ruleset '{ruleset}' should exist");
     }
 
     [Given(@"I am authenticated as a user")]

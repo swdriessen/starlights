@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Starlights.Integration.Drivers.Rulesets</RootNamespace>
+    <NoWarn>$(NoWarn);MSTEST0001</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="MSTest.TestFramework" />
+    <ProjectReference Include="..\..\..\..\modules\characters\Modules.Characters.Endpoints\Modules.Characters.Endpoints.csproj" />
+    <ProjectReference Include="..\..\..\..\modules\rulesets\Modules.Rulesets\Modules.Rulesets.csproj" />
+    <ProjectReference Include="..\..\Starlights.Integration.Harness\Starlights.Integration.Harness.csproj" />
+  </ItemGroup>
+</Project>

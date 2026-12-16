@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Starlights.Integration.Drivers.Characters.Manage;
 using Starlights.Integration.Drivers.Characters.Notifications;
 using Starlights.Integration.Drivers.Identity;
+using Starlights.Integration.Drivers.Rulesets;
 
 namespace Starlights.Integration.Acceptance.Tests.Hooks;
 
@@ -30,7 +31,8 @@ public class IntegrationHostBuilderHooks
             .WithRealAuthentication()
             .WithDriver<IdentityDriver>()
             .WithDriver<CharacterCreationDriver>()
-            .WithDriver<CharacterNotificationsDriver>();
+            .WithDriver<CharacterNotificationsDriver>()
+            .WithDriver<RulesetDriver>();
     }
 
     [BeforeScenario]
