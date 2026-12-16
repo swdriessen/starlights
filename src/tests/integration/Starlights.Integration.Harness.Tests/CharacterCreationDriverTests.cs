@@ -208,6 +208,92 @@ public sealed class CharacterCreationDriverTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task GetCharacters_MultiplePages_ReturnsAllSummariesAndDisposesResponses()
+    {
+        // arrange
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        var first = new TrackingContent($"{{\"characters\":[{{\"characterId\":\"{firstId}\",\"name\":\"First\"}}],\"nextOffset\":50}}");
+        var second = new TrackingContent($"{{\"characters\":[{{\"characterId\":\"{secondId}\",\"name\":\"Second\"}}],\"nextOffset\":null}}");
+        var handler = new CharacterCollectionHandler((HttpStatusCode.OK, first), (HttpStatusCode.OK, second));
+        using var browser = new HttpClient(handler) { BaseAddress = new Uri("https://localhost") };
+
+        // act
+        var characters = await _driver.GetCharacters(browser);
+
+        // assert
+        Assert.AreSequenceEqual(new[] { firstId, secondId }, characters.Select(character => character.CharacterId));
+        Assert.AreSequenceEqual(new[] { "?offset=0", "?offset=50" }, handler.Queries);
+        Assert.IsTrue(first.IsDisposed);
+        Assert.IsTrue(second.IsDisposed);
+    }
+
+    [TestMethod]
+    public async Task GetCharacters_EmptyCollection_ReturnsEmpty()
+    {
+        // arrange
+        var content = new TrackingContent("{\"characters\":[],\"nextOffset\":null}");
+        using var browser = new HttpClient(new CharacterCollectionHandler((HttpStatusCode.OK, content)))
+        {
+            BaseAddress = new Uri("https://localhost")
+        };
+
+        // act
+        var characters = await _driver.GetCharacters(browser);
+
+        // assert
+        Assert.IsEmpty(characters);
+        Assert.IsTrue(content.IsDisposed);
+    }
+
+    [TestMethod]
+    [DataRow("null")]
+    [DataRow("{}")]
+    [DataRow("{\"characters\":[]}")]
+    [DataRow("{\"characters\":null,\"nextOffset\":null}")]
+    [DataRow("{\"characters\":[],\"nextOffset\":0}")]
+    [DataRow("{\"characters\":[null],\"nextOffset\":null}")]
+    [DataRow("{\"characters\":[{\"characterId\":\"00000000-0000-0000-0000-000000000000\",\"name\":\"Invalid\"}],\"nextOffset\":null}")]
+    [DataRow("{\"characters\":[{\"characterId\":\"00000000-0000-0000-0000-000000000001\",\"name\":\" \"}],\"nextOffset\":null}")]
+    [DataRow("{")]
+    public async Task GetCharacters_InvalidResponse_FailsAndDisposesResponse(string body)
+    {
+        // arrange
+        var content = new TrackingContent(body);
+        using var browser = new HttpClient(new CharacterCollectionHandler((HttpStatusCode.OK, content)))
+        {
+            BaseAddress = new Uri("https://localhost")
+        };
+
+        // act
+        var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => _driver.GetCharacters(browser));
+
+        // assert
+        Assert.Contains("Character collection", exception.Message);
+        Assert.IsTrue(content.IsDisposed);
+    }
+
+    [TestMethod]
+    public async Task GetCharacters_UnexpectedStatus_ReportsStatusAndBody()
+    {
+        // arrange
+        var content = new TrackingContent("collection problem");
+        using var browser = new HttpClient(new CharacterCollectionHandler((HttpStatusCode.Unauthorized, content)))
+        {
+            BaseAddress = new Uri("https://localhost")
+        };
+
+        // act
+        var exception = await Assert.ThrowsExactlyAsync<HttpRequestException>(() => _driver.GetCharacters(browser));
+
+        // assert
+        Assert.AreEqual(HttpStatusCode.Unauthorized, exception.StatusCode);
+        Assert.Contains("401", exception.Message);
+        Assert.Contains("collection problem", exception.Message);
+        Assert.IsTrue(content.IsDisposed);
+    }
+
+    [TestMethod]
     [DataRow(HttpStatusCode.Created)]
     [DataRow(HttpStatusCode.BadRequest)]
     public async Task Create_IntegrationTimeoutDuringResponseValidation_Cancels(HttpStatusCode status)
@@ -267,6 +353,22 @@ public sealed class CharacterCreationDriverTests(TestContext testContext)
             Assert.AreEqual(HttpMethod.Get, request.Method);
             Assert.StartsWith("/api/characters/", request.RequestUri?.AbsolutePath);
             return Task.FromResult(response);
+        }
+    }
+
+    private sealed class CharacterCollectionHandler(params (HttpStatusCode Status, TrackingContent Content)[] responses) : HttpMessageHandler
+    {
+        private readonly Queue<(HttpStatusCode Status, TrackingContent Content)> _responses = new(responses);
+
+        public List<string> Queries { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Assert.AreEqual(HttpMethod.Get, request.Method);
+            Assert.AreEqual("/api/characters", request.RequestUri?.AbsolutePath);
+            Queries.Add(request.RequestUri!.Query);
+            var (status, content) = _responses.Dequeue();
+            return Task.FromResult(new HttpResponseMessage(status) { Content = content });
         }
     }
 

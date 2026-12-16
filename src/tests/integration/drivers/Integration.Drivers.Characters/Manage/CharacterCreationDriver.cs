@@ -102,4 +102,77 @@ public sealed class CharacterCreationDriver(BrowserRequestHandler writes, Integr
     {
         return browser.GetAsync($"/api/characters/{characterId}", testContext.CancellationToken);
     }
+
+    /// <summary>
+    /// Gets all pages of the authenticated owner's Character summaries.
+    /// </summary>
+    public async Task<IReadOnlyList<CharacterDetailsDataModel>> GetCharacters(HttpClient browser)
+    {
+        var characters = new List<CharacterDetailsDataModel>();
+        var offset = 0;
+        while (true)
+        {
+            var page = await GetCharactersPage(browser, offset);
+            foreach (var character in page.Characters)
+            {
+                if (character is null || character.CharacterId == Guid.Empty || string.IsNullOrWhiteSpace(character.Name))
+                {
+                    throw new InvalidOperationException("Character collection returned an invalid Character summary.");
+                }
+
+                characters.Add(character);
+            }
+
+            if (page.NextOffset is null)
+            {
+                return characters;
+            }
+
+            if (page.NextOffset <= offset)
+            {
+                throw new InvalidOperationException(
+                    $"Character collection returned invalid next offset {page.NextOffset} after offset {offset}.");
+            }
+
+            offset = page.NextOffset.Value;
+        }
+    }
+
+    private async Task<CharacterPage> GetCharactersPage(HttpClient browser, int offset)
+    {
+        using var response = await browser.GetAsync($"/api/characters?offset={offset}", testContext.CancellationToken);
+        testContext.CancellationToken.ThrowIfCancellationRequested();
+        if (response.StatusCode != HttpStatusCode.OK)
+        {
+            var body = await response.Content.ReadAsStringAsync(testContext.CancellationToken);
+            throw new HttpRequestException(
+                $"Character collection expected HTTP 200 OK, but received {(int)response.StatusCode} {response.StatusCode}: {body}",
+                null,
+                response.StatusCode);
+        }
+
+        CharacterPage? page;
+        try
+        {
+            page = await response.Content.ReadFromJsonAsync<CharacterPage>(testContext.CancellationToken);
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidOperationException("Character collection returned a malformed response.", exception);
+        }
+
+        if (page?.Characters is null)
+        {
+            throw new InvalidOperationException("Character collection returned a response without Character summaries.");
+        }
+
+        return page;
+    }
+
+    private sealed class CharacterPage
+    {
+        public required List<CharacterDetailsDataModel?> Characters { get; init; }
+
+        public required int? NextOffset { get; init; }
+    }
 }

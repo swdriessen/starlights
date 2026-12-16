@@ -11,36 +11,54 @@ public class IntegrationHostBuilderHooks
     public const string ScenarioContextKey = "ScenarioContext";
 
     private readonly ScenarioContext _scenarioContext;
+    private readonly TestContext _testContext;
+    private readonly IntegrationTestEnvironment _environment;
     private readonly IntegrationHostBuilder _builder;
+    private readonly ScenarioSessionContext _sessionContext = new();
     private IntegrationHost? _host;
 
     public IntegrationHostBuilderHooks(TestContext testContext, ScenarioContext scenarioContext)
     {
         _scenarioContext = scenarioContext;
+        _testContext = testContext;
+
+        _environment = new IntegrationTestEnvironment();
 
         _builder = IntegrationHost.CreateBuilder()
             .WithTestContext(testContext)
+            .WithTestEnvironment(_environment)
+            .WithRealAuthentication()
             .WithDriver<IdentityDriver>()
             .WithDriver<CharacterCreationDriver>()
             .WithDriver<CharacterNotificationsDriver>();
     }
 
     [BeforeScenario]
-    public void BuildHost()
+    public async Task BuildHost()
     {
-        _host = _builder.Build();
+        await _builder.WithIsolatedApplicationStorageAsync(_environment.DataDirectory, _testContext.CancellationToken);
+
+        _host = await _builder.BuildAsync(_testContext.CancellationToken);
 
         // inject the host and driver context into the scenario container to ease dependency resolution
         _scenarioContext.ScenarioContainer.RegisterInstanceAs<IIntegrationHost>(_host);
         _scenarioContext.ScenarioContainer.RegisterInstanceAs(_host.Services.GetRequiredService<IntegrationTestContext>());
+        _scenarioContext.ScenarioContainer.RegisterInstanceAs(_sessionContext);
     }
 
     [AfterScenario]
     public async Task DisposeHost()
     {
-        if (_host is not null)
+        try
         {
-            await _host.DisposeAsync();
+            await _sessionContext.DisposeAsync();
+        }
+        finally
+        {
+            if (_host is not null)
+            {
+                await _host.DisposeAsync();
+            }
         }
     }
 }
