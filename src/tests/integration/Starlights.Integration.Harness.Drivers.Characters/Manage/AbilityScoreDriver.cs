@@ -8,9 +8,9 @@ public sealed class AbilityScoreDriver : IDriver
 {
     private readonly IIntegrationHost _host;
     private readonly AbilityScoresEndpointDriver _api;
-    private readonly CharactersDriverContext _context;
+    private readonly LegacyCharactersDriverContext _context;
 
-    public AbilityScoreDriver(IIntegrationHost host, AbilityScoresEndpointDriver api, CharactersDriverContext context)
+    public AbilityScoreDriver(IIntegrationHost host, AbilityScoresEndpointDriver api, LegacyCharactersDriverContext context)
     {
         _host = host;
         _api = api;

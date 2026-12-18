@@ -1,5 +1,5 @@
 ﻿using AwesomeAssertions;
-using Starlights.Integration.Drivers.Characters.Manage;
+using Starlights.Integration.Drivers.Characters;
 using Starlights.Integration.Drivers.Characters.Notifications;
 using Starlights.Integration.Drivers.Identity;
 using Starlights.Integration.Extensions;

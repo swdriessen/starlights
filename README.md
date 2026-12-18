@@ -164,9 +164,10 @@ production Serilog OTLP exporter, avoiding collector connection and flush waits
 during host disposal. Authentication, background workers and isolated databases
 remain enabled.
 
-### Character-creation acceptance
+### Character-builder acceptance
 
-Run the API-backed [character-creation scenarios](src/tests/acceptance/Integration.Acceptance.Tests/Features/character-creation.feature):
+Run the API-backed [character-creation](src/tests/acceptance/Integration.Acceptance.Tests/Features/character-creation.feature)
+and [class-building scenarios](src/tests/acceptance/Integration.Acceptance.Tests/Features/character-build-class.feature):
 
 ```powershell
 dotnet test --project src\tests\acceptance\Integration.Acceptance.Tests\Integration.Acceptance.Tests.csproj
@@ -175,12 +176,14 @@ dotnet test --project src\tests\acceptance\Integration.Acceptance.Tests\Integrat
 These scenarios use the shared harness with isolated storage and real cookie
 authentication, not browser UI automation. The driver records the latest
 successfully created Character ID in a scenario-owned
-[CharacterCreationDriverContext](src/tests/integration/drivers/Integration.Drivers.Characters/Manage/CharacterCreationDriverContext.cs).
+[CharactersDriverContext](src/tests/integration/drivers/Integration.Drivers.Characters/CharactersDriverContext.cs).
 The same singleton is shared by the Character drivers in that scenario.
-The [creation driver](src/tests/integration/drivers/Integration.Drivers.Characters/Manage/CharacterCreationDriver.cs)
-owns creation, build-read and Choice-write transport; its operations take explicit
-Character IDs so other tests can compose multiple Characters without this context.
-The [class driver](src/tests/integration/drivers/Integration.Drivers.Characters/Classes/CharacterClassDriver.cs)
+The [creation driver](src/tests/integration/drivers/Integration.Drivers.Characters/CharacterCreationDriver.cs)
+owns Character creation, details and collection transport.
+The [build driver](src/tests/integration/drivers/Integration.Drivers.Characters/CharacterBuildDriver.cs)
+owns build-read and Choice-write transport, using the same context for convenience
+reads and explicit Character IDs for multi-Character work.
+The [class driver](src/tests/integration/drivers/Integration.Drivers.Characters/CharacterClassDriver.cs)
 owns class-selection lookup and edits, including revision and notification handling.
 Its no-ID overloads use the latest created Character; explicit-ID overloads support
 multi-Character scenarios. Steps retain the scenario's expected class and saved-answer assertions.

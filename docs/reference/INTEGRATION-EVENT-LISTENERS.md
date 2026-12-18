@@ -40,8 +40,8 @@ var received = await notifications.WaitForEventsAsync<CharacterChangedNotificati
     cancellationToken: host.CancellationToken);
 ```
 
-The driver and typed payloads are in
-`Starlights.Integration.Drivers.Characters.Notifications`.
+The driver is in `Starlights.Integration.Drivers.Characters`; typed payloads
+are in `Starlights.Integration.Drivers.Characters.Notifications`.
 Host extensions are in `Starlights.Integration.Extensions`.
 Connection setup completes the SignalR handshake before returning.
 Notifications are buffered immediately, so awaiting after the HTTP response
@@ -90,7 +90,7 @@ await creations.WaitForEventsAsync<CharacterCreatedNotification>(
 Here `request` is a valid `CreateCharacterRequest` with an offered Ruleset and
 exact content selection. The request type is in
 `Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter`, and the
-creation driver is in `Starlights.Integration.Drivers.Characters.Manage`.
+creation driver is in `Starlights.Integration.Drivers.Characters`.
 Read back the saved Character over HTTP afterward to assert the intended state.
 The [Character creation integration tests](../../src/modules/characters/Modules.Characters.Integration.Tests/CharacterEndpointsTests.cs)
 demonstrate this flow.

@@ -1,6 +1,6 @@
 namespace Starlights.Integration.Drivers.Characters;
 
-public sealed class CharactersDriverContext
+public sealed class LegacyCharactersDriverContext
 {
     private readonly List<Character> _characters = [];
 

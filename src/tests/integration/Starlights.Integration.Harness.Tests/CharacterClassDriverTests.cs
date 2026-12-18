@@ -1,6 +1,5 @@
 using AwesomeAssertions;
-using Starlights.Integration.Drivers.Characters.Classes;
-using Starlights.Integration.Drivers.Characters.Manage;
+using Starlights.Integration.Drivers.Characters;
 using Starlights.Integration.Drivers.Identity;
 using Starlights.Integration.Extensions;
 
@@ -22,6 +21,7 @@ public sealed class CharacterClassDriverTests(TestContext testContext)
             .WithRealAuthentication()
             .WithDriver<IdentityDriver>()
             .WithDriver<CharacterCreationDriver>()
+            .WithDriver<CharacterBuildDriver>()
             .WithDriver<CharacterClassDriver>()
             .WithIsolatedApplicationStorageAsync(_environment.DataDirectory, testContext.CancellationToken))
             .BuildAsync(testContext.CancellationToken);
@@ -91,7 +91,7 @@ public sealed class CharacterClassDriverTests(TestContext testContext)
         Assert.AreEqual(firstId, edited.CharacterId);
         first.Answers.Should().Equal("srd521:class:fighter");
         Assert.IsEmpty(latest.Answers);
-        Assert.AreEqual(latestId, _host.GetDriver<CharacterCreationDriverContext>().LastCreatedCharacterId);
+        Assert.AreEqual(latestId, _host.GetDriver<CharactersDriverContext>().LastCreatedCharacterId);
     }
 
     private sealed class UnexpectedRequestHandler : HttpMessageHandler

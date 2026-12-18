@@ -1,7 +1,8 @@
+using Starlights.Integration.Drivers.Characters.Notifications;
 using Starlights.Integration.Eventing;
 using Starlights.Integration.Extensions;
 
-namespace Starlights.Integration.Drivers.Characters.Notifications;
+namespace Starlights.Integration.Drivers.Characters;
 
 /// <summary>
 /// Connects typed listeners to the actual notifications received by an authenticated Character owner.

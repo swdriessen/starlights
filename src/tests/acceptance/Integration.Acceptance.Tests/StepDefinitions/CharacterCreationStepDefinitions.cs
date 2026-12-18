@@ -1,6 +1,5 @@
 using AwesomeAssertions;
-using Starlights.Integration.Drivers.Characters.Manage;
-using Starlights.Integration.Drivers.Characters.Notifications;
+using Starlights.Integration.Drivers.Characters;
 using Starlights.Integration.Drivers.Identity;
 using Starlights.Integration.Drivers.Rulesets;
 
@@ -13,6 +12,7 @@ public class CharacterCreationStepDefinitions
     private readonly ScenarioSessionContext _sessionContext;
     private readonly IdentityDriver _identity;
     private readonly CharacterCreationDriver _characters;
+    private readonly CharacterBuildDriver _builds;
     private readonly CharacterNotificationsDriver _notifications;
 
     public CharacterCreationStepDefinitions(IIntegrationHost host, ScenarioSessionContext sessionContext)
@@ -21,6 +21,7 @@ public class CharacterCreationStepDefinitions
         _sessionContext = sessionContext;
         _identity = _host.GetDriver<IdentityDriver>();
         _characters = _host.GetDriver<CharacterCreationDriver>();
+        _builds = _host.GetDriver<CharacterBuildDriver>();
         _notifications = _host.GetDriver<CharacterNotificationsDriver>();
     }
 
@@ -96,7 +97,7 @@ public class CharacterCreationStepDefinitions
     [Then(@"the character should have the ""(.*)"" ability score generation method")]
     public async Task ThenTheCharacterShouldHaveTheStandardArrayAbilityScoreGenerationMethodAsync(string method)
     {
-        var build = await _characters.GetBuild(_sessionContext.Client);
+        var build = await _builds.GetBuild(_sessionContext.Client);
 
         build.AbilityGeneration.Method.Should()
             .Be(method, $"the character should have the '{method}' ability score generation method");
@@ -105,7 +106,7 @@ public class CharacterCreationStepDefinitions
     [Then(@"the character should have the following ability scores:")]
     public async Task ThenTheCharacterShouldHaveTheFollowingAbilityScoresAsync(DataTable dataTable)
     {
-        var build = await _characters.GetBuild(_sessionContext.Client);
+        var build = await _builds.GetBuild(_sessionContext.Client);
 
         foreach (var row in dataTable.Rows)
         {
@@ -117,4 +118,28 @@ public class CharacterCreationStepDefinitions
 
         }
     }
+
+    [Then(@"the character should offer a ""([^""]*)"" selection option")]
+    public async Task ThenTheCharacterShouldOfferASelectionOptionAsync(string name)
+    {
+        var build = await _builds.GetBuild(_sessionContext.Client);
+        build.Selections.Should()
+            .Contain(item => item.Id == build.Content.CharacterElementId + $"/{name.ToLower()}" && item.StageId == "origin",
+                $"the character should have a {name} selection in its origin");
+    }
+
+    [Then(@"the character should offer ""([^""]*)"" as a species option")]
+    public async Task ThenTheCharacterShouldOfferASpeciesOptionAsync(string name)
+    {
+        var build = await _builds.GetBuild(_sessionContext.Client);
+        var selection = build.Selections.Should()
+            .ContainSingle(item => item.Id == build.Content.CharacterElementId + "/species" && item.StageId == "origin",
+                "the character should have a species selection in its origin")
+            .Which;
+
+        selection.Answers.Should().BeEmpty("a new character has not chosen a species");
+        selection.Options.Should().ContainSingle(option => option.Name == name && option.Eligibility.State == "eligible",
+            $"the species selection should offer {name}");
+    }
+
 }

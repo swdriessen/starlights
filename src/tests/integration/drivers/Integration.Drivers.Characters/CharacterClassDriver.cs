@@ -1,15 +1,14 @@
-using Starlights.Integration.Drivers.Characters.Manage;
 using Starlights.Integration.Drivers.Characters.Notifications;
 using Starlights.Modules.Characters.Endpoints.Building;
 
-namespace Starlights.Integration.Drivers.Characters.Classes;
+namespace Starlights.Integration.Drivers.Characters;
 
 /// <summary>
 /// Reads and answers class Selections for an explicit or most recently created Character.
 /// </summary>
 public sealed class CharacterClassDriver(
-    CharacterCreationDriver characters,
-    CharacterCreationDriverContext context,
+    CharacterBuildDriver builds,
+    CharactersDriverContext context,
     CharacterNotificationsDriver notifications) : IDriver
 {
     private Guid CurrentCharacterId
@@ -38,7 +37,7 @@ public sealed class CharacterClassDriver(
     /// </summary>
     public async Task<CharacterSelectionResponse> GetSelection(HttpClient browser, Guid characterId)
     {
-        return ClassSelection(await characters.GetBuild(browser, characterId));
+        return ClassSelection(await builds.GetBuild(browser, characterId));
     }
 
     /// <summary>
@@ -54,7 +53,7 @@ public sealed class CharacterClassDriver(
     /// </summary>
     public async Task<CharacterBuildResponse> Choose(HttpClient browser, Guid characterId, string name)
     {
-        var build = await characters.GetBuild(browser, characterId);
+        var build = await builds.GetBuild(browser, characterId);
         var selection = ClassSelection(build);
         var options = selection.Options.Where(option => option.Name == name && option.Eligibility.State == "eligible").ToArray();
         if (options.Length != 1)
@@ -65,7 +64,7 @@ public sealed class CharacterClassDriver(
         var request = new RecordCharacterChoiceRequest(build.Revision, Guid.NewGuid(), selection.Id, [options[0].Id]);
         await using var events = await notifications.ListenAsync<CharacterChangedNotification>(browser);
 
-        var edited = await characters.RecordChoice(browser, characterId, request);
+        var edited = await builds.RecordChoice(browser, characterId, request);
         if (edited.AcceptedRevision != build.Revision + 1 || edited.Status != "ready")
         {
             throw new InvalidOperationException(

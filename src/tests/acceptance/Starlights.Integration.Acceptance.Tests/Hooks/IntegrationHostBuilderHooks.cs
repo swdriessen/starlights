@@ -20,7 +20,7 @@ public class IntegrationHostBuilderHooks
         _builder = IntegrationHost.CreateBuilder()
             .WithTestContext(testContext)
             .RegisterDriverContext<ElementsDriverContext>()
-            .RegisterDriverContext<CharactersDriverContext>();
+            .RegisterDriverContext<LegacyCharactersDriverContext>();
     }
 
     [BeforeScenario]
@@ -32,7 +32,7 @@ public class IntegrationHostBuilderHooks
         _scenarioContext.ScenarioContainer.RegisterInstanceAs<IIntegrationHost>(_host);
         _scenarioContext.ScenarioContainer.RegisterInstanceAs(_host.Services.GetRequiredService<IntegrationTestContext>());
         _scenarioContext.ScenarioContainer.RegisterInstanceAs(_host.Services.GetRequiredService<ElementsDriverContext>());
-        _scenarioContext.ScenarioContainer.RegisterInstanceAs(_host.Services.GetRequiredService<CharactersDriverContext>());
+        _scenarioContext.ScenarioContainer.RegisterInstanceAs(_host.Services.GetRequiredService<LegacyCharactersDriverContext>());
     }
 
     [AfterScenario]

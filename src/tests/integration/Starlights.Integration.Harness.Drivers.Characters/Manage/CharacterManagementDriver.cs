@@ -16,10 +16,10 @@ public sealed class CharacterManagementDriver : IDriver
 {
     private readonly IIntegrationHost _host;
     private readonly CharactersEndpointDriver _api;
-    private readonly CharactersDriverContext _context;
+    private readonly LegacyCharactersDriverContext _context;
     private readonly EventObserverCollection _events;
 
-    public CharacterManagementDriver(IIntegrationHost host, CharactersEndpointDriver api, CharactersDriverContext context, EventObserverCollection events)
+    public CharacterManagementDriver(IIntegrationHost host, CharactersEndpointDriver api, LegacyCharactersDriverContext context, EventObserverCollection events)
     {
         _host = host;
         _api = api;

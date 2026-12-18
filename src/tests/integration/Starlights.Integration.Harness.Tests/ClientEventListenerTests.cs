@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Starlights.Integration.Authentication;
+using Starlights.Integration.Drivers.Characters;
 using Starlights.Integration.Drivers.Characters.Notifications;
 using Starlights.Integration.Drivers.Identity;
 using Starlights.Integration.Eventing;

@@ -1,9 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using Starlights.Integration.Authentication;
-using Starlights.Integration.Drivers.Characters.Manage;
+using Starlights.Integration.Drivers.Characters;
 using Starlights.Integration.Extensions;
-using Starlights.Modules.Characters.Endpoints.Building;
 using Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter;
 
 namespace Starlights.Integration.Harness.Tests;
@@ -42,7 +41,7 @@ public sealed class CharacterCreationDriverTests(TestContext testContext)
         var id = Guid.NewGuid();
         var content = new TrackingContent($"{{\"id\":\"{id}\"}}");
         using var browser = CreateBrowser(HttpStatusCode.Created, content);
-        var context = _host.GetDriver<CharacterCreationDriverContext>();
+        var context = _host.GetDriver<CharactersDriverContext>();
         context.LastCreatedCharacterId = Guid.NewGuid();
 
         // act
@@ -64,7 +63,7 @@ public sealed class CharacterCreationDriverTests(TestContext testContext)
         // arrange
         var content = new TrackingContent("creation problem");
         using var browser = CreateBrowser(status, content);
-        var context = _host.GetDriver<CharacterCreationDriverContext>();
+        var context = _host.GetDriver<CharactersDriverContext>();
         var previousId = Guid.NewGuid();
         context.LastCreatedCharacterId = previousId;
 
@@ -91,7 +90,7 @@ public sealed class CharacterCreationDriverTests(TestContext testContext)
         // arrange
         var content = new TrackingContent(body);
         using var browser = CreateBrowser(HttpStatusCode.Created, content);
-        var context = _host.GetDriver<CharacterCreationDriverContext>();
+        var context = _host.GetDriver<CharactersDriverContext>();
         var previousId = Guid.NewGuid();
         context.LastCreatedCharacterId = previousId;
 
@@ -113,7 +112,7 @@ public sealed class CharacterCreationDriverTests(TestContext testContext)
         // arrange
         var content = new TrackingContent("invalid request");
         using var browser = CreateBrowser(status, content);
-        var context = _host.GetDriver<CharacterCreationDriverContext>();
+        var context = _host.GetDriver<CharactersDriverContext>();
         var previousId = Guid.NewGuid();
         context.LastCreatedCharacterId = previousId;
 
@@ -323,7 +322,7 @@ public sealed class CharacterCreationDriverTests(TestContext testContext)
         // arrange
         using var context = new IntegrationTestContext(testContext, TimeSpan.FromMilliseconds(100));
         var previousId = Guid.NewGuid();
-        var creationContext = new CharacterCreationDriverContext { LastCreatedCharacterId = previousId };
+        var creationContext = new CharactersDriverContext { LastCreatedCharacterId = previousId };
         var driver = new CharacterCreationDriver(new BrowserRequestHandler(context), context, creationContext);
         using var response = new HttpResponseMessage(status)
         {
@@ -353,91 +352,6 @@ public sealed class CharacterCreationDriverTests(TestContext testContext)
 
         // assert
         Assert.AreEqual(id, result);
-    }
-
-    [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public async Task BuildOperations_UnexpectedStatus_ReportStatusAndBodyAndDisposeResponse(bool recordChoice)
-    {
-        // arrange
-        var content = new TrackingContent("build problem");
-        using var browser = recordChoice
-            ? CreateBrowser(HttpStatusCode.Conflict, content)
-            : CreateGetBrowser(HttpStatusCode.Conflict, content);
-        var characterId = Guid.NewGuid();
-
-        // act
-        var exception = await Assert.ThrowsExactlyAsync<HttpRequestException>(
-            () => InvokeBuildOperation(browser, characterId, recordChoice));
-
-        // assert
-        Assert.AreEqual(HttpStatusCode.Conflict, exception.StatusCode);
-        Assert.Contains("409", exception.Message);
-        Assert.Contains("build problem", exception.Message);
-        Assert.IsTrue(content.IsDisposed);
-    }
-
-    [TestMethod]
-    [DataRow(false, "null")]
-    [DataRow(true, "null")]
-    [DataRow(false, "{")]
-    [DataRow(true, "{")]
-    [DataRow(false, "other-character")]
-    [DataRow(true, "other-character")]
-    public async Task BuildOperations_InvalidResponse_FailInsteadOfReturningBuild(bool recordChoice, string body)
-    {
-        // arrange
-        var content = new TrackingContent(body == "other-character" ? OtherCharacterBuild() : body);
-        using var browser = recordChoice
-            ? CreateBrowser(HttpStatusCode.OK, content)
-            : CreateGetBrowser(HttpStatusCode.OK, content);
-        var characterId = Guid.NewGuid();
-
-        // act
-        var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(
-            () => InvokeBuildOperation(browser, characterId, recordChoice));
-
-        // assert
-        Assert.Contains("Character", exception.Message);
-        if (body == "other-character")
-        {
-            Assert.Contains($"for requested Character '{characterId}'", exception.Message);
-        }
-        Assert.IsTrue(content.IsDisposed);
-    }
-
-    private Task<CharacterBuildResponse> InvokeBuildOperation(HttpClient browser, Guid characterId, bool recordChoice)
-    {
-        return recordChoice
-            ? _driver.RecordChoice(browser, characterId, new RecordCharacterChoiceRequest(
-                0, Guid.NewGuid(), "character/class", ["fighter"]))
-            : _driver.GetBuild(browser, characterId);
-    }
-
-    private static string OtherCharacterBuild()
-    {
-        return $$"""
-            {
-                "characterId": "{{Guid.NewGuid()}}",
-                "content": {
-                    "packId": "srd-5.2.1",
-                    "packVersion": "0.2.0",
-                    "characterElementId": "srd521:character:default"
-                },
-                "navigation": {
-                    "lastStageId": "class",
-                    "lastStageStatus": "available",
-                    "details": { "concept": null, "appearance": null, "personality": null, "backstory": null }
-                },
-                "stages": [],
-                "sources": [],
-                "characterOptionGroups": [],
-                "retainedAnswers": [],
-                "completionIssues": [],
-                "readinessIssues": []
-            }
-            """;
     }
 
     private static HttpClient CreateBrowser(HttpStatusCode status, TrackingContent content)

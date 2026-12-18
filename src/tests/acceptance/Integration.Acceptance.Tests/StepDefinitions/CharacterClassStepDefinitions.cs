@@ -1,5 +1,5 @@
 using AwesomeAssertions;
-using Starlights.Integration.Drivers.Characters.Classes;
+using Starlights.Integration.Drivers.Characters;
 
 namespace Starlights.Integration.Acceptance.Tests.StepDefinitions;
 
