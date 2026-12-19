@@ -211,19 +211,17 @@ Before implementing a change that introduces or modifies a shared contract,
 module dependency or Ruleset extension point:
 
 1. Prepare a proposal proportional to the change. For a small, well-understood
-   change, a short bullet list in an assigned proposal record is enough. Identify
+   change, a short bullet list in `request.md` or a design proposal record is
+   enough. Identify
    the problem, affected responsibilities and boundaries, compatibility risks
    and verification; include registration, dependency direction, alternatives
    and existing code or requirements when relevant. Larger or riskier changes
    need the detail necessary to assess their impact.
-2. Obtain an independent review from `starlights-architect` in a separate
-   agent execution, or from a human reviewer who did not produce the proposal
-   or implement the change. The reviewer returns **approved** or **rejected**,
-   with concrete findings and required changes. Identify and preserve the
-   reviewed proposal revision in the verdict. For local proposal files, hash
-   the frozen proposal before and after review and record its path and SHA-256;
-   a changed snapshot or unavailable hash blocks approval. A short proposal
-   needs no separate document when recorded in an assigned request record.
+2. Obtain a design check from `starlights-verifier` in a fresh agent
+   execution, or from a human reviewer who did not produce the proposal or
+   implement the change. The reviewer returns **approved** or **rejected**,
+   with concrete findings and required changes, and identifies the reviewed
+   proposal revision. A changed proposal needs a new check.
 3. Address rejection and obtain a new review before implementation. If no
    independent reviewer is available, stop and report the blocker; proceed
    only if the requester explicitly waives the gate.
@@ -235,15 +233,13 @@ module dependency or Ruleset extension point:
    of production callers, persisted shapes and compatibility behavior when
    needed before downstream work depends on them. A probe does not authorize
    a changed design or replace the proposal gate or integrated QA.
-6. During integrated QA, the independent reviewer compares the complete
+6. During final verification, the verifier compares the complete
    implementation diff with the approved proposal and reports every changed
    responsibility and public/registration/dependency boundary. New
-   responsibilities or paths not covered by the proposal fail QA until the
-   proposal is revised and independently re-approved. If the reviewer cannot
-   resolve an architecture question, obtain an architect assessment before
-   passing QA. Inspect the actual integrated snapshot and exact Git commit/diff,
-   including relevant staged, unstaged and untracked paths; implementation
-   reports and incremental reviews do not replace this comparison.
+   responsibilities or paths not covered by the proposal fail verification
+   until the proposal is revised and checked again. Inspect the exact Git
+   commit and diff; implementer reports and earlier checks do not replace this
+   comparison.
 
 The review is a process requirement, not an automated permission boundary.
 Use automated architecture checks where they can reliably enforce an agreed
@@ -258,46 +254,37 @@ remote operations. Coordinate default local Git operations under
 restrictions and runtime permissions still apply. The review and verification
 gates still apply.
 
-For new or ambiguous requirements, the orchestrator or implementer uses
+For new or ambiguous requirements, the implementer uses
 [starlights-specification](../../.agents/skills/starlights-specification/SKILL.md)
 and
 [specification authoring process](../agentic-workflow/SPECIFICATION-PROCESS.md). Apply its selective
-upfront requirements review separately from independent architecture approval.
+upfront requirements review separately from the design check.
 
-Use [starlights-orchestrator](../../.github/agents/starlights-orchestrator.agent.md)
-when a request calls for coordinated specialist work. It may implement directly
-or delegate, but must obtain independent review of its own work. Delegation
-does not waive the independent architecture review gate.
-
-For coordinated deliveries, obtain independent integrated verification from
-[starlights-reviewer](../../.github/agents/starlights-reviewer.agent.md).
-Implementation specialists run focused checks; QA runs the final full build
-and suite and checks the original acceptance criteria without implementing repairs.
-The orchestrator or assigned implementer uses
+Use [starlights-implementer](../../.github/agents/starlights-implementer.agent.md)
+for implementation. It works sequentially in one context, or leads parallel
+lanes when the requester asks, and must obtain independent verification of its
+own work from [starlights-verifier](../../.github/agents/starlights-verifier.agent.md).
+Lanes do not waive the design check. The implementer runs focused checks; the
+verifier runs the final checks for the tier and checks the original acceptance
+criteria without implementing repairs. The implementer uses
 [starlights-git-ops](../../.agents/skills/starlights-git-ops/SKILL.md) for
 local Git and authorized issues, pull requests and CI/CD operations.
-Coordinate checkout changes before workers start and tie delivery decisions to
-the verified change snapshot. Using the skill does not authorize
-publication, remote merging or deployment.
+Using the skill does not authorize publication, remote merging or deployment.
 
-The orchestrator or assigned implementer assembles authorized worker branches
-in dependency order before QA. Application conflict resolution belongs to the
-implementation specialists; the operation owner completes integration after
-their repairs. For shared-checkout work, identify the combined snapshot without
-requiring a branch merge.
-Record the integration commit and any included uncommitted changes. Hold the
-snapshot stable during QA; subsequent changes require renewed verification.
+In lead mode, the lead implementer integrates lane commits in dependency order
+before final verification. Application conflict resolution belongs to the
+lane that owns the code. Hold the verified commit stable during verification;
+subsequent changes require renewed verification.
 
-The coordinator assigns and each specialist confirms
+The implementer assigns and each lane confirms
 [verification resources](../agentic-workflow/LOCAL-WORKFLOW.md#verification-resources) before
 execution, including direct invocation. Apply that policy's serialization,
 cleanup and restricted-network preflight requirements.
 
-Check actual runtime capabilities before relying on an agent. The reviewer
-needs read/search, execution and browser verification for QA; the architect
-needs proposal hashing and its assigned review records. Ruleset extraction
+Check actual runtime capabilities before relying on an agent. The verifier
+needs read/search, execution and browser verification, and returns its
+verdict in its message rather than editing files. Ruleset extraction
 requires an execution-capable agent using the
 [Ruleset skill](../../.agents/skills/starlights-ruleset/SKILL.md) and pdf skill.
-Reviewers edit only their assigned reports, not reviewed files. Report missing
-capabilities or use an allowed alternative. Tool lists and role boundaries are
-instructions, not filesystem security guarantees.
+Report missing capabilities or use an allowed alternative. Tool lists and role
+boundaries are instructions, not filesystem security guarantees.

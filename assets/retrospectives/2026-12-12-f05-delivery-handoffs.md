@@ -29,8 +29,9 @@ time per phase and a defensible estimate of time saved are unknown.
 
 - The previous [delivery retrospective](./2026-12-11-f05-v2-delivery-bottlenecks.md)
   already identified repeated partial continuations and recorded instruction
-  changes for a vertical journey and execution-limit handoff. The
-  [orchestrator](../../.github/agents/starlights-orchestrator.agent.md)
+  changes for a vertical journey and execution-limit handoff. The former
+  orchestrator agent (merged into the
+  [implementer](../../.github/agents/starlights-implementer.agent.md) on 2026-12-19)
   and [local workflow](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#progress-and-bounded-escalation)
   now contain those directions. Despite this, the coordinator repeatedly
   returned incomplete checkpoints and needed further continuation messages.
@@ -87,8 +88,11 @@ time per phase and a defensible estimate of time saved are unknown.
 - **Verification:** Exercise a worker-limit handoff with no writer, a true
   concurrent writer, and an unavailable identity. Expect safe continuation,
   coordination, and explicit uncertainty respectively.
-- **Outcome:** Pending; existing prose is already in place, but live
-  enforcement and its cause require investigation.
+- **Outcome:** Applied on 2026-12-19: sequential work stays with one
+  [implementer](../../.github/agents/starlights-implementer.agent.md), and every stop
+  writes a [stop packet](../../docs/agentic-workflow/HANDOFF.md#stop) naming
+  the commit, held resources and next step. The self-identity cause remains
+  uninvestigated; no live run has been measured.
 
 ### 2. Carry current restrictions into each handoff
 
@@ -104,7 +108,10 @@ time per phase and a defensible estimate of time saved are unknown.
   application journey requiring fixture storage, and a self-review request
   involving a shared contract. Confirm that restrictions are honored and
   the required independent architecture gate remains intact.
-- **Outcome:** Pending; no new authority or blanket waiver is proposed.
+- **Outcome:** Applied on 2026-12-19: `request.md` holds current
+  restrictions and deferrals, updated when direction changes, and each
+  [handoff packet](../../docs/agentic-workflow/HANDOFF.md#handoff) carries
+  them. No blanket waiver was introduced; no live run has been measured.
 
 ### 3. Separate missing review records from missing reviews
 
@@ -119,8 +126,11 @@ time per phase and a defensible estimate of time saved are unknown.
 - **Verification:** Exercise a genuinely absent approval, a recoverable
   missing record, and a changed reviewed snapshot. Only the matching recorded
   approval may be reused; none becomes a review pass by assertion.
-- **Outcome:** Pending. The shared snapshot command is already implemented;
-  no second fingerprint tool is proposed.
+- **Outcome:** Applied on 2026-12-19: the verifier returns its verdict in
+  the packet and the implementer saves it, so no separate approval record is a
+  verification prerequisite. Approvals are reused only for an unchanged
+  reviewed revision. The shared snapshot command remains a fallback for
+  uncommitted state; commit-based handoff is now the default.
 
 ### 4. Bound intermediate content and output artifacts
 
@@ -150,5 +160,6 @@ time per phase and a defensible estimate of time saved are unknown.
 - **Verification:** Resume from the summary alone and compare its owner,
   active scope, restrictions and next action with the actual execution and
   latest handoff.
-- **Outcome:** Pending; existing status guidance already calls for a compact
-  current record, so this is a repeated execution issue, not a missing rule.
+- **Outcome:** Superseded on 2026-12-19: the status record was removed in
+  favor of `request.md`, Git history and the latest packet; see
+  [records and recovery](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#records-and-recovery).

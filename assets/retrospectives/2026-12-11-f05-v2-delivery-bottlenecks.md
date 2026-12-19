@@ -100,15 +100,19 @@ Those are checkpoint results, not current live status or final acceptance.
   each meaningful change, and whether the same test passes or a specific
   new blocker is identified. Check that the process does not waive negative
   cases or transaction and receipt safeguards.
-- **Outcome:** Applied to the
-  [orchestrator](../../.github/agents/starlights-orchestrator.agent.md):
+- **Outcome:** Applied to the former orchestrator agent:
   two continuations with the same failing or unverified scenario trigger a
-  reassessment before another continuation. The
-  [implementer](../../.github/agents/starlights-implementer.agent.md)
+  reassessment before another continuation. The former implementer agent
   reports incomplete checkpoints against the targeted scenario. Assignments
   now connect the production path through the journey's acceptance check;
   essential standalone prerequisites retain a verifiable result and link
-  to the journey they unlock.
+  to the journey they unlock. On 2026-12-19 both agents were merged into a
+  single, rewritten
+  [implementer](../../.github/agents/starlights-implementer.agent.md); the
+  reassessment rule moved to
+  [bounded escalation](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#progress-and-bounded-escalation)
+  and incomplete checkpoints became
+  [stop packets](../../docs/agentic-workflow/HANDOFF.md#stop).
 - **Outcome evidence:** Instruction and scenario walkthrough validation;
   no live agent execution or time saving measured.
 
@@ -147,7 +151,11 @@ Those are checkpoint results, not current live status or final acceptance.
 - **Verification:** Resume from the status record alone and check its owner,
   current gate, latest handoff, and failing test against the actual paused
   snapshot.
-- **Outcome:** Pending.
+- **Outcome:** Superseded on 2026-12-19. The status record was removed;
+  resumable state is `request.md`, Git history and the latest
+  [handoff or stop packet](../../docs/agentic-workflow/HANDOFF.md), as set
+  out in [records and recovery](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#records-and-recovery).
+  Instruction change only; no live resume has been measured.
 
 ## Subsequent lesson: execution-limit handoff
 
@@ -160,7 +168,9 @@ worker limit is an execution handoff, not evidence of a product blocker.
 
 - **Outcome:** Applied recovery guidance to
   [local workflow](../../docs/agentic-workflow/LOCAL-WORKFLOW.md#progress-and-bounded-escalation)
-  and the [implementation router](../../.agents/skills/starlights-implement/SKILL.md).
+  and the former implementation router skill (removed on 2026-12-19; its
+  recovery rule lives in local workflow and the
+  [implementer](../../.github/agents/starlights-implementer.agent.md)).
   The coordinator must reconcile ownership and continue when safe, retaining
   the approved outcome and independent gates.
 - **Outcome evidence:** Link and scenario walkthrough validation; live

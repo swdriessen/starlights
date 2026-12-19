@@ -18,6 +18,29 @@ verification.
 
 ## Shared harness and prerequisites
 
+- **Placement:** Put application integration tests in
+  [Starlights.Integration.Tests](../../src/tests/integration/Starlights.Integration.Tests).
+  Do not add integration tests to module or other test projects; existing ones,
+  such as `Modules.Characters.Integration.Tests`, are migration inputs. Keep
+  harness and driver infrastructure tests in `Starlights.Integration.Harness.Tests`
+  and Reqnroll scenarios in `Integration.Acceptance.Tests`, using the same
+  harness and drivers.
+- **Base class and host:** Derive test classes from the harness
+  [IntegrationTestBase](../../src/tests/integration/Starlights.Integration.Harness/IntegrationTestBase.cs)
+  hierarchy: `NewIntegrationTestBase` for in-process host tests and
+  `BrowserIntegrationTestBase` for browser journeys. Configure the host in
+  `ConfigureIntegrationHost` and reach the application only through the
+  [IIntegrationHost](../../src/tests/integration/Starlights.Integration.Harness/IIntegrationHost.cs)
+  the base class provides as `Host`. Do not create web application factories,
+  host builders, `HttpClient` instances or service providers in a test. If no
+  base class fits, extend the hierarchy in the harness rather than managing the
+  host lifetime in the test.
+- **Drivers first:** Perform application operations through drivers obtained
+  with `Host.GetDriver<T>()`. When a needed operation is missing, add or extend
+  a driver in the matching `Integration.Drivers.*` project instead of writing
+  HTTP calls or setup code in the test. Send raw requests from a test only for
+  the transport cases described under [reusable user journeys](#reusable-user-journeys).
+  See `CharacterCreationTests` in the integration tests project for an example.
 - Application integration tests must use
   [Starlights.Integration.Harness](../../src/tests/integration/Starlights.Integration.Harness)
   as their common hosting and lifecycle foundation. Extend its
@@ -107,6 +130,10 @@ verification.
   actions rather than copying long journeys or hiding every assertion inside
   drivers. Use independently established expected results, not the production
   calculation as its own oracle.
+- Split a journey into focused tests that each verify one behavior, following
+  [one thing per test](./TESTING.md#meaningful-tests). Use drivers and preset
+  fixtures to reach each test's starting state instead of one long test that
+  walks every step.
 
 ## Event-based verification
 
@@ -140,8 +167,11 @@ production events.
 ## Handoff and review
 
 Identify the reused harness/driver seams, prerequisite improvements, covered
-event milestones and state assertions in the existing assignment or handoff.
-Reviewers check those choices against this guidance and distinguish remaining
-migration work from implemented capabilities. Missing required infrastructure
+event milestones and state assertions in the handoff packet. The verifier
+checks those choices against this guidance and reports these as findings: an
+integration test outside `Starlights.Integration.Tests`, a test that bypasses
+the harness base classes or host, and application calls a driver already
+covers. It distinguishes remaining migration work from implemented
+capabilities. Missing required infrastructure
 or unexecuted acceptance remains explicit; documentation is not enforcement
 or evidence that the harness has been upgraded.

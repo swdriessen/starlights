@@ -29,6 +29,6 @@ or approve work, and using it does not make an execution independent.
    verification scenarios. Record assigned local evidence as described in
    [local workflow](../../../docs/agentic-workflow/LOCAL-WORKFLOW.md#gates-and-local-delivery).
    Preserve existing evidence and identify the actual verifier. If source
-   extraction is needed but unavailable to your role, request an authorized
-   execution-capable agent through the orchestrator, or report the blocker when
-   invoked directly. Independent reviewers assess the evidence separately.
+   extraction is needed but unavailable to your role, ask the implementer to
+   perform it, or report the blocker when invoked directly. The verifier
+   assesses the evidence separately.

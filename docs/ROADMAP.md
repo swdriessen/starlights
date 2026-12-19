@@ -61,7 +61,7 @@ The epic is complete only when the release gates below are met. Completing the f
 
 ## Current status
 
-This table is the current status summary for the roadmap. Keep detailed execution and verification evidence in `progress/`; keep specifications and behavior documents focused on stable requirements. Update this table when a slice's status changes. `Verified` means acceptance has been confirmed; the note identifies user-confirmed status where applicable.
+This table is the current status summary for the roadmap and the only tracked delivery status. Keep detailed execution and verification evidence in `progress/`; keep specifications and behavior documents focused on stable requirements. The implementer updates a slice's row after the verifier passes a delivery that changes its status; `Verified` means independent verification has passed, and `Done` is set only at requester direction.
 
 | Slice | Current status | Note |
 | ----- | -------------- | ---- |

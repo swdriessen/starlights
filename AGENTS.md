@@ -15,7 +15,7 @@ Agents must read and follow the applicable documents before making changes:
 
 ## Local workflow
 
-- All work must follow [local workflow](docs/agentic-workflow/LOCAL-WORKFLOW.md) for permissions, dependency access, records, resource ownership and verification gates. See the [workflow overview](docs/agentic-workflow/README.md) for roles and entry points; use `.agent-work/` for temporary tickets and reports.
+- All work must follow [local workflow](docs/agentic-workflow/LOCAL-WORKFLOW.md) for permissions, dependency access, records, resource ownership and verification gates. See the [workflow overview](docs/agentic-workflow/README.md) for the implementer and verifier roles and entry points; keep `.agent-work/` to the minimal records local workflow requires.
 - Before the first release, follow [prototyping policy](docs/development/PROTOTYPING.md).
 - For broad planning, use [starlights-planning](.agents/skills/starlights-planning/SKILL.md); for local ticket preparation, use [starlights-write-ticket](.agents/skills/starlights-write-ticket/SKILL.md).
 - For Git, integration, GitHub or CI/CD operations, use [starlights-git-ops](.agents/skills/starlights-git-ops/SKILL.md) within the applicable permissions.

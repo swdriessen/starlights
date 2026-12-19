@@ -27,5 +27,5 @@ grant approval or waive independent review.
    assigned authoritative requirements and related links when behavior changes,
    keeping delivery status in its usual home.
 5. **Report:** Provide criteria, evidence, decisions and blockers to
-   the orchestrator or requester. Apply the separate architecture gate where
+   the implementer or requester. Apply the separate architecture gate where
    required.

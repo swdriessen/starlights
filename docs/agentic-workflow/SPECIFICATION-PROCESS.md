@@ -15,12 +15,12 @@ to achieve it. Neither substitutes for the other.
 
 ## Ownership and document placement
 
-- The orchestrator or assigned implementer uses
+- The implementer uses
   [starlights-specification](../../.agents/skills/starlights-specification/SKILL.md)
   to refine requests and product requirements. A ticket and a short observable
-  acceptance checklist are sufficient for ordinary work. Specialists decide
+  acceptance checklist are sufficient for ordinary work. The implementer decides
   reasonable alternatives within the request. When upfront review is required,
-  an independent reviewer reviews the identified draft; the author does not
+  the verifier reviews the identified draft; the author does not
   self-approve.
 - Read [the specification](../specifications/SPECIFICATION.md),
   [the roadmap](../ROADMAP.md) and applicable domain contracts first. Inspect
@@ -38,8 +38,9 @@ to achieve it. Neither substitutes for the other.
   `progress/`. Specifications describe stable requirements, not work logs,
   approval history or claims of completion. Keep unapproved drafts and approval
   evidence in the conversation, issue or session workspace.
-  In default local mode, use assigned `.agent-work/` records for drafts and
-  approval evidence under [local workflow](./LOCAL-WORKFLOW.md);
+  In default local mode, keep drafts in `request.md` or the authoritative
+  document and verdicts in [handoff packets](./HANDOFF.md) under
+  [local workflow](./LOCAL-WORKFLOW.md#records-and-recovery);
   supplied issue text does not authorize a remote issue lookup.
 
 ## A complete specification
@@ -65,7 +66,7 @@ Use the following as a checklist, not a mandatory new file or fixed template:
   Use [starlights-ruleset](../../.agents/skills/starlights-ruleset/SKILL.md)
   for Ruleset mechanics, content semantics, local source inspection and the
   required claim-to-source provenance. The author supplies the evidence;
-  the independent reviewer assesses it under
+  the verifier assesses it under
   [local workflow](./LOCAL-WORKFLOW.md#gates-and-local-delivery).
   Missing tools or permissions are evidence blockers, not permission to install
   or retrieve dependencies.
@@ -90,7 +91,7 @@ request, applicable approved requirements and available evidence:
 | Item | Owner and next action |
 | --- | --- |
 | Evidence gap: current fields, consumers, accepted inputs or failure behavior | The relevant specialist investigates and returns evidence plus a recommendation. Missing evidence alone is not a requester decision. |
-| Technical choice within the requested scope: shared-model boundaries, registration shape, lookup implementation or test-fixture design | The implementation specialist proposes the smallest adequate design; the architect independently reviews it where required. The specification states observable outcomes, not a menu of internal designs. |
+| Technical choice within the requested scope: shared-model boundaries, registration shape, lookup implementation or test-fixture design | The implementer proposes the smallest adequate design; the verifier checks it where required. The specification states observable outcomes, not a menu of internal designs. |
 | Behavior already directed by the request or approved requirements | The author records the applicable direction and its evidence in the draft. |
 | Reasonable product or technical alternatives within the requested scope | Specialists choose and document a justified option; independent review evaluates the decision. |
 | Unresolved conflict, missing essential evidence, out-of-scope change or permission | Investigate with specialists first. If safe progress still requires a requester decision or permission, report the concrete blocker and recommendation. |
@@ -109,12 +110,12 @@ An empty fixture proves empty-content loading, not successful registration and
 interpretation of a declaration. Match evidence to the actual requested outcome.
 Escalate a fixture only if it changes product behavior or exceeds permissions.
 
-Return expert questions through the orchestrator with the missing evidence,
-assigned specialist and completion condition. Request a bounded follow-up for
-conflicting or incomplete findings; if evidence remains unavailable, report
-that specific blocker rather than asking the requester to guess technical facts.
-Keep detailed investigation in specialist reports and reference it from the
-draft. Preserve requested outcomes when refining criteria.
+Investigate expert questions within the implementer's context first, identifying
+the missing evidence and completion condition. If evidence remains
+unavailable, report that specific blocker rather than asking the requester to
+guess technical facts. Keep detailed investigation out of the specification
+and reference it from the draft. Preserve requested outcomes when refining
+criteria.
 
 A requester question is ready only when it identifies a real blocker, concrete
 consequences, the specialist recommendation and why agents cannot resolve it
@@ -145,9 +146,9 @@ the independent final reviewer check the criteria against the original request.
 Obtain independent upfront requirements review before implementation when a
 change affects authorization or sensitive data, risks loss or incompatibility
 of persisted data, introduces or changes Ruleset mechanics, or resolves
-consequential ambiguous or conflicting product requirements. A reviewer who did
-not author the draft checks its scope, acceptance and evidence; record the
-identified draft, author, reviewer, verdict and findings. An unresolved
+consequential ambiguous or conflicting product requirements. The verifier,
+which did not author the draft, checks its scope, acceptance and evidence and
+returns a verdict for the identified draft. An unresolved
 rejection or unavailable reviewer blocks that work. Reuse unchanged approved
 requirements and evidence. Ask the requester if an essential product decision
 or permission remains unresolved; review cannot supply that authorization.

@@ -1,12 +1,12 @@
 ---
 name: starlights-write-ticket
-description: 'Draft or refine a local Starlights ticket for orchestration and implementation; escalate only unresolved blockers.'
+description: 'Draft or refine a local Starlights ticket for implementer implementation; escalate only unresolved blockers.'
 ---
 
 # Write a local ticket
 
 Turn a rough request into a clear intake ticket, not a technical design.
-The requester owns intent and scope; the orchestrator or implementer refines
+The requester owns intent and scope; the implementer refines
 acceptance criteria using
 [starlights-specification](../starlights-specification/SKILL.md). Read
 [local workflow](../../../docs/agentic-workflow/LOCAL-WORKFLOW.md) before starting.
@@ -46,9 +46,9 @@ acceptance criteria using
    Verify the saved content and that Git ignores the file. Report write
    or ignore failures explicitly; do not claim a ready ticket if verification fails.
 6. **Hand off:** Return the absolute saved path and a suggested instruction:
-   "Use starlights-orchestrator with this request.md as input." Stop here unless
-   the requester separately asks to start orchestration. Create no status,
-   specification, design or review records, and make no source, Git or remote
+   "Use starlights-implementer with this request.md as input." Stop here unless
+   the requester separately asks to start implementation. Create no plan,
+   design or packet records, and make no source, Git or remote
    changes during ticket preparation. Ticket storage does not authorize
    implementation, GitHub issue operations or pushes; later implementation
    follows local workflow permissions and any requester restrictions.
@@ -91,12 +91,13 @@ acceptance criteria using
 <Requester decisions separately from specialist evidence/technical questions; identify each owner>
 
 ## Handoff
-Route to starlights-orchestrator. Refine requested outcomes with
-starlights-specification and apply upfront review when required by specification
-guidance. Preserve applicable architecture and independent QA gates.
+Route to starlights-implementer. Refine requested outcomes into an acceptance
+checklist with starlights-specification and apply upfront review when required
+by specification guidance. Preserve applicable design checks and independent
+verification.
 ```
 
 For an explicitly requested revision to an existing ticket, increment its
 revision. Preserve original request and prior confirmation history.
-Confirm ownership with the requester if orchestration has already started;
-do not edit an active orchestrator-owned record concurrently.
+Confirm ownership with the requester if an implementer has already started;
+do not edit an active implementer-owned `request.md` concurrently.

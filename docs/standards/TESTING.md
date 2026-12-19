@@ -3,6 +3,7 @@
 ## Contents
 
 - [Scope and test levels](#scope-and-test-levels)
+- [Meaningful tests](#meaningful-tests)
 - [Unit-test design](#unit-test-design)
 - [Frameworks and shared infrastructure](#frameworks-and-shared-infrastructure)
 - [Browser verification](#browser-verification)
@@ -22,6 +23,12 @@ not waive current-increment safety or acceptance.
   and `// act - choose fighter class`. Otherwise, use only the phase name.
 - Add focused tests for changed behavior and its important error and edge cases.
   Follow existing test and project patterns.
+- Put unit tests in a test project next to the project they test, named
+  `<Project>.Tests`, such as `Modules.Characters.Tests` beside
+  `Modules.Characters`. Put application integration tests in
+  `Starlights.Integration.Tests`, built on the harness host, base classes and
+  drivers as required by the
+  [integration-testing standard](./INTEGRATION-TESTING.md#shared-harness-and-prerequisites).
 - Once approved Reqnroll feature files are introduced for a behavior, treat
   their scenarios as the normative acceptance source for that behavior and
   update them when its requirements change. Keep [`BEHAVIOR.md`](../specifications/BEHAVIOR.md)
@@ -40,6 +47,43 @@ not waive current-increment safety or acceptance.
   Preserve the prototype policy's distinction between useful coverage and
   repetitive tests for individual names or entries.
 
+## Meaningful tests
+
+- **Test-first:** For a behavior change or bug fix, write the test first
+  through a public entry point and run it to confirm it fails for the expected
+  reason before changing production code. Report that failure as red evidence
+  in the [handoff packet](../agentic-workflow/HANDOFF.md#handoff). This does
+  not apply to behavior-preserving refactors already covered by tests or to the
+  [small-change exception](../agentic-workflow/LOCAL-WORKFLOW.md#gates-and-local-delivery).
+- **No tautological tests:** Every test must be able to fail for a plausible
+  defect in the behavior it names. Tests that cannot are defects, not coverage.
+  Do not write tests that:
+  - derive expected values with the same logic or helpers as the production
+    code, rather than from requirements, rules evidence or worked examples;
+  - assert the value they just arranged, or a mock's configured return value;
+  - verify only that mocks were called when the outcome is observable;
+  - check constants, defaults, trivial accessors, exports, type hierarchies or
+    language and framework behavior;
+  - claim to demonstrate new or changed behavior yet still pass when the
+    production change is reverted.
+
+  A regression test for preserved behavior may pass on the base; judge it by
+  whether it would catch a plausible defect, not by the red check.
+- **One thing per test:** Each test verifies a single behavior, so a failure
+  points to one cause. Prefer several small, focused integration tests over
+  one long journey; an integration test may cover several outcomes only when
+  they form one behavior that cannot be observed separately, such as save then
+  reopen. Reach the starting state through driver setup or fixtures rather
+  than by replaying earlier steps of the journey.
+- **Clean up development tests:** Before handoff, review the tests added
+  during development. Remove scaffolding, probe, characterization and
+  step-by-step tests that no longer verify anything beyond the final tests,
+  or refactor them into proper focused tests. Keep only tests that protect
+  behavior the requester or a later change depends on.
+- The verifier checks the red evidence and reverts the production change to
+  confirm new behavior tests fail; see the
+  [verifier](../../.github/agents/starlights-verifier.agent.md#verify-a-delivery).
+
 ## Unit-test design
 
 Apply the F.I.R.S.T. principles to unit tests:
@@ -53,14 +97,15 @@ Apply the F.I.R.S.T. principles to unit tests:
   external dependencies so the same conditions produce the same result.
 - **Self-validating:** Assertions determine success or failure automatically,
   with useful failure messages; logs and manual inspection are not the verdict.
-- **Timely:** Write focused tests alongside the behavior they introduce or fix.
-  This principle does not mandate a test-first workflow for every task.
+- **Timely:** Write focused tests before the behavior they introduce or fix,
+  as described in [meaningful tests](#meaningful-tests).
 
 Each unit test should verify one logical behavior with one logical assertion.
 Multiple concrete assertions may establish that single outcome; keep them
 together rather than splitting related facts into repetitive tests. Integration
-and end-to-end journeys may span several operations and outcomes, while retaining
-the isolation and automatic validation required by their test level.
+and end-to-end tests follow the [one thing per test](#meaningful-tests) rule:
+they may span several operations to reach and observe one behavior, while
+retaining the isolation and automatic validation required by their test level.
 
 ## Frameworks and shared infrastructure
 

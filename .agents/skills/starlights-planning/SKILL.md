@@ -38,4 +38,4 @@ approval or permission to implement.
 4. **Check and report:** Use identifiers when needed for coordination.
    Check dependencies for unknowns and cycles, identify safe
    parallelism and report uncovered outcomes and blockers. Save only assigned
-   plan records; execution status remains orchestrator-owned.
+   plan records; per-story state lives in `plan.md` and handoff packets.
