@@ -11,7 +11,6 @@ export const characterQueryKeys = {
 
   // List queries
   list: () => ["characters", "list"] as const,
-  creationOptions: () => ["characters", "creation-options"] as const,
   portraitOptions: () => ["characters", "portrait-options"] as const,
 
   // Single character — parent key for all sub-resources
@@ -20,6 +19,4 @@ export const characterQueryKeys = {
 
   // Sub-resources — all start with detail(id) so they invalidate together
   abilityScores: (id: string) => ["characters", "detail", id, "ability-scores"] as const,
-  savingThrows: (id: string) => ["characters", "detail", id, "saving-throws"] as const,
-  skills: (id: string) => ["characters", "detail", id, "skills"] as const,
 };

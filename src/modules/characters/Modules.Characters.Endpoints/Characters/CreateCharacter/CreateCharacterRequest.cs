@@ -1,12 +1,12 @@
 namespace Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter;
 
-/// <summary>Starts a named Ruleset-based build, or explicitly requests retained legacy creation.</summary>
+/// <summary>Starts a named Ruleset-based build.</summary>
 public sealed record CreateCharacterRequest
 {
     /// <summary>Creates a request using the current API contract.</summary>
     public CreateCharacterRequest() { }
 
-    /// <summary>Preserves the retained legacy creation contract for existing callers.</summary>
+    /// <summary>Constructs a legacy request, which is rejected by the current workflow.</summary>
     public CreateCharacterRequest(Guid CharacterCreationOptionId, string Name, string? PortraitUrl = null)
     {
         this.CharacterCreationOptionId = CharacterCreationOptionId;
@@ -24,7 +24,7 @@ public sealed record CreateCharacterRequest
     public string? PackVersion { get; init; }
     /// <summary>Gets the content-defined Character Element when explicitly selecting content.</summary>
     public string? CharacterElementId { get; init; }
-    /// <summary>Gets a retained legacy catalog identifier, mutually exclusive with Ruleset-based creation.</summary>
+    /// <summary>Gets a legacy catalog identifier; requests specifying it are rejected.</summary>
     public Guid? CharacterCreationOptionId { get; init; }
     /// <summary>Gets a retained legacy portrait URL; not supported for Ruleset-based creation.</summary>
     public string? PortraitUrl { get; init; }

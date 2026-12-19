@@ -43,7 +43,7 @@ The retained Character routes now require sign-in and enforce owner isolation, i
 
 ### Sample content
 
-To initialize sample content, use the authenticated `POST /api/elements/initialize` request in [Identity.http](../../src/apps/Starlights.Application/Identity.http) after signing in and obtaining a fresh antiforgery token. Initialization is no longer a state-changing GET or an anonymous Aspire dashboard action.
+The application loads its Ruleset-based Character content from bundled content packs. The retained Elements catalog and its initialization endpoint are not registered by the application.
 
 ## Private file library
 

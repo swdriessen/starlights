@@ -39,22 +39,19 @@ dotnet tool update --global dotnet-ef --version 11.0.0
 From the repository root in PowerShell:
 
 ```powershell
-.\tools\migrations\migrate-elements-context.ps1 -Name DescribeElementsChange
 .\tools\migrations\migrate-characters-context.ps1 -Name DescribeCharactersChange
 ```
 
-Choose the script for the affected module; these are separate examples, not
-two required steps. Omitting `-Name` prompts for a migration name.
+Omitting `-Name` prompts for a migration name.
 
-- [Elements helper](migrate-elements-context.ps1) targets `ElementsContext`.
 - [Characters helper](migrate-characters-context.ps1) targets `CharactersContext`.
 
-Both helpers add migration files under the target project's `Migrations`
+The helper adds migration files under the target project's `Migrations`
 directory; they do not apply migrations to a database. They print caught
 failures, so do not treat their process exit alone as proof that generation
 succeeded. Inspect the output and generated migration before proceeding.
 
-These scripts do not cover Identity or FileManagement. Follow each owning
+This helper does not cover Identity or FileManagement. Follow each owning
 module's existing migration layout for those changes. Local Aspire startup
 applies migrations through the module migration workers; see the
 [local setup instructions](../../README.md#initial-setup). Access to a running

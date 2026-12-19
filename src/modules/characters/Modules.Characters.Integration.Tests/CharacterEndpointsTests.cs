@@ -159,7 +159,9 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
             new() { Name = "Mira", RulesetId = "unknown" },
             new() { Name = "Mira" },
             new() { Name = "Mira", RulesetId = "DND5E5", PackVersion = "latest" },
-            new() { Name = "Mira", RulesetId = "DND5E5", PortraitUrl = "https://example.invalid/portrait" }
+            new() { Name = "Mira", RulesetId = "DND5E5", PortraitUrl = "https://example.invalid/portrait" },
+            new() { Name = "Legacy", CharacterCreationOptionId = Guid.NewGuid() },
+            new() { Name = "Legacy", CharacterCreationOptionId = Guid.NewGuid(), RulesetId = "DND5E5" }
         ];
         foreach (var request in invalid)
         {
@@ -289,9 +291,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         hidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
         using var unknown = await owner.GetAsync($"/api/characters/{Guid.NewGuid()}", testContext.CancellationToken);
         unknown.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        using var legacyDelete = await Write(owner, $"/api/characters/{id}", method: HttpMethod.Delete);
-        legacyDelete.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        using var legacyRead = await owner.GetAsync($"/api/characters/{id}/classes", testContext.CancellationToken);
+        using var legacyRead = await owner.GetAsync($"/api/characters/{id}/ability-scores", testContext.CancellationToken);
         legacyRead.StatusCode.Should().Be(HttpStatusCode.Conflict);
     }
 
@@ -571,7 +571,8 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         paths.GetProperty("/api/characters").GetProperty("post").GetProperty("responses").GetProperty("201")
             .ValueKind.Should().Be(JsonValueKind.Object);
         paths.TryGetProperty("/api/characters/rulesets", out _).Should().BeTrue();
-        paths.TryGetProperty("/api/characters/{characterId}/classes", out _).Should().BeTrue();
+        paths.GetProperty("/api/characters/{characterId}").TryGetProperty("delete", out _).Should().BeFalse();
+        paths.TryGetProperty("/api/characters/{characterId}/classes", out _).Should().BeFalse();
         if (Environment.GetEnvironmentVariable("STARLIGHTS_OPENAPI_OUTPUT") is { Length: > 0 } output)
         {
             await File.WriteAllTextAsync(output, json, testContext.CancellationToken);

@@ -14,15 +14,10 @@ export type { Status } from "./domains/platform/types.ts";
 
 // --- Characters domain ---
 export {
-  createCharacter,
-  deleteCharacter,
   getAbilityScores,
-  getCharacterCreationOptions,
   getCharacterDetails,
   getCharacterPortraitOptions,
   getCharacters,
-  getSavingThrows,
-  getSkills,
   updateAdditionalAbilityScore,
   updateBaseAbilityScore,
 } from "./domains/characters/endpoints.ts";
@@ -33,51 +28,10 @@ export type {
   AbilityScores,
   CharacterCard,
   CharacterCards,
-  CharacterCreationOption,
-  CharacterCreationOptions,
   CharacterDetails,
   CharacterDetailsResponse,
   CharacterPortraitOption,
   CharacterPortraitOptions,
-  CreateCharacterRequest,
-  CreateCharacterResponse,
-  SavingThrow,
-  SavingThrows,
-  Skill,
-  Skills,
   UpdateAbilityScoreRequest,
   UpdateAbilityScoreResponse,
 } from "./domains/characters/types.ts";
-
-// --- Builder domain ---
-export {
-  getCharacterClasses,
-  getRegistrations,
-  getSelectionRuleOptions,
-  getSelectionRules,
-  getStatistics,
-  registerSelection,
-  unregisterSelection,
-  updateClassLevel,
-} from "./domains/builder/endpoints.ts";
-export type {
-  CharacterClassesResponse,
-  GetSelectionRuleOptionsResponse,
-  GetSelectionRulesResponse,
-  RegistrationModels,
-  StatisticsResponse,
-} from "./domains/builder/endpoints.ts";
-export { builderQueryKeys } from "./domains/builder/query-keys.ts";
-export { builderQueryOptions } from "./domains/builder/query-options.ts";
-export type {
-  CharacterClass,
-  RegisterSelectionRequest,
-  RegisterSelectionResponse,
-  RegistrationModel,
-  SelectionRuleDataModel,
-  SelectionRuleOptionDataModel,
-  StatisticGroupDataModel,
-  StatisticValueDataModel,
-  UnregisterSelectionRequest,
-  UpdateClassLevelRequest,
-} from "./domains/builder/types.ts";

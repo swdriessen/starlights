@@ -1,20 +1,8 @@
-import { useCharacterCards, useDeleteCharacter, type CharacterCard } from "@/lib/api/characters/queries";
+import { useCharacterCards, type CharacterCard } from "@/lib/api/characters/queries";
 import { Link } from "react-router-dom";
-import { toast } from "sonner";
-import { Button, buttonVariants } from "@starlights/ui-framework/button";
+import { Button } from "@starlights/ui-framework/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@starlights/ui-framework/card";
-import { AnvilIcon, FileSpreadsheetIcon, MenuIcon, PlusIcon, SwordsIcon, Trash2Icon } from "lucide-react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@starlights/ui-framework/alert-dialog";
+import { AnvilIcon, FileSpreadsheetIcon, MenuIcon, PlusIcon, SwordsIcon } from "lucide-react";
 import { Badge } from "@starlights/ui-framework/badge";
 import { Separator } from "@starlights/ui-framework/separator";
 import { ButtonGroup } from "@starlights/ui-framework/button-group";
@@ -94,8 +82,6 @@ function CharacterItem({
 }
 
 function CharacterDetailsDrawer({ card }: { card: CharacterCard }) {
-  const deleteCharacter = useDeleteCharacter();
-
   return (
     <>
       <Drawer>
@@ -130,35 +116,6 @@ function CharacterDetailsDrawer({ card }: { card: CharacterCard }) {
                     <FileSpreadsheetIcon />
                     <span className="text-xs text-center">Sheet</span>
                   </Button>
-                  <AlertDialog>
-                    <AlertDialogTrigger render={<Button variant={"destructive"} size={"icon"} disabled={deleteCharacter.isPending} className="" />}>
-                      <Trash2Icon />
-                      {/* Delete
-                      <span className="sr-only">Delete</span> */}
-                      {/* <span className="text-xs text-center">Delete</span> */}
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Delete character?</AlertDialogTitle>
-                        <AlertDialogDescription>This action cannot be undone. This will permanently delete the character "{card.name}".</AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                          className={buttonVariants({ variant: "destructive" })}
-                          disabled={deleteCharacter.isPending}
-                          onClick={() =>
-                            deleteCharacter.mutate(card.characterId, {
-                              onSuccess: () => toast.success("Character deleted"),
-                              onError: (err) => toast.error("Failed to delete character", { description: err.message }),
-                            })
-                          }
-                        >
-                          Confirm delete
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
                 </div>
 
                 {/* <div className="flex flex-col">
@@ -185,7 +142,6 @@ function CharacterDetailsDrawer({ card }: { card: CharacterCard }) {
 
 function CharactersCollection() {
   const { data: characterCards } = useCharacterCards();
-  const deleteCharacter = useDeleteCharacter();
   const isMobile = useIsMobile();
 
   return (
@@ -226,44 +182,6 @@ function CharactersCollection() {
                 <div className="absolute top-0 inset-e-0">
                   <CharacterDetailsDrawer card={card} />
                 </div>
-              )}
-
-              {isMobile ? null : (
-                <AlertDialog>
-                  <AlertDialogTrigger
-                    render={
-                      <Button
-                        variant={"destructive"}
-                        disabled={deleteCharacter.isPending}
-                        className="absolute inset-e-3 top-3 rounded-lg size-6 hidden group-hover:flex opacity-100 hover:opacity-100"
-                      />
-                    }
-                  >
-                    <Trash2Icon className="size-3.5" />
-                    <span className="sr-only">Delete</span>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Delete character?</AlertDialogTitle>
-                      <AlertDialogDescription>This action cannot be undone. This will permanently delete the character "{card.name}".</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction
-                        className={buttonVariants({ variant: "destructive" })}
-                        disabled={deleteCharacter.isPending}
-                        onClick={() =>
-                          deleteCharacter.mutate(card.characterId, {
-                            onSuccess: () => toast.success("Character deleted"),
-                            onError: (err) => toast.error("Failed to delete character", { description: err.message }),
-                          })
-                        }
-                      >
-                        Confirm delete
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
               )}
             </div>
           ))}

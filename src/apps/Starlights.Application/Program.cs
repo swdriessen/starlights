@@ -9,11 +9,6 @@ using Starlights.Modules.Characters.Building;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.RuleSets.DND5E5.Rules;
 using Starlights.RuleSets.Core.Content;
-using Starlights.Modules.Characters.Services.Processing;
-using Starlights.Modules.Elements;
-using Starlights.Modules.Elements.Data.EntityFramework;
-using Starlights.Modules.Elements.Data.EntityFramework.EventProcessing;
-using Starlights.Modules.Elements.Endpoints.Installation;
 using Starlights.Platform.Components.FastEndpoints;
 using Starlights.Platform.Components.Serilog;
 using Starlights.Platform.Eventing.EventPublisher;
@@ -65,14 +60,8 @@ public sealed class Program
             // characters module
             options.AdditionalAssemblies.Add(typeof(CharactersContext).Assembly);
             options.AdditionalAssemblies.Add(typeof(CharacterEndpoints).Assembly);
-            options.AdditionalAssemblies.Add(typeof(RegistrationProcessor).Assembly);
+            options.AdditionalAssemblies.Add(typeof(CharacterContentCatalog).Assembly);
             options.AddEventProcessingComponent();
-
-            // elements module
-            options.AdditionalAssemblies.Add(typeof(ElementsModule).Assembly);
-            options.AdditionalAssemblies.Add(typeof(ElementsContext).Assembly);
-            options.AdditionalAssemblies.Add(typeof(InitializationEndpoint).Assembly);
-            options.AddElementsEventProcessingComponent();
 
             // platform components
             options.AddFastEndpointsComponent();

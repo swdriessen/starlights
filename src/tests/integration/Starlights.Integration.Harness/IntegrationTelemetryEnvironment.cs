@@ -7,7 +7,6 @@ using OpenTelemetry.Exporter;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Starlights.Modules.Characters.Domain;
-using Starlights.Modules.Elements.Domain;
 using Starlights.Modules.FileManagement.Features;
 using Starlights.Modules.Identity.Features;
 
@@ -72,7 +71,7 @@ public sealed class IntegrationTelemetryEnvironment
                 }
             })
             .SetResourceBuilder(ResourceBuilder.CreateDefault().AddService(applicationName))
-            .AddSource(applicationName, CharactersInstrumentation.ActivitySourceName, ElementsInstrumentation.ActivitySourceName,
+            .AddSource(applicationName, CharactersInstrumentation.ActivitySourceName,
                 IdentitySessions.ActivitySource.Name, PrivateFiles.ActivitySource.Name)
             .AddAspNetCoreInstrumentation(options => options.Filter = context =>
                 !context.Request.Path.StartsWithSegments("/health")

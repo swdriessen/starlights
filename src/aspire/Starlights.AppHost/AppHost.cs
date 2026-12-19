@@ -39,16 +39,11 @@ if (builder.ExecutionContext.IsRunMode)
         .WaitFor(files);
     application.WaitForCompletion(fileManagement);
 
-    var elements = migrationResource.WithMigrationWorker<Projects.Modules_Elements_Data_EntityFramework_MigrationService>("elements-context")
+    var characters = migrationResource.WithMigrationWorker<Projects.Modules_Characters_Data_EntityFramework_MigrationService>("characters-context")
         .WithReference(database)
         .WaitForCompletion(identity);
 
-    var characters = migrationResource.WithMigrationWorker<Projects.Modules_Characters_Data_EntityFramework_MigrationService>("characters-context")
-        .WithReference(database)
-        .WaitFor(elements);
-
     // wait for the migration services to complete before starting the application
-    application.WaitForCompletion(elements);
     application.WaitForCompletion(characters);
     application.WaitForCompletion(identity);
 }

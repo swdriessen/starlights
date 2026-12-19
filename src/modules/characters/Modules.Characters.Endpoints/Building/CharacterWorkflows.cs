@@ -8,14 +8,10 @@ using Starlights.Modules.Characters.Domain.Appearances;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
 using Starlights.Modules.Characters.Domain.Classes;
-using Starlights.Modules.Characters.Domain.Elements;
 using Starlights.Modules.Characters.Domain.Progression;
-using Starlights.Modules.Characters.Domain.Registrations;
-using Starlights.Modules.Characters.Domain.Services;
 using Starlights.Modules.Characters.Endpoints.Characters.CreateCharacter;
 using Starlights.Modules.Characters.Endpoints.Characters.GetCharacterDetails;
 using Starlights.Modules.Characters.Endpoints.Characters.GetCharacters;
-using Starlights.Modules.Elements.Integration;
 using Starlights.Platform.Data;
 using Starlights.Platform.Hosting;
 
@@ -24,7 +20,6 @@ namespace Starlights.Modules.Characters.Endpoints.Building;
 internal sealed class CharacterWorkflows(
     ICurrentUser currentUser, CharacterRulesets rulesets, CharacterContentCatalog catalog,
     ICharacterBuildStore builds, ICharacterOwnership ownership, IPersistence persistence,
-    ICharacterCreationService legacyCreation, IElementsModuleQueries elements,
     ILogger<CharacterWorkflows> logger, ICharacterBuildPolicyResolver mechanics,
     ICharacterBuildSnapshotProjector projector, ICharacterBuildNotifications notifications) : ICharacterWorkflows
 {
@@ -42,17 +37,11 @@ internal sealed class CharacterWorkflows(
             throw new CharacterRequestException("Character name cannot exceed 100 characters.");
         }
 
-        var legacy = request.CharacterCreationOptionId.HasValue;
-        if (legacy)
+        if (request.CharacterCreationOptionId.HasValue)
         {
-            if (request.RulesetId is not null || request.PackId is not null
-                || request.PackVersion is not null || request.CharacterElementId is not null)
-            {
-                throw new CharacterRequestException("Legacy creation cannot be combined with a Ruleset selection.");
-            }
-
-            return await CreateLegacyAsync(request);
+            throw new CharacterRequestException("Legacy Character creation is no longer supported.");
         }
+
         if (string.IsNullOrWhiteSpace(request.RulesetId) || !rulesets.Contains(request.RulesetId))
         {
             throw new CharacterRequestException("Select a supported Ruleset.");
@@ -184,32 +173,6 @@ internal sealed class CharacterWorkflows(
             CharacterId = character.Id, Name = character.Name, RulesetId = build.RulesetId,
             Status = complete ? "complete" : "incomplete", Content = Content(build.Content), BuildSupported = true
         } };
-    }
-
-    private async Task<Guid> CreateLegacyAsync(CreateCharacterRequest request)
-    {
-        if (string.IsNullOrWhiteSpace(request.Name) || request.PortraitUrl?.Length > 2048)
-        {
-            throw new CharacterRequestException("Legacy creation requires a name and a valid portrait URL length.");
-        }
-
-        var root = await elements.GetCharacterCreationElement(request.CharacterCreationOptionId!.Value)
-            ?? throw new CharacterRequestException("The legacy Character creation option does not exist.");
-        var character = legacyCreation.Create(request.Name);
-        if (request.PortraitUrl is not null)
-        {
-            character.UpdateComponent<AppearanceComponent>((appearance, _) => appearance.PortraitUrl = request.PortraitUrl);
-        }
-
-        persistence.GetRepository<ICharactersRepository>().Add(character);
-        persistence.GetRepository<IRegistrationRepository>().Add(
-            Registration.Create(character.Id, new ElementId(root.ElementId), root.Name, root.Type));
-        if (await persistence.SaveChangesAsync() == 0)
-        {
-            throw new InvalidOperationException("Legacy Character creation did not commit any state.");
-        }
-
-        return character.Id;
     }
 
     private static CharacterContentResponse Content(CharacterContentBinding binding)

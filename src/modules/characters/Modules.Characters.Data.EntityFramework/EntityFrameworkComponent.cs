@@ -23,7 +23,6 @@ internal class EntityFrameworkComponent : IPlatformServiceComponent, IPlatformAp
     public void ConfigureServices(IHostApplicationBuilder builder)
     {
         builder.Services.AddScoped<ICharactersRepository, CharactersRepository>();
-        builder.Services.AddScoped<IRegistrationRepository, RegistrationRepository>();
         builder.Services.AddScoped<ICharacterOwnership, CharacterOwnership>();
         builder.Services.AddScoped<ICharacterBuildStore, CharacterBuildStore>();
         builder.Services.AddScoped<ICharacterEditStore, CharacterEditStore>();
@@ -61,6 +60,5 @@ internal class EntityFrameworkComponent : IPlatformServiceComponent, IPlatformAp
     public void UseComponent(IHost host)
     {
         host.UseRepositoryWithContext<ICharactersRepository, PersistenceCharactersContextFactory>();
-        host.UseRepositoryWithContext<IRegistrationRepository, PersistenceCharactersContextFactory>();
     }
 }

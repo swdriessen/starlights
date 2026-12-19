@@ -12,7 +12,6 @@
     <ProjectReference Include="..\drivers\Integration.Drivers.Characters\Integration.Drivers.Characters.csproj" />
     <ProjectReference Include="..\drivers\Integration.Drivers.Identity\Integration.Drivers.Identity.csproj" />
     <ProjectReference Include="..\drivers\Integration.Drivers.Rulesets\Integration.Drivers.Rulesets.csproj" />
-    <ProjectReference Include="..\Starlights.Integration.Harness.Drivers\Starlights.Integration.Harness.Drivers.csproj" />
     <ProjectReference Include="..\Starlights.Integration.Harness\Starlights.Integration.Harness.csproj" />
   </ItemGroup>
 

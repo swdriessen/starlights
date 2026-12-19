@@ -78,7 +78,7 @@ This will start the AppHost, which orchestrates:
 
 ### Initial Setup
 
-Aspire applies the Identity, FileManagement, Elements and Characters migrations before starting the API. Provision an account before opening the builder; there is no public registration or account-administration API.
+Aspire applies the Identity, FileManagement and Characters migrations before starting the API. Provision an account before opening the builder; there is no public registration or account-administration API.
 
 For local development, configure the demo password once in the AppHost's user secrets.
 From the repository root in PowerShell, enter the desired password at the masked prompt:

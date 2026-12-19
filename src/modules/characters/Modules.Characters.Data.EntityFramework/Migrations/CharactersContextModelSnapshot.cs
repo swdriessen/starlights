@@ -16,7 +16,7 @@ partial class CharactersContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210212733_RetainCharacterOperationEvidence";
+    public override string LastMigrationId => "20261219125106_RemoveLegacyRegistrations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -198,6 +198,8 @@ partial class CharactersContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_character_edit_operations_owner", "([fingerprint_version] IN (1, 2) AND [owner_id_at_acceptance] IS NULL) OR ([fingerprint_version] = 3 AND [owner_id_at_acceptance] IS NOT NULL)");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("Starlights.Modules.Characters.Domain.Abilities.AbilityScore", b =>
@@ -343,174 +345,6 @@ partial class CharactersContextModelSnapshot : ModelSnapshot
                 b.ToTable((string)null);
 
                 b.UseTpcMappingStrategy();
-            });
-
-        modelBuilder.Entity("Starlights.Modules.Characters.Domain.Registrations.Registration", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uniqueidentifier")
-                    .HasColumnName("id");
-
-                b.Property<Guid>("AssociatedElementId")
-                    .HasColumnType("uniqueidentifier")
-                    .HasColumnName("associated_element_id");
-
-                b.Property<string>("AssociatedElementName")
-                    .IsRequired()
-                    .HasMaxLength(128)
-                    .HasColumnType("nvarchar(128)")
-                    .HasColumnName("associated_element_name");
-
-                b.Property<string>("AssociatedElementType")
-                    .IsRequired()
-                    .HasMaxLength(128)
-                    .HasColumnType("nvarchar(128)")
-                    .HasColumnName("associated_element_type");
-
-                b.Property<Guid>("CharacterId")
-                    .HasColumnType("uniqueidentifier")
-                    .HasColumnName("character_id");
-
-                b.Property<bool>("IsProcessed")
-                    .HasColumnType("bit");
-
-                b.Property<Guid?>("OriginatingRule")
-                    .HasColumnType("uniqueidentifier")
-                    .HasColumnName("originating_rule_id");
-
-                b.Property<Guid?>("ParentRegistrationId")
-                    .HasColumnType("uniqueidentifier")
-                    .HasColumnName("parent_registration_id");
-
-                b.Property<Guid?>("ProgressionOriginRegistrationId")
-                    .HasColumnType("uniqueidentifier")
-                    .HasColumnName("progression_origin_registration_id");
-
-                b.HasKey("Id");
-
-                b.HasIndex("CharacterId");
-
-                b.ToTable("registration", "characters");
-            });
-
-        modelBuilder.Entity("Starlights.Modules.Characters.Domain.Registrations.RegistrationIncludeRule", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uniqueidentifier")
-                    .HasColumnName("id");
-
-                b.Property<Guid>("AssociatedIncludeRuleId")
-                    .HasColumnType("uniqueidentifier")
-                    .HasColumnName("associated_include_rule_id");
-
-                b.Property<Guid>("IncludedElementId")
-                    .HasColumnType("uniqueidentifier")
-                    .HasColumnName("included_element_id");
-
-                b.Property<string>("IncludedElementName")
-                    .IsRequired()
-                    .HasColumnType("nvarchar(max)")
-                    .HasColumnName("included_element_name");
-
-                b.Property<Guid>("ParentRegistrationId")
-                    .HasColumnType("uniqueidentifier")
-                    .HasColumnName("parent_registration_id");
-
-                b.HasKey("Id");
-
-                b.HasIndex("ParentRegistrationId");
-
-                b.ToTable("registration_include_rules", "characters");
-            });
-
-        modelBuilder.Entity("Starlights.Modules.Characters.Domain.Registrations.RegistrationSelectionRule", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uniqueidentifier")
-                    .HasColumnName("id");
-
-                b.Property<Guid>("AssociatedSelectionRuleId")
-                    .HasColumnType("uniqueidentifier")
-                    .HasColumnName("associated_selection_rule_id");
-
-                b.Property<string>("ElementType")
-                    .IsRequired()
-                    .HasColumnType("nvarchar(max)")
-                    .HasColumnName("element_type");
-
-                b.Property<string>("Name")
-                    .IsRequired()
-                    .HasColumnType("nvarchar(max)")
-                    .HasColumnName("name");
-
-                b.Property<Guid>("ParentRegistrationId")
-                    .HasColumnType("uniqueidentifier")
-                    .HasColumnName("parent_registration_id");
-
-                b.Property<Guid?>("SelectedOption")
-                    .HasColumnType("uniqueidentifier")
-                    .HasColumnName("current_selection");
-
-                b.Property<Guid?>("SelectionRegistrationId")
-                    .HasColumnType("uniqueidentifier")
-                    .HasColumnName("current_selection_registration_id");
-
-                b.HasKey("Id");
-
-                b.HasIndex("ParentRegistrationId");
-
-                b.ToTable("registration_selection_rules", "characters");
-            });
-
-        modelBuilder.Entity("Starlights.Modules.Characters.Domain.Registrations.RegistrationStatisticRule", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uniqueidentifier")
-                    .HasColumnName("id");
-
-                b.Property<Guid>("AssociatedStatisticRuleId")
-                    .HasColumnType("uniqueidentifier")
-                    .HasColumnName("associated_statistic_rule_id");
-
-                b.Property<string>("FriendlyName")
-                    .HasColumnType("nvarchar(max)")
-                    .HasColumnName("friendly_name");
-
-                b.Property<int>("LevelRequirement")
-                    .HasColumnType("int")
-                    .HasColumnName("level_requirement");
-
-                b.Property<int?>("MaximumValue")
-                    .HasColumnType("int")
-                    .HasColumnName("max_value");
-
-                b.Property<int?>("MinimumValue")
-                    .HasColumnType("int")
-                    .HasColumnName("min_value");
-
-                b.Property<string>("Name")
-                    .IsRequired()
-                    .HasColumnType("nvarchar(max)")
-                    .HasColumnName("name");
-
-                b.Property<Guid>("ParentRegistrationId")
-                    .HasColumnType("uniqueidentifier")
-                    .HasColumnName("parent_registration_id");
-
-                b.Property<string>("StackingBonus")
-                    .HasColumnType("nvarchar(max)")
-                    .HasColumnName("stacking_bonus");
-
-                b.Property<string>("Value")
-                    .IsRequired()
-                    .HasColumnType("nvarchar(max)")
-                    .HasColumnName("value");
-
-                b.HasKey("Id");
-
-                b.HasIndex("ParentRegistrationId");
-
-                b.ToTable("registration_statistic_rules", "characters");
             });
 
         modelBuilder.Entity("Starlights.Modules.Characters.Domain.SavingThrows.SavingThrow", b =>
@@ -753,30 +587,6 @@ partial class CharactersContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade);
             });
 
-        modelBuilder.Entity("Starlights.Modules.Characters.Domain.Registrations.RegistrationIncludeRule", b =>
-            {
-                b.HasOne("Starlights.Modules.Characters.Domain.Registrations.Registration", null)
-                    .WithMany("IncludeRules")
-                    .HasForeignKey("ParentRegistrationId")
-                    .OnDelete(DeleteBehavior.Cascade);
-            });
-
-        modelBuilder.Entity("Starlights.Modules.Characters.Domain.Registrations.RegistrationSelectionRule", b =>
-            {
-                b.HasOne("Starlights.Modules.Characters.Domain.Registrations.Registration", null)
-                    .WithMany("SelectionRules")
-                    .HasForeignKey("ParentRegistrationId")
-                    .OnDelete(DeleteBehavior.Cascade);
-            });
-
-        modelBuilder.Entity("Starlights.Modules.Characters.Domain.Registrations.RegistrationStatisticRule", b =>
-            {
-                b.HasOne("Starlights.Modules.Characters.Domain.Registrations.Registration", null)
-                    .WithMany("StatisticRules")
-                    .HasForeignKey("ParentRegistrationId")
-                    .OnDelete(DeleteBehavior.Cascade);
-            });
-
         modelBuilder.Entity("Starlights.Modules.Characters.Domain.SavingThrows.SavingThrow", b =>
             {
                 b.HasOne("Starlights.Modules.Characters.Domain.SavingThrows.SavingThrowsComponent", null)
@@ -798,15 +608,6 @@ partial class CharactersContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Starlights.Modules.Characters.Domain.Characters.Character", b =>
             {
                 b.Navigation("Components");
-            });
-
-        modelBuilder.Entity("Starlights.Modules.Characters.Domain.Registrations.Registration", b =>
-            {
-                b.Navigation("IncludeRules");
-
-                b.Navigation("SelectionRules");
-
-                b.Navigation("StatisticRules");
             });
 
         modelBuilder.Entity("Starlights.Modules.Characters.Domain.Abilities.AbilitiesComponent", b =>

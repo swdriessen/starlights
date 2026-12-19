@@ -26,11 +26,9 @@ public sealed class MigrationHostTests
 
         // act
         var repository = scope.ServiceProvider.GetRequiredService<ICharactersRepository>();
-        var registrations = scope.ServiceProvider.GetRequiredService<IRegistrationRepository>();
         using var context = scope.ServiceProvider.GetRequiredService<IDbContextFactory<CharactersContext>>().CreateDbContext();
 
         // assert
-        registrations.Should().NotBeNull();
         scope.ServiceProvider.GetService<ICharacterMigrationStore>().Should().BeNull();
         context.Database.ProviderName.Should().Be("Microsoft.EntityFrameworkCore.SqlServer");
         scope.ServiceProvider.GetRequiredService<ICurrentUser>().UserId.Should().BeNull();

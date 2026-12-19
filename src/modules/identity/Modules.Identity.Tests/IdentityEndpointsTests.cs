@@ -9,8 +9,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Starlights.Modules.Characters.Data.EntityFramework;
 using Starlights.Modules.Characters.Domain.Characters;
-using Starlights.Modules.Characters.Domain.Elements;
-using Starlights.Modules.Characters.Domain.Registrations;
 using Starlights.Modules.Characters.Domain.Services;
 using Starlights.Modules.Identity.Accounts;
 using Starlights.Modules.Identity.Features.Antiforgery;
@@ -82,10 +80,6 @@ public sealed class IdentityEndpointsTests(TestContext testContext)
         failedLogin.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         using var login = await SignIn(browser, "first", _password);
         login.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        using var missingInitializationToken = await browser.PostAsync("/api/elements/initialize", null, testContext.CancellationToken);
-        missingInitializationToken.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        using var oldInitializationGet = await browser.GetAsync("/api/elements/initialize", testContext.CancellationToken);
-        oldInitializationGet.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
         using var missingSignOutToken = await browser.PostAsync("/api/identity/sign-out", null, testContext.CancellationToken);
         missingSignOutToken.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         using var mismatchedToken = new HttpRequestMessage(HttpMethod.Post, "/api/identity/sign-out");
@@ -198,7 +192,7 @@ public sealed class IdentityEndpointsTests(TestContext testContext)
     }
 
     [TestMethod]
-    public async Task RetainedCharacters_ExcludeOtherOwners_AndHideTheirReadAndDeleteRoutes()
+    public async Task RetainedCharacters_ExcludeOtherOwners_AndHideTheirReadRoutes()
     {
         var firstId = await CreateAccount("first");
         var secondId = await CreateAccount("second");
@@ -218,44 +212,8 @@ public sealed class IdentityEndpointsTests(TestContext testContext)
         using var missingDetails = await first.GetAsync($"/api/characters/{Guid.NewGuid()}", testContext.CancellationToken);
         hiddenDetails.StatusCode.Should().Be(HttpStatusCode.NotFound);
         missingDetails.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        using var hiddenDelete = await Write(first, $"/api/characters/{other.Id.Value}", method: HttpMethod.Delete);
-        hiddenDelete.StatusCode.Should().Be(HttpStatusCode.NotFound);
         using var preserved = await second.GetAsync($"/api/characters/{other.Id.Value}", testContext.CancellationToken);
         preserved.StatusCode.Should().Be(HttpStatusCode.OK);
-    }
-
-    [TestMethod]
-    public async Task UnregisterSelection_RejectsAnotherCharactersParentRegistration_WithoutChangingSelection()
-    {
-        var firstId = await CreateAccount("first");
-        var secondId = await CreateAccount("second");
-        var own = await SeedCharacter(firstId, "First character");
-        var other = await SeedCharacter(secondId, "Second character");
-        var parent = Registration.Create(other.Id, new ElementId(Guid.NewGuid()), "Parent", "Test");
-        var child = Registration.Create(other.Id, new ElementId(Guid.NewGuid()), "Selected", "Test");
-        child.SetParentRegistration(parent);
-        var rule = parent.CreateSelectionRule(new ElementComponentId(Guid.NewGuid()), "Test", "Choice");
-        rule.UpdateCurrentSelection(child);
-        using (var scope = _factory.Services.CreateScope())
-        {
-            await using var db = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<CharactersContext>>().CreateDbContextAsync(testContext.CancellationToken);
-            db.AddRange(parent, child);
-            await db.SaveChangesAsync(testContext.CancellationToken);
-        }
-        using var browser = _factory.CreateBrowser();
-        using var login = await SignIn(browser, "first", _password);
-
-        using var response = await Write(browser,
-            $"/api/characters/{own.Id.Value}/builder/selection-rules/{rule.Id.Value}/unregister",
-            new { ParentRegistration = parent.Id.Value, ElementId = child.AssociatedElementId.Value });
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
-
-        using var verification = _factory.Services.CreateScope();
-        await using var context = await verification.ServiceProvider.GetRequiredService<IDbContextFactory<CharactersContext>>().CreateDbContextAsync(testContext.CancellationToken);
-        var preserved = await context.Set<Registration>().Include(registration => registration.SelectionRules)
-            .SingleAsync(registration => registration.Id == parent.Id, testContext.CancellationToken);
-        preserved.SelectionRules.Single().SelectionRegistrationId.Should().Be(child.Id);
-        (await context.Set<Registration>().AnyAsync(registration => registration.Id == child.Id, testContext.CancellationToken)).Should().BeTrue();
     }
 
     private async Task<Character> SeedCharacter(Guid owner, string name)

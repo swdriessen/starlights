@@ -3,20 +3,14 @@ import type { HttpClient } from "../../client/http-client.ts";
 import type {
   AbilityScores,
   CharacterCards,
-  CharacterCreationOptions,
   CharacterDetailsResponse,
   CharacterPortraitOptions,
-  SavingThrows,
-  Skills,
 } from "./types.ts";
 import {
   getAbilityScores,
-  getCharacterCreationOptions,
   getCharacterDetails,
   getCharacterPortraitOptions,
   getCharacters,
-  getSavingThrows,
-  getSkills,
 } from "./endpoints.ts";
 import { characterQueryKeys } from "./query-keys.ts";
 
@@ -42,12 +36,6 @@ export function characterQueryOptions(client: HttpClient) {
         queryFn: ({ signal }) => getCharacterDetails(client, characterId, { signal }),
       }),
 
-    creationOptions: () =>
-      queryOptions<CharacterCreationOptions, Error>({
-        queryKey: characterQueryKeys.creationOptions(),
-        queryFn: ({ signal }) => getCharacterCreationOptions(client, { signal }),
-      }),
-
     portraitOptions: () =>
       queryOptions<CharacterPortraitOptions, Error>({
         queryKey: characterQueryKeys.portraitOptions(),
@@ -58,18 +46,6 @@ export function characterQueryOptions(client: HttpClient) {
       queryOptions<AbilityScores, Error>({
         queryKey: characterQueryKeys.abilityScores(characterId),
         queryFn: ({ signal }) => getAbilityScores(client, characterId, { signal }),
-      }),
-
-    savingThrows: (characterId: string) =>
-      queryOptions<SavingThrows, Error>({
-        queryKey: characterQueryKeys.savingThrows(characterId),
-        queryFn: ({ signal }) => getSavingThrows(client, characterId, { signal }),
-      }),
-
-    skills: (characterId: string) =>
-      queryOptions<Skills, Error>({
-        queryKey: characterQueryKeys.skills(characterId),
-        queryFn: ({ signal }) => getSkills(client, characterId, { signal }),
       }),
   };
 }

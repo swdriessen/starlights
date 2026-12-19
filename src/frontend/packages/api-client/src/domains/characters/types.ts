@@ -1,15 +1,3 @@
-// --- Character creation ---
-
-export type CharacterCreationOption = {
-  id: string;
-  name: string;
-  shortDescription: string;
-};
-
-export type CharacterCreationOptions = {
-  options: CharacterCreationOption[];
-};
-
 // --- Character portrait ---
 
 export type CharacterPortraitOption = {
@@ -66,52 +54,6 @@ export type AbilityScore = {
 
 export type AbilityScores = {
   abilityScores: AbilityScore[];
-};
-
-// --- Saving throws ---
-
-export type SavingThrow = {
-  id: string;
-  savingThrowId: string;
-  name: string;
-  abilityScoreId: string;
-  abilityScoreAbbreviation: string;
-  abilityScoreModifier: number;
-  calculatedBonus: number;
-  additionalBonus: number;
-};
-
-export type SavingThrows = {
-  savingThrows: SavingThrow[];
-};
-
-// --- Skills ---
-
-export type Skill = {
-  id: string;
-  skillId: string;
-  name: string;
-  abilityScoreId: string;
-  abilityScoreAbbreviation: string;
-  abilityScoreModifier: number;
-  calculatedBonus: number;
-  additionalBonus: number;
-};
-
-export type Skills = {
-  skills: Skill[];
-};
-
-// --- Mutations: Create ---
-
-export type CreateCharacterRequest = {
-  CharacterCreationOptionId: string;
-  Name: string;
-  PortraitUrl?: string | null;
-};
-
-export type CreateCharacterResponse = {
-  Id: string;
 };
 
 // --- Mutations: Ability score updates ---

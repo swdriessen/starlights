@@ -21,10 +21,6 @@ GET {{baseUrl}}/api/identity/session
 # @name authenticatedToken
 GET {{baseUrl}}/api/identity/antiforgery
 
-### Optional: initialize retained sample content as an authenticated, antiforgery-protected write.
-POST {{baseUrl}}/api/elements/initialize
-X-CSRF-TOKEN: {{authenticatedToken.response.body.$.requestToken}}
-
 ### End only this session.
 POST {{baseUrl}}/api/identity/sign-out
 X-CSRF-TOKEN: {{authenticatedToken.response.body.$.requestToken}}

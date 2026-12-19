@@ -877,10 +877,6 @@ public sealed class Us02bAuthoredHostTests
                 TestContext.CancellationToken);
             choice.StatusCode.Should().Be(HttpStatusCode.OK);
             var route = $"/api/characters/{id}/authored-advancement";
-            using (var delete = await client.DeleteAsync($"/api/characters/{id}", TestContext.CancellationToken))
-            {
-                delete.StatusCode.Should().Be(HttpStatusCode.Conflict);
-            }
             using var build = await client.GetAsync($"{route}/build", TestContext.CancellationToken);
             build.StatusCode.Should().Be(HttpStatusCode.OK, await build.Content.ReadAsStringAsync(TestContext.CancellationToken));
             using var buildJson = JsonDocument.Parse(await build.Content.ReadAsStringAsync(TestContext.CancellationToken));
