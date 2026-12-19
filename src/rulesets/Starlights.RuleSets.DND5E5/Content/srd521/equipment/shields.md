@@ -1,6 +1,6 @@
 # Shields
 
-Source: [SRD_CC_v5.2.1.pdf](../../../../../../../assets/rulesets/DND5E5/SRD_CC_v5.2.1.pdf), physical page 92.
+Source: [SRD_CC_v5.2.1.pdf](../../../../../../assets/rulesets/DND5E5/SRD_CC_v5.2.1.pdf), physical page 92.
 
 `item-role` allows only `inventory-only`, `weapon`, and `worn-armor`. A Shield is not worn armor and must not be authored as `worn-armor` with Armor Class 2.
 

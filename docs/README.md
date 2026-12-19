@@ -12,7 +12,8 @@
 
 ## Start here
 
-- [Local setup, development and tests](../README.md)
+- [Local setup](../README.md#getting-started)
+- [Development and verification](reference/DEVELOPMENT.md)
 - [Delivery roadmap and current status](ROADMAP.md)
 - [Domain glossary](../GLOSSARY.md)
 - [Historical execution and verification records](../progress/)
@@ -67,7 +68,6 @@ promise that every check or limitation still describes the current checkout.
 - [Local workflow](agentic-workflow/LOCAL-WORKFLOW.md)
 - [Specification authoring process](agentic-workflow/SPECIFICATION-PROCESS.md)
 - [Workflow retrospectives: historical lessons and improvement proposals](../assets/retrospectives/)
-- [Review inventories and learnings](../assets/learnings/)
 
 ## Development policy
 

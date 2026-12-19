@@ -1,6 +1,6 @@
 # Ammunition
 
-Source: [SRD_CC_v5.2.1.pdf](../../../../../../../assets/rulesets/DND5E5/SRD_CC_v5.2.1.pdf), physical pages 94 and 96.
+Source: [SRD_CC_v5.2.1.pdf](../../../../../../assets/rulesets/DND5E5/SRD_CC_v5.2.1.pdf), physical pages 94 and 96.
 
 The `ammunition` property is a marker. It cannot express amount, storage, weight, or cost.
 

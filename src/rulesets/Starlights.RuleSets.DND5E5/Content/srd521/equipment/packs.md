@@ -1,6 +1,6 @@
 # Adventuring packs
 
-Source: [SRD_CC_v5.2.1.pdf](../../../../../../../assets/rulesets/DND5E5/SRD_CC_v5.2.1.pdf), physical pages 95–99 (Adventuring Gear table on page 95; pack descriptions on pages 96–99). Extraction: pypdf with Python 3.13.
+Source: [SRD_CC_v5.2.1.pdf](../../../../../../assets/rulesets/DND5E5/SRD_CC_v5.2.1.pdf), physical pages 95–99 (Adventuring Gear table on page 95; pack descriptions on pages 96–99). Extraction: pypdf with Python 3.13.
 
 `starlights-content/1` has no nested-contents property. Adventuring packs are inventory-only items, not `starting-package` Elements. Class and background packages belong in class and background fragments.
 

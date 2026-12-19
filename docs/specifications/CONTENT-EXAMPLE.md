@@ -4,6 +4,11 @@ Use this example when designing the initial JSON loader, validator or authored c
 
 The initial contract uses the shown Element, Rule, target, numeric value, ability and Requirement shapes. It is not a complete schema for all supported content. Expand the schema through tested slices, and apply the requirements in [CONTENT-AND-COMPUTATION.md](./CONTENT-AND-COMPUTATION.md).
 
+## Contents
+
+- [Interpretation](#interpretation)
+- [Expected results](#expected-results)
+
 ```json
 {
   "format": "example-content/1",

@@ -7,10 +7,12 @@
   - [Sample content](#sample-content)
 - [Private file library](#private-file-library)
 
-Use the [local setup instructions](../../README.md#initial-setup) to start Aspire
+Use the [local setup instructions](../../README.md#getting-started) to start Aspire
 and provision a demo account. This reference describes the current account and
 private-file operations, not completion of the target Character redesign.
 Run the operator commands below from the repository root in PowerShell.
+After a timeout or cancellation of the dashboard account-creation command,
+check whether the account exists before retrying.
 
 ## Account administration
 

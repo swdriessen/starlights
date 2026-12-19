@@ -4,9 +4,17 @@ This document defines
 the first increment of [F01](../ROADMAP.md#f01-build-save-and-reopen-the-reference-character),
 not the complete Human Fighter/Soldier checkpoint.
 Current acceptance status belongs in the
-[roadmap's current-status table](../ROADMAP.md#current-status); executed checks
-and workflow learnings are in
-[the implementation progress record](../../progress/f01-first-slice.md).
+[roadmap's current-status table](../ROADMAP.md#current-status). Snapshot
+evidence belongs in the `progress/` directory.
+
+## Contents
+
+- [Outcome and prerequisite](#outcome-and-prerequisite)
+- [In scope](#in-scope)
+- [Creation and domain contract](#creation-and-domain-contract)
+- [HTTP and UI boundary](#http-and-ui-boundary)
+- [Verification and acceptance evidence](#verification-and-acceptance-evidence)
+- [Explicitly deferred](#explicitly-deferred)
 
 ## Outcome and prerequisite
 

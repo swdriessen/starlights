@@ -134,9 +134,9 @@ Serializing separate build/test commands does not require serializing modules
 within a test invocation. Use the runner's default module parallelism for final
 QA; numeric overrides are explicit diagnostic settings. When full-tier checks
 are required, use the
-[final .NET QA command](../../README.md#final-net-qa) for the Release solution
+[final .NET QA command](../reference/DEVELOPMENT.md#final-net-qa) for the Release solution
 build, full suite and retained evidence, and run the default frontend workspace
-tests using the [frontend test command](../../README.md#frontend-tests).
+tests using the [frontend test command](../reference/DEVELOPMENT.md#frontend-tests).
 The frontend tests may run alongside the .NET test phase after relevant builds
 finish when their outputs, caches, ports and fixtures are isolated. Report each
 suite's result and skips separately. Concurrent load affects timing measurements;

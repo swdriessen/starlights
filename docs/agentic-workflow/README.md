@@ -121,12 +121,10 @@ exceptions into each entry point.
 - [Repository instructions](../../AGENTS.md): product, implementation and
   verification conventions.
 
-## Learning records
+## Retrospectives
 
 - [Retrospectives](../../assets/retrospectives/) preserve historical lessons and
   improvement proposals, not additional workflow instructions.
-- [Learnings](../../assets/learnings/) include dated review inventories; assess
-  their current applicability before requesting changes.
 
 Follow the [repository retrospective policy](../../AGENTS.md#agent-retrospectives)
 for storage and evidence portability.

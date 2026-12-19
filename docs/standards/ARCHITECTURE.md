@@ -44,7 +44,7 @@ Check [global.json](../../global.json), the relevant project files under
 [src](../../src/) and the [frontend manifest](../../src/frontend/package.json)
 for the actual SDK, dependencies and scripts. Exact versions belong in those
 manifests, not a second architecture version list. See the
-[local setup instructions](../../README.md#running-locally) for prerequisites
+[local setup instructions](../../README.md#getting-started) for prerequisites
 and commands, and the [frontend standard](./FRONTEND.md) for client organization.
 
 ### Module responsibilities

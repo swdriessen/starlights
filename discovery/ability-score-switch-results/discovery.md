@@ -8,10 +8,9 @@ Status: agreed
 - **I want to** switch a Character's ability-score generation method
 - **In order to** build the Character using their preferred generation method.
 
-This discovery records the requester-approved split from
-[switching confirmation](../switch-ability-score-generation/discovery.md). It
-concerns D&D 5e5 Characters and the standard array, point buy and dice-rolls
-methods. Dice rolls combines manual input with application-generated rolls.
+This discovery records the requester-approved split concerning D&D 5e5
+Characters and the standard array, point buy and dice-rolls methods. Dice rolls
+combines manual input with application-generated rolls.
 
 **Out of scope:** Confirmation interactions, detailed rules for generating
 scores within each method, and rules about unrelated Character Choices such as

@@ -1,6 +1,6 @@
 # Weapons
 
-Source: [SRD_CC_v5.2.1.pdf](../../../../../../../assets/rulesets/DND5E5/SRD_CC_v5.2.1.pdf), physical pages 89–91. The Weapons table is on physical page 91. Property and mastery definitions are on physical pages 89–90.
+Source: [SRD_CC_v5.2.1.pdf](../../../../../../assets/rulesets/DND5E5/SRD_CC_v5.2.1.pdf), physical pages 89–91. The Weapons table is on physical page 91. Property and mastery definitions are on physical pages 89–90.
 
 `weapon-v2` cannot express cost, weight, Loading, or the Lance parenthetical Two-Handed exception. Damage must match `^[1-9][0-9]?d(?:4|6|8|10|12)$`.
 

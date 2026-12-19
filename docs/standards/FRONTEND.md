@@ -33,7 +33,7 @@ Paths in this section are relative to [src/frontend](../../src/frontend/).
 Follow the specification's
 [same-origin `/api` boundary](../specifications/SPECIFICATION.md#application-architecture).
 Regenerate affected API contracts through the
-[documented OpenAPI workflow](../../README.md#frontend-dependencies).
+[documented OpenAPI workflow](../reference/DEVELOPMENT.md#frontend-dependencies).
 Keep application-specific React UI and TanStack Query composition outside
 the generated client.
 

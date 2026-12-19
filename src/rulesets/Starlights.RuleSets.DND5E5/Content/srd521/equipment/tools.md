@@ -1,6 +1,6 @@
 # Tools
 
-Source: [SRD_CC_v5.2.1.pdf](../../../../../../../assets/rulesets/DND5E5/SRD_CC_v5.2.1.pdf), physical pages 93–94. Extraction: pypdf with Python 3.13.
+Source: [SRD_CC_v5.2.1.pdf](../../../../../../assets/rulesets/DND5E5/SRD_CC_v5.2.1.pdf), physical pages 93–94. Extraction: pypdf with Python 3.13.
 
 Cost, weight, Ability, Utilize, Craft, and Variants are not first-class properties. Each artisan tool, other tool, and musical-instrument variant is a `tool` Element with `tool-proficiency` only. The interpreter rejects `item-role` on type `tool`, and it rejects combining `tool-proficiency` with `item-role`. Gaming-set variants are `gaming-set` Elements with `tool-proficiency` only, matching AuthoredFighter `srd521:gaming-set:dice`. Purchase data for gaming sets is in this file.
 

@@ -1,6 +1,6 @@
 # Mounts and vehicles
 
-Source: [SRD_CC_v5.2.1.pdf](../../../../../../../assets/rulesets/DND5E5/SRD_CC_v5.2.1.pdf), physical pages 100–101. Extraction: pypdf with Python 3.13.
+Source: [SRD_CC_v5.2.1.pdf](../../../../../../assets/rulesets/DND5E5/SRD_CC_v5.2.1.pdf), physical pages 100–101. Extraction: pypdf with Python 3.13.
 
 No mount or vehicle mechanic contract is registered. Entries in [mounts.json](./mounts.json) are inventory-only items. Speed, carrying capacity, crew, passengers, cargo, AC, HP, and damage threshold are recorded here.
 

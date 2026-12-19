@@ -1,7 +1,7 @@
 # Performance investigations
 
 This reference describes telemetry available for investigating Character build
-performance. See the [local setup instructions](../../README.md#running-locally)
+performance. See the [local setup instructions](../../README.md#getting-started)
 for starting the application with Aspire.
 
 ## Character build telemetry

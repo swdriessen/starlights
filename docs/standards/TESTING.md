@@ -158,7 +158,7 @@ CLI output is not necessarily formatted like a Visual Studio `.testlog`.
 Agents may store the log in their session data; treat it as local, nonportable
 evidence and protect any sensitive information it contains.
 
-The [local test instructions](../../README.md#running-tests) own executable
+The [local test instructions](../reference/DEVELOPMENT.md#running-tests) own executable
 commands and runner-specific project selection. For documentation-only changes,
 use the [documentation validation procedure](../../.agents/skills/starlights-documentation-writer/SKILL.md#safe-migration-and-validation)
 rather than application builds or tests unless an executable example changed

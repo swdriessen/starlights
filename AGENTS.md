@@ -29,7 +29,9 @@ Agents must read and follow the applicable documents before making changes:
 
 - Agents must watch for reusable workflow friction throughout each task and reassess at meaningful checkpoints and before handoff.
 - For meaningful, supported lessons or requested retrospectives/improvements, agents must use [starlights-workflow-improvement](.agents/skills/starlights-workflow-improvement/SKILL.md). Routine progress alone does not require a retrospective; applying proposed improvements requires authorization.
-- Store retrospectives in [assets/retrospectives/](assets/retrospectives/), separate from [assets/learnings/](assets/learnings/). Keep lessons understandable without private evidence; label Git-ignored record links as local and nonportable.
+- Store retrospectives in [assets/retrospectives/](assets/retrospectives/). Keep
+  lessons understandable without private evidence; label Git-ignored record
+  links as local and nonportable.
 
 ## Agent and skill naming
 

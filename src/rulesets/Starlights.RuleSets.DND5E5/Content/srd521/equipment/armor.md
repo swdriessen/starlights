@@ -1,6 +1,6 @@
 # Armor
 
-Source: [SRD_CC_v5.2.1.pdf](../../../../../../../assets/rulesets/DND5E5/SRD_CC_v5.2.1.pdf), physical page 92.
+Source: [SRD_CC_v5.2.1.pdf](../../../../../../assets/rulesets/DND5E5/SRD_CC_v5.2.1.pdf), physical page 92.
 
 The armor parser allows only `kind`, `armorClass`, and optional `dexterity: "full"`. It cannot express Dexterity modifier (max 2), Strength, Stealth, don/doff time, cost, or weight.
 

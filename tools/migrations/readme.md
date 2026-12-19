@@ -54,5 +54,5 @@ succeeded. Inspect the output and generated migration before proceeding.
 This helper does not cover Identity or FileManagement. Follow each owning
 module's existing migration layout for those changes. Local Aspire startup
 applies migrations through the module migration workers; see the
-[local setup instructions](../../README.md#initial-setup). Access to a running
+[local setup instructions](../../README.md#getting-started). Access to a running
 database is not permission to migrate or reset it.

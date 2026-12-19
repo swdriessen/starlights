@@ -1,6 +1,6 @@
 # Adventuring gear
 
-Source: [SRD_CC_v5.2.1.pdf](../../../../../../../assets/rulesets/DND5E5/SRD_CC_v5.2.1.pdf), physical pages 94–100. Extraction: pypdf with Python 3.13.
+Source: [SRD_CC_v5.2.1.pdf](../../../../../../assets/rulesets/DND5E5/SRD_CC_v5.2.1.pdf), physical pages 94–100. Extraction: pypdf with Python 3.13.
 
 Cost, weight, and use DCs are not first-class `starlights-content/1` properties. Identities and SRD descriptions are in [adventuring-gear.json](./adventuring-gear.json). Packs are in [packs.json](./packs.json). Ammunition types belong in `ammunition.json`.
 

@@ -4,7 +4,7 @@ Declarative DND5E5 content for prototype catalog work. Pack identity is `srd521`
 
 ## Source
 
-Mechanics and lists come from [SRD_CC_v5.2.1.pdf](../../../../../../assets/rulesets/DND5E5/SRD_CC_v5.2.1.pdf) (physical PDF pages). The pack uses the SRD 5.2.1 CC BY 4.0 attribution in [manifest.json](./manifest.json).
+Mechanics and lists come from [SRD_CC_v5.2.1.pdf](../../../../../assets/rulesets/DND5E5/SRD_CC_v5.2.1.pdf) (physical PDF pages). The pack uses the SRD 5.2.1 CC BY 4.0 attribution in [manifest.json](./manifest.json).
 
 ## Layout
 

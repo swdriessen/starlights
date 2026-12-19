@@ -13,7 +13,7 @@
 This is a navigation and client-behavior guide, not a fixed-version content
 specification or a replacement for the API schema. Use the running backend's
 `/openapi/v1.json` document and Scalar UI for request bodies and response types.
-See the [OpenAPI generation workflow](../../README.md#frontend-dependencies)
+See the [OpenAPI generation workflow](DEVELOPMENT.md#frontend-dependencies)
 for regenerating the TypeScript contracts and DND runtime schema.
 
 The [roadmap](../ROADMAP.md#current-status) owns delivery and acceptance status.
@@ -85,8 +85,7 @@ dashboard must be running to receive telemetry; export is asynchronous and
 best effort. Serilog's separate sink retains its own configuration. Demo2
 exercises API requests with SQLite, not frontend propagation or SQL Server.
 
-Start the standalone dashboard with Docker, or run the **Start Aspire Dashboard
-(Docker)** task in [tasks.json](../../.vscode/tasks.json):
+Start the standalone dashboard with Docker:
 
 ```powershell
 docker run --rm -it --name aspire-dashboard -p 127.0.0.1:18888:18888 -p 127.0.0.1:4317:18889 -p 127.0.0.1:4318:18890 -e DASHBOARD__FRONTEND__AUTHMODE=Unsecured -e DASHBOARD__OTLP__AUTHMODE=Unsecured mcr.microsoft.com/aspire/dashboard:latest

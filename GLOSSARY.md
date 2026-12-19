@@ -2,6 +2,12 @@
 
 The language used to describe game content and a player's character-building decisions.
 
+## Contents
+
+- [Game content](#game-content)
+- [Characters and decisions](#characters-and-decisions)
+- [Spells and equipment](#spells-and-equipment)
+
 ## Game content
 
 **Ruleset**:
