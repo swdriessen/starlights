@@ -12,17 +12,36 @@ namespace Starlights.Integration.Harness.Tests;
 
 /// <summary>Exercises the candidate through an owned, isolated application host.</summary>
 [TestClass]
-public sealed class AuthoredWeaponHostTests
+public sealed class AuthoredWeaponHostTests : NewIntegrationTestBase
 {
-    public TestContext TestContext { get; set; } = null!;
+    protected override void ConfigureIntegrationHost(IntegrationHostBuilder builder)
+    {
+        builder.WithDriverAssemblies(typeof(AuthoredWeaponHostTests).Assembly)
+            .WithAuthoredWeaponCandidate();
+        if (TestContext.TestName.Contains("WieldRoutesHideForeignCharacters", StringComparison.Ordinal))
+        {
+            builder.WithBrowserEnvironment();
+        }
+    }
+
+    protected override Task ConfigureIntegrationStorageAsync(IntegrationHostBuilder builder)
+    {
+        return TestContext.TestName.Contains("WieldRoutesHideForeignCharacters", StringComparison.Ordinal)
+            ? Task.CompletedTask
+            : base.ConfigureIntegrationStorageAsync(builder);
+    }
+
+    protected override Task<IntegrationHost> BuildIntegrationHostAsync(IntegrationHostBuilder builder)
+    {
+        return TestContext.TestName.Contains("WieldRoutesHideForeignCharacters", StringComparison.Ordinal)
+            ? builder.BuildAsync(TestContext.CancellationToken)
+            : base.BuildIntegrationHostAsync(builder);
+    }
 
     [TestMethod]
     public async Task WieldRoutesHideForeignCharactersAndRequireAuthentication()
     {
-        await using var host = await new IntegrationHostBuilder()
-            .WithDriverAssemblies(typeof(AuthoredWeaponHostTests).Assembly)
-            .WithTestContext(TestContext).WithBrowserEnvironment().WithAuthoredWeaponCandidate()
-            .BuildAsync(TestContext.CancellationToken);
+        var host = Host;
         const string password = "Test-fixture-password-42!";
         using (var scope = host.Services.CreateScope())
         {
@@ -80,12 +99,7 @@ public sealed class AuthoredWeaponHostTests
     [TestMethod]
     public async Task WieldCommandUsesOwnerRevisionCanonicalReplayAndReadback()
     {
-        await using var environment = new IntegrationTestEnvironment();
-        var builder = new IntegrationHostBuilder().WithDriverAssemblies(typeof(AuthoredWeaponHostTests).Assembly)
-            .WithTestContext(TestContext).WithTestEnvironment(environment).WithAuthoredWeaponCandidate();
-        await builder.WithIsolatedApplicationStorageAsync(environment.DataDirectory, TestContext.CancellationToken);
-        await using var host = builder.Build();
-        using var client = host.CreateClient();
+        using var client = Host.CreateClient();
         const string rootId = "srd521:character:authored-fighter";
         const string fighter = rootId + "/class/srd521:class:fighter";
         var content = new { packId = "srd-5.2.1-fighter-authored", packVersion = "1.8.0", characterElementId = rootId };

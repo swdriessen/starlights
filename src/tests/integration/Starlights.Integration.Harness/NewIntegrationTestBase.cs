@@ -28,19 +28,30 @@ public abstract class NewIntegrationTestBase : IntegrationTestBase
     [TestInitialize]
     public async Task InitializeIntegrationHostAsync()
     {
-        _environment = new IntegrationTestEnvironment();
         try
         {
             var builder = IntegrationHost.CreateBuilder()
-                .WithTestEnvironment(_environment)
                 .WithTestContext(TestContext);
             ConfigureIntegrationHost(builder);
+
+            if (builder.UseBrowserEnvironment)
+            {
+                _host = await BuildIntegrationHostAsync(builder);
+                return;
+            }
+
+            _environment = new IntegrationTestEnvironment();
+            builder.WithTestEnvironment(_environment);
             await ConfigureIntegrationStorageAsync(builder);
             _host = await BuildIntegrationHostAsync(builder);
         }
         catch
         {
-            await _environment.DisposeAsync();
+            if (_environment is not null)
+            {
+                await _environment.DisposeAsync();
+            }
+
             _environment = null;
             throw;
         }

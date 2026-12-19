@@ -18,9 +18,27 @@ using Starlights.RuleSets.DND5E5.Building;
 namespace Starlights.Integration.Harness.Tests;
 
 [TestClass]
-public sealed class Us02bOwnerCollisionCharacterizationTests
+public sealed class Us02bOwnerCollisionCharacterizationTests : NewIntegrationTestBase
 {
-    public TestContext TestContext { get; set; } = null!;
+    private readonly CountingRoller _roller = new();
+
+    protected override void ConfigureIntegrationHost(IntegrationHostBuilder builder)
+    {
+        builder.WithDriverAssemblies(typeof(Us02bOwnerCollisionCharacterizationTests).Assembly)
+            .ConfigureServices(services =>
+            {
+                services.RemoveAll<IHitPointDieRoller>();
+                services.AddSingleton<IHitPointDieRoller>(_roller);
+            });
+        if (TestContext.TestName.Contains("ConditionalDirectGrant", StringComparison.Ordinal))
+        {
+            builder.WithAuthoredConditionalGrantTestPack();
+        }
+        else
+        {
+            builder.WithAuthoredOwnerCollisionTestPack();
+        }
+    }
 
     [TestMethod]
     public async Task ConditionalDirectGrant_RetainsAcceptedRollAcrossRealStoreReopen()
@@ -28,21 +46,8 @@ public sealed class Us02bOwnerCollisionCharacterizationTests
         // arrange
         var binding = AuthoredTestPackExtensions.ConditionalGrantContent;
         const string decision = "test:character:conditional/class";
-        await using var environment = new IntegrationTestEnvironment();
-        var directory = environment.DataDirectory;
-        var roller = new CountingRoller();
-        var builder = new IntegrationHostBuilder()
-            .WithDriverAssemblies(typeof(Us02bOwnerCollisionCharacterizationTests).Assembly)
-            .WithTestContext(TestContext).WithTestEnvironment(environment).WithAuthoredConditionalGrantTestPack()
-            .ConfigureServices(services =>
-            {
-                services.RemoveAll<IHitPointDieRoller>();
-                services.AddSingleton<IHitPointDieRoller>(roller);
-            });
-        await builder.WithIsolatedApplicationStorageAsync(directory, TestContext.CancellationToken);
-        await using (var host = builder.Build())
-        {
-            using var client = host.CreateClient();
+        var directory = Environment.DataDirectory;
+        using var client = Host.CreateClient();
             using var created = await client.PostAsJsonAsync("/api/characters", new
             {
                 name = "Disposable conditional Grant", rulesetId = "DND5E5",
@@ -64,7 +69,7 @@ public sealed class Us02bOwnerCollisionCharacterizationTests
                 { expectedRevision = 1, operationId = Guid.NewGuid(), inputs = new { intelligence = 16, constitution = 8 } });
             await Post("choices", new
                 { expectedRevision = 2, operationId = Guid.NewGuid(), selectionId = decision, answers = new[] { "test:class:umbra" } });
-            using var scope = host.Services.CreateScope();
+            using var scope = Host.Services.CreateScope();
             var owner = scope.ServiceProvider.GetRequiredService<ICurrentUser>().UserId!.Value;
             var store = scope.ServiceProvider.GetRequiredService<ICharacterEditStore>();
             var selected = (await store.ReadAsync(characterId, owner, TestContext.CancellationToken))!;
@@ -114,10 +119,7 @@ public sealed class Us02bOwnerCollisionCharacterizationTests
             rules.View(restoredComposition).Statistics.Single(item => item.Id == "hit-points").Value.Should()
                 .Be(rules.View(beforeComposition).Statistics.Single(item => item.Id == "hit-points").Value);
             (await ReadReceipt(directory, rollId, TestContext.CancellationToken)).Should().Be(receipt);
-            roller.Calls.Should().Be(1);
-        }
-        await environment.DisposeAsync();
-        Directory.Exists(directory).Should().BeFalse();
+            _roller.Calls.Should().Be(1);
     }
 
     [TestMethod]
@@ -126,21 +128,8 @@ public sealed class Us02bOwnerCollisionCharacterizationTests
         // arrange
         var binding = AuthoredTestPackExtensions.OwnerCollisionContent;
         const string decision = "test:character:collision/p/q/class";
-        await using var environment = new IntegrationTestEnvironment();
-        var directory = environment.DataDirectory;
-        var roller = new CountingRoller();
-        var builder = new IntegrationHostBuilder()
-            .WithDriverAssemblies(typeof(Us02bOwnerCollisionCharacterizationTests).Assembly)
-            .WithTestContext(TestContext).WithTestEnvironment(environment).WithAuthoredOwnerCollisionTestPack()
-            .ConfigureServices(services =>
-            {
-                services.RemoveAll<IHitPointDieRoller>();
-                services.AddSingleton<IHitPointDieRoller>(roller);
-            });
-        await builder.WithIsolatedApplicationStorageAsync(directory, TestContext.CancellationToken);
-        await using (var host = builder.Build())
-        {
-            using var client = host.CreateClient();
+        var directory = Environment.DataDirectory;
+        using var client = Host.CreateClient();
             using var created = await client.PostAsJsonAsync("/api/characters", new
             {
                 name = "Disposable collision probe", rulesetId = "DND5E5",
@@ -164,7 +153,7 @@ public sealed class Us02bOwnerCollisionCharacterizationTests
             await Post("choices", new
                 { expectedRevision = 2, operationId = Guid.NewGuid(), selectionId = decision, answers = new[] { "test:class:umbra" } });
 
-            using var scope = host.Services.CreateScope();
+            using var scope = Host.Services.CreateScope();
             var owner = scope.ServiceProvider.GetRequiredService<ICurrentUser>().UserId!.Value;
             var store = scope.ServiceProvider.GetRequiredService<ICharacterEditStore>();
             var beforeRoll = (await store.ReadAsync(characterId, owner, TestContext.CancellationToken))!;
@@ -203,7 +192,7 @@ public sealed class Us02bOwnerCollisionCharacterizationTests
             var beforeReceipt = await ReadReceipt(directory, rollId, TestContext.CancellationToken);
             beforeReceipt.Lifecycle.Should().Be("Accepted");
             beforeReceipt.Retained.Should().Be(1);
-            roller.Calls.Should().Be(1);
+            _roller.Calls.Should().Be(1);
 
             // act - inspect the same candidate without mutating persisted data
             var editId = Guid.NewGuid();
@@ -363,12 +352,7 @@ public sealed class Us02bOwnerCollisionCharacterizationTests
             restoredView.Statistics.Single(item => item.Id == "hit-points").Value.Should()
                 .Be(rules.View(beforeComposition).Statistics.Single(item => item.Id == "hit-points").Value);
             (await ReadReceipt(directory, rollId, TestContext.CancellationToken)).Should().Be(beforeReceipt);
-            roller.Calls.Should().Be(1);
-            Console.WriteLine("Real-store A/B/A conversion and restoration retained the entry, gains and receipt; roller calls " + roller.Calls);
-        }
-        await environment.DisposeAsync();
-        Directory.Exists(directory).Should().BeFalse();
-        Console.WriteLine("Owned temporary SQLite directory removed.");
+            _roller.Calls.Should().Be(1);
     }
 
     private static async Task<(string Lifecycle, long Retained, string Fingerprint, string Digest, string Payload, long Revision)>

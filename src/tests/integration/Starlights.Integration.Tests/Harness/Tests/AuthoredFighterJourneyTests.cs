@@ -7,20 +7,18 @@ using Starlights.Integration.Extensions;
 namespace Starlights.Integration.Harness.Tests;
 
 [TestClass]
-public sealed class AuthoredFighterJourneyTests
+public sealed class AuthoredFighterJourneyTests : NewIntegrationTestBase
 {
-    public TestContext TestContext { get; set; } = null!;
+    protected override void ConfigureIntegrationHost(IntegrationHostBuilder builder)
+    {
+        builder.WithDriverAssemblies(typeof(AuthoredFighterJourneyTests).Assembly);
+    }
 
     [TestMethod]
     public async Task BundledFighter_OffersChampionAtLevelThreeAndRetainsItAcrossReopen()
     {
         // arrange
-        await using var environment = new IntegrationTestEnvironment();
-        var builder = new IntegrationHostBuilder().WithDriverAssemblies(typeof(AuthoredFighterJourneyTests).Assembly)
-            .WithTestContext(TestContext).WithTestEnvironment(environment);
-        await builder.WithIsolatedApplicationStorageAsync(environment.DataDirectory, TestContext.CancellationToken);
-        await using var host = builder.Build();
-        using var client = host.CreateClient();
+        using var client = Host.CreateClient();
         var content = new { packId = "srd-5.2.1-fighter-authored", packVersion = "1.9.0", characterElementId = "srd521:character:authored-fighter" };
         using var created = await client.PostAsJsonAsync("/api/characters", new
         {
@@ -169,12 +167,7 @@ public sealed class AuthoredFighterJourneyTests
     public async Task HumanFighterSoldierReference_BuildsAndPersistsTheLevelOneSheet()
     {
         // arrange
-        await using var environment = new IntegrationTestEnvironment();
-        var builder = new IntegrationHostBuilder().WithDriverAssemblies(typeof(AuthoredFighterJourneyTests).Assembly)
-            .WithTestContext(TestContext).WithTestEnvironment(environment);
-        await builder.WithIsolatedApplicationStorageAsync(environment.DataDirectory, TestContext.CancellationToken);
-        await using var host = builder.Build();
-        using var client = host.CreateClient();
+        using var client = Host.CreateClient();
         var content = new
         {
             packId = "srd-5.2.1-fighter-authored",

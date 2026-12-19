@@ -23,9 +23,49 @@ namespace Starlights.Integration.Harness.Tests;
 
 /// <summary>Exercises the retained receipt marker and build CAS using the real authored provider.</summary>
 [TestClass]
-public sealed class Us02bReceiptRaceTests
+public sealed class Us02bReceiptRaceTests : NewIntegrationTestBase
 {
-    public TestContext TestContext { get; set; } = null!;
+    private readonly CorrectionRaceRoller _correctionRoller = new();
+
+    protected override void ConfigureIntegrationHost(IntegrationHostBuilder builder)
+    {
+        builder.WithDriverAssemblies(typeof(Us02bReceiptRaceTests).Assembly)
+            .WithAuthoredProgressionTestPack();
+        if (TestContext.TestName.Contains("CorrectionConfirmations", StringComparison.Ordinal))
+        {
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IHitPointDieRoller>();
+                services.AddSingleton<IHitPointDieRoller>(_correctionRoller);
+            });
+        }
+    }
+
+    protected override Task ConfigureIntegrationStorageAsync(IntegrationHostBuilder builder)
+    {
+        var sql = System.Environment.GetEnvironmentVariable("US02B_SQL_CONNECTION");
+        if (!TestContext.TestName.Contains("(True", StringComparison.Ordinal)
+            || string.IsNullOrWhiteSpace(sql))
+        {
+            return base.ConfigureIntegrationStorageAsync(builder);
+        }
+
+        var suffix = TestContext.TestName.Contains("CorrectionConfirmations", StringComparison.Ordinal)
+            ? "_correction_race"
+            : TestContext.TestName.Contains("UnknownCommit", StringComparison.Ordinal)
+                ? "_fault"
+                : TestContext.TestName.Contains("ConfirmCancel", StringComparison.Ordinal)
+                    ? (TestContext.TestName.Contains("True)", StringComparison.Ordinal) ? "_cancel_wins" : "_confirm_wins")
+                    : (TestContext.TestName.Contains("True)", StringComparison.Ordinal) ? "_delete" : "_confirm");
+        var connection = new SqlConnectionStringBuilder(sql)
+        {
+            InitialCatalog = new SqlConnectionStringBuilder(sql).InitialCatalog + suffix
+        };
+        return builder.WithIsolatedApplicationStorageAsync(
+            Environment.DataDirectory,
+            TestContext.CancellationToken,
+            connection.ConnectionString);
+    }
 
     [TestMethod]
     [DataRow(false)]
@@ -33,31 +73,12 @@ public sealed class Us02bReceiptRaceTests
     public async Task CorrectionConfirmations_AtSameRevision_OnlyOneChangesTheGain(bool sqlServer)
     {
         // arrange
-        var sql = sqlServer ? Environment.GetEnvironmentVariable("US02B_SQL_CONNECTION") : null;
+        var sql = sqlServer ? System.Environment.GetEnvironmentVariable("US02B_SQL_CONNECTION") : null;
         if (sqlServer && string.IsNullOrWhiteSpace(sql))
         {
             Assert.Inconclusive("An exclusively owned SQL Server database is required for this case.");
         }
-        if (sqlServer)
-        {
-            var connection = new SqlConnectionStringBuilder(sql)
-            {
-                InitialCatalog = new SqlConnectionStringBuilder(sql).InitialCatalog + "_correction_race"
-            };
-            sql = connection.ConnectionString;
-        }
-        await using var environment = new IntegrationTestEnvironment();
-        var roller = new CorrectionRaceRoller();
-        var builder = new IntegrationHostBuilder().WithDriverAssemblies(typeof(Us02bReceiptRaceTests).Assembly)
-            .WithTestContext(TestContext).WithTestEnvironment(environment).WithAuthoredProgressionTestPack()
-            .ConfigureServices(services =>
-            {
-                services.RemoveAll<IHitPointDieRoller>();
-                services.AddSingleton<IHitPointDieRoller>(roller);
-            });
-        await builder.WithIsolatedApplicationStorageAsync(environment.DataDirectory, TestContext.CancellationToken, sql);
-        await using var host = builder.Build();
-        using var client = host.CreateClient();
+        using var client = Host.CreateClient();
         using var create = await client.PostAsJsonAsync("/api/characters", new
         {
             name = "Correction race", rulesetId = "DND5E5", packId = AuthoredTestPackExtensions.Content.PackId,
@@ -117,8 +138,8 @@ public sealed class Us02bReceiptRaceTests
                 gainId = gain, method = "application-roll", rawInput = (int?)null
             });
         }
-        roller.Calls.Should().Be(3);
-        using var scope = host.Services.CreateScope();
+        _correctionRoller.Calls.Should().Be(3);
+        using var scope = Host.Services.CreateScope();
         var owner = scope.ServiceProvider.GetRequiredService<ICurrentUser>().UserId!.Value;
         var regular = scope.ServiceProvider.GetRequiredService<ICharacterEditStore>();
         var state = (await regular.ReadAsync(id, owner, TestContext.CancellationToken))!;
@@ -149,7 +170,7 @@ public sealed class Us02bReceiptRaceTests
         }
         var options = new DbContextOptionsBuilder<CharactersContext>();
         if (sqlServer) { options.UseSqlServer(sql); }
-        else { options.UseSqlite($"Data Source={Path.Combine(environment.DataDirectory, "characters.db")};Pooling=False;Default Timeout=1"); }
+        else { options.UseSqlite($"Data Source={Path.Combine(Environment.DataDirectory, "characters.db")};Pooling=False;Default Timeout=1"); }
         var commitGate = new BeforeCommit();
         var winnerBoundaries = new RaceBoundaries();
         var loserBoundaries = new RaceBoundaries();
@@ -322,7 +343,7 @@ public sealed class Us02bReceiptRaceTests
         rows.Single(item => item.OperationId == sourceId).RetainedAsEvidence.Should().BeTrue();
         rows.Single(item => item.OperationId == winnerId).RetainedAsEvidence.Should().BeTrue();
         rows.Single(item => item.OperationId == loserId).RetainedAsEvidence.Should().BeFalse();
-        roller.Calls.Should().Be(3, "confirmation and conflict handling cannot draw again");
+        _correctionRoller.Calls.Should().Be(3, "confirmation and conflict handling cannot draw again");
     }
 
     [TestMethod]
@@ -330,25 +351,12 @@ public sealed class Us02bReceiptRaceTests
     [DataRow(true)]
     public async Task ActualProvider_UnknownCommitReplayAndFailedConfirmationAreAtomic(bool sqlServer)
     {
-        var sql = sqlServer ? Environment.GetEnvironmentVariable("US02B_SQL_CONNECTION") : null;
+        var sql = sqlServer ? System.Environment.GetEnvironmentVariable("US02B_SQL_CONNECTION") : null;
         if (sqlServer && string.IsNullOrWhiteSpace(sql))
         {
             Assert.Inconclusive("An exclusively owned SQL Server database is required for this case.");
         }
-        if (sqlServer)
-        {
-            var connection = new SqlConnectionStringBuilder(sql)
-            {
-                InitialCatalog = new SqlConnectionStringBuilder(sql).InitialCatalog + "_fault"
-            };
-            sql = connection.ConnectionString;
-        }
-        await using var environment = new IntegrationTestEnvironment();
-        var builder = new IntegrationHostBuilder().WithDriverAssemblies(typeof(Us02bReceiptRaceTests).Assembly)
-            .WithTestContext(TestContext).WithTestEnvironment(environment).WithAuthoredProgressionTestPack();
-        await builder.WithIsolatedApplicationStorageAsync(environment.DataDirectory, TestContext.CancellationToken, sql);
-        await using var host = builder.Build();
-        using var client = host.CreateClient();
+        using var client = Host.CreateClient();
         using var create = await client.PostAsJsonAsync("/api/characters", new
         {
             name = "Actual provider fault", rulesetId = "DND5E5", packId = AuthoredTestPackExtensions.Content.PackId,
@@ -370,7 +378,7 @@ public sealed class Us02bReceiptRaceTests
             new { expectedRevision = 2, operationId = Guid.NewGuid(), selectionId = "test:character:authored/class", answers = new[] { "test:class:aurora" } },
             TestContext.CancellationToken);
         choice.StatusCode.Should().Be(HttpStatusCode.OK);
-        using var scope = host.Services.CreateScope();
+        using var scope = Host.Services.CreateScope();
         var owner = scope.ServiceProvider.GetRequiredService<ICurrentUser>().UserId!.Value;
         var regular = scope.ServiceProvider.GetRequiredService<ICharacterEditStore>();
         var state = (await regular.ReadAsync(id, owner, TestContext.CancellationToken))!;
@@ -395,7 +403,7 @@ public sealed class Us02bReceiptRaceTests
         }
         var options = new DbContextOptionsBuilder<CharactersContext>();
         if (sqlServer) { options.UseSqlServer(sql); }
-        else { options.UseSqlite($"Data Source={Path.Combine(environment.DataDirectory, "characters.db")};Pooling=False"); }
+        else { options.UseSqlite($"Data Source={Path.Combine(Environment.DataDirectory, "characters.db")};Pooling=False"); }
         var faulty = new CharacterEditStore(new FaultFactory(options.Options, true), rulesets, resolver,
             NullLogger<CharacterEditStore>.Instance);
         Func<Task> unknownAttempt = async () => await faulty.PreparePreviewAsync(id, owner, request, Generate,
@@ -578,26 +586,12 @@ public sealed class Us02bReceiptRaceTests
     [DataRow(true, true)]
     public async Task ConfirmCancelAndRead_ExposeOneConsistentTerminalState(bool sqlServer, bool cancelWins)
     {
-        var sql = sqlServer ? Environment.GetEnvironmentVariable("US02B_SQL_CONNECTION") : null;
+        var sql = sqlServer ? System.Environment.GetEnvironmentVariable("US02B_SQL_CONNECTION") : null;
         if (sqlServer && string.IsNullOrWhiteSpace(sql))
         {
             Assert.Inconclusive("An exclusively owned SQL Server database is required for this case.");
         }
-        if (sqlServer)
-        {
-            var connection = new SqlConnectionStringBuilder(sql)
-            {
-                InitialCatalog = new SqlConnectionStringBuilder(sql).InitialCatalog
-                    + (cancelWins ? "_cancel_wins" : "_confirm_wins")
-            };
-            sql = connection.ConnectionString;
-        }
-        await using var environment = new IntegrationTestEnvironment();
-        var builder = new IntegrationHostBuilder().WithDriverAssemblies(typeof(Us02bReceiptRaceTests).Assembly)
-            .WithTestContext(TestContext).WithTestEnvironment(environment).WithAuthoredProgressionTestPack();
-        await builder.WithIsolatedApplicationStorageAsync(environment.DataDirectory, TestContext.CancellationToken, sql);
-        await using var host = builder.Build();
-        using var client = host.CreateClient();
+        using var client = Host.CreateClient();
         using var create = await client.PostAsJsonAsync("/api/characters", new
         {
             name = "Confirm cancel race", rulesetId = "DND5E5", packId = AuthoredTestPackExtensions.Content.PackId,
@@ -631,7 +625,7 @@ public sealed class Us02bReceiptRaceTests
             newGains = new[] { new { attainedLevel = 2, method = "application-roll", rawInput = (int?)null } }
         }, TestContext.CancellationToken);
         preview.StatusCode.Should().Be(HttpStatusCode.OK);
-        using var scope = host.Services.CreateScope();
+        using var scope = Host.Services.CreateScope();
         var owner = scope.ServiceProvider.GetRequiredService<ICurrentUser>().UserId!.Value;
         var regular = scope.ServiceProvider.GetRequiredService<ICharacterEditStore>();
         var state = (await regular.ReadAsync(id, owner, TestContext.CancellationToken))!;
@@ -656,7 +650,7 @@ public sealed class Us02bReceiptRaceTests
         }
         var options = new DbContextOptionsBuilder<CharactersContext>();
         if (sqlServer) { options.UseSqlServer(sql); }
-        else { options.UseSqlite($"Data Source={Path.Combine(environment.DataDirectory, "characters.db")};Pooling=False"); }
+        else { options.UseSqlite($"Data Source={Path.Combine(Environment.DataDirectory, "characters.db")};Pooling=False"); }
         var commitGate = new BeforeCommit();
         var winnerOptions = new DbContextOptionsBuilder<CharactersContext>(options.Options).AddInterceptors(commitGate);
         var winner = new CharacterEditStore(new TestFactory(winnerOptions.Options), rulesets, resolver,
@@ -716,25 +710,12 @@ public sealed class Us02bReceiptRaceTests
     [DataRow(true, true)]
     public async Task ConfirmationAgainstStandaloneBuildDeletion_RetainsAtomicEvidence(bool sqlServer, bool deleteWins)
     {
-        var sql = sqlServer ? Environment.GetEnvironmentVariable("US02B_SQL_CONNECTION") : null;
+        var sql = sqlServer ? System.Environment.GetEnvironmentVariable("US02B_SQL_CONNECTION") : null;
         if (sqlServer && string.IsNullOrWhiteSpace(sql))
         {
             Assert.Inconclusive("An exclusively owned SQL Server database is required for this case.");
         }
-        if (sqlServer)
-        {
-            var connection = new SqlConnectionStringBuilder(sql)
-            {
-                InitialCatalog = new SqlConnectionStringBuilder(sql).InitialCatalog + (deleteWins ? "_delete" : "_confirm")
-            };
-            sql = connection.ConnectionString;
-        }
-        await using var environment = new IntegrationTestEnvironment();
-        var builder = new IntegrationHostBuilder().WithDriverAssemblies(typeof(Us02bReceiptRaceTests).Assembly)
-            .WithTestContext(TestContext).WithTestEnvironment(environment).WithAuthoredProgressionTestPack();
-        await builder.WithIsolatedApplicationStorageAsync(environment.DataDirectory, TestContext.CancellationToken, sql);
-        await using var host = builder.Build();
-        using var client = host.CreateClient();
+        using var client = Host.CreateClient();
         using var create = await client.PostAsJsonAsync("/api/characters", new
         {
             name = "Receipt race", rulesetId = "DND5E5", packId = AuthoredTestPackExtensions.Content.PackId,
@@ -771,10 +752,10 @@ public sealed class Us02bReceiptRaceTests
 
         var options = new DbContextOptionsBuilder<CharactersContext>();
         if (sqlServer) { options.UseSqlServer(sql); }
-        else { options.UseSqlite($"Data Source={Path.Combine(environment.DataDirectory, "characters.db")};Pooling=False"); }
+        else { options.UseSqlite($"Data Source={Path.Combine(Environment.DataDirectory, "characters.db")};Pooling=False"); }
         if (deleteWins)
         {
-            using var scope = host.Services.CreateScope();
+            using var scope = Host.Services.CreateScope();
             var user = scope.ServiceProvider.GetRequiredService<ICurrentUser>().UserId!.Value;
             var regularStore = scope.ServiceProvider.GetRequiredService<ICharacterEditStore>();
             var state = (await regularStore.ReadAsync(id, user, TestContext.CancellationToken))!;
@@ -795,7 +776,7 @@ public sealed class Us02bReceiptRaceTests
             {
                 var deletionOptions = new DbContextOptionsBuilder<CharactersContext>();
                 if (sqlServer) { deletionOptions.UseSqlServer(sql); }
-                else { deletionOptions.UseSqlite($"Data Source={Path.Combine(environment.DataDirectory, "characters.db")};Pooling=False"); }
+                else { deletionOptions.UseSqlite($"Data Source={Path.Combine(Environment.DataDirectory, "characters.db")};Pooling=False"); }
                 await using var winner = new CharactersContext(deletionOptions.Options);
                 winner.Remove(await winner.Set<CharacterBuildRecord>().SingleAsync(TestContext.CancellationToken));
                 await winner.SaveChangesAsync(TestContext.CancellationToken);

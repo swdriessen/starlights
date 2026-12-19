@@ -24,25 +24,43 @@ using Starlights.RuleSets.DND5E5.Building;
 namespace Starlights.Integration.Harness.Tests;
 
 [TestClass]
-public sealed class Us02bAuthoredHostTests
+public sealed class Us02bAuthoredHostTests : NewIntegrationTestBase
 {
-    public TestContext TestContext { get; set; } = null!;
+    private readonly CountingRoller _roller = new();
+
+    protected override void ConfigureIntegrationHost(IntegrationHostBuilder builder)
+    {
+        builder.WithDriverAssemblies(typeof(Us02bAuthoredHostTests).Assembly)
+            .WithAuthoredProgressionTestPack()
+            .ConfigureServices(services =>
+            {
+                services.RemoveAll<IHitPointDieRoller>();
+                services.AddSingleton<IHitPointDieRoller>(_roller);
+            });
+        if (TestContext.TestName.Contains("DiscoveryAndAuthoredRoutes", StringComparison.Ordinal))
+        {
+            builder.WithBrowserEnvironment();
+        }
+    }
+
+    protected override Task ConfigureIntegrationStorageAsync(IntegrationHostBuilder builder)
+    {
+        return TestContext.TestName.Contains("DiscoveryAndAuthoredRoutes", StringComparison.Ordinal)
+            ? Task.CompletedTask
+            : base.ConfigureIntegrationStorageAsync(builder);
+    }
+
+    protected override Task<IntegrationHost> BuildIntegrationHostAsync(IntegrationHostBuilder builder)
+    {
+        return TestContext.TestName.Contains("DiscoveryAndAuthoredRoutes", StringComparison.Ordinal)
+            ? builder.BuildAsync(TestContext.CancellationToken)
+            : base.BuildIntegrationHostAsync(builder);
+    }
 
     [TestMethod]
     public async Task AuroraFixedPhysicalAndReservedRoll_PreserveExactExampleAcrossReopen()
     {
-        await using var environment = new IntegrationTestEnvironment();
-        var roller = new CountingRoller();
-        var builder = new IntegrationHostBuilder().WithDriverAssemblies(typeof(Us02bAuthoredHostTests).Assembly)
-            .WithTestContext(TestContext).WithTestEnvironment(environment).WithAuthoredProgressionTestPack()
-            .ConfigureServices(services =>
-            {
-                services.RemoveAll<IHitPointDieRoller>();
-                services.AddSingleton<IHitPointDieRoller>(roller);
-            });
-        await builder.WithIsolatedApplicationStorageAsync(environment.DataDirectory, TestContext.CancellationToken);
-        await using var host = builder.Build();
-        using var client = host.CreateClient();
+        using var client = Host.CreateClient();
         using var created = await client.PostAsJsonAsync("/api/characters", new
         {
             name = "Aurora example", rulesetId = "DND5E5", packId = AuthoredTestPackExtensions.Content.PackId,
@@ -102,7 +120,7 @@ public sealed class Us02bAuthoredHostTests
         };
         await Post("authored-advancement/gains/preview", intent);
         await Post("authored-advancement/gains/preview", intent);
-        roller.Calls.Should().Be(1);
+        _roller.Calls.Should().Be(1);
         await Post($"authored-advancement/operations/{operation}/confirm",
             new { expectedRevision = 4, expectedContent = AuthoredTestPackExtensions.Content });
         string retained;
@@ -131,9 +149,9 @@ public sealed class Us02bAuthoredHostTests
             restored.RootElement.GetProperty("hitPoints").GetInt32().Should().Be(35);
             restored.RootElement.GetProperty("gains").GetRawText().Should().Be(retained);
         }
-        var owner = host.Services.GetRequiredService<ICurrentUser>().UserId!.Value;
+        var owner = Host.Services.GetRequiredService<ICurrentUser>().UserId!.Value;
         CharacterAcceptedOperationReceipt sourceReceipt;
-        await using (var scope = host.Services.CreateAsyncScope())
+        await using (var scope = Host.Services.CreateAsyncScope())
         {
             sourceReceipt = (await scope.ServiceProvider.GetRequiredService<ICharacterEditStore>()
                 .FindOperationAsync(id, owner, operation, TestContext.CancellationToken))
@@ -145,7 +163,7 @@ public sealed class Us02bAuthoredHostTests
         var correctedGainId = JsonDocument.Parse(retained).RootElement.EnumerateArray()
             .Single(gain => gain.GetProperty("attainedLevel").GetInt32() == 3)
             .GetProperty("gainId").GetGuid();
-        await using (var scope = host.Services.CreateAsyncScope())
+        await using (var scope = Host.Services.CreateAsyncScope())
         {
             var store = scope.ServiceProvider.GetRequiredService<ICharacterEditStore>();
             var state = (await store.ReadAsync(id, owner, TestContext.CancellationToken))!;
@@ -228,7 +246,7 @@ public sealed class Us02bAuthoredHostTests
                         .Where(gain => gain.GetProperty("attainedLevel").GetInt32() != 3)
                         .Select(gain => gain.GetRawText()));
         }
-        await using (var scope = host.Services.CreateAsyncScope())
+        await using (var scope = Host.Services.CreateAsyncScope())
         {
             var receipt = (await scope.ServiceProvider.GetRequiredService<ICharacterEditStore>()
                 .FindOperationAsync(id, owner, operation, TestContext.CancellationToken))
@@ -261,7 +279,7 @@ public sealed class Us02bAuthoredHostTests
             .Single(gain => gain.GetProperty("attainedLevel").GetInt32() == 3);
         historical.GetProperty("modifierAtGain").GetInt32().Should().Be(2);
         historical.GetProperty("acceptedBase").GetInt32().Should().Be(10);
-        roller.Calls.Should().Be(1);
+        _roller.Calls.Should().Be(1);
 
         var fixedCorrection = Guid.NewGuid();
         using (var fixedResult = await client.PostAsJsonAsync($"{route}/gains/corrections", new
@@ -303,7 +321,7 @@ public sealed class Us02bAuthoredHostTests
             replay.RootElement.GetProperty("previewGains").EnumerateArray().Single()
                 .GetProperty("rawInput").GetInt32().Should().Be(7);
         }
-        roller.Calls.Should().Be(2, "same-key preview retries cannot draw again");
+        _roller.Calls.Should().Be(2, "same-key preview retries cannot draw again");
         using (var confirmed = await client.PostAsJsonAsync($"{route}/operations/{generatedCorrection}/confirm",
             new { expectedRevision = 10, expectedContent = AuthoredTestPackExtensions.Content },
             TestContext.CancellationToken))
@@ -337,7 +355,7 @@ public sealed class Us02bAuthoredHostTests
         {
             prepared.StatusCode.Should().Be(HttpStatusCode.OK);
         }
-        roller.Calls.Should().Be(3);
+        _roller.Calls.Should().Be(3);
         using (var cancelled = await client.PostAsJsonAsync($"{route}/operations/{cancelledCorrection}/cancel",
             new { expectedRevision = 11, expectedContent = AuthoredTestPackExtensions.Content },
             TestContext.CancellationToken))
@@ -354,8 +372,8 @@ public sealed class Us02bAuthoredHostTests
                 .Single(item => item.GetProperty("gainId").GetGuid() == correctedGainId)
                 .GetProperty("lastCorrectionOperationId").GetGuid().Should().Be(generatedCorrection);
         }
-        roller.Calls.Should().Be(3, "cancelling a generated correction preserves facts and does not reroll");
-        await using (var scope = host.Services.CreateAsyncScope())
+        _roller.Calls.Should().Be(3, "cancelling a generated correction preserves facts and does not reroll");
+        await using (var scope = Host.Services.CreateAsyncScope())
         {
             var sourceAfterRepeatedCorrections = (await scope.ServiceProvider.GetRequiredService<ICharacterEditStore>()
                 .FindOperationAsync(id, owner, operation, TestContext.CancellationToken))
@@ -393,12 +411,7 @@ public sealed class Us02bAuthoredHostTests
     [TestMethod]
     public async Task UmbraPendingAndFixedPhysicalGains_RetainIdentityAcrossActualEditsAndReopen()
     {
-        await using var environment = new IntegrationTestEnvironment();
-        var builder = new IntegrationHostBuilder().WithDriverAssemblies(typeof(Us02bAuthoredHostTests).Assembly)
-            .WithTestContext(TestContext).WithTestEnvironment(environment).WithAuthoredProgressionTestPack();
-        await builder.WithIsolatedApplicationStorageAsync(environment.DataDirectory, TestContext.CancellationToken);
-        await using var host = builder.Build();
-        using var client = host.CreateClient();
+        using var client = Host.CreateClient();
         using var created = await client.PostAsJsonAsync("/api/characters", new
         {
             name = "Pending Umbra", rulesetId = "DND5E5", packId = AuthoredTestPackExtensions.Content.PackId,
@@ -418,18 +431,7 @@ public sealed class Us02bAuthoredHostTests
 
         async Task MixedLevelPreview_RemainsVerifiableAfterEveryGainIsCorrected()
         {
-            await using var environment = new IntegrationTestEnvironment();
-            var roller = new CountingRoller();
-            var builder = new IntegrationHostBuilder().WithDriverAssemblies(typeof(Us02bAuthoredHostTests).Assembly)
-                .WithTestContext(TestContext).WithTestEnvironment(environment).WithAuthoredProgressionTestPack()
-                .ConfigureServices(services =>
-                {
-                    services.RemoveAll<IHitPointDieRoller>();
-                    services.AddSingleton<IHitPointDieRoller>(roller);
-                });
-            await builder.WithIsolatedApplicationStorageAsync(environment.DataDirectory, TestContext.CancellationToken);
-            await using var host = builder.Build();
-            using var client = host.CreateClient();
+            using var client = Host.CreateClient();
             using var created = await client.PostAsJsonAsync("/api/characters", new
             {
                 name = "Mixed preview correction", rulesetId = "DND5E5",
@@ -486,10 +488,10 @@ public sealed class Us02bAuthoredHostTests
                 }
             };
             await Post("authored-advancement/gains/preview", previewIntent);
-            roller.Calls.Should().Be(1);
+            _roller.Calls.Should().Be(1);
             await Post($"authored-advancement/operations/{sourceOperation}/confirm",
                 new { expectedRevision = 3, expectedContent = AuthoredTestPackExtensions.Content });
-            var owner = host.Services.GetRequiredService<ICurrentUser>().UserId!.Value;
+            var owner = Host.Services.GetRequiredService<ICurrentUser>().UserId!.Value;
             string originalPayload;
             string originalFingerprint;
             string originalDigest;
@@ -506,7 +508,7 @@ public sealed class Us02bAuthoredHostTests
                 gainIds = gains.Select(gain => gain.GetProperty("gainId").GetGuid()).ToArray();
                 gainsByLevel.Keys.Order().Should().Equal(2, 3, 4);
             }
-            await using (var scope = host.Services.CreateAsyncScope())
+            await using (var scope = Host.Services.CreateAsyncScope())
             {
                 var receipt = (await scope.ServiceProvider.GetRequiredService<ICharacterEditStore>()
                     .FindOperationAsync(id, owner, sourceOperation, TestContext.CancellationToken))
@@ -574,7 +576,7 @@ public sealed class Us02bAuthoredHostTests
                 gains.Single(gain => gain.GetProperty("attainedLevel").GetInt32() == 4)
                     .GetProperty("acceptedBase").GetInt32().Should().Be(8);
             }
-            await using (var scope = host.Services.CreateAsyncScope())
+            await using (var scope = Host.Services.CreateAsyncScope())
             {
                 var store = scope.ServiceProvider.GetRequiredService<ICharacterEditStore>();
                 var sourceReceipt = (await store.FindOperationAsync(id, owner, sourceOperation, TestContext.CancellationToken))
@@ -593,7 +595,7 @@ public sealed class Us02bAuthoredHostTests
                 marker.Parameters.Add(parameter);
                 Convert.ToInt64(await marker.ExecuteScalarAsync(TestContext.CancellationToken)).Should().Be(1);
             }
-            roller.Calls.Should().Be(1, "correcting the original generated gain must never draw");
+            _roller.Calls.Should().Be(1, "correcting the original generated gain must never draw");
         }
         async Task<JsonDocument> Read()
         {
@@ -770,20 +772,17 @@ public sealed class Us02bAuthoredHostTests
     [TestMethod]
     public async Task DiscoveryAndAuthoredRoutes_HideForeignCharactersAndRequireAuthentication()
     {
-        await using var host = await new IntegrationHostBuilder()
-            .WithDriverAssemblies(typeof(Us02bAuthoredHostTests).Assembly)
-            .WithTestContext(TestContext).WithBrowserEnvironment().WithAuthoredProgressionTestPack()
-            .BuildAsync(TestContext.CancellationToken);
+        var host = Host;
         const string password = "Test-fixture-password-42!";
-        using (var scope = host.Services.CreateScope())
+        using (var scope = Host.Services.CreateScope())
         {
             var accounts = scope.ServiceProvider.GetRequiredService<IAccountAdministration>();
             await accounts.CreateAsync("us02b-owner", password, TestContext.CancellationToken);
             await accounts.CreateAsync("us02b-foreign", password, TestContext.CancellationToken);
         }
-        using var owner = host.CreateBrowserClient();
-        using var foreign = host.CreateBrowserClient();
-        using var anonymous = host.CreateBrowserClient();
+        using var owner = Host.CreateBrowserClient();
+        using var foreign = Host.CreateBrowserClient();
+        using var anonymous = Host.CreateBrowserClient();
         async Task<HttpResponseMessage> Post(HttpClient client, string path, object payload)
         {
             var token = await client.GetFromJsonAsync<AntiforgeryResponse>("/api/identity/antiforgery",
@@ -837,13 +836,7 @@ public sealed class Us02bAuthoredHostTests
     [TestMethod]
     public async Task AuthoredHttp_AdvertisedBothClassesPreservesPreviewAndReopens()
     {
-        await using var environment = new IntegrationTestEnvironment();
-        var builder = new IntegrationHostBuilder()
-            .WithDriverAssemblies(typeof(Us02bAuthoredHostTests).Assembly)
-            .WithTestContext(TestContext).WithTestEnvironment(environment).WithAuthoredProgressionTestPack();
-        await builder.WithIsolatedApplicationStorageAsync(environment.DataDirectory, TestContext.CancellationToken);
-        await using var host = builder.Build();
-        using var client = host.CreateClient();
+        using var client = Host.CreateClient();
         using (var schema = await client.GetAsync("/openapi/v1.json", TestContext.CancellationToken))
         {
             schema.StatusCode.Should().Be(HttpStatusCode.OK, await schema.Content.ReadAsStringAsync(TestContext.CancellationToken));
@@ -1000,16 +993,7 @@ public sealed class Us02bAuthoredHostTests
     [TestMethod]
     public async Task SharedHost_ValidatesNonemptyManifestAndReopensBothSelectedClasses()
     {
-        await using var environment = new IntegrationTestEnvironment();
-        var directory = environment.DataDirectory;
-        var builder = new IntegrationHostBuilder()
-            .WithDriverAssemblies(typeof(Us02bAuthoredHostTests).Assembly)
-            .WithTestContext(TestContext)
-            .WithTestEnvironment(environment)
-            .WithAuthoredProgressionTestPack();
-        await builder.WithIsolatedApplicationStorageAsync(directory, TestContext.CancellationToken);
-        await using var host = builder.Build();
-        var ruleset = host.Services.GetRequiredService<CharacterRulesets>().GetRequired("DND5E5");
+        var ruleset = Host.Services.GetRequiredService<CharacterRulesets>().GetRequired("DND5E5");
         var policy = (IRequiredCompositionContentValidation)ruleset;
         var key = policy.RequiredValidatorFor(AuthoredTestPackExtensions.Content);
         key.Should().NotBeNull();
@@ -1020,16 +1004,16 @@ public sealed class Us02bAuthoredHostTests
         evidencePolicy.RequiredOperationEvidenceValidatorFor(key.Content).Should().Be(key);
         evidencePolicy.RequiredOperationEvidenceValidatorFor(
             new("srd-5.2.1-f05", "1.3.0", "srd521:character:default")).Should().BeNull();
-        var catalog = host.Services.GetRequiredService<CharacterContentCatalog>();
+        var catalog = Host.Services.GetRequiredService<CharacterContentCatalog>();
         catalog.GetContentPackDocument(key.Content).RawPackSha256.Should().Be(AuthoredTestPackExtensions.ExpectedSha256);
-        var validator = host.Services.GetRequiredService<IPersistedCompositionContentValidatorResolver>()
+        var validator = Host.Services.GetRequiredService<IPersistedCompositionContentValidatorResolver>()
             .ResolveRequired(key, typeof(CharacterComposition));
         validator.Should().BeOfType<AuthoredAdvancementCapabilityProvider>();
         validator.Should().BeAssignableTo<IOperationEvidenceCompositionValidator>();
         validator.ValidatedRawPackSha256.Should().Be(AuthoredTestPackExtensions.ExpectedSha256);
 
-        using var client = host.CreateClient();
-        var owner = host.Services.GetRequiredService<ICurrentUser>().UserId!.Value;
+        using var client = Host.CreateClient();
+        var owner = Host.Services.GetRequiredService<ICurrentUser>().UserId!.Value;
         using (var missing = await client.GetAsync($"/api/characters/{Guid.NewGuid()}/build/capabilities",
             TestContext.CancellationToken))
         {
@@ -1082,7 +1066,7 @@ public sealed class Us02bAuthoredHostTests
                 TestContext.CancellationToken);
             choice.StatusCode.Should().Be(HttpStatusCode.OK, await choice.Content.ReadAsStringAsync(TestContext.CancellationToken));
 
-            using var scope = host.Services.CreateScope();
+            using var scope = Host.Services.CreateScope();
             var reopened = await scope.ServiceProvider.GetRequiredService<ICharacterBuildStore>()
                 .GetAsync(id, owner, TestContext.CancellationToken);
             reopened.Should().NotBeNull();
@@ -1150,7 +1134,7 @@ public sealed class Us02bAuthoredHostTests
                     uncertainIntent, uncertainRoller).Serialize());
             }
             var dbOptions = new DbContextOptionsBuilder<CharactersContext>()
-                .UseSqlite($"Data Source={Path.Combine(directory, "characters.db")};Pooling=False").Options;
+                .UseSqlite($"Data Source={Path.Combine(Environment.DataDirectory, "characters.db")};Pooling=False").Options;
             var failingStore = new CharacterEditStore(new AmbiguousAuthoredFactory(dbOptions),
                 scope.ServiceProvider.GetRequiredService<CharacterRulesets>(),
                 scope.ServiceProvider.GetRequiredService<IPersistedCompositionContentValidatorResolver>(),
@@ -1322,9 +1306,6 @@ public sealed class Us02bAuthoredHostTests
                 TestContext.CancellationToken);
             await corruptReopen.Should().ThrowAsync<InvalidCharacterStateException>();
         }
-        await host.DisposeAsync();
-        await environment.DisposeAsync();
-        Directory.Exists(directory).Should().BeFalse();
     }
 
     private sealed class CountingRoller : IHitPointDieRoller

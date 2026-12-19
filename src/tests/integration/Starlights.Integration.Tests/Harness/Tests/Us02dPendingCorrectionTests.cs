@@ -22,26 +22,26 @@ using Starlights.RuleSets.DND5E5.Building;
 namespace Starlights.Integration.Harness.Tests;
 
 [TestClass]
-public sealed class Us02dPendingCorrectionTests
+public sealed class Us02dPendingCorrectionTests : NewIntegrationTestBase
 {
-    public TestContext TestContext { get; set; } = null!;
+    private readonly CountingRoller _roller = new();
+
+    protected override void ConfigureIntegrationHost(IntegrationHostBuilder builder)
+    {
+        builder.WithDriverAssemblies(typeof(Us02dPendingCorrectionTests).Assembly)
+            .WithAuthoredProgressionTestPack()
+            .ConfigureServices(services =>
+            {
+                services.RemoveAll<IHitPointDieRoller>();
+                services.AddSingleton<IHitPointDieRoller>(_roller);
+            });
+    }
 
     [TestMethod]
     public async Task PendingCorrection_SurvivesReopenAndResolvesWithRealModifier()
     {
         // arrange
-        await using var environment = new IntegrationTestEnvironment();
-        var roller = new CountingRoller();
-        var builder = new IntegrationHostBuilder().WithDriverAssemblies(typeof(Us02dPendingCorrectionTests).Assembly)
-            .WithTestContext(TestContext).WithTestEnvironment(environment).WithAuthoredProgressionTestPack()
-            .ConfigureServices(services =>
-            {
-                services.RemoveAll<IHitPointDieRoller>();
-                services.AddSingleton<IHitPointDieRoller>(roller);
-            });
-        await builder.WithIsolatedApplicationStorageAsync(environment.DataDirectory, TestContext.CancellationToken);
-        await using var host = builder.Build();
-        using var client = host.CreateClient();
+        using var client = Host.CreateClient();
         using var created = await client.PostAsJsonAsync("/api/characters", new
         {
             name = "Pending correction", rulesetId = "DND5E5", packId = AuthoredTestPackExtensions.Content.PackId,
@@ -97,10 +97,10 @@ public sealed class Us02dPendingCorrectionTests
         corrected.GetProperty("modifierAtGain").ValueKind.Should().Be(JsonValueKind.Null);
         corrected.GetProperty("lastCorrectionOperationId").GetGuid().Should().Be(operation);
         pending.RootElement.GetProperty("hitPoints").ValueKind.Should().Be(JsonValueKind.Null);
-        roller.Calls.Should().Be(1);
-        await using (var scope = host.Services.CreateAsyncScope())
+        _roller.Calls.Should().Be(1);
+        await using (var scope = Host.Services.CreateAsyncScope())
         {
-            var owner = host.Services.GetRequiredService<ICurrentUser>().UserId!.Value;
+            var owner = Host.Services.GetRequiredService<ICurrentUser>().UserId!.Value;
             var receipt = (await scope.ServiceProvider.GetRequiredService<ICharacterEditStore>()
                 .FindOperationAsync(creation.RootElement.GetProperty("id").GetGuid(), owner, operation, TestContext.CancellationToken))
                 .Should().BeOfType<CharacterAcceptedOperationReceipt>().Subject;
@@ -164,7 +164,7 @@ public sealed class Us02dPendingCorrectionTests
         raised.RootElement.GetProperty("hitPoints").GetInt32().Should().Be(23);
         raised.RootElement.GetProperty("gains").EnumerateArray().Single(item => item.GetProperty("gainId").GetGuid() == gainId)
             .GetRawText().Should().Be(accepted.GetRawText());
-        roller.Calls.Should().Be(1);
+        _roller.Calls.Should().Be(1);
 
         // act - retain a later source and a new entry after the correction receipt
         var laterSource = Guid.NewGuid();
@@ -187,7 +187,7 @@ public sealed class Us02dPendingCorrectionTests
             .Single(item => item.GetProperty("entryId").GetGuid() == entry)
             .GetProperty("sourcePreviewOperationIds").EnumerateArray().Select(item => item.GetGuid())
             .Should().ContainSingle().Which.Should().Be(laterSource);
-        roller.Calls.Should().Be(2);
+        _roller.Calls.Should().Be(2);
     }
 
     [TestMethod]
@@ -196,18 +196,7 @@ public sealed class Us02dPendingCorrectionTests
     public async Task CorrectionScopesReconciliationToTarget_ThenOrdinaryEditResolvesSibling(bool modifierPresent)
     {
         // arrange
-        await using var environment = new IntegrationTestEnvironment();
-        var roller = new CountingRoller();
-        var builder = new IntegrationHostBuilder().WithDriverAssemblies(typeof(Us02dPendingCorrectionTests).Assembly)
-            .WithTestContext(TestContext).WithTestEnvironment(environment).WithAuthoredProgressionTestPack()
-            .ConfigureServices(services =>
-            {
-                services.RemoveAll<IHitPointDieRoller>();
-                services.AddSingleton<IHitPointDieRoller>(roller);
-            });
-        await builder.WithIsolatedApplicationStorageAsync(environment.DataDirectory, TestContext.CancellationToken);
-        await using var host = builder.Build();
-        using var client = host.CreateClient();
+        using var client = Host.CreateClient();
         using var created = await client.PostAsJsonAsync("/api/characters", new
         {
             name = "Two pending gains", rulesetId = "DND5E5", packId = AuthoredTestPackExtensions.Content.PackId,
@@ -248,8 +237,8 @@ public sealed class Us02dPendingCorrectionTests
         });
         await Post($"authored-advancement/operations/{source}/confirm",
             new { expectedRevision = 4, expectedContent = AuthoredTestPackExtensions.Content });
-        var owner = host.Services.GetRequiredService<ICurrentUser>().UserId!.Value;
-        await using var scope = host.Services.CreateAsyncScope();
+        var owner = Host.Services.GetRequiredService<ICurrentUser>().UserId!.Value;
+        await using var scope = Host.Services.CreateAsyncScope();
         var store = scope.ServiceProvider.GetRequiredService<ICharacterEditStore>();
         var sourceBefore = (await store.FindOperationAsync(id, owner, source, TestContext.CancellationToken))
             .Should().BeOfType<CharacterAcceptedOperationReceipt>().Subject;
@@ -331,7 +320,7 @@ public sealed class Us02dPendingCorrectionTests
 
         // act - interrupt after the build update but before the matching receipt update
         var options = new DbContextOptionsBuilder<CharactersContext>()
-            .UseSqlite($"Data Source={Path.Combine(environment.DataDirectory, "characters.db")};Pooling=False").Options;
+            .UseSqlite($"Data Source={Path.Combine(Environment.DataDirectory, "characters.db")};Pooling=False").Options;
         var faultedStore = new CharacterEditStore(new ReceiptFailureFactory(options), rulesets, resolver,
             NullLogger<CharacterEditStore>.Instance);
         Task<Character> ApplySaved(Character character, string payload, EditAcceptanceCandidate acceptance, CancellationToken _)
@@ -355,7 +344,7 @@ public sealed class Us02dPendingCorrectionTests
             .Should().BeOfType<CharacterAcceptedOperationReceipt>().Subject;
         retried.AcceptedRevision.Should().Be(6);
         retried.CapabilityPayload.Should().Be(prepared.CapabilityPayload);
-        roller.Calls.Should().Be(2);
+        _roller.Calls.Should().Be(2);
         (await SourceRow()).Should().Be(sourceRow);
 
         var correction = Guid.NewGuid();
@@ -479,7 +468,7 @@ public sealed class Us02dPendingCorrectionTests
             .GetRawText().Should().Be(resolvedSibling.GetRawText());
         (await store.FindOperationAsync(id, owner, source, TestContext.CancellationToken)).Should().Be(sourceBefore);
         (await SourceRow()).Should().Be(sourceRow);
-        roller.Calls.Should().Be(modifierPresent ? 2 : 4);
+        _roller.Calls.Should().Be(modifierPresent ? 2 : 4);
 
         // act - corrupt only this disposable fixture's retained source, then attempt an owner-scoped read
         var savedBuild = await db.Database.SqlQuery<string>(
@@ -513,18 +502,7 @@ public sealed class Us02dPendingCorrectionTests
     public async Task ModifierEditAfterPendingPreview_MakesOriginalCorrectionStale(bool modifierInitiallyPresent)
     {
         // arrange
-        await using var environment = new IntegrationTestEnvironment();
-        var roller = new CountingRoller();
-        var builder = new IntegrationHostBuilder().WithDriverAssemblies(typeof(Us02dPendingCorrectionTests).Assembly)
-            .WithTestContext(TestContext).WithTestEnvironment(environment).WithAuthoredProgressionTestPack()
-            .ConfigureServices(services =>
-            {
-                services.RemoveAll<IHitPointDieRoller>();
-                services.AddSingleton<IHitPointDieRoller>(roller);
-            });
-        await builder.WithIsolatedApplicationStorageAsync(environment.DataDirectory, TestContext.CancellationToken);
-        await using var host = builder.Build();
-        using var client = host.CreateClient();
+        using var client = Host.CreateClient();
         using var created = await client.PostAsJsonAsync("/api/characters", new
         {
             name = "Stale pending preview", rulesetId = "DND5E5", packId = AuthoredTestPackExtensions.Content.PackId,
@@ -558,7 +536,7 @@ public sealed class Us02dPendingCorrectionTests
             entryId = entry, targetLevel = 2,
             newGains = new[] { new { attainedLevel = 2, method = "physical-roll", rawInput = 4 } }
         });
-        await using var scope = host.Services.CreateAsyncScope();
+        await using var scope = Host.Services.CreateAsyncScope();
         if (modifierInitiallyPresent)
         {
             // Seed the valid pending-with-modifier shape without triggering ordinary reconciliation.
@@ -600,12 +578,12 @@ public sealed class Us02dPendingCorrectionTests
         gain.GetProperty("kind").GetString().Should().Be("physical-roll");
         gain.GetProperty("rawInput").GetInt32().Should().Be(4);
         gain.GetProperty("state").GetString().Should().Be(modifierInitiallyPresent ? "pending" : "accepted");
-        var owner = host.Services.GetRequiredService<ICurrentUser>().UserId!.Value;
+        var owner = Host.Services.GetRequiredService<ICurrentUser>().UserId!.Value;
         var receipt = await scope.ServiceProvider.GetRequiredService<ICharacterEditStore>()
             .FindOperationAsync(id, owner, operation, TestContext.CancellationToken);
         receipt.Should().BeOfType<CharacterPreviewOperation>().Which.LifecycleState
             .Should().Be(CharacterEditOperationLifecycle.PreviewStale);
-        roller.Calls.Should().Be(1);
+        _roller.Calls.Should().Be(1);
     }
 
     private sealed class CountingRoller : IHitPointDieRoller

@@ -18,5 +18,6 @@
     <InternalsVisibleTo Include="Starlights.Integration.Harness.Drivers.Identity" />
     <InternalsVisibleTo Include="Integration.Drivers.Identity" />
     <InternalsVisibleTo Include="Starlights.Integration.Harness.Tests" />
+    <InternalsVisibleTo Include="Starlights.Integration.Tests" />
   </ItemGroup>
 </Project>

@@ -37,5 +37,8 @@
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
       <_Parameter1>Starlights.Integration.Harness.Tests</_Parameter1>
     </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>Starlights.Integration.Tests</_Parameter1>
+    </AssemblyAttribute>
   </ItemGroup>
 </Project>

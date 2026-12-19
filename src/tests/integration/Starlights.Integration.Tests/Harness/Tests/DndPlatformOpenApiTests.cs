@@ -6,21 +6,18 @@ using Starlights.Integration.Extensions;
 namespace Starlights.Integration.Harness.Tests;
 
 [TestClass]
-public sealed class DndPlatformOpenApiTests
+public sealed class DndPlatformOpenApiTests : NewIntegrationTestBase
 {
-    public TestContext TestContext { get; set; } = null!;
+    protected override void ConfigureIntegrationHost(IntegrationHostBuilder builder)
+    {
+        builder.WithDriverAssemblies(typeof(DndPlatformOpenApiTests).Assembly);
+    }
 
     [TestMethod]
     public async Task SelectedComponent_ExposesDndRoutesAndPreservesOpenApiContracts()
     {
         // arrange
-        await using var environment = new IntegrationTestEnvironment();
-        var builder = new IntegrationHostBuilder()
-            .WithDriverAssemblies(typeof(DndPlatformOpenApiTests).Assembly)
-            .WithTestContext(TestContext).WithTestEnvironment(environment);
-        await builder.WithIsolatedApplicationStorageAsync(environment.DataDirectory, TestContext.CancellationToken);
-        await using var host = builder.Build();
-        using var client = host.CreateClient();
+        using var client = Host.CreateClient();
 
         // act
         using var response = await client.GetAsync("/openapi/v1.json", TestContext.CancellationToken);

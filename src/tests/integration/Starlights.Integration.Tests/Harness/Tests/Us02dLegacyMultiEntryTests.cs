@@ -18,9 +18,27 @@ using Starlights.RuleSets.DND5E5.Building;
 namespace Starlights.Integration.Harness.Tests;
 
 [TestClass]
-public sealed class Us02dLegacyMultiEntryTests
+public sealed class Us02dLegacyMultiEntryTests : NewIntegrationTestBase
 {
-    public TestContext TestContext { get; set; } = null!;
+    private readonly FixedRoller _roller = new();
+
+    protected override void ConfigureIntegrationHost(IntegrationHostBuilder builder)
+    {
+        builder.WithDriverAssemblies(typeof(Us02dLegacyMultiEntryTests).Assembly)
+            .ConfigureServices(services =>
+            {
+                services.RemoveAll<IHitPointDieRoller>();
+                services.AddSingleton<IHitPointDieRoller>(_roller);
+            });
+        if (TestContext.TestName.Contains("UnappliedGrant", StringComparison.Ordinal))
+        {
+            builder.WithAuthoredConditionalGrantTestPack();
+        }
+        else
+        {
+            builder.WithAuthoredProgressionTestPack();
+        }
+    }
 
     [TestMethod]
     [DataRow(1)]
@@ -28,18 +46,7 @@ public sealed class Us02dLegacyMultiEntryTests
     public async Task PendingCorrection_ConvertsAllRetainedEntriesAndPreservesSources(int version)
     {
         // arrange - both class entries and their generated sources use the production API
-        await using var environment = new IntegrationTestEnvironment();
-        var roller = new FixedRoller();
-        var builder = new IntegrationHostBuilder().WithDriverAssemblies(typeof(Us02dLegacyMultiEntryTests).Assembly)
-            .WithTestContext(TestContext).WithTestEnvironment(environment).WithAuthoredProgressionTestPack()
-            .ConfigureServices(services =>
-            {
-                services.RemoveAll<IHitPointDieRoller>();
-                services.AddSingleton<IHitPointDieRoller>(roller);
-            });
-        await builder.WithIsolatedApplicationStorageAsync(environment.DataDirectory, TestContext.CancellationToken);
-        await using var host = builder.Build();
-        using var client = host.CreateClient();
+        using var client = Host.CreateClient();
         using var created = await client.PostAsJsonAsync("/api/characters", new
         {
             name = "Legacy multi-entry", rulesetId = "DND5E5", packId = AuthoredTestPackExtensions.Content.PackId,
@@ -94,10 +101,10 @@ public sealed class Us02dLegacyMultiEntryTests
         await Post("choices", new { expectedRevision = 6, operationId = Guid.NewGuid(),
             selectionId = "test:character:authored/class", answers = new[] { "test:class:aurora" } });
 
-        await using var scope = host.Services.CreateAsyncScope();
+        await using var scope = Host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<CharactersContext>();
         var store = scope.ServiceProvider.GetRequiredService<ICharacterEditStore>();
-        var owner = host.Services.GetRequiredService<ICurrentUser>().UserId!.Value;
+        var owner = Host.Services.GetRequiredService<ICurrentUser>().UserId!.Value;
         async Task<string> BuildRow()
         {
             return await db.Database.SqlQuery<string>(
@@ -284,7 +291,7 @@ public sealed class Us02dLegacyMultiEntryTests
         }
         (await SourceRow(sourceA)).Should().Be(rowA);
         (await SourceRow(sourceB)).Should().Be(rowB);
-        roller.Calls.Should().Be(4);
+        _roller.Calls.Should().Be(4);
 
         // act - change receipt identity while keeping a matching payload digest in this owned fixture
         var accepted = (await store.FindOperationAsync(id, owner, correction, TestContext.CancellationToken))
@@ -360,7 +367,7 @@ public sealed class Us02dLegacyMultiEntryTests
         (await store.FindOperationAsync(id, owner, acceptedCorrection, TestContext.CancellationToken)).Should().Be(acceptedReceipt);
         (await SourceRow(sourceA)).Should().Be(rowA);
         (await SourceRow(sourceB)).Should().Be(rowB);
-        roller.Calls.Should().Be(4);
+        _roller.Calls.Should().Be(4);
     }
 
     [TestMethod]
@@ -368,12 +375,7 @@ public sealed class Us02dLegacyMultiEntryTests
     {
         // arrange - the conditional pack's selected class stays present while its HP Grant becomes unavailable
         var binding = AuthoredTestPackExtensions.ConditionalGrantContent;
-        await using var environment = new IntegrationTestEnvironment();
-        var builder = new IntegrationHostBuilder().WithDriverAssemblies(typeof(Us02dLegacyMultiEntryTests).Assembly)
-            .WithTestContext(TestContext).WithTestEnvironment(environment).WithAuthoredConditionalGrantTestPack();
-        await builder.WithIsolatedApplicationStorageAsync(environment.DataDirectory, TestContext.CancellationToken);
-        await using var host = builder.Build();
-        using var client = host.CreateClient();
+        using var client = Host.CreateClient();
         using var created = await client.PostAsJsonAsync("/api/characters", new
         {
             name = "Unapplied pending Grant", rulesetId = "DND5E5", packId = binding.PackId,
@@ -392,8 +394,8 @@ public sealed class Us02dLegacyMultiEntryTests
         await Post("ability-scores", new { expectedRevision = 1, operationId = Guid.NewGuid(), inputs = new { intelligence = 16, constitution = 8 } });
         await Post("choices", new { expectedRevision = 2, operationId = Guid.NewGuid(),
             selectionId = "test:character:conditional/class", answers = new[] { "test:class:umbra" } });
-        await using var scope = host.Services.CreateAsyncScope();
-        var owner = host.Services.GetRequiredService<ICurrentUser>().UserId!.Value;
+        await using var scope = Host.Services.CreateAsyncScope();
+        var owner = Host.Services.GetRequiredService<ICurrentUser>().UserId!.Value;
         var store = scope.ServiceProvider.GetRequiredService<ICharacterEditStore>();
         var state = (await store.ReadAsync(id, owner, TestContext.CancellationToken))!;
         var entry = ((CharacterComposition)state.Character.Build!.Composition).Facts!.AuthoredAdvancement!.Entries.Single().EntryId;

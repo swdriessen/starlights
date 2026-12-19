@@ -12,22 +12,36 @@ using Starlights.Modules.Characters.Domain;
 namespace Starlights.Integration.Harness.Tests;
 
 [TestClass]
-public sealed class AuthoredFighterBrowserJourneyTests
+public sealed class AuthoredFighterBrowserJourneyTests : NewIntegrationTestBase
 {
-    public TestContext TestContext { get; set; } = null!;
+    protected override void ConfigureIntegrationHost(IntegrationHostBuilder builder)
+    {
+        builder.WithDriverAssemblies(typeof(AuthoredFighterBrowserJourneyTests).Assembly)
+            .WithBrowserEnvironment();
+    }
+
+    protected override Task ConfigureIntegrationStorageAsync(IntegrationHostBuilder builder)
+    {
+        return Task.CompletedTask;
+    }
+
+    protected override Task<IntegrationHost> BuildIntegrationHostAsync(IntegrationHostBuilder builder)
+    {
+        return builder.BuildAsync(TestContext.CancellationToken);
+    }
 
     [TestMethod]
     [TestCategory("BrowserContracts")]
     public async Task BundledFighter_ProgressesAndReopensInBrowser()
     {
         // arrange
-        if (Environment.GetEnvironmentVariable("STARLIGHTS_RUN_BROWSER_CONTRACTS") != "1")
+        if (System.Environment.GetEnvironmentVariable("STARLIGHTS_RUN_BROWSER_CONTRACTS") != "1")
         {
             Assert.Inconclusive("Opt in with existing browser tooling.");
         }
-        var core = Environment.GetEnvironmentVariable("STARLIGHTS_PLAYWRIGHT_CORE")
+        var core = System.Environment.GetEnvironmentVariable("STARLIGHTS_PLAYWRIGHT_CORE")
             ?? throw new InvalidOperationException("Set STARLIGHTS_PLAYWRIGHT_CORE.");
-        var chromium = Environment.GetEnvironmentVariable("STARLIGHTS_CHROMIUM")
+        var chromium = System.Environment.GetEnvironmentVariable("STARLIGHTS_CHROMIUM")
             ?? throw new InvalidOperationException("Set STARLIGHTS_CHROMIUM.");
         var timings = new ConcurrentQueue<string>();
         var traces = new ConcurrentDictionary<ActivitySpanId, ConcurrentQueue<(string Name, double Ms)>>();
@@ -68,13 +82,11 @@ public sealed class AuthoredFighterBrowserJourneyTests
                 }
             }
         };
-        if (Environment.GetEnvironmentVariable("STARLIGHTS_TEST_WEAPON_TIMING") == "1")
+        if (System.Environment.GetEnvironmentVariable("STARLIGHTS_TEST_WEAPON_TIMING") == "1")
         {
             ActivitySource.AddActivityListener(listener);
         }
-        await using var host = await new IntegrationHostBuilder()
-            .WithDriverAssemblies(typeof(AuthoredFighterBrowserJourneyTests).Assembly)
-            .WithTestContext(TestContext).WithBrowserEnvironment().BuildAsync(TestContext.CancellationToken);
+        var host = Host;
         var username = "authored-fighter-" + Guid.NewGuid().ToString("N");
         var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)) + "-aA1!";
         var otherUsername = "authored-other-" + Guid.NewGuid().ToString("N");
@@ -91,8 +103,6 @@ public sealed class AuthoredFighterBrowserJourneyTests
         {
             root = root.Parent;
         }
-        var directory = host.BrowserEnvironment!.DataDirectory;
-
         // act
         using (var client = host.CreateBrowserClient())
         using (var document = JsonDocument.Parse(await client.GetStringAsync(
@@ -156,12 +166,12 @@ public sealed class AuthoredFighterBrowserJourneyTests
             target.GetProperty("maximum").GetInt32().Should().Be(20);
             paths.TryGetProperty("/api/characters/{characterId}/numeric-feat-decisions", out _).Should().BeTrue();
         }
-        if (Environment.GetEnvironmentVariable("STARLIGHTS_GENERATE_API") == "1")
+        if (System.Environment.GetEnvironmentVariable("STARLIGHTS_GENERATE_API") == "1")
         {
-            var generator = Environment.GetEnvironmentVariable("STARLIGHTS_OPENAPI_TYPESCRIPT")
+            var generator = System.Environment.GetEnvironmentVariable("STARLIGHTS_OPENAPI_TYPESCRIPT")
                 ?? throw new InvalidOperationException("Set STARLIGHTS_OPENAPI_TYPESCRIPT.");
             await OwnedNodeProcess.RunAsync(Path.Combine(root!.FullName, "src", "frontend", "packages", "api-client"),
-                ["scripts/generate.mjs", new Uri(host.BrowserEnvironment.BaseAddress, "/openapi/v1.json").AbsoluteUri],
+                ["scripts/generate.mjs", new Uri(host.BrowserEnvironment!.BaseAddress, "/openapi/v1.json").AbsoluteUri],
                 new Dictionary<string, string> { ["STARLIGHTS_OPENAPI_TYPESCRIPT"] = generator },
                 TestContext.CancellationToken, TimeSpan.FromMinutes(2));
         }
@@ -169,7 +179,7 @@ public sealed class AuthoredFighterBrowserJourneyTests
             ["apps/builder-app/authored-fighter-browser-journey.mjs"],
             new Dictionary<string, string>
             {
-                ["STARLIGHTS_SCHEMA_TEST_URL"] = host.BrowserEnvironment.BaseAddress.AbsoluteUri,
+                ["STARLIGHTS_SCHEMA_TEST_URL"] = host.BrowserEnvironment!.BaseAddress.AbsoluteUri,
                 ["STARLIGHTS_SCHEMA_TEST_USERNAME"] = username,
                 ["STARLIGHTS_SCHEMA_TEST_PASSWORD"] = password,
                 ["STARLIGHTS_OTHER_USERNAME"] = otherUsername,
@@ -185,7 +195,5 @@ public sealed class AuthoredFighterBrowserJourneyTests
             TestContext.WriteLine(timing);
         }
         output.Should().Contain("Authored Fighter browser journey passed");
-        await host.DisposeAsync();
-        Directory.Exists(directory).Should().BeFalse();
     }
 }
