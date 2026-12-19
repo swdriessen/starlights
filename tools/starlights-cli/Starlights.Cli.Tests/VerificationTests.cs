@@ -13,6 +13,7 @@ public sealed class VerificationTests
         Assert.AreEqual(new SmokeOptions(true, 500), SmokeOptions.Parse(["verify", "smoke", "--human"]));
         Assert.AreEqual(new SmokeOptions(true, 0), SmokeOptions.Parse(["verify", "smoke", "--slow-mo", "0", "--human"]));
         Assert.AreEqual(new SmokeOptions(true, 1000), SmokeOptions.Parse(["verify", "smoke", "--headed", "--slow-mo", "1000"]));
+        Assert.AreEqual(new SmokeOptions(false, 0, Video: true), SmokeOptions.Parse(["verify", "smoke", "--video"]));
     }
 
     [TestMethod]

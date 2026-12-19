@@ -15,6 +15,7 @@ internal sealed class SmokeResult
     public int? AppHostPid { get; set; }
     public string? BuilderUrl { get; set; }
     public string Cleanup { get; set; } = "not-started";
+    public List<string> Videos { get; } = [];
     public List<string> Errors { get; } = [];
 
     internal void AddError(Exception exception, string password)

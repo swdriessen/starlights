@@ -446,3 +446,6 @@ src/frontend/apps/**/public/images/unused/*
 .agent-work/
 .agent-artifacts/
 .artifacts/
+
+# Per-worktree local tool manifest written by tools/starlights-cli/install.ps1
+/dotnet-tools.json

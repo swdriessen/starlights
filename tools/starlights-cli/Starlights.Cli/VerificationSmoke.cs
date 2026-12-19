@@ -16,7 +16,7 @@ internal static class VerificationSmoke
                 return current.FullName;
             }
         }
-        throw new InvalidOperationException("Run starlights-cli from the Starlights checkout.");
+        throw new InvalidOperationException("Run dotnet starlights from the Starlights checkout.");
     }
 
     internal static bool IsOperationalError(Exception exception)
@@ -33,6 +33,7 @@ internal static class VerificationSmoke
         var aspire = new AspireCli(source);
         var password = $"Aa1!{Guid.NewGuid()}";
         var lockPath = Path.Combine(source, ".agent-work", "verification-smoke.lock");
+        var directory = Path.Combine(source, ".agent-work", "verification", result.SessionId);
         FileStream? sessionLock = null;
         IPlaywright? playwright = null;
         IBrowser? browser = null;
@@ -70,7 +71,8 @@ internal static class VerificationSmoke
                 "describe", "app-character-builder", "--format", "Json", "--apphost", aspire.AppHostPath
             ], cancellationToken)));
             Console.Error.WriteLine($"Builder: {result.BuilderUrl}");
-            await RunBrowserAsync(browser, dashboard.AbsoluteUri, result.BuilderUrl, password, cancellationToken);
+            await RunBrowserAsync(browser, dashboard.AbsoluteUri, result.BuilderUrl, password,
+                options.Video ? directory : null, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             result.Status = "passed";
         }
@@ -112,8 +114,8 @@ internal static class VerificationSmoke
                 }
             }
         }
-        var directory = Path.Combine(source, ".agent-work", "verification", result.SessionId);
         Directory.CreateDirectory(directory);
+        result.Videos.AddRange(Directory.EnumerateFiles(directory, "*.webm").Order());
         var resultPath = Path.Combine(directory, "result.json");
         await File.WriteAllTextAsync(resultPath, JsonSerializer.Serialize(result, SmokeResult.JsonOptions));
         Console.Error.WriteLine($"Result: {resultPath}");
@@ -121,7 +123,7 @@ internal static class VerificationSmoke
     }
 
     private static async Task RunBrowserAsync(IBrowser browser, string dashboardUrl, string builderUrl, string password,
-        CancellationToken cancellationToken)
+        string? videoDirectory, CancellationToken cancellationToken)
     {
         var journey = RunJourneyAsync();
         try
@@ -138,8 +140,13 @@ internal static class VerificationSmoke
 
         async Task RunJourneyAsync()
         {
-            await BrowserSmoke.ProvisionDemoAsync(browser, dashboardUrl, password);
-            await BrowserSmoke.VerifyLoginAsync(browser, builderUrl, password);
+            await BrowserSmoke.ProvisionDemoAsync(browser, dashboardUrl, password, VideoPath("01-dashboard.webm"));
+            await BrowserSmoke.VerifyLoginAsync(browser, builderUrl, password, VideoPath("02-builder.webm"));
+        }
+
+        string? VideoPath(string fileName)
+        {
+            return videoDirectory is null ? null : Path.Combine(videoDirectory, fileName);
         }
     }
 }

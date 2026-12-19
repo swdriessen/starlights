@@ -118,29 +118,36 @@ at the same time.
 #### Repeatable browser smoke workflow
 
 The C# [Starlights CLI](tools/starlights-cli/Starlights.Cli) is designed for
-agents and can also be run by developers. Install the frontend workspace
-dependencies, build the CLI, and install its matching Chromium browser once,
-from the repository root in PowerShell:
+agents and can also be run by developers. It is installed as a local .NET tool
+per checkout or worktree. Install the frontend workspace dependencies, then
+build and install the CLI and its matching Chromium browser from the repository
+root in PowerShell:
 
 ```powershell
 Push-Location src\frontend
 npm ci
 Pop-Location
-dotnet build tools\starlights-cli\Starlights.Cli
-& .\tools\starlights-cli\Starlights.Cli\bin\Debug\net11.0\playwright.ps1 install chromium
+.\tools\starlights-cli\install.ps1
 ```
 
-Run the smoke workflow from the repository root:
+The script packs the CLI from this worktree with a unique prerelease version
+and records it in the Git-ignored root `dotnet-tools.json`. Local tool binaries
+are shared through the NuGet cache, so the unique version keeps each worktree
+on its own build. Rerun the script after changing the CLI; use
+`-SkipBrowserInstall` when Chromium is already current.
+
+Run the smoke workflow from anywhere inside the worktree:
 
 ```powershell
-dotnet run --no-build --project tools\starlights-cli\Starlights.Cli -- verify smoke --human
+dotnet starlights verify smoke --human
 ```
 
 `--human` opens a fresh, visible Chromium browser and adds a 500 ms delay between
 Playwright actions. Use `--human --slow-mo 1000` for a longer delay, `--headed`
 for a visible browser without delay, or omit both for headless execution.
 `--slow-mo` accepts 0-5000 milliseconds and can also be used headlessly.
-The delay is for observing actions, not for readiness detection.
+The delay is for observing actions, not for readiness detection. The browser
+viewport is 1920×1080 in every mode.
 
 The CLI uses Aspire's existing CLI to start this checkout with
 `--isolated --verification`, wait for the builder, and discover its actual URL.
@@ -151,18 +158,21 @@ on completion or a handled failure. It does not verify public registration,
 create a Character, or seed an account automatically during startup.
 
 Progress is written to stderr; stdout contains only the final JSON result
-(or help text when requested). For agent invocation, use the built executable
-directly to avoid `dotnet run` build or launch messages:
+(or help text when requested). Agents should invoke the installed tool:
 
 ```powershell
-dotnet tools\starlights-cli\Starlights.Cli\bin\Debug\net11.0\starlights-cli.dll verify smoke
+dotnet starlights verify smoke
 ```
 
 Exit codes are 0 for a passed journey and cleanup, 1 for failure, 2 for invalid
 arguments, and 130 for interruption. A credential-free result is
 also saved under `.agent-work/verification/<session-id>/result.json`.
-No traces, screenshots or browser storage state are saved in this initial
-workflow, because credential entry must not leak into those artifacts.
+No traces, screenshots or browser storage state are saved, because credential
+entry must not leak into those artifacts. Add `--video` to opt in to 1080p WebM
+recordings of the dashboard and builder journeys, saved as `01-dashboard.webm`
+and `02-builder.webm` in the same folder and listed under `videos` in the
+result. Passwords are typed into masked fields, but treat the videos as
+session-local evidence and do not commit or share them.
 
 The CLI refuses to reuse an AppHost already running in this checkout and
 locks out another smoke invocation. Do not run other builds or manually start

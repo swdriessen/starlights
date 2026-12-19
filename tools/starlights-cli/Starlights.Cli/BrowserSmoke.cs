@@ -9,10 +9,10 @@ internal static class BrowserSmoke
         return page.GetByRole(AriaRole.Button, new() { Name = name, Exact = true });
     }
 
-    internal static async Task ProvisionDemoAsync(IBrowser browser, string dashboardUrl, string password)
+    internal static async Task ProvisionDemoAsync(IBrowser browser, string dashboardUrl, string password, string? videoPath)
     {
-        await using var context = await browser.NewContextAsync(new() { IgnoreHTTPSErrors = true });
-        var page = await context.NewPageAsync();
+        await using var recording = await BrowserRecording.StartAsync(browser, videoPath, ignoreHttpsErrors: true);
+        var page = recording.Page;
         page.SetDefaultTimeout(30_000);
         Console.Error.WriteLine("Setting the session-only demo password in the dashboard.");
         await page.GotoAsync(dashboardUrl);
@@ -32,10 +32,10 @@ internal static class BrowserSmoke
         await page.GetByText("Demo account created.", new() { Exact = true }).WaitForAsync(new() { Timeout = 90_000 });
     }
 
-    internal static async Task VerifyLoginAsync(IBrowser browser, string url, string password)
+    internal static async Task VerifyLoginAsync(IBrowser browser, string url, string password, string? videoPath)
     {
-        await using var context = await browser.NewContextAsync();
-        var page = await context.NewPageAsync();
+        await using var recording = await BrowserRecording.StartAsync(browser, videoPath);
+        var page = recording.Page;
         Console.Error.WriteLine("Signing in through the real builder UI.");
         await page.GotoAsync(url);
         await SignInAsync(page, password);
