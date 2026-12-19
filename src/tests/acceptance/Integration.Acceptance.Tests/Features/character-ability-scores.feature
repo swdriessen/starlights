@@ -15,6 +15,25 @@ Background:
     Given the user is authenticated
     And the "SRD 5.2.1 catalog" ruleset exists
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 Rule: A new character should have the standard array ability score generation method by default
 
     Scenario: new character has standard array

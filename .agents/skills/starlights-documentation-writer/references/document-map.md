@@ -20,6 +20,7 @@ during every writing task. Check which paths exist before linking.
 | Frontend organization, UI reuse and API boundaries | [Frontend](../../../../docs/standards/FRONTEND.md) |
 | General test levels, frameworks and browser verification | [Testing](../../../../docs/standards/TESTING.md) |
 | Harness reuse and integration verification | [Integration testing](../../../../docs/standards/INTEGRATION-TESTING.md) |
+| Discovery rule statements, Gherkin steps and tags | [BDD writing](../../../../docs/standards/BDD-STYLE.md) |
 | Shared visual direction | [UI design](../../../../docs/standards/UI-DESIGN.md) |
 | Landing-page design | [Landing page](../../../../docs/standards/UI-DESIGN-LANDING.md) |
 | Character builder design | [Character builder](../../../../docs/standards/UI-DESIGN-BUILDER.md) |
