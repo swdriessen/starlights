@@ -15,6 +15,8 @@ current delivery status and implementation references.
   - [Prerequisites](#prerequisites)
   - [Using Visual Studio](#using-visual-studio)
   - [Using Aspire CLI](#using-aspire-cli)
+  - [Disposable verification environment](#disposable-verification-environment)
+    - [Repeatable browser smoke workflow](#repeatable-browser-smoke-workflow)
   - [Initial Setup](#initial-setup)
   - [Frontend Dependencies](#frontend-dependencies)
   - [Private File Library](#private-file-library)
@@ -75,6 +77,100 @@ This will start the AppHost, which orchestrates:
 - **Backend API**: The .NET Web API
 - **Frontends**: The React/Vite builder, landing page, content manager and showcase
 - **Dashboard**: The Aspire dashboard for logs and metrics
+
+### Disposable verification environment
+
+From the repository root, start a separate local environment for the Character
+builder using the current checkout:
+
+```powershell
+aspire start --non-interactive --isolated --apphost src\aspire\Starlights.AppHost\Starlights.AppHost.csproj -- --verification
+aspire wait app-character-builder --apphost src\aspire\Starlights.AppHost\Starlights.AppHost.csproj
+aspire describe app-character-builder --apphost src\aspire\Starlights.AppHost\Starlights.AppHost.csproj
+```
+
+Use the builder URL reported by `aspire describe`. This mode starts a
+session-scoped SQL Server and Azurite without the development data volumes,
+applies migrations, and starts the backend and builder. It does not start the
+other frontends or developer tunnel. Frontend workspace dependencies must
+already be installed; verification mode does not install them at startup.
+The isolated AppHost does not inherit the normal AppHost's user secrets.
+To provision a demo account, set the secret parameter
+**verification-demo-password** in the Aspire dashboard, then select **Create
+demo account** on the running **backend** resource. The username is `demo`;
+the password must meet the Identity password policy. Leave **Save to user
+secrets** unchecked for a session-only value. Account creation is a separate
+dashboard command; it does not happen automatically at startup. Changing the
+parameter does not change an existing account's password.
+
+Stop only this AppHost when finished:
+
+```powershell
+aspire stop --non-interactive --apphost src\aspire\Starlights.AppHost\Starlights.AppHost.csproj
+```
+
+Normal shutdown removes the session containers and their disposable data.
+Do not use this mode for data you need to keep. Automatic recovery after an
+abrupt termination and concurrent builds from the same checkout are not yet
+supported; do not run verification and development builds in the same checkout
+at the same time.
+
+#### Repeatable browser smoke workflow
+
+The C# [Starlights CLI](tools/starlights-cli/Starlights.Cli) is designed for
+agents and can also be run by developers. Install the frontend workspace
+dependencies, build the CLI, and install its matching Chromium browser once,
+from the repository root in PowerShell:
+
+```powershell
+Push-Location src\frontend
+npm ci
+Pop-Location
+dotnet build tools\starlights-cli\Starlights.Cli
+& .\tools\starlights-cli\Starlights.Cli\bin\Debug\net11.0\playwright.ps1 install chromium
+```
+
+Run the smoke workflow from the repository root:
+
+```powershell
+dotnet run --no-build --project tools\starlights-cli\Starlights.Cli -- verify smoke --human
+```
+
+`--human` opens a fresh, visible Chromium browser and adds a 500 ms delay between
+Playwright actions. Use `--human --slow-mo 1000` for a longer delay, `--headed`
+for a visible browser without delay, or omit both for headless execution.
+`--slow-mo` accepts 0-5000 milliseconds and can also be used headlessly.
+The delay is for observing actions, not for readiness detection.
+
+The CLI uses Aspire's existing CLI to start this checkout with
+`--isolated --verification`, wait for the builder, and discover its actual URL.
+Playwright sets a generated session-only demo password in the dashboard,
+runs **Create demo account**, then signs in, signs out, and signs in again
+through the builder UI. It closes its browser and stops only its owned AppHost
+on completion or a handled failure. It does not verify public registration,
+create a Character, or seed an account automatically during startup.
+
+Progress is written to stderr; stdout contains only the final JSON result
+(or help text when requested). For agent invocation, use the built executable
+directly to avoid `dotnet run` build or launch messages:
+
+```powershell
+dotnet tools\starlights-cli\Starlights.Cli\bin\Debug\net11.0\starlights-cli.dll verify smoke
+```
+
+Exit codes are 0 for a passed journey and cleanup, 1 for failure, 2 for invalid
+arguments, and 130 for interruption. A credential-free result is
+also saved under `.agent-work/verification/<session-id>/result.json`.
+No traces, screenshots or browser storage state are saved in this initial
+workflow, because credential entry must not leak into those artifacts.
+
+The CLI refuses to reuse an AppHost already running in this checkout and
+locks out another smoke invocation. Do not run other builds or manually start
+Aspire in the same checkout during the workflow. Other worktree selection,
+session retention and crash recovery are not supported yet. After a hard
+termination, inspect the exact AppHost before stopping it and removing the
+stale `.agent-work/verification-smoke.lock`; the CLI does not clear stale
+locks or stop unidentified sessions automatically.
 
 ### Initial Setup
 

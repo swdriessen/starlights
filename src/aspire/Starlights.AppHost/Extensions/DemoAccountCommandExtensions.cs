@@ -43,14 +43,25 @@ internal static class DemoAccountCommandExtensions
     internal static IResourceBuilder<ProjectResource> WithDemoAccountCommand(
         this IResourceBuilder<ProjectResource> resource,
         IConfiguration configuration,
-        IResourceWithConnectionString database)
+        IResourceWithConnectionString database,
+        ParameterResource? verificationPassword = null)
     {
         return resource.WithCommand("create-demo-account", "Create demo account", async context =>
         {
-            var password = configuration["DemoAccount:Password"];
+            string? password;
+            if (verificationPassword is null)
+            {
+                password = configuration["DemoAccount:Password"];
+            }
+            else
+            {
+                verificationPassword.TryGetCurrentValue(out password);
+            }
             if (string.IsNullOrWhiteSpace(password) || password.Any(char.IsControl))
             {
-                return CommandResults.Failure("Set a non-empty DemoAccount:Password without control characters in AppHost user secrets and restart the AppHost. See the README.");
+                return CommandResults.Failure(verificationPassword is null
+                    ? "Set a non-empty DemoAccount:Password without control characters in AppHost user secrets and restart the AppHost. See the README."
+                    : "Set a non-empty verification-demo-password parameter without control characters in the Aspire dashboard.");
             }
 
             var connectionString = await database.GetConnectionStringAsync(context.CancellationToken);

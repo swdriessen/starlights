@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>starlights-cli</AssemblyName>
+    <RootNamespace>Starlights.Cli</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Playwright" />
+    <InternalsVisibleTo Include="Starlights.Cli.Tests" />
+  </ItemGroup>
+</Project>
