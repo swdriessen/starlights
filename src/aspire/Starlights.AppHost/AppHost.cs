@@ -3,12 +3,29 @@ if (args is ["--demo-account-terminal"])
     return await DemoAccountCommandExtensions.RunTerminalAsync();
 }
 
-var builder = DistributedApplication.CreateBuilder(args);
+var verification = args.Contains("--verification", StringComparer.Ordinal);
+if (verification && args.Contains("--demo-account-terminal", StringComparer.Ordinal))
+{
+    Console.Error.WriteLine("The demo account terminal cannot be started in verification mode.");
+    return 1;
+}
 
-var database = builder.AddSqlServer("sql-server", port: 61070) // static port for now, easier to view database in SSMS
-    .WithLifetime(ContainerLifetime.Persistent)
-    .WithDataVolume()
-    .AddDatabase("starlights-db", "starlights-db-env");
+var appHostArgs = args.Where(arg => !string.Equals(arg, "--verification", StringComparison.Ordinal)).ToArray();
+var builder = DistributedApplication.CreateBuilder(appHostArgs);
+if (verification && !builder.ExecutionContext.IsRunMode)
+{
+    Console.Error.WriteLine("Verification mode is only available when running the AppHost locally.");
+    return 1;
+}
+
+var sqlServer = builder.AddSqlServer("sql-server", port: verification ? null : 61070);
+if (!verification)
+{
+    sqlServer.WithLifetime(ContainerLifetime.Persistent)
+        .WithDataVolume();
+}
+
+var database = sqlServer.AddDatabase("starlights-db", "starlights-db-env");
 
 var application = builder.AddProject<Projects.Starlights_Application>("backend")
     .WithUrls(context => context.Urls.ForEach(url => url.DisplayLocation = UrlDisplayLocation.DetailsOnly))
@@ -18,7 +35,14 @@ var application = builder.AddProject<Projects.Starlights_Application>("backend")
     .WaitFor(database);
 
 var files = builder.AddAzureStorage("file-storage")
-    .RunAsEmulator(emulator => emulator.WithDataVolume().WithArgs("--skipApiVersionCheck"))
+    .RunAsEmulator(emulator =>
+    {
+        emulator.WithArgs("--skipApiVersionCheck");
+        if (!verification)
+        {
+            emulator.WithDataVolume();
+        }
+    })
     .AddBlobs("files");
 application.WithReference(files).WaitFor(files);
 
@@ -30,7 +54,16 @@ if (builder.ExecutionContext.IsRunMode)
         .WithReference(database)
         .WaitFor(database);
 
-    application.WithDemoAccountCommand(builder.Configuration, database.Resource);
+    if (verification)
+    {
+        var demoPassword = builder.AddParameter("verification-demo-password", secret: true)
+            .AsOptional();
+        application.WithDemoAccountCommand(builder.Configuration, database.Resource, demoPassword.Resource);
+    }
+    else
+    {
+        application.WithDemoAccountCommand(builder.Configuration, database.Resource);
+    }
 
     var fileManagement = migrationResource.WithMigrationWorker<Projects.Modules_FileManagement_MigrationService>("file-management-context")
         .WithReference(database)
@@ -50,36 +83,46 @@ if (builder.ExecutionContext.IsRunMode)
 
 if (builder.ExecutionContext.IsRunMode)
 {
-    builder.AddJavaScriptApp("app-landing-page", "../../frontend/apps/landing-page", "dev")
+    if (!verification)
+    {
+        builder.AddJavaScriptApp("app-landing-page", "../../frontend/apps/landing-page", "dev")
+            .WithEnvironment("BROWSER", "none")
+            .WithHttpEndpoint(env: "PORT")
+            .WithExternalHttpEndpoints()
+            .WithReference(application)
+            .WaitFor(application);
+    }
+
+    var characterBuilder = builder.AddJavaScriptApp("app-character-builder", "../../frontend/apps/builder-app", "dev")
         .WithEnvironment("BROWSER", "none")
         .WithHttpEndpoint(env: "PORT")
         .WithExternalHttpEndpoints()
         .WithReference(application)
         .WaitFor(application);
 
-    builder.AddJavaScriptApp("app-character-builder", "../../frontend/apps/builder-app", "dev")
-        .WithEnvironment("BROWSER", "none")
-        .WithHttpEndpoint(env: "PORT")
-        .WithExternalHttpEndpoints()
-        .WithReference(application)
-        .WaitFor(application);
+    if (verification)
+    {
+        characterBuilder.WithNpm(install: false);
+    }
+    else
+    {
+        builder.AddJavaScriptApp("app-content-manager", "../../frontend/apps/content-manager", "dev")
+            .WithEnvironment("BROWSER", "none")
+            .WithHttpEndpoint(env: "PORT")
+            .WithExternalHttpEndpoints()
+            .WithReference(application)
+            .WaitFor(application);
 
-    builder.AddJavaScriptApp("app-content-manager", "../../frontend/apps/content-manager", "dev")
-        .WithEnvironment("BROWSER", "none")
-        .WithHttpEndpoint(env: "PORT")
-        .WithExternalHttpEndpoints()
-        .WithReference(application)
-        .WaitFor(application);
-
-    builder.AddJavaScriptApp("app-showcase", "../../frontend/apps/showcase", "dev")
-        .WithEnvironment("BROWSER", "none")
-        .WithHttpEndpoint(env: "PORT")
-        .WithExternalHttpEndpoints()
-        .WithReference(application)
-        .WaitFor(application);
+        builder.AddJavaScriptApp("app-showcase", "../../frontend/apps/showcase", "dev")
+            .WithEnvironment("BROWSER", "none")
+            .WithHttpEndpoint(env: "PORT")
+            .WithExternalHttpEndpoints()
+            .WithReference(application)
+            .WaitFor(application);
+    }
 }
 
-if (builder.ExecutionContext.IsRunMode)
+if (builder.ExecutionContext.IsRunMode && !verification)
 {
     // this section allows access to the frontend from outside the local network using a developer tunnel
     // this does not start the tunnel automatically, the tunnel must be started explicitly

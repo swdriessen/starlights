@@ -121,4 +121,8 @@
   <Folder Name="/tests/old/">
     <Project Path="src/tests/integration/Starlights.Integration.Tests/Starlights.Integration.Tests.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/starlights-cli/Starlights.Cli/Starlights.Cli.csproj" />
+    <Project Path="tools/starlights-cli/Starlights.Cli.Tests/Starlights.Cli.Tests.csproj" />
+  </Folder>
 </Solution>
