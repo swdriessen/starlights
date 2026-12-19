@@ -12,22 +12,11 @@ using Starlights.Modules.Characters.Domain;
 namespace Starlights.Integration.Harness.Tests;
 
 [TestClass]
-public sealed class AuthoredFighterBrowserJourneyTests : NewIntegrationTestBase
+public sealed class AuthoredFighterBrowserJourneyTests : BrowserIntegrationTestBase
 {
     protected override void ConfigureIntegrationHost(IntegrationHostBuilder builder)
     {
-        builder.WithDriverAssemblies(typeof(AuthoredFighterBrowserJourneyTests).Assembly)
-            .WithBrowserEnvironment();
-    }
-
-    protected override Task ConfigureIntegrationStorageAsync(IntegrationHostBuilder builder)
-    {
-        return Task.CompletedTask;
-    }
-
-    protected override Task<IntegrationHost> BuildIntegrationHostAsync(IntegrationHostBuilder builder)
-    {
-        return builder.BuildAsync(TestContext.CancellationToken);
+        builder.WithDriverAssemblies(typeof(AuthoredFighterBrowserJourneyTests).Assembly);
     }
 
     [TestMethod]

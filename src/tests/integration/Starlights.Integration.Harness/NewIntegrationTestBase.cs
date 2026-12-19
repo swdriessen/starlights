@@ -30,20 +30,13 @@ public abstract class NewIntegrationTestBase : IntegrationTestBase
     {
         try
         {
+            _environment = new IntegrationTestEnvironment();
             var builder = IntegrationHost.CreateBuilder()
+                .WithTestEnvironment(_environment)
                 .WithTestContext(TestContext);
             ConfigureIntegrationHost(builder);
-
-            if (builder.UseBrowserEnvironment)
-            {
-                _host = await BuildIntegrationHostAsync(builder);
-                return;
-            }
-
-            _environment = new IntegrationTestEnvironment();
-            builder.WithTestEnvironment(_environment);
             await ConfigureIntegrationStorageAsync(builder);
-            _host = await BuildIntegrationHostAsync(builder);
+            _host = builder.Build();
         }
         catch
         {
@@ -100,13 +93,4 @@ public abstract class NewIntegrationTestBase : IntegrationTestBase
             TestContext.CancellationToken);
     }
 
-    /// <summary>
-    /// Builds the configured integration host.
-    /// </summary>
-    /// <param name="builder">The configured host builder.</param>
-    /// <returns>The constructed integration host.</returns>
-    protected virtual Task<IntegrationHost> BuildIntegrationHostAsync(IntegrationHostBuilder builder)
-    {
-        return Task.FromResult(builder.Build());
-    }
 }
