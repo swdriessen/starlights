@@ -29,8 +29,9 @@ If you'd like to see the project grow, please consider giving it a star :star:
 - [Node.js](https://nodejs.org/) 24 or later.
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) or a
   compatible container runtime, running locally.
-- [Git](https://git-scm.com/) and [PowerShell](https://learn.microsoft.com/powershell/scripting/install/installing-powershell)
-  for the setup commands below.
+- [Git](https://git-scm.com/) for the setup commands below.
+- [PowerShell](https://learn.microsoft.com/powershell/scripting/install/installing-powershell)
+  to install the Starlights CLI for development and verification.
 
 Clone the repository and enter it:
 
@@ -42,19 +43,21 @@ cd starlights
 ### Configure a demo account
 
 The builder requires an account; there is no public registration. From the
-repository root in PowerShell, set a local demo password at the masked prompt
-before starting Aspire:
+repository root, set a local demo password at the masked prompt before
+starting Aspire:
 
-```powershell
-$password = Read-Host "Demo password" -AsSecureString
-$plainText = [System.Net.NetworkCredential]::new("", $password).Password
-@{ "DemoAccount:Password" = $plainText } | ConvertTo-Json -Compress | dotnet user-secrets set --project src\aspire\Starlights.AppHost
-Remove-Variable password, plainText
+```shell
+aspire secret set DemoAccount:Password
 ```
 
 Use at least six characters, including an uppercase letter, a lowercase
-letter, a digit and a non-alphanumeric character.
-User secrets are not encrypted; protect access to your machine and dashboard.
+letter, a digit and a non-alphanumeric character. Aspire stores the secret in
+the local Development secrets file; protect access to your machine and
+dashboard.
+
+Aspire 17 imports existing .NET user secrets the first time its Development
+secrets file is created. After that, use `aspire secret set` rather than
+`dotnet user-secrets` to update the password used by Aspire.
 
 ### Run the application
 
