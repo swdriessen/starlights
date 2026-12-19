@@ -22,21 +22,35 @@ If the `grilling` skill is available, follow its interview style. Otherwise:
 
 ## What to discover
 
-1. **Story**: the actor, what they want (goal) and why (benefit). Record what
-   is explicitly out of scope.
-2. **Rules**: the business policies that govern the story. Write each rule as one
-   policy statement ("A reservation cannot exceed available stock"). Split
-   sentences that mix several policies. Give each rule a stable ID (R1, R2, ...).
-3. **Examples per rule**: concrete values, relevant starting state, one action,
-   observable outcome. For every rule aim for:
+1. **Story**: the actor, what they want (goal) and why (benefit), and its
+   domain area. Record what is explicitly out of scope.
+2. **Preconditions**: the context every example depends on but no example
+   varies. Ask about each of these explicitly, even when it seems obvious:
+   - Must the actor be authenticated, and as whom?
+   - Which Rulesets or content must exist?
+
+   Record each confirmed precondition with an ID (P1, P2, ...), or record
+   "None (confirmed)". See
+   [preconditions](../../../docs/standards/BDD-STYLE.md#preconditions-and-background).
+3. **Rules**: the business policies that govern the story, one
+   [policy](../../../docs/standards/BDD-STYLE.md#rule-statements) per rule,
+   each with a stable ID (R1, R2, ...). Capture the meaning precisely; the
+   wording only needs to be clear, because formulation polishes it.
+4. **Examples per rule**: concrete values, relevant starting state, one action,
+   observable outcome, written in step form. Leave preconditions out of the
+   examples. For every rule aim for:
    - a happy example,
    - a contrasting rejected or alternative example,
    - the exact boundary where behavior changes (or why there is none).
-4. **Questions**: anything unresolved. Mark whether it blocks formulation.
-5. **Terms**: domain words and their agreed meaning. Flag synonyms and pick one.
+5. **Questions**: anything unresolved. Mark whether it blocks formulation.
+6. **Terms**: domain words and their agreed meaning. Flag synonyms and pick one.
 
 ## Working rules
 
+- Write rule statements, examples and terms close to the form of the
+  [BDD writing standard](../../../docs/standards/BDD-STYLE.md). Confirm each
+  rule's meaning (policy, actor or subject, conditions) with the user and move
+  on; settling the exact wording is formulation's job.
 - Use the user's domain language. Never invent rules, values or motivations.
   If you propose an example, mark it as proposed until the user confirms it.
 - Keep the story small. If it grows past ~6 rules, propose splitting it and let
@@ -47,5 +61,6 @@ If the `grilling` skill is available, follow its interview style. Otherwise:
 ## Done when
 
 Every in-scope rule has confirmed examples (happy, rejected, boundary where
-relevant), no blocking questions remain, and the user has read `discovery.md`
+relevant), preconditions are confirmed or confirmed as none, no blocking
+questions remain, and the user has read `discovery.md`
 and agreed with it. Then suggest running `/bdd-formulate` with the discovery file.

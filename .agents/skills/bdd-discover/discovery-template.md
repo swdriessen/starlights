@@ -8,12 +8,29 @@ Status: in progress | agreed
 - **I want to** <goal>
 - **In order to** <benefit>
 
+**Area:** `@<area>`
+
 **Out of scope:**
 - <explicitly excluded behavior>
 
+## Preconditions
+
+<!-- Context every example depends on but no example varies: authentication
+     and existing Rulesets or content. Write "None (confirmed)" when the user
+     confirms there are none. -->
+
+| # | Precondition | Applies to | Status |
+|---|---|---|---|
+| P1 | the user is authenticated | all rules | confirmed |
+| P2 | the "<name>" Ruleset exists | all rules | confirmed |
+
 ## Rules and examples
 
-### R1: <policy statement>
+<!-- Rule statements and example cells follow docs/standards/BDD-STYLE.md.
+     Separate multiple steps in one cell with ";". Type: happy, rejected,
+     alternative or boundary. -->
+
+### R1: <rule statement>
 
 | # | Type | Given (context) | When (action) | Then (outcome) | Status |
 |---|---|---|---|---|---|
@@ -21,7 +38,7 @@ Status: in progress | agreed
 | R1-E2 | rejected | ... | ... | ... | confirmed |
 | R1-E3 | boundary | ... | ... | ... | proposed |
 
-### R2: <policy statement>
+### R2: <rule statement>
 
 | # | Type | Given (context) | When (action) | Then (outcome) | Status |
 |---|---|---|---|---|---|

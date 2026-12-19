@@ -37,6 +37,7 @@ promise that every check or limitation still describes the current checkout.
 - [Frontend organization, shared UI and API contracts](standards/FRONTEND.md)
 - [Testing levels, frameworks and browser verification](standards/TESTING.md)
 - [Integration testing: shared harness, reusable journeys and event verification](standards/INTEGRATION-TESTING.md)
+- [BDD writing: rule statements, Gherkin steps and tags](standards/BDD-STYLE.md)
 - [UI design: shared direction](standards/UI-DESIGN.md)
 - [UI design: landing page](standards/UI-DESIGN-LANDING.md)
 - [UI design: character builder](standards/UI-DESIGN-BUILDER.md)
