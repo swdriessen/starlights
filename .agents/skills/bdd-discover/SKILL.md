@@ -4,10 +4,11 @@ description: Grill the user about a feature's requirements and record the outcom
 argument-hint: <feature name or requirement source>
 disable-model-invocation: true
 ---
+
 # BDD discovery
 
 Run a discovery conversation for one small story and record the result in
-`specs/<feature-slug>/discovery.md` using [the template](./discovery-template.md).
+`discovery/<feature-slug>/discovery.md` using [the template](./discovery-template.md).
 This phase produces discovery notes only. Do not write Gherkin or code.
 
 ## Interview style

@@ -4,9 +4,10 @@ description: Turn an agreed discovery.md example map into a consistent, domain-f
 argument-hint: <path to discovery.md or existing .feature file to review>
 disable-model-invocation: true
 ---
+
 # BDD formulation
 
-Turn an agreed `discovery.md` into `specs/<feature-slug>/<feature-slug>.feature`.
+Turn an agreed `discovery.md` into `discovery/<feature-slug>/<feature-slug>.feature`.
 If you get an existing `.feature` file instead, run only the consistency review.
 
 ## Before writing
