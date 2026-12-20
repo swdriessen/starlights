@@ -31,7 +31,8 @@ If you'd like to see the project grow, please consider giving it a star :star:
   compatible container runtime, running locally.
 - [Git](https://git-scm.com/) for the setup commands below.
 - [PowerShell](https://learn.microsoft.com/powershell/scripting/install/installing-powershell)
-  to install the Starlights CLI for development and verification.
+  7.2 or later (`pwsh`) to install the Starlights CLI and run the test timing
+  benchmarks and improvement scan for development and verification.
 
 Clone the repository and enter it:
 

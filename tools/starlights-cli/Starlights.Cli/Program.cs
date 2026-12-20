@@ -1,10 +1,30 @@
 using System.Text.Json;
 using Starlights.Cli;
+using Starlights.Cli.Scan;
 
-if (args.Length == 0 || args is ["--help"] or ["verify", "--help"] or ["verify", "smoke", "--help"])
+if (args.Length == 0 || args is ["--help"])
+{
+    Console.WriteLine(SmokeOptions.Help);
+    Console.WriteLine();
+    Console.WriteLine(ScanOptions.Help);
+    return 0;
+}
+
+if (args is ["verify", "--help"] or ["verify", "smoke", "--help"])
 {
     Console.WriteLine(SmokeOptions.Help);
     return 0;
+}
+
+if (args is ["scan", ..] && args.Contains("--help"))
+{
+    Console.WriteLine(ScanOptions.Help);
+    return 0;
+}
+
+if (args is ["scan", ..])
+{
+    return await ScanCommand.RunAsync(args);
 }
 
 SmokeOptions options;

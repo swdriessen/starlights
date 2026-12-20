@@ -4,6 +4,7 @@
 
 - [Disposable verification environment](#disposable-verification-environment)
   - [Repeatable browser smoke workflow](#repeatable-browser-smoke-workflow)
+- [Improvement scan](#improvement-scan)
 - [Frontend dependencies](#frontend-dependencies)
 - [Running tests](#running-tests)
   - [Using Visual Studio 2026](#using-visual-studio-2026)
@@ -118,6 +119,49 @@ session retention and crash recovery are not supported yet. After a hard
 termination, inspect the exact AppHost before stopping it and removing the
 stale `.agent-work/verification-smoke.lock`; the CLI does not clear stale
 locks or stop unidentified sessions automatically.
+
+## Improvement scan
+
+The same CLI collects deterministic improvement signals for the
+[starlights-scout skill](../../.agents/skills/starlights-scout/SKILL.md). After
+[installing the CLI](#repeatable-browser-smoke-workflow), run from the worktree
+root:
+
+```powershell
+dotnet starlights scan
+```
+
+The scan performs a non-incremental Debug build of `Starlights.slnx` so every
+compiler warning is reported, then runs the full .NET suite through the
+[test timing benchmarks](#test-timing-benchmarks) script, which adds the run to
+the benchmark history. This requires PowerShell 7.2 or newer (`pwsh`); the
+scan checks for it before building. Stop other builds, tests and AppHosts in
+the checkout first, because locked binaries fail the build. The scan then
+checks relative Markdown links, heading anchors and link-path case, source
+markers (TODO/FIXME/HACK comments, disabled tests, `[Obsolete]`, files of 400
+or more lines), Git churn, production projects changed without test changes
+in the last 14 days and projects without a matching test project, and Oxlint
+diagnostics when `src/frontend/node_modules` exists. NuGet (`NU`) warnings
+count as dependency hygiene.
+
+| Option | Effect |
+| --- | --- |
+| `--no-tests` | Build only; omits test timing and skipped-test signals. |
+| `--benchmark <run-directory>` | Reuse an existing `artifacts/test-benchmarks` run instead of building and testing. |
+| `--since-days <1-365>` | Git history window (default 14). |
+| `--dependencies` | Also query NuGet and npm for outdated and vulnerable packages; requires registry access. Local workspace packages are excluded. |
+| `--output <directory>` | Report directory, relative to the current directory; inside the checkout it must be Git-ignored. |
+
+Each run writes `scan.json` (all signals) and `scan.md` (top signals per kind
+within each topic) to the Git-ignored `artifacts/scout/<id>/`. Stdout contains
+only the final JSON result. The `status` is `completed` when the build passes
+and the requested tests pass, `baseline-failed` when the build or tests fail,
+`incomplete` when the requested tests produced no result, and `failed` when
+the scan cannot run. Exit codes are 0 for `completed`, 1 for the other
+statuses, 2 for invalid arguments and 130 for interruption. A failed detector
+step is recorded in the report without failing the scan. Signals are evidence
+for review, not verdicts: a large file or a project without a namesake test
+project can be intentional.
 
 ## Frontend Dependencies
 

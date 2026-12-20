@@ -19,7 +19,9 @@ are not a deployed service.
 Handle small, clearly scoped fixes, removals, test cleanups and documentation
 edits directly, with applicable checks and verification gates. Use
 [starlights-maintenance](../../.agents/skills/starlights-maintenance/SKILL.md)
-for one autonomous test-cleanup cycle.
+for one autonomous test-cleanup cycle. Use
+[starlights-scout](../../.agents/skills/starlights-scout/SKILL.md) to rank
+evidence-backed improvement candidates or to implement one in a worktree.
 
 1. Provide a request or a local ticket. To prepare a ticket first, use
    [starlights-write-ticket](../../.agents/skills/starlights-write-ticket/SKILL.md).
