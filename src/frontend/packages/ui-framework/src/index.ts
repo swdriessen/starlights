@@ -1,6 +1,13 @@
 import "./index.css"
 
 export * from "./components/builder/character-grid"
+export * from "./components/landing/landing-hero"
+export * from "./components/landing/status-badge"
+export * from "./components/landing/section-divider"
+export * from "./components/landing/star-mark"
+export * from "./components/landing/landing-header"
+export * from "./components/landing/tools-showcase"
+export * from "./components/landing/exploring-showcase"
 
 export * from "./components/ui/accordion"
 export * from "./components/ui/alert"

@@ -1,0 +1,26 @@
+.approved-section-divider {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: min(1180px, calc(100% - 40px));
+  margin: 120px auto;
+  color: color-mix(in oklch, var(--primary, oklch(0.82 0.13 75)) 55%, transparent);
+  pointer-events: none;
+}
+.approved-section-divider .approved-section-divider-line[data-slot="separator"] {
+  flex: 1;
+  width: auto;
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--border, oklch(1 0 0 / 10%)));
+}
+.approved-section-divider .approved-section-divider-line[data-slot="separator"]:last-child {
+  background: linear-gradient(to left, transparent, var(--border, oklch(1 0 0 / 10%)));
+}
+.approved-section-divider svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.approved-section-divider svg circle {
+  fill: var(--background, oklch(0.175 0.012 285));
+}

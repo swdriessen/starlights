@@ -3,6 +3,14 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/noto-sans";
+@import "@fontsource/barlow/800.css";
+@import "@fontsource-variable/overpass";
+@import "./components/landing/landing-hero.css";
+@import "./components/landing/status-badge.css";
+@import "./components/landing/section-divider.css";
+@import "./components/landing/landing-header.css";
+@import "./components/landing/tools-showcase.css";
+@import "./components/landing/exploring-showcase.css";
 
 @custom-variant dark (&:is(.dark *));
 
