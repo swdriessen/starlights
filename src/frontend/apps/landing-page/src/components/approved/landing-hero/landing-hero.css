@@ -44,7 +44,7 @@
 .approved-hero-action:focus-visible { outline: 2px solid var(--approved-hero-primary); outline-offset: 3px; }
 .approved-hero-action svg { display: block; flex-shrink: 0; }
 .approved-hero-mist { position: absolute; inset: 36% 0 0; overflow: hidden; pointer-events: none; mask-image: linear-gradient(transparent, black 28%, black 70%, transparent); }
-.approved-hero-mist span { position: absolute; inset: 0 -45%; background: radial-gradient(ellipse at 18% 68%, oklch(0.94 0.008 280 / .14), transparent 34%), radial-gradient(ellipse at 63% 46%, oklch(0.94 0.008 280 / .12), transparent 38%), radial-gradient(ellipse at 90% 78%, oklch(0.94 0.008 280 / .14), transparent 32%); animation: approved-hero-mist-drift 18s ease-in-out infinite alternate paused; }
+.approved-hero-mist span { position: absolute; inset: 0 -45%; background: radial-gradient(ellipse at 18% 68%, color-mix(in oklch, var(--approved-hero-foreground) 14%, transparent), transparent 34%), radial-gradient(ellipse at 63% 46%, color-mix(in oklch, var(--approved-hero-foreground) 12%, transparent), transparent 38%), radial-gradient(ellipse at 90% 78%, color-mix(in oklch, var(--approved-hero-foreground) 14%, transparent), transparent 32%); animation: approved-hero-mist-drift 18s ease-in-out infinite alternate paused; }
 .approved-hero-mist span:nth-child(2) { inset: 12% -50% -10%; opacity: .7; animation-duration: 24s; animation-delay: -12s; animation-direction: alternate-reverse; }
 .approved-hero-depth-scene { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .approved-hero-depth { position: absolute; inset: -28px; background-size: cover; background-repeat: no-repeat; animation: approved-hero-depth-far 20s ease-in-out infinite alternate paused; }
