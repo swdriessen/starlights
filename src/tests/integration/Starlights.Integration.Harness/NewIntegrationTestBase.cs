@@ -31,12 +31,7 @@ public abstract class NewIntegrationTestBase : IntegrationTestBase
         try
         {
             _environment = new IntegrationTestEnvironment();
-            var builder = IntegrationHost.CreateBuilder()
-                .WithTestEnvironment(_environment)
-                .WithTestContext(TestContext);
-            ConfigureIntegrationHost(builder);
-            await ConfigureIntegrationStorageAsync(builder);
-            _host = builder.Build();
+            _host = await CreateIntegrationHostAsync();
         }
         catch
         {
@@ -48,6 +43,26 @@ public abstract class NewIntegrationTestBase : IntegrationTestBase
             _environment = null;
             throw;
         }
+    }
+
+    /// <summary>
+    /// Restarts the application while retaining this test's isolated storage.
+    /// </summary>
+    protected async Task RestartIntegrationHostAsync()
+    {
+        await Host.DisposeAsync();
+        _host = null;
+        _host = await CreateIntegrationHostAsync();
+    }
+
+    private async Task<IntegrationHost> CreateIntegrationHostAsync()
+    {
+        var builder = IntegrationHost.CreateBuilder()
+            .WithTestEnvironment(Environment)
+            .WithTestContext(TestContext);
+        ConfigureIntegrationHost(builder);
+        await ConfigureIntegrationStorageAsync(builder);
+        return builder.Build();
     }
 
     /// <summary>

@@ -1,4 +1,4 @@
-namespace Starlights.Modules.Identity.Tests;
+namespace Starlights.Integration.Identity;
 
 internal sealed class TestClock : TimeProvider
 {

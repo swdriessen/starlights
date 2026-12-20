@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Starlights.Integration;
 using Starlights.Integration.Extensions;
 using Starlights.Modules.Identity.Accounts;
@@ -21,6 +22,28 @@ namespace Starlights.Integration.Harness.Tests;
 public sealed class IntegrationHostEnvironmentTests : IntegrationTestBase
 {
     private const string _password = "Character-fixture-only-42!";
+
+    [TestMethod]
+    public async Task HostLogging_PreservesLocalDiagnosticsWithoutProductionExporter()
+    {
+        // arrange
+        using var diagnostics = new RecordingLoggerProvider();
+        await using var environment = new IntegrationTestEnvironment();
+        var builder = new IntegrationHostBuilder()
+            .WithDriverAssemblies(typeof(IntegrationHostEnvironmentTests).Assembly)
+            .WithTestEnvironment(environment)
+            .WithTestContext(TestContext)
+            .ConfigureServices(services => services.AddLogging(logging => logging.AddProvider(diagnostics)));
+        await builder.WithIsolatedApplicationStorageAsync(environment.DataDirectory, TestContext.CancellationToken);
+        await using var host = builder.Build();
+
+        // act
+        host.Services.GetRequiredService<ILogger<IntegrationHostEnvironmentTests>>()
+            .LogWarning("Integration diagnostic probe");
+
+        // assert
+        diagnostics.Messages.Should().Contain("Integration diagnostic probe");
+    }
 
     [TestMethod]
     public async Task RealAuthentication_ReusesIdentityAcrossHostRebuildAndCleansEnvironment()
@@ -218,6 +241,39 @@ public sealed class IntegrationHostEnvironmentTests : IntegrationTestBase
         finally
         {
             Environment.SetEnvironmentVariable(setting, original);
+        }
+    }
+
+    private sealed class RecordingLoggerProvider : ILoggerProvider
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<string> Messages { get; } = new();
+
+        public ILogger CreateLogger(string categoryName)
+        {
+            return new RecordingLogger(Messages);
+        }
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class RecordingLogger(System.Collections.Concurrent.ConcurrentQueue<string> messages) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull
+            {
+                return null;
+            }
+
+            public bool IsEnabled(LogLevel logLevel)
+            {
+                return true;
+            }
+
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state,
+                Exception? exception, Func<TState, Exception?, string> formatter)
+            {
+                messages.Enqueue(formatter(state, exception));
+            }
         }
     }
 

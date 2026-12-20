@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
 using Starlights.RuleSets.Core.Content;
+using Starlights.RuleSets.Core.Computation;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Content;
 using Starlights.RuleSets.DND5E5.Rules;
@@ -14,6 +15,42 @@ namespace Starlights.RuleSets.DND5E5.Tests.Building;
 public sealed class AuthoredWeaponAuthorityTests
 {
     public TestContext TestContext { get; set; } = null!;
+
+    [TestMethod]
+    public void RequestContributionCachePreservesExpressionAndSourceAndRestoresNestedScopes()
+    {
+        // arrange
+        static CompiledStatisticContribution Compile(string target, string value, string source)
+        {
+            return BuildViewRequestCache.GetOrCreateContribution(target, value, source, () =>
+            {
+                var expression = NumericExpression.Parse(value);
+                return new(target, source, NumericExpression.References(value),
+                    read => expression.Evaluate(reference => read(reference)));
+            });
+        }
+
+        CompiledStatisticContribution first;
+        using (BuildViewRequestCache.Begin())
+        {
+            // act
+            first = Compile("strength.score", "base.score + 1", "first");
+
+            // assert
+            Compile("strength.score", "base.score + 1", "first").Should().BeSameAs(first);
+            first.Evaluate(_ => 10).Should().Be(11);
+            first.Evaluate(_ => null).Should().BeNull();
+            Compile("strength.score", "base.score + 2", "first").Evaluate(_ => 10).Should().Be(12);
+            Compile("strength.score", "base.score + 1", "second").Source.Should().Be("second");
+            Compile("dexterity.score", "base.score + 1", "first").Output.Should().Be("dexterity.score");
+            using (BuildViewRequestCache.Begin())
+            {
+                Compile("strength.score", "base.score + 1", "first").Should().NotBeSameAs(first);
+            }
+            Compile("strength.score", "base.score + 1", "first").Should().BeSameAs(first);
+        }
+        Compile("strength.score", "base.score + 1", "first").Should().NotBeSameAs(first);
+    }
 
     [TestMethod]
     public void WeaponRequestViewCacheIsScopedToTheExactRulesAndComposition()

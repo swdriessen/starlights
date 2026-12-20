@@ -3,7 +3,7 @@ using System.IO.Compression;
 using System.Text;
 using SkiaSharp;
 
-namespace Starlights.Modules.FileManagement.Tests;
+namespace Starlights.Integration.Files;
 
 internal static class AnimatedImageFixtures
 {

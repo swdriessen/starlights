@@ -567,9 +567,10 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
         IReadOnlySet<BuildOccurrenceGraph.RuleIdentity>? forcedDisabledRules = null)
     {
         return BuildSnapshotQualification.Evaluate(BuildEvaluationIntent.FromCompositionFacts(facts, ResolveSourceIds(facts)),
-            disabled => EvaluateCore(composition, facts, forcedDisabledRules is null ? disabled
+            (disabled, requirement) => EvaluateCore(composition, facts, forcedDisabledRules is null ? disabled
                 : new HashSet<BuildOccurrenceGraph.RuleIdentity>(forcedDisabledRules.Concat(disabled is null
-                    ? Enumerable.Empty<BuildOccurrenceGraph.RuleIdentity>() : disabled))),
+                    ? Enumerable.Empty<BuildOccurrenceGraph.RuleIdentity>() : disabled)),
+                projectLevelOnly: requirement is MinimumLevelRequirement),
             (requirement, view, subject) => EvaluateRequirement(requirement, view, facts, subject));
     }
 
@@ -1349,10 +1350,11 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
     }
 
     private BuildView EvaluateCore(ICharacterComposition composition, BuildFacts facts,
-        IReadOnlySet<BuildOccurrenceGraph.RuleIdentity>? disabledRules = null)
+        IReadOnlySet<BuildOccurrenceGraph.RuleIdentity>? disabledRules = null, bool projectLevelOnly = false)
     {
+        var intent = BuildEvaluationIntent.FromCompositionFacts(facts, ResolveSourceIds(facts));
         var graph = new BuildOccurrenceGraph(_pack,
-            BuildEvaluationIntent.FromCompositionFacts(facts, ResolveSourceIds(facts)),
+            intent,
             disabledRules, IsRepeatableTrainingFeat, CanApplyFeatMechanics,
             facts.AuthoredAdvancement);
         var occurrences = graph.Occurrences;
@@ -1389,12 +1391,10 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
         }
         graph.UnsupportedFeats.AddRange(excludedNumericGrants);
 
-        var selections = BuildSelectionProjection.Project(
-            BuildEvaluationIntent.FromCompositionFacts(facts, ResolveSourceIds(facts)), _pack, graph, IsRepeatableTrainingFeat);
         var inputIssue = InputIssue(facts.AbilityGeneration, facts.Inputs,
             occurrences.Where(occurrence => occurrence.Element.Property<AbilityProperty>() is not null)
                 .Select(occurrence => occurrence.Element.Property<AbilityProperty>()!.Prefix).ToArray());
-        var collected = BuildContributionSet.Collect(BuildEvaluationIntent.FromCompositionFacts(facts, ResolveSourceIds(facts)),
+        var collected = BuildContributionSet.Collect(intent,
             _pack, occurrences, inputIssue);
         HitPointProgressionContext? authoredBinding = null;
         IReadOnlyList<AuthoredHitPointGain> authoredGains = [];
@@ -1452,6 +1452,22 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
                 graph.UnsupportedMechanics.Clear();
             }
         }
+
+        if (projectLevelOnly)
+        {
+            // This internal level preview retains independent graph and saved-gain
+            // validation, but does not calculate unrelated options or presentation.
+            return new([], [], [], [], [], false, false, [], null, [], [], [], [], [], [])
+            {
+                Occurrences = Array.AsReadOnly(occurrences.Select(occurrence => (occurrence.Path, occurrence.Element)).ToArray()),
+                DecisionOrigins = graph.DecisionOrigins,
+                OccurrenceKeys = graph.Keys,
+                OccurrencePaths = graph.OccurrenceKeys,
+                EdgeProvenances = graph.EdgeProvenances
+            };
+        }
+
+        var selections = BuildSelectionProjection.Project(intent, _pack, graph, IsRepeatableTrainingFeat);
         var contributions = collected.Contributions;
         var abilityDefinitions = collected.AbilityDefinitions;
 
@@ -1499,7 +1515,7 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
             }
         }
         var projectedCalculation = BuildCalculationProjection.Project(
-            BuildEvaluationIntent.FromCompositionFacts(facts, ResolveSourceIds(facts)), collected,
+            intent, collected,
             calculation, _pack, inputIssue, ProjectStatisticSource, UnresolvedSubjects);
         var statistics = projectedCalculation.Statistics.ToArray();
         var abilities = projectedCalculation.Abilities.ToArray();

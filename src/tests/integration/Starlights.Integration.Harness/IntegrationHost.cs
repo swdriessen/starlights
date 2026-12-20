@@ -64,6 +64,14 @@ public class IntegrationHost : IIntegrationHost, IDisposable, IAsyncDisposable
     /// <exception cref="InvalidOperationException">The host is configured with test authentication.</exception>
     public HttpClient CreateBrowserClient()
     {
+        return CreateBrowserClient(handleCookies: true);
+    }
+
+    /// <summary>
+    /// Creates a raw HTTPS browser client with optional cookie handling.
+    /// </summary>
+    public HttpClient CreateBrowserClient(bool handleCookies)
+    {
         if (_useTestAuthentication)
         {
             throw new InvalidOperationException(
@@ -75,7 +83,7 @@ public class IntegrationHost : IIntegrationHost, IDisposable, IAsyncDisposable
         {
             BaseAddress = origin,
             AllowAutoRedirect = false,
-            HandleCookies = true
+            HandleCookies = handleCookies
         });
         _browserClients.Add(client, origin);
         return client;

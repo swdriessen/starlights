@@ -210,10 +210,17 @@ The SDK configuration selects Microsoft.Testing.Platform. When selecting one
 project, use `--project` rather than a positional project path. Fixtures requiring
 explicit environment settings remain opt-in; inspect skipped results separately.
 
-Character API integration fixtures use local console logging instead of the
+Shared integration hosts use local console logging instead of the
 production Serilog OTLP exporter, avoiding collector connection and flush waits
 during host disposal. Authentication, background workers and isolated databases
 remain enabled.
+
+Identity and private-file API tests run in `Starlights.Integration.Tests`
+through the shared harness. `NewIntegrationTestBase.RestartIntegrationHostAsync()`
+restarts the application while preserving the test's isolated storage, so restart
+journeys do not need standalone application factories. Raw cookie-replay checks
+can use `Host.CreateBrowserClient(handleCookies: false)` without automatic
+antiforgery injection or redirects.
 
 ### Character-builder acceptance
 

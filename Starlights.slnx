@@ -109,6 +109,7 @@
   </Folder>
   <Folder Name="/tests/drivers/">
     <Project Path="src/tests/integration/drivers/Integration.Drivers.Characters/Integration.Drivers.Characters.csproj" />
+    <Project Path="src/tests/integration/drivers/Integration.Drivers.Files/Integration.Drivers.Files.csproj" />
     <Project Path="src/tests/integration/drivers/Integration.Drivers.Identity/Integration.Drivers.Identity.csproj" />
     <Project Path="src/tests/integration/drivers/Integration.Drivers.Rulesets/Integration.Drivers.Rulesets.csproj" />
   </Folder>

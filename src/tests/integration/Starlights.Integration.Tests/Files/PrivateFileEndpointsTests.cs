@@ -5,32 +5,30 @@ using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
+using Starlights.Integration.Drivers.Files;
+using Starlights.Integration.Extensions;
 using Starlights.Modules.FileManagement.Data;
 using Starlights.Modules.FileManagement.Features;
 
-namespace Starlights.Modules.FileManagement.Tests;
+namespace Starlights.Integration.Files;
 
 [TestClass]
-public sealed class PrivateFileEndpointsTests(TestContext testContext)
+public sealed class PrivateFileEndpointsTests(TestContext testContext) : NewIntegrationTestBase
 {
-    private string _directory = null!;
-    private FileApplicationFactory _factory = null!;
+    private readonly FileDriverContext _context = new();
+    private FileDriver Files => Host.GetDriver<FileDriver>();
     private readonly Guid _owner = Guid.NewGuid();
 
-    [TestInitialize]
-    public async Task Initialize()
+    protected override void ConfigureIntegrationHost(IntegrationHostBuilder builder)
     {
-        _directory = Path.Combine(Path.GetTempPath(), $"Starlights.Files.Tests.{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_directory);
-        _factory = new FileApplicationFactory(Path.Combine(_directory, "files.db"));
-        await _factory.InitializeAsync(testContext.CancellationToken);
+        builder.WithDriverAssemblies(typeof(FileDriver).Assembly).WithRealAuthentication()
+            .ConfigureServices(services => services.AddSingleton(_context));
     }
 
-    [TestCleanup]
-    public async Task Cleanup()
+    protected override async Task ConfigureIntegrationStorageAsync(IntegrationHostBuilder builder)
     {
-        await _factory.DisposeAsync();
-        Directory.Delete(_directory, recursive: true);
+        await base.ConfigureIntegrationStorageAsync(builder);
+        FileDriver.ConfigureServices(builder, _context);
     }
 
     [TestMethod]
@@ -40,7 +38,7 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext)
     public async Task Upload_ReadAndDelete_PreserveOriginalBytesAndDetectedType(SKEncodedImageFormat format, string mediaType)
     {
         var bytes = Image(format);
-        using var browser = _factory.Browser(_owner);
+        using var browser = Files.Browser(_owner);
         var file = await Upload(browser, bytes, "untrusted-extension.txt");
 
         file.ContentType.Should().Be(mediaType);
@@ -66,9 +64,9 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext)
     [TestMethod]
     public async Task OtherOwners_CannotListInspectReadOrDelete()
     {
-        using var owner = _factory.Browser(_owner);
+        using var owner = Files.Browser(_owner);
         var file = await Upload(owner, Image());
-        using var other = _factory.Browser(Guid.NewGuid());
+        using var other = Files.Browser(Guid.NewGuid());
 
         var list = await other.GetFromJsonAsync<FileListResponse>("/api/files", testContext.CancellationToken);
         list!.Files.Should().BeEmpty();
@@ -85,16 +83,16 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext)
     [TestMethod]
     public async Task Requests_RequireAuthenticationAndAntiforgery()
     {
-        using var anonymous = _factory.Browser();
+        using var anonymous = Files.Browser();
         using var denied = await anonymous.GetAsync("/api/files", testContext.CancellationToken);
         denied.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         denied.Headers.Location.Should().BeNull();
-        using var owner = _factory.Browser(_owner);
+        using var owner = Files.Browser(_owner);
         using var noToken = await owner.PostAsJsonAsync("/api/files", Request(Image()), testContext.CancellationToken);
         noToken.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         using var badOffset = await owner.GetAsync("/api/files?offset=-1", testContext.CancellationToken);
         badOffset.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        _factory.Content.Count.Should().Be(0);
+        Files.Content.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -127,10 +125,10 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext)
             request = request with { ContentBase64 = "not-valid-base64" };
         }
 
-        using var browser = _factory.Browser(_owner);
+        using var browser = Files.Browser(_owner);
         using var response = await Write(browser, HttpMethod.Post, "/api/files", request);
         response.StatusCode.Should().Be(scenario == "oversized" ? HttpStatusCode.RequestEntityTooLarge : HttpStatusCode.BadRequest);
-        _factory.Content.Count.Should().Be(0);
+        Files.Content.Count.Should().Be(0);
         var list = await browser.GetFromJsonAsync<FileListResponse>("/api/files", testContext.CancellationToken);
         list!.Files.Should().BeEmpty();
     }
@@ -140,20 +138,20 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext)
     [DataRow(true)]
     public async Task DeletionFailure_RemainsVisibleAndRetryable(bool metadataFailure)
     {
-        using var browser = _factory.Browser(_owner);
+        using var browser = Files.Browser(_owner);
         var file = await Upload(browser, Image());
-        _factory.Content.FailNextDeletion = !metadataFailure;
-        _factory.DeletionFailure.FailNextDelete = metadataFailure;
+        Files.Content.FailNextDeletion = !metadataFailure;
+        Files.DeletionFailure.FailNextDelete = metadataFailure;
         using var failed = await Write(browser, HttpMethod.Delete, $"/api/files/{file.Id}");
         failed.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
         var pending = await browser.GetFromJsonAsync<FileResponse>($"/api/files/{file.Id}", testContext.CancellationToken);
         pending!.IsDeleting.Should().BeTrue();
-        _factory.Content.Count.Should().Be(metadataFailure ? 0 : 1);
+        Files.Content.Count.Should().Be(metadataFailure ? 0 : 1);
         using var hiddenContent = await browser.GetAsync(file.ContentUrl, testContext.CancellationToken);
         hiddenContent.StatusCode.Should().Be(HttpStatusCode.NotFound);
         using var retry = await Write(browser, HttpMethod.Delete, $"/api/files/{file.Id}");
         retry.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        _factory.Content.Count.Should().Be(0);
+        Files.Content.Count.Should().Be(0);
     }
 
     [TestMethod]
@@ -163,18 +161,18 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext)
     public async Task AnimatedImages_AreRejected(string format)
     {
         var bytes = format == "png" ? AnimatedImageFixtures.Png() : AnimatedImageFixtures.Webp(includeSecondFrame: format != "webp-single-frame");
-        using var browser = _factory.Browser(_owner);
+        using var browser = Files.Browser(_owner);
         using var response = await Write(browser, HttpMethod.Post, "/api/files", Request(bytes));
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>(testContext.CancellationToken);
         problem.GetProperty("detail").GetString().Should().Be("Animated images are not supported.");
-        _factory.Content.Count.Should().Be(0);
+        Files.Content.Count.Should().Be(0);
     }
 
     [TestMethod]
     public async Task MaximumDimension_IsAccepted()
     {
-        using var browser = _factory.Browser(_owner);
+        using var browser = Files.Browser(_owner);
         var bytes = Image(width: ImageUploadValidator.MaximumDimension, height: ImageUploadValidator.MaximumDimension);
         var file = await Upload(browser, bytes);
         file.SizeBytes.Should().Be(bytes.Length);
@@ -192,7 +190,7 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext)
         metadata[1] = 0;
         AnimatedImageFixtures.WritePngChunk(output, "tEXt", metadata);
         output.Write(image.AsSpan(image.Length - 12));
-        using var browser = _factory.Browser(_owner);
+        using var browser = Files.Browser(_owner);
         var file = await Upload(browser, output.ToArray());
         file.SizeBytes.Should().Be(ImageUploadValidator.MaximumBytes);
     }
@@ -202,12 +200,12 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext)
     [DataRow(true)]
     public async Task MetadataFailure_CompensatesContentOrSurfacesCleanupFailure(bool cleanupFails)
     {
-        using var browser = _factory.Browser(_owner);
-        _factory.PersistenceFailure.FailNextSave = true;
-        _factory.Content.FailNextDeletion = cleanupFails;
+        using var browser = Files.Browser(_owner);
+        Files.PersistenceFailure.FailNextSave = true;
+        Files.Content.FailNextDeletion = cleanupFails;
         using var response = await Write(browser, HttpMethod.Post, "/api/files", Request(Image()));
         response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
-        _factory.Content.Count.Should().Be(cleanupFails ? 1 : 0);
+        Files.Content.Count.Should().Be(cleanupFails ? 1 : 0);
         var list = await browser.GetFromJsonAsync<FileListResponse>("/api/files", testContext.CancellationToken);
         list!.Files.Should().BeEmpty();
     }
@@ -215,7 +213,7 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext)
     [TestMethod]
     public async Task List_ProvidesBoundedPagesWithoutLeakingAnotherOwner()
     {
-        using (var scope = _factory.Services.CreateScope())
+        using (var scope = Host.Services.CreateScope())
         {
             var context = scope.ServiceProvider.GetRequiredService<FileManagementContext>();
             for (var index = 0; index < 52; index++)
@@ -226,7 +224,7 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext)
 
             await context.SaveChangesAsync(testContext.CancellationToken);
         }
-        using var browser = _factory.Browser(_owner);
+        using var browser = Files.Browser(_owner);
         var first = await browser.GetFromJsonAsync<FileListResponse>("/api/files", testContext.CancellationToken);
         first!.Files.Should().HaveCount(50);
         first.NextOffset.Should().Be(50);

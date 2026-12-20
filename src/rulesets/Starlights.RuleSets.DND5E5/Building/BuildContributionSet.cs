@@ -64,9 +64,12 @@ internal sealed class BuildContributionSet
 
     private void Add(string target, string value, string source)
     {
-        var expression = NumericExpression.Parse(value);
-        Add(new CompiledStatisticContribution(target, source, NumericExpression.References(value),
-            calculate => expression.Evaluate(reference => calculate(reference))));
+        Add(BuildViewRequestCache.GetOrCreateContribution(target, value, source, () =>
+        {
+            var expression = NumericExpression.Parse(value);
+            return new CompiledStatisticContribution(target, source, NumericExpression.References(value),
+                calculate => expression.Evaluate(reference => calculate(reference)));
+        }));
     }
 
     internal void Add(CompiledStatisticContribution contribution)
