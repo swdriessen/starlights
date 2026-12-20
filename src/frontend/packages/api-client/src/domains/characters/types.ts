@@ -1,14 +1,3 @@
-// --- Character portrait ---
-
-export type CharacterPortraitOption = {
-  url: string;
-  description: string;
-};
-
-export type CharacterPortraitOptions = {
-  portraits: CharacterPortraitOption[];
-};
-
 // --- Character list ---
 
 export type CharacterCard = {

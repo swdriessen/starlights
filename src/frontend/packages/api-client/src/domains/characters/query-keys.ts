@@ -10,7 +10,6 @@ export const characterQueryKeys = {
 
   // List queries
   list: () => ["characters", "list"] as const,
-  portraitOptions: () => ["characters", "portrait-options"] as const,
 
   // Single character — parent key for all sub-resources
   details: () => ["characters", "detail"] as const,

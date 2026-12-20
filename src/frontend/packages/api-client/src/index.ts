@@ -6,16 +6,9 @@ export { ApiError } from "./client/api-error.ts";
 export type { ClientConfig, RequestOptions } from "./client/types.ts";
 export type { HttpClient } from "./client/http-client.ts";
 
-// --- Platform domain ---
-export { getPlatformStatus } from "./domains/platform/endpoints.ts";
-export { platformQueryKeys } from "./domains/platform/query-keys.ts";
-export { platformQueryOptions } from "./domains/platform/query-options.ts";
-export type { Status } from "./domains/platform/types.ts";
-
 // --- Characters domain ---
 export {
   getCharacterDetails,
-  getCharacterPortraitOptions,
   getCharacters,
 } from "./domains/characters/endpoints.ts";
 export { characterQueryKeys } from "./domains/characters/query-keys.ts";
@@ -25,6 +18,4 @@ export type {
   CharacterCards,
   CharacterDetails,
   CharacterDetailsResponse,
-  CharacterPortraitOption,
-  CharacterPortraitOptions,
 } from "./domains/characters/types.ts";

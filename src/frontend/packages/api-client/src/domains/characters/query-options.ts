@@ -3,11 +3,9 @@ import type { HttpClient } from "../../client/http-client.ts";
 import type {
   CharacterCards,
   CharacterDetailsResponse,
-  CharacterPortraitOptions,
 } from "./types.ts";
 import {
   getCharacterDetails,
-  getCharacterPortraitOptions,
   getCharacters,
 } from "./endpoints.ts";
 import { characterQueryKeys } from "./query-keys.ts";
@@ -33,12 +31,5 @@ export function characterQueryOptions(client: HttpClient) {
         queryKey: characterQueryKeys.detail(characterId),
         queryFn: ({ signal }) => getCharacterDetails(client, characterId, { signal }),
       }),
-
-    portraitOptions: () =>
-      queryOptions<CharacterPortraitOptions, Error>({
-        queryKey: characterQueryKeys.portraitOptions(),
-        queryFn: ({ signal }) => getCharacterPortraitOptions(client, { signal }),
-      }),
-
   };
 }

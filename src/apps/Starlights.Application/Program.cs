@@ -9,7 +9,6 @@ using Starlights.Modules.Characters.Building;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.RuleSets.DND5E5.Rules;
 using Starlights.RuleSets.Core.Content;
-using Starlights.Platform.Components.FastEndpoints;
 using Starlights.Platform.Components.Serilog;
 using Starlights.Platform.Eventing.EventPublisher;
 using Starlights.Platform.Hosting;
@@ -64,7 +63,6 @@ public sealed class Program
             options.AddEventProcessingComponent();
 
             // platform components
-            options.AddFastEndpointsComponent();
             options.AddSerilogComponent();
             options.AdditionalAssemblies.Add(typeof(EventPublisherComponent).Assembly);
         });

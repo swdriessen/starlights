@@ -4,38 +4,6 @@
  */
 
 export interface paths {
-    "/api/characters/portrait-options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["StarlightsModulesCharactersEndpointsGenerationPortraitOptionsGetCharacterPortraitOptionsEndpoint"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/platform/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["StarlightsPlatformComponentsFastEndpointsPlatformStatusEndpoint"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/identity/antiforgery": {
         parameters: {
             query?: never;
@@ -998,10 +966,6 @@ export interface components {
             canWear: boolean;
             canWield: boolean;
         };
-        CharacterPortraitOption: {
-            url: string;
-            description?: null | string;
-        };
         CharacterPublicCapability: {
             id: string;
             /** Format: int32 */
@@ -1155,9 +1119,6 @@ export interface components {
         GetCharacterDetailsResponse: {
             character: components["schemas"]["CharacterDetailsDataModel"];
         };
-        GetCharacterPortraitOptionsResponse: {
-            portraits?: components["schemas"]["CharacterPortraitOption"][];
-        };
         GetCharactersResponse: {
             characters?: components["schemas"]["CharacterDetailsDataModel"][];
             /** Format: int32 */
@@ -1301,44 +1262,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    StarlightsModulesCharactersEndpointsGenerationPortraitOptionsGetCharacterPortraitOptionsEndpoint: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GetCharacterPortraitOptionsResponse"];
-                };
-            };
-        };
-    };
-    StarlightsPlatformComponentsFastEndpointsPlatformStatusEndpoint: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     GetAntiforgeryToken: {
         parameters: {
             query?: never;
