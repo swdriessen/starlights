@@ -17,39 +17,52 @@ public sealed class AuthoredWeaponAuthorityTests
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
-    public void RequestContributionCachePreservesExpressionAndSourceAndRestoresNestedScopes()
+    public void RequestContributionCachePreservesExpressionAndSourceAndUsesCurrentResolver()
     {
         // arrange
-        static CompiledStatisticContribution Compile(string target, string value, string source)
-        {
-            return BuildViewRequestCache.GetOrCreateContribution(target, value, source, () =>
-            {
-                var expression = NumericExpression.Parse(value);
-                return new(target, source, NumericExpression.References(value),
-                    read => expression.Evaluate(reference => read(reference)));
-            });
-        }
+        using var scope = BuildViewRequestCache.Begin();
 
+        // act
+        var first = CompileContribution("strength.score", "base.score + 1", "first");
+
+        // assert
+        CompileContribution("strength.score", "base.score + 1", "first").Should().BeSameAs(first);
+        first.Evaluate(_ => 10).Should().Be(11);
+        first.Evaluate(_ => null).Should().BeNull();
+        CompileContribution("strength.score", "base.score + 2", "first").Evaluate(_ => 10).Should().Be(12);
+        CompileContribution("strength.score", "base.score + 1", "second").Source.Should().Be("second");
+        CompileContribution("dexterity.score", "base.score + 1", "first").Output.Should().Be("dexterity.score");
+    }
+
+    [TestMethod]
+    public void RequestContributionCacheRestoresNestedScopesAndDoesNotOutliveRequests()
+    {
+        // arrange
         CompiledStatisticContribution first;
+
+        // act
         using (BuildViewRequestCache.Begin())
         {
-            // act
-            first = Compile("strength.score", "base.score + 1", "first");
-
-            // assert
-            Compile("strength.score", "base.score + 1", "first").Should().BeSameAs(first);
-            first.Evaluate(_ => 10).Should().Be(11);
-            first.Evaluate(_ => null).Should().BeNull();
-            Compile("strength.score", "base.score + 2", "first").Evaluate(_ => 10).Should().Be(12);
-            Compile("strength.score", "base.score + 1", "second").Source.Should().Be("second");
-            Compile("dexterity.score", "base.score + 1", "first").Output.Should().Be("dexterity.score");
+            first = CompileContribution("strength.score", "base.score + 1", "first");
             using (BuildViewRequestCache.Begin())
             {
-                Compile("strength.score", "base.score + 1", "first").Should().NotBeSameAs(first);
+                CompileContribution("strength.score", "base.score + 1", "first").Should().NotBeSameAs(first);
             }
-            Compile("strength.score", "base.score + 1", "first").Should().BeSameAs(first);
+            CompileContribution("strength.score", "base.score + 1", "first").Should().BeSameAs(first);
         }
-        Compile("strength.score", "base.score + 1", "first").Should().NotBeSameAs(first);
+
+        // assert
+        CompileContribution("strength.score", "base.score + 1", "first").Should().NotBeSameAs(first);
+    }
+
+    private static CompiledStatisticContribution CompileContribution(string target, string value, string source)
+    {
+        return BuildViewRequestCache.GetOrCreateContribution(target, value, source, () =>
+        {
+            var expression = NumericExpression.Parse(value);
+            return new(target, source, NumericExpression.References(value),
+                read => expression.Evaluate(reference => read(reference)));
+        });
     }
 
     [TestMethod]

@@ -567,7 +567,7 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
         IReadOnlySet<BuildOccurrenceGraph.RuleIdentity>? forcedDisabledRules = null)
     {
         return BuildSnapshotQualification.Evaluate(BuildEvaluationIntent.FromCompositionFacts(facts, ResolveSourceIds(facts)),
-            (disabled, requirement) => EvaluateCore(composition, facts, forcedDisabledRules is null ? disabled
+            (disabled, requirement) => EvaluateCoreProjection(composition, facts, forcedDisabledRules is null ? disabled
                 : new HashSet<BuildOccurrenceGraph.RuleIdentity>(forcedDisabledRules.Concat(disabled is null
                     ? Enumerable.Empty<BuildOccurrenceGraph.RuleIdentity>() : disabled)),
                 projectLevelOnly: requirement is MinimumLevelRequirement),
@@ -1350,7 +1350,13 @@ public sealed partial class BuildRules(ContentPack pack, CharacterContentBinding
     }
 
     private BuildView EvaluateCore(ICharacterComposition composition, BuildFacts facts,
-        IReadOnlySet<BuildOccurrenceGraph.RuleIdentity>? disabledRules = null, bool projectLevelOnly = false)
+        IReadOnlySet<BuildOccurrenceGraph.RuleIdentity>? disabledRules = null)
+    {
+        return EvaluateCoreProjection(composition, facts, disabledRules, projectLevelOnly: false);
+    }
+
+    private BuildView EvaluateCoreProjection(ICharacterComposition composition, BuildFacts facts,
+        IReadOnlySet<BuildOccurrenceGraph.RuleIdentity>? disabledRules, bool projectLevelOnly)
     {
         var intent = BuildEvaluationIntent.FromCompositionFacts(facts, ResolveSourceIds(facts));
         var graph = new BuildOccurrenceGraph(_pack,

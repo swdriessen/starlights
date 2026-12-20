@@ -39,7 +39,7 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext) : NewInte
     {
         var bytes = Image(format);
         using var browser = Files.Browser(_owner);
-        var file = await Upload(browser, bytes, "untrusted-extension.txt");
+        var file = await Files.Upload(browser, bytes, "untrusted-extension.txt");
 
         file.ContentType.Should().Be(mediaType);
         file.SizeBytes.Should().Be(bytes.Length);
@@ -51,9 +51,9 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext) : NewInte
         read.Headers.CacheControl!.NoStore.Should().BeTrue();
         (await read.Content.ReadAsByteArrayAsync(testContext.CancellationToken)).Should().Equal(bytes);
 
-        var second = await Upload(browser, bytes, "replacement.png");
+        var second = await Files.Upload(browser, bytes, "replacement.png");
         second.Id.Should().NotBe(file.Id);
-        using var deleted = await Write(browser, HttpMethod.Delete, $"/api/files/{file.Id}");
+        using var deleted = await Files.Delete(browser, file.Id);
         deleted.StatusCode.Should().Be(HttpStatusCode.NoContent);
         using var absent = await browser.GetAsync(file.ContentUrl, testContext.CancellationToken);
         absent.StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -65,14 +65,14 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext) : NewInte
     public async Task OtherOwners_CannotListInspectReadOrDelete()
     {
         using var owner = Files.Browser(_owner);
-        var file = await Upload(owner, Image());
+        var file = await Files.Upload(owner, Image());
         using var other = Files.Browser(Guid.NewGuid());
 
-        var list = await other.GetFromJsonAsync<FileListResponse>("/api/files", testContext.CancellationToken);
+        var list = await Files.List(other);
         list!.Files.Should().BeEmpty();
         using var metadata = await other.GetAsync($"/api/files/{file.Id}", testContext.CancellationToken);
         using var bytes = await other.GetAsync(file.ContentUrl, testContext.CancellationToken);
-        using var deleted = await Write(other, HttpMethod.Delete, $"/api/files/{file.Id}");
+        using var deleted = await Files.Delete(other, file.Id);
         metadata.StatusCode.Should().Be(HttpStatusCode.NotFound);
         bytes.StatusCode.Should().Be(HttpStatusCode.NotFound);
         deleted.StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -126,10 +126,10 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext) : NewInte
         }
 
         using var browser = Files.Browser(_owner);
-        using var response = await Write(browser, HttpMethod.Post, "/api/files", request);
+        using var response = await Files.UploadRaw(browser, request);
         response.StatusCode.Should().Be(scenario == "oversized" ? HttpStatusCode.RequestEntityTooLarge : HttpStatusCode.BadRequest);
         Files.Content.Count.Should().Be(0);
-        var list = await browser.GetFromJsonAsync<FileListResponse>("/api/files", testContext.CancellationToken);
+        var list = await Files.List(browser);
         list!.Files.Should().BeEmpty();
     }
 
@@ -139,17 +139,17 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext) : NewInte
     public async Task DeletionFailure_RemainsVisibleAndRetryable(bool metadataFailure)
     {
         using var browser = Files.Browser(_owner);
-        var file = await Upload(browser, Image());
+        var file = await Files.Upload(browser, Image());
         Files.Content.FailNextDeletion = !metadataFailure;
         Files.DeletionFailure.FailNextDelete = metadataFailure;
-        using var failed = await Write(browser, HttpMethod.Delete, $"/api/files/{file.Id}");
+        using var failed = await Files.Delete(browser, file.Id);
         failed.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
         var pending = await browser.GetFromJsonAsync<FileResponse>($"/api/files/{file.Id}", testContext.CancellationToken);
         pending!.IsDeleting.Should().BeTrue();
         Files.Content.Count.Should().Be(metadataFailure ? 0 : 1);
         using var hiddenContent = await browser.GetAsync(file.ContentUrl, testContext.CancellationToken);
         hiddenContent.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        using var retry = await Write(browser, HttpMethod.Delete, $"/api/files/{file.Id}");
+        using var retry = await Files.Delete(browser, file.Id);
         retry.StatusCode.Should().Be(HttpStatusCode.NoContent);
         Files.Content.Count.Should().Be(0);
     }
@@ -162,7 +162,7 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext) : NewInte
     {
         var bytes = format == "png" ? AnimatedImageFixtures.Png() : AnimatedImageFixtures.Webp(includeSecondFrame: format != "webp-single-frame");
         using var browser = Files.Browser(_owner);
-        using var response = await Write(browser, HttpMethod.Post, "/api/files", Request(bytes));
+        using var response = await Files.UploadRaw(browser, Request(bytes));
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>(testContext.CancellationToken);
         problem.GetProperty("detail").GetString().Should().Be("Animated images are not supported.");
@@ -174,7 +174,7 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext) : NewInte
     {
         using var browser = Files.Browser(_owner);
         var bytes = Image(width: ImageUploadValidator.MaximumDimension, height: ImageUploadValidator.MaximumDimension);
-        var file = await Upload(browser, bytes);
+        var file = await Files.Upload(browser, bytes);
         file.SizeBytes.Should().Be(bytes.Length);
     }
 
@@ -191,7 +191,7 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext) : NewInte
         AnimatedImageFixtures.WritePngChunk(output, "tEXt", metadata);
         output.Write(image.AsSpan(image.Length - 12));
         using var browser = Files.Browser(_owner);
-        var file = await Upload(browser, output.ToArray());
+        var file = await Files.Upload(browser, output.ToArray());
         file.SizeBytes.Should().Be(ImageUploadValidator.MaximumBytes);
     }
 
@@ -203,10 +203,10 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext) : NewInte
         using var browser = Files.Browser(_owner);
         Files.PersistenceFailure.FailNextSave = true;
         Files.Content.FailNextDeletion = cleanupFails;
-        using var response = await Write(browser, HttpMethod.Post, "/api/files", Request(Image()));
+        using var response = await Files.UploadRaw(browser, Request(Image()));
         response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
         Files.Content.Count.Should().Be(cleanupFails ? 1 : 0);
-        var list = await browser.GetFromJsonAsync<FileListResponse>("/api/files", testContext.CancellationToken);
+        var list = await Files.List(browser);
         list!.Files.Should().BeEmpty();
     }
 
@@ -225,36 +225,14 @@ public sealed class PrivateFileEndpointsTests(TestContext testContext) : NewInte
             await context.SaveChangesAsync(testContext.CancellationToken);
         }
         using var browser = Files.Browser(_owner);
-        var first = await browser.GetFromJsonAsync<FileListResponse>("/api/files", testContext.CancellationToken);
+        var first = await Files.List(browser);
         first!.Files.Should().HaveCount(50);
         first.NextOffset.Should().Be(50);
-        var second = await browser.GetFromJsonAsync<FileListResponse>($"/api/files?offset={first.NextOffset}", testContext.CancellationToken);
+        var nextOffset = first.NextOffset ?? throw new InvalidOperationException("The first file page has no next offset.");
+        var second = await Files.List(browser, nextOffset);
         second!.Files.Should().ContainSingle();
         second.NextOffset.Should().BeNull();
         first.Files.Select(file => file.Id).Should().NotContain(second.Files.Single().Id);
-    }
-
-    private async Task<FileResponse> Upload(HttpClient browser, byte[] bytes, string name = "portrait.png")
-    {
-        using var response = await Write(browser, HttpMethod.Post, "/api/files", Request(bytes) with { FileName = name });
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-        var file = await response.Content.ReadFromJsonAsync<FileResponse>(testContext.CancellationToken);
-        file.Should().NotBeNull();
-        response.Headers.Location!.OriginalString.Should().Be($"/api/files/{file!.Id}");
-        return file;
-    }
-
-    private async Task<HttpResponseMessage> Write(HttpClient browser, HttpMethod method, string path, UploadFileRequest? body = null)
-    {
-        var token = await browser.GetFromJsonAsync<JsonElement>("/api/identity/antiforgery", testContext.CancellationToken);
-        using var request = new HttpRequestMessage(method, path);
-        request.Headers.Add(token.GetProperty("headerName").GetString()!, token.GetProperty("requestToken").GetString());
-        if (body is not null)
-        {
-            request.Content = JsonContent.Create(body);
-        }
-
-        return await browser.SendAsync(request, testContext.CancellationToken);
     }
 
     private static UploadFileRequest Request(byte[] bytes)

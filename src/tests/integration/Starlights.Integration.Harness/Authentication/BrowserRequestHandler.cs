@@ -5,7 +5,7 @@ using Starlights.Modules.Identity.Features.Antiforgery;
 namespace Starlights.Integration.Authentication;
 
 /// <summary>
-/// Sends browser JSON writes with a per-browser antiforgery token.
+/// Sends browser writes with a per-browser antiforgery token.
 /// </summary>
 public sealed class BrowserRequestHandler(IntegrationTestContext testContext)
 {
@@ -14,10 +14,27 @@ public sealed class BrowserRequestHandler(IntegrationTestContext testContext)
     /// <summary>
     /// Sends a JSON POST and returns a response owned by the caller.
     /// </summary>
-    public async Task<HttpResponseMessage> PostJson(HttpClient browser, string path, object body)
+    public Task<HttpResponseMessage> PostJson(HttpClient browser, string path, object body)
+    {
+        return Write(browser, path, HttpMethod.Post, body);
+    }
+
+    /// <summary>
+    /// Sends a DELETE and returns a response owned by the caller.
+    /// </summary>
+    public Task<HttpResponseMessage> Delete(HttpClient browser, string path)
+    {
+        return Write(browser, path, HttpMethod.Delete, null);
+    }
+
+    private async Task<HttpResponseMessage> Write(HttpClient browser, string path, HttpMethod method, object? body)
     {
         var token = await GetAntiforgeryToken(browser);
-        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };
+        using var request = new HttpRequestMessage(method, path);
+        if (method == HttpMethod.Post)
+        {
+            request.Content = JsonContent.Create(body);
+        }
         request.Headers.Add(token.HeaderName, token.RequestToken);
         return await browser.SendAsync(request, testContext.CancellationToken);
     }

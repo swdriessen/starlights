@@ -221,6 +221,8 @@ restarts the application while preserving the test's isolated storage, so restar
 journeys do not need standalone application factories. Raw cookie-replay checks
 can use `Host.CreateBrowserClient(handleCookies: false)` without automatic
 antiforgery injection or redirects.
+Private-file upload, list and delete journeys use `FileDriver`; its POST and
+DELETE writes share the harness-owned browser token and cancellation helper.
 
 ### Character-builder acceptance
 
