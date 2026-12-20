@@ -38,29 +38,3 @@ export type CharacterDetails = {
 export type CharacterDetailsResponse = {
   character: CharacterDetails;
 };
-
-// --- Ability scores ---
-
-export type AbilityScore = {
-  id: string;
-  abilityScoreId: string;
-  name: string;
-  abbreviation: string;
-  baseScore: number;
-  additionalScore: number;
-  calculatedScore: number;
-  calculatedModifier: number;
-};
-
-export type AbilityScores = {
-  abilityScores: AbilityScore[];
-};
-
-// --- Mutations: Ability score updates ---
-
-export type UpdateAbilityScoreRequest = {
-  abilityScoreId: string;
-  value: number;
-};
-
-export type UpdateAbilityScoreResponse = AbilityScore;

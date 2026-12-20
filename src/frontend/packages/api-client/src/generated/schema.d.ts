@@ -20,55 +20,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/characters/{characterId}/ability-scores/{abilityScoreId}/base": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["StarlightsModulesCharactersEndpointsCharactersAbilityScoresUpdateBaseScoreUpdateAbilityBaseScoreEndpoint"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/characters/{characterId}/ability-scores/{abilityScoreId}/additional": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["StarlightsModulesCharactersEndpointsCharactersAbilityScoresUpdateAdditionalScoreUpdateAbilityAdditionalScoreEndpoint"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/characters/{characterId}/ability-scores": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["StarlightsModulesCharactersEndpointsCharactersAbilityScoresGetAbilitiesGetAbilityScoresEndpoint"];
-        put?: never;
-        /** Record valid partial or complete inputs for the saved ability method. */
-        post: operations["AssignCharacterAbilities"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/platform/status": {
         parameters: {
             query?: never;
@@ -322,6 +273,23 @@ export interface paths {
         put?: never;
         /** Set or clear an explicitly offered Character Option. */
         post: operations["SetCharacterOption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{characterId}/ability-scores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record valid partial or complete inputs for the saved ability method. */
+        post: operations["AssignCharacterAbilities"];
         delete?: never;
         options?: never;
         head?: never;
@@ -620,20 +588,6 @@ export interface components {
             count: number | string;
             /** Format: int32 */
             amount: number | string;
-        };
-        AbilityScoreDataModel: {
-            /** Format: uuid */
-            abilityScoreId?: string;
-            name?: string;
-            abbreviation?: string;
-            /** Format: int32 */
-            baseScore?: number | string;
-            /** Format: int32 */
-            additionalScore?: number | string;
-            /** Format: int32 */
-            calculatedScore?: number | string;
-            /** Format: int32 */
-            calculatedModifier?: number | string;
         };
         AntiforgeryResponse: {
             requestToken: string;
@@ -1198,9 +1152,6 @@ export interface components {
             /** Format: int32 */
             rawInput: number;
         };
-        GetAbilityScoresResponse: {
-            abilityScores?: components["schemas"]["AbilityScoreDataModel"][];
-        };
         GetCharacterDetailsResponse: {
             character: components["schemas"]["CharacterDetailsDataModel"];
         };
@@ -1337,38 +1288,6 @@ export interface components {
             username: string;
             password: string;
         };
-        UpdateAbilityAdditionalScoreRequest: {
-            /** Format: int32 */
-            value?: number | string;
-        };
-        UpdateAbilityAdditionalScoreResponse: {
-            /** Format: uuid */
-            abilityScoreId?: string;
-            /** Format: int32 */
-            baseScore?: number | string;
-            /** Format: int32 */
-            additionalScore?: number | string;
-            /** Format: int32 */
-            calculatedScore?: number | string;
-            /** Format: int32 */
-            calculatedModifier?: number | string;
-        };
-        UpdateAbilityBaseScoreRequest: {
-            /** Format: int32 */
-            value?: number | string;
-        };
-        UpdateAbilityBaseScoreResponse: {
-            /** Format: uuid */
-            abilityScoreId?: string;
-            /** Format: int32 */
-            baseScore?: number | string;
-            /** Format: int32 */
-            additionalScore?: number | string;
-            /** Format: int32 */
-            calculatedScore?: number | string;
-            /** Format: int32 */
-            calculatedModifier?: number | string;
-        };
         UploadFileRequest: {
             fileName: string;
             contentBase64: string;
@@ -1398,132 +1317,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GetCharacterPortraitOptionsResponse"];
-                };
-            };
-        };
-    };
-    StarlightsModulesCharactersEndpointsCharactersAbilityScoresUpdateBaseScoreUpdateAbilityBaseScoreEndpoint: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateAbilityBaseScoreRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UpdateAbilityBaseScoreResponse"];
-                };
-            };
-        };
-    };
-    StarlightsModulesCharactersEndpointsCharactersAbilityScoresUpdateAdditionalScoreUpdateAbilityAdditionalScoreEndpoint: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateAbilityAdditionalScoreRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UpdateAbilityAdditionalScoreResponse"];
-                };
-            };
-        };
-    };
-    StarlightsModulesCharactersEndpointsCharactersAbilityScoresGetAbilitiesGetAbilityScoresEndpoint: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GetAbilityScoresResponse"];
-                };
-            };
-        };
-    };
-    AssignCharacterAbilities: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                characterId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssignCharacterAbilitiesRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CharacterBuildResponse"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
                 };
             };
         };
@@ -2196,6 +1989,64 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SetCharacterOptionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterBuildResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CharacterConflictProblem"];
+                };
+            };
+        };
+    };
+    AssignCharacterAbilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                characterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignCharacterAbilitiesRequest"];
             };
         };
         responses: {

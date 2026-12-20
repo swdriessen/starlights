@@ -14,24 +14,17 @@ export type { Status } from "./domains/platform/types.ts";
 
 // --- Characters domain ---
 export {
-  getAbilityScores,
   getCharacterDetails,
   getCharacterPortraitOptions,
   getCharacters,
-  updateAdditionalAbilityScore,
-  updateBaseAbilityScore,
 } from "./domains/characters/endpoints.ts";
 export { characterQueryKeys } from "./domains/characters/query-keys.ts";
 export { characterQueryOptions } from "./domains/characters/query-options.ts";
 export type {
-  AbilityScore,
-  AbilityScores,
   CharacterCard,
   CharacterCards,
   CharacterDetails,
   CharacterDetailsResponse,
   CharacterPortraitOption,
   CharacterPortraitOptions,
-  UpdateAbilityScoreRequest,
-  UpdateAbilityScoreResponse,
 } from "./domains/characters/types.ts";

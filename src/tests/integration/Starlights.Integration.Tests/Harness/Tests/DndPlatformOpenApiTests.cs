@@ -14,6 +14,28 @@ public sealed class DndPlatformOpenApiTests : NewIntegrationTestBase
     }
 
     [TestMethod]
+    public async Task LegacyAbilityScoreRoutes_AreAbsentWhileBuildEditRemains()
+    {
+        // arrange
+        using var client = Host.CreateClient();
+
+        // act
+        using var response = await client.GetAsync("/openapi/v1.json", TestContext.CancellationToken);
+
+        // assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        var paths = document.RootElement.GetProperty("paths");
+        var abilityScores = paths.GetProperty("/api/characters/{characterId}/ability-scores");
+        abilityScores.TryGetProperty("get", out _).Should().BeFalse();
+        abilityScores.TryGetProperty("post", out _).Should().BeTrue();
+        paths.TryGetProperty("/api/characters/{characterId}/ability-scores/{abilityScoreId}/base", out _)
+            .Should().BeFalse();
+        paths.TryGetProperty("/api/characters/{characterId}/ability-scores/{abilityScoreId}/additional", out _)
+            .Should().BeFalse();
+    }
+
+    [TestMethod]
     public async Task SelectedComponent_ExposesDndRoutesAndPreservesOpenApiContracts()
     {
         // arrange

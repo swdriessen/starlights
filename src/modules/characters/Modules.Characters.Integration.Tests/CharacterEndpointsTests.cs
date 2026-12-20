@@ -292,7 +292,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         using var unknown = await owner.GetAsync($"/api/characters/{Guid.NewGuid()}", testContext.CancellationToken);
         unknown.StatusCode.Should().Be(HttpStatusCode.NotFound);
         using var legacyRead = await owner.GetAsync($"/api/characters/{id}/ability-scores", testContext.CancellationToken);
-        legacyRead.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        legacyRead.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
     }
 
     [TestMethod]

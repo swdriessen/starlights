@@ -1,13 +1,11 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { HttpClient } from "../../client/http-client.ts";
 import type {
-  AbilityScores,
   CharacterCards,
   CharacterDetailsResponse,
   CharacterPortraitOptions,
 } from "./types.ts";
 import {
-  getAbilityScores,
   getCharacterDetails,
   getCharacterPortraitOptions,
   getCharacters,
@@ -42,10 +40,5 @@ export function characterQueryOptions(client: HttpClient) {
         queryFn: ({ signal }) => getCharacterPortraitOptions(client, { signal }),
       }),
 
-    abilityScores: (characterId: string) =>
-      queryOptions<AbilityScores, Error>({
-        queryKey: characterQueryKeys.abilityScores(characterId),
-        queryFn: ({ signal }) => getAbilityScores(client, characterId, { signal }),
-      }),
   };
 }
