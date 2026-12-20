@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Starlights.Modules.Characters.Domain.Building;
 using Starlights.Modules.Characters.Domain.Characters;
 using Starlights.RuleSets.Core.Content;
+using Starlights.RuleSets.Core.Computation;
 using Starlights.RuleSets.DND5E5.Building;
 using Starlights.RuleSets.DND5E5.Content;
 using Starlights.RuleSets.DND5E5.Rules;
@@ -14,6 +15,55 @@ namespace Starlights.RuleSets.DND5E5.Tests.Building;
 public sealed class AuthoredWeaponAuthorityTests
 {
     public TestContext TestContext { get; set; } = null!;
+
+    [TestMethod]
+    public void RequestContributionCachePreservesExpressionAndSourceAndUsesCurrentResolver()
+    {
+        // arrange
+        using var scope = BuildViewRequestCache.Begin();
+
+        // act
+        var first = CompileContribution("strength.score", "base.score + 1", "first");
+
+        // assert
+        CompileContribution("strength.score", "base.score + 1", "first").Should().BeSameAs(first);
+        first.Evaluate(_ => 10).Should().Be(11);
+        first.Evaluate(_ => null).Should().BeNull();
+        CompileContribution("strength.score", "base.score + 2", "first").Evaluate(_ => 10).Should().Be(12);
+        CompileContribution("strength.score", "base.score + 1", "second").Source.Should().Be("second");
+        CompileContribution("dexterity.score", "base.score + 1", "first").Output.Should().Be("dexterity.score");
+    }
+
+    [TestMethod]
+    public void RequestContributionCacheRestoresNestedScopesAndDoesNotOutliveRequests()
+    {
+        // arrange
+        CompiledStatisticContribution first;
+
+        // act
+        using (BuildViewRequestCache.Begin())
+        {
+            first = CompileContribution("strength.score", "base.score + 1", "first");
+            using (BuildViewRequestCache.Begin())
+            {
+                CompileContribution("strength.score", "base.score + 1", "first").Should().NotBeSameAs(first);
+            }
+            CompileContribution("strength.score", "base.score + 1", "first").Should().BeSameAs(first);
+        }
+
+        // assert
+        CompileContribution("strength.score", "base.score + 1", "first").Should().NotBeSameAs(first);
+    }
+
+    private static CompiledStatisticContribution CompileContribution(string target, string value, string source)
+    {
+        return BuildViewRequestCache.GetOrCreateContribution(target, value, source, () =>
+        {
+            var expression = NumericExpression.Parse(value);
+            return new(target, source, NumericExpression.References(value),
+                read => expression.Evaluate(reference => read(reference)));
+        });
+    }
 
     [TestMethod]
     public void WeaponRequestViewCacheIsScopedToTheExactRulesAndComposition()

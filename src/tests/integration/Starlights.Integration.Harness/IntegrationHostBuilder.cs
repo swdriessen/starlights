@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Starlights.Application;
@@ -186,6 +187,12 @@ public class IntegrationHostBuilder
                 // configure additional services for integration tests
                 builder.ConfigureTestServices(services =>
                 {
+                    // Keep host diagnostics local; the production Serilog OTLP sink can spend
+                    // several seconds retrying and flushing an unavailable collector on disposal.
+                    services.RemoveAll<ILoggerFactory>();
+                    services.AddLogging(logging => logging.ClearProviders().AddConsole()
+                        .AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Error));
+
                     if (options.UseTestAuthentication)
                     {
                         services.RemoveAll<DbContextOptions<IdentityContext>>();

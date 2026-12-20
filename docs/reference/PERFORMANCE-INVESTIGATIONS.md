@@ -14,6 +14,14 @@ View spans include Choice, class Choice, Selection and occurrence counts;
 qualification spans include pass counts. These show repeated evaluation
 without recording private answers or content.
 
+DND5E5 requests share a bounded, request-local cache of pure build projections
+and immutable compiled statistic contributions. Contribution keys include the
+output, expression and source; calculated values still use each snapshot's
+dependency resolver. Conditional level checks rebuild their independent
+occurrence graph and validate saved gains without projecting unrelated
+Selection options or sheet presentation. Statistic-dependent requirements
+continue to use a full independent calculation.
+
 The same-named meter exports `starlights.character.revisions`, a counter of
 committed revision increments. Its only dimension is `character.edit.origin`
 (`direct` or `preview`); a confirmed preview counts once, while creation,
@@ -58,8 +66,11 @@ or scenario-specific metric output.
 EF command instrumentation is disabled by default in the test telemetry
 environment. This mode replaces the host's public tracing-provider registration
 before startup with test tracing for application, ASP.NET and HTTP operations;
-it does not claim parity with production tracing configuration. Production
-logging and metrics remain registered. To verify actual production EF tracing,
+it does not claim parity with production tracing configuration. Integration
+hosts use local console logging instead of the production Serilog OTLP sink,
+avoiding collector retry and flush waits during disposal. Caller-supplied
+logging providers remain available; browser environments retain their logging
+override. Production metrics remain registered. To verify actual production EF tracing,
 opt into `.WithEntityFrameworkCoreInstrumentation()` on the telemetry builder.
 That mode retains the production provider and its original
 `EnrichWithIDbCommand` callback unchanged.

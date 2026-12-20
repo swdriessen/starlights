@@ -54,6 +54,12 @@ public sealed class DndPlatformComponent : IExplicitPlatformComponent
             throw new InvalidOperationException("DND5E5 endpoints require a WebApplication host.");
         }
 
+        app.Use(async (_, next) =>
+        {
+            using var viewCache = BuildViewRequestCache.Begin();
+            await next();
+        });
+
         app.MapAuthoredAdvancement();
         app.MapNumericFeatDecisions();
         app.MapAuthoredWeapons();
