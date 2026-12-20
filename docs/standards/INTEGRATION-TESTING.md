@@ -66,8 +66,8 @@ verification.
   not replaced by in-process API checks.
 - **Test budget:** Integration and acceptance tests share a default budget of
   120 seconds, defined once as `TestConstants.Timeout` in the harness and used
-  as the default `IntegrationHostOptions.TestTimeout`, which counts from host
-  build. A test with a `[Timeout]` attribute uses `TestConstants.Timeout`.
+  as the default `IntegrationHostOptions.TestTimeout`,   which counts from first use
+    of the host's test context. A test with a `[Timeout]` attribute uses `TestConstants.Timeout`.
   The earlier 30-second default suited tests that did less; under the
   method-level parallel suite, ordinary tests exceeded it. At 120 seconds, a
   test that hits the default usually tests or does too much: split it or
