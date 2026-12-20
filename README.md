@@ -84,6 +84,7 @@ creation fails and changing the secret does not change its password; see
 
 For development commands, tests and a disposable verification environment, see
 the [development and verification reference](docs/reference/DEVELOPMENT.md).
+For CLI installation and usage, see the [Starlights CLI README](tools/starlights-cli/README.md).
 
 ## Architecture
 

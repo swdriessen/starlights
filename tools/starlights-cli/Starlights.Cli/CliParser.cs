@@ -13,11 +13,16 @@ internal sealed class CliParser
     private readonly Option<bool> _noTests = new("--no-tests") { Description = "Build only; cannot be combined with --benchmark." };
     private readonly Option<string> _benchmark = new("--benchmark") { Description = "Reuse a benchmark run instead of building and testing.", HelpName = "run-directory" };
     private readonly Option<int> _sinceDays = new("--since-days") { Description = "Git history window in days (1-365).", HelpName = "days", DefaultValueFactory = _ => 14 };
-    private readonly Option<bool> _dependencies = new("--dependencies") { Description = "Query NuGet and npm for outdated and vulnerable packages (network access)." };
+    private readonly Option<bool> _dependencies = new("--dependencies") { Description = "Query NuGet for outdated and vulnerable packages and npm for outdated packages (network access)." };
     private readonly Option<string> _output = new("--output") { Description = "Report directory (default: artifacts/scout/<id>); checkout paths must be Git-ignored.", HelpName = "directory" };
     private readonly Argument<string> _snapshotRepository = new("repository") { Arity = ArgumentArity.ZeroOrOne, DefaultValueFactory = _ => "." };
     private readonly Argument<string> _snapshotBefore = new("before");
     private readonly Argument<string> _snapshotAfter = new("after");
+    private readonly Option<string> _topic = new("--topic")
+    {
+        Description = $"Scan one topic (default: all). Topics: {string.Join(", ", ScanTopics.All)}. The selected baseline still runs.",
+        HelpName = "topic"
+    };
 
     internal CliParser()
     {
@@ -28,7 +33,7 @@ internal sealed class CliParser
         var verify = new Command("verify", "Run verification workflows.") { SmokeCommand };
         ScanCommand = new Command("scan", "Collect improvement signals (default: build and test using PowerShell 7.2+).")
         {
-            _noTests, _benchmark, _sinceDays, _dependencies, _output
+            _noTests, _benchmark, _sinceDays, _dependencies, _output, _topic
         };
         SnapshotCaptureCommand = new Command("capture", "Capture a repository snapshot.") { _snapshotRepository };
         SnapshotCompareCommand = new Command("compare", "Compare two repository snapshots.") { _snapshotBefore, _snapshotAfter };
@@ -64,6 +69,13 @@ internal sealed class CliParser
             if (result.Tokens.Count != 1 || result.Tokens[0].Value.StartsWith("--", StringComparison.Ordinal))
             {
                 result.AddError("--output requires a directory.");
+            }
+        });
+        _topic.Validators.Add(result =>
+        {
+            if (result.Tokens.Count != 1 || !ScanTopics.All.Contains(result.Tokens[0].Value, StringComparer.Ordinal))
+            {
+                result.AddError($"--topic requires one of: {string.Join(", ", ScanTopics.All)}.");
             }
         });
         ScanCommand.Validators.Add(result =>
@@ -112,6 +124,6 @@ internal sealed class CliParser
         {
             baseline = ScanOptions.BuildOnly;
         }
-        return new ScanOptions(baseline, benchmark, result.GetValue(_sinceDays), result.GetValue(_dependencies), result.GetValue(_output));
+        return new ScanOptions(baseline, benchmark, result.GetValue(_sinceDays), result.GetValue(_dependencies), result.GetValue(_output), result.GetValue(_topic));
     }
 }
