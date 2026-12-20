@@ -15,6 +15,9 @@ internal sealed class CliParser
     private readonly Option<int> _sinceDays = new("--since-days") { Description = "Git history window in days (1-365).", HelpName = "days", DefaultValueFactory = _ => 14 };
     private readonly Option<bool> _dependencies = new("--dependencies") { Description = "Query NuGet and npm for outdated and vulnerable packages (network access)." };
     private readonly Option<string> _output = new("--output") { Description = "Report directory (default: artifacts/scout/<id>); checkout paths must be Git-ignored.", HelpName = "directory" };
+    private readonly Argument<string> _snapshotRepository = new("repository") { Arity = ArgumentArity.ZeroOrOne, DefaultValueFactory = _ => "." };
+    private readonly Argument<string> _snapshotBefore = new("before");
+    private readonly Argument<string> _snapshotAfter = new("after");
 
     internal CliParser()
     {
@@ -27,7 +30,10 @@ internal sealed class CliParser
         {
             _noTests, _benchmark, _sinceDays, _dependencies, _output
         };
-        Root = new RootCommand("Starlights development tools. Run as dotnet starlights. Results are JSON on stdout; progress and errors on stderr. Exit codes: 0 success, 1 failure, 2 invalid arguments, 130 interrupted.") { verify, ScanCommand };
+        SnapshotCaptureCommand = new Command("capture", "Capture a repository snapshot.") { _snapshotRepository };
+        SnapshotCompareCommand = new Command("compare", "Compare two repository snapshots.") { _snapshotBefore, _snapshotAfter };
+        var snapshot = new Command("snapshot", "Capture and compare repository state.") { SnapshotCaptureCommand, SnapshotCompareCommand };
+        Root = new RootCommand("Starlights development tools. Run as dotnet starlights. Results are JSON on stdout; progress and errors on stderr. Exit codes: 0 success, 1 failure, 2 invalid arguments, 130 interrupted.") { verify, ScanCommand, snapshot };
         _slowMo.Validators.Add(result =>
         {
             if (result.Tokens.Count != 1
@@ -72,6 +78,18 @@ internal sealed class CliParser
     internal RootCommand Root { get; }
     internal Command SmokeCommand { get; }
     internal Command ScanCommand { get; }
+    internal Command SnapshotCaptureCommand { get; }
+    internal Command SnapshotCompareCommand { get; }
+
+    internal string GetSnapshotRepository(ParseResult result)
+    {
+        return result.GetValue(_snapshotRepository) ?? ".";
+    }
+
+    internal (string Before, string After) GetSnapshotFiles(ParseResult result)
+    {
+        return (result.GetValue(_snapshotBefore)!, result.GetValue(_snapshotAfter)!);
+    }
 
     internal SmokeOptions GetSmokeOptions(ParseResult result)
     {

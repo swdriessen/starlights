@@ -29,27 +29,43 @@ operations: removing a reference does not itself reclaim worktree disk space.
 ## Uncommitted snapshots
 
 When local commits are restricted, verify uncommitted state with the
-versioned repository snapshot command. Implementer and verifier run it
-from the repository root with writers paused. The snapshot is a fingerprint
-and manifest of repository state, not a copy of the checkout or its
-environment. For example, in PowerShell, use distinct, Git-ignored paths for
-each capture:
+versioned Starlights CLI snapshot command. Install the CLI using the
+[local CLI setup](../reference/DEVELOPMENT.md#net-cli) first.
+Implementer and verifier run it from the repository root with writers paused.
+The snapshot is a fingerprint and manifest of repository state, not a copy of
+the checkout or its environment. In PowerShell, use distinct, Git-ignored paths
+for each capture:
 
 ```powershell
-node tools\repository-snapshot.mjs capture . | Set-Content -Encoding utf8 .agent-work\before.json
+dotnet starlights snapshot capture . | Set-Content -Encoding utf8 .agent-work\before.json
 if ($LASTEXITCODE -ne 0) { throw 'Snapshot capture failed' }
-node tools\repository-snapshot.mjs capture . | Set-Content -Encoding utf8 .agent-work\review.json
+dotnet starlights snapshot capture . | Set-Content -Encoding utf8 .agent-work\review.json
 if ($LASTEXITCODE -ne 0) { throw 'Snapshot capture failed' }
-node tools\repository-snapshot.mjs compare .agent-work\before.json .agent-work\review.json
+dotnet starlights snapshot compare .agent-work\before.json .agent-work\review.json
 ```
 
-Compare exits 0 for a match, 1 for changed content and 2 for an error or a
-different algorithm version; recapture both sides with the same version.
-If the snapshot changed, stop, identify the owner and impact, rerun
-invalidated checks and retry on a stable snapshot. The fingerprint covers
-`HEAD`, the index and non-ignored working files; it excludes ignored files,
-installed dependencies and the environment, and fails explicitly on
-unsupported file types. See `tools/repository-snapshot.mjs` for the manifest.
+Capture writes JSON to stdout and errors to stderr; it exits 0 on success or 2
+on error. Compare writes a JSON result with changed paths and fields to stdout;
+it exits 0 for a match, 1 for changes and 2 for an error or incompatible
+algorithm. It reports errors on stderr. Capture defaults to the current
+repository when its optional path is omitted. Git is required; on Unix the
+command also uses `/bin/sh`, `readlink` and `stat`.
+
+The CLI format `starlights-cli-repository-snapshot-sha256-v1` is distinct from
+the Node script's format. Do not compare one format with the other; recapture
+both sides with the same tool. If the snapshot changed, stop, identify the
+owner and impact, rerun invalidated checks and retry on a stable snapshot.
+The fingerprint covers `HEAD`, the index, status and non-ignored working
+files; it excludes ignored files, installed dependencies and the environment.
+Capture reads twice to detect changes between passes, but does not freeze
+writers or guarantee detection of changes reverted between observations.
+It rejects unsupported file types and symlink parents.
+
+Ordinary Unicode paths are supported. The CLI fails explicitly for Git paths
+that are not UTF-8. For raw non-UTF-8 Unix filenames, use the retained
+`node tools/repository-snapshot.mjs capture [repository]` and
+`node tools/repository-snapshot.mjs compare <before.json> <after.json>` for
+both captures and comparison instead. The fallback requires Node.
 
 ## Offline verification preflight
 

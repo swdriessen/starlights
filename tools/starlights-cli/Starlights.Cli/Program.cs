@@ -29,6 +29,17 @@ if (parseResult.CommandResult.Command == parser.ScanCommand)
     return await ScanCommand.RunAsync(parser.GetScanOptions(parseResult));
 }
 
+if (parseResult.CommandResult.Command == parser.SnapshotCaptureCommand)
+{
+    return await RepositorySnapshot.CaptureCommandAsync(parser.GetSnapshotRepository(parseResult));
+}
+
+if (parseResult.CommandResult.Command == parser.SnapshotCompareCommand)
+{
+    var (before, after) = parser.GetSnapshotFiles(parseResult);
+    return await RepositorySnapshot.CompareCommandAsync(before, after);
+}
+
 if (parseResult.CommandResult.Command != parser.SmokeCommand)
 {
     const string error = "A command is required. Use --help for usage.";
