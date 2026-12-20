@@ -4,18 +4,8 @@ namespace Starlights.Cli.Scan;
 
 internal static class ScanCommand
 {
-    internal static async Task<int> RunAsync(string[] args)
+    internal static async Task<int> RunAsync(ScanOptions options)
     {
-        ScanOptions options;
-        try
-        {
-            options = ScanOptions.Parse(args);
-        }
-        catch (ArgumentException exception)
-        {
-            return InvalidArguments(exception);
-        }
-
         using var cancellation = new CancellationTokenSource();
         ConsoleCancelEventHandler interrupt = (_, eventArgs) =>
         {

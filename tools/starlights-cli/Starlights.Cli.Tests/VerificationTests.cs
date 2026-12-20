@@ -9,11 +9,12 @@ public sealed class VerificationTests
     public void HumanMode_IsVisibleAndSlowedWithIndependentDelay()
     {
         // act / assert
-        Assert.AreEqual(new SmokeOptions(false, 0), SmokeOptions.Parse(["verify", "smoke"]));
-        Assert.AreEqual(new SmokeOptions(true, 500), SmokeOptions.Parse(["verify", "smoke", "--human"]));
-        Assert.AreEqual(new SmokeOptions(true, 0), SmokeOptions.Parse(["verify", "smoke", "--slow-mo", "0", "--human"]));
-        Assert.AreEqual(new SmokeOptions(true, 1000), SmokeOptions.Parse(["verify", "smoke", "--headed", "--slow-mo", "1000"]));
-        Assert.AreEqual(new SmokeOptions(false, 0, Video: true), SmokeOptions.Parse(["verify", "smoke", "--video"]));
+        Assert.AreEqual(new SmokeOptions(false, 0), ParseSmoke(["verify", "smoke"]));
+        Assert.AreEqual(new SmokeOptions(true, 500), ParseSmoke(["verify", "smoke", "--human"]));
+        Assert.AreEqual(new SmokeOptions(true, 0), ParseSmoke(["verify", "smoke", "--slow-mo", "0", "--human"]));
+        Assert.AreEqual(new SmokeOptions(true, 1000), ParseSmoke(["verify", "smoke", "--headed", "--slow-mo", "1000"]));
+        Assert.AreEqual(new SmokeOptions(true, 1000), ParseSmoke(["verify", "smoke", "--headed", "--slow-mo=1000"]));
+        Assert.AreEqual(new SmokeOptions(false, 0, Video: true), ParseSmoke(["verify", "smoke", "--video"]));
     }
 
     [TestMethod]
@@ -26,7 +27,18 @@ public sealed class VerificationTests
     public void InvalidOptions_FailBeforeStartingResources(params string[] args)
     {
         // act / assert
-        Assert.ThrowsExactly<ArgumentException>(() => SmokeOptions.Parse(["verify", "smoke", .. args]));
+        Assert.ThrowsExactly<ArgumentException>(() => ParseSmoke(["verify", "smoke", .. args]));
+    }
+
+    private static SmokeOptions ParseSmoke(string[] args)
+    {
+        var parser = new CliParser();
+        var result = parser.Root.Parse(args);
+        if (result.Errors.Count > 0)
+        {
+            throw new ArgumentException(result.Errors[0].Message);
+        }
+        return parser.GetSmokeOptions(result);
     }
 
     [TestMethod]

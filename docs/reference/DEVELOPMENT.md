@@ -96,11 +96,15 @@ on completion or a handled failure. It does not verify public registration,
 create a Character, or seed an account automatically during startup.
 
 Progress is written to stderr; stdout contains only the final JSON result
-(or help text when requested). Agents should invoke the installed tool:
+(or help or version text when requested). Agents should invoke the installed tool:
 
 ```powershell
 dotnet starlights verify smoke
 ```
+
+Use `dotnet starlights --help` (or `-h`) to list commands, and append
+`--help` or `-h` to `verify`, `verify smoke`, or `scan` for command-specific
+usage and options.
 
 Exit codes are 0 for a passed journey and cleanup, 1 for failure, 2 for invalid
 arguments, and 130 for interruption. A credential-free result is

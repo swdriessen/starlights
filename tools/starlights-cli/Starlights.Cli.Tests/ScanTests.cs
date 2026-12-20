@@ -9,10 +9,11 @@ public sealed class ScanTests
     public void Options_SelectBaselineAndValidateValues()
     {
         // act / assert
-        Assert.AreEqual(new ScanOptions(ScanOptions.RunTests, null, 14, false, null), ScanOptions.Parse(["scan"]));
+        Assert.AreEqual(new ScanOptions(ScanOptions.RunTests, null, 14, false, null), ParseOptions(["scan"]));
         Assert.AreEqual(new ScanOptions(ScanOptions.BuildOnly, null, 30, true, "out"),
-            ScanOptions.Parse(["scan", "--no-tests", "--since-days", "30", "--dependencies", "--output", "out"]));
-        Assert.AreEqual(new ScanOptions(ScanOptions.ReuseBenchmark, "run", 14, false, null), ScanOptions.Parse(["scan", "--benchmark", "run"]));
+            ParseOptions(["scan", "--no-tests", "--since-days", "30", "--dependencies", "--output", "out"]));
+        Assert.AreEqual(new ScanOptions(ScanOptions.ReuseBenchmark, "run", 14, false, null), ParseOptions(["scan", "--benchmark", "run"]));
+        Assert.AreEqual(new ScanOptions(ScanOptions.RunTests, null, 30, false, null), ParseOptions(["scan", "--since-days=30"]));
     }
 
     [TestMethod]
@@ -25,7 +26,18 @@ public sealed class ScanTests
     public void Options_RejectInvalidCombinations(params string[] args)
     {
         // act / assert
-        Assert.ThrowsExactly<ArgumentException>(() => ScanOptions.Parse(["scan", .. args]));
+        Assert.ThrowsExactly<ArgumentException>(() => ParseOptions(["scan", .. args]));
+    }
+
+    private static ScanOptions ParseOptions(string[] args)
+    {
+        var parser = new CliParser();
+        var result = parser.Root.Parse(args);
+        if (result.Errors.Count > 0)
+        {
+            throw new ArgumentException(result.Errors[0].Message);
+        }
+        return parser.GetScanOptions(result);
     }
 
     [TestMethod]

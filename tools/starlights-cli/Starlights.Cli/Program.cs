@@ -1,44 +1,43 @@
+using System.CommandLine;
 using System.Text.Json;
 using Starlights.Cli;
 using Starlights.Cli.Scan;
 
-if (args.Length == 0 || args is ["--help"])
+var parser = new CliParser();
+var parseResult = parser.Root.Parse(args switch
 {
-    Console.WriteLine(SmokeOptions.Help);
-    Console.WriteLine();
-    Console.WriteLine(ScanOptions.Help);
-    return 0;
-}
+    [] => ["--help"],
+    ["verify"] => ["verify", "--help"],
+    _ => args
+});
 
-if (args is ["verify", "--help"] or ["verify", "smoke", "--help"])
+if (parseResult.Errors.Count > 0)
 {
-    Console.WriteLine(SmokeOptions.Help);
-    return 0;
-}
-
-if (args is ["scan", ..] && args.Contains("--help"))
-{
-    Console.WriteLine(ScanOptions.Help);
-    return 0;
-}
-
-if (args is ["scan", ..])
-{
-    return await ScanCommand.RunAsync(args);
-}
-
-SmokeOptions options;
-try
-{
-    options = SmokeOptions.Parse(args);
-}
-catch (ArgumentException exception)
-{
-    Console.Error.WriteLine(exception.Message);
-    Console.WriteLine(JsonSerializer.Serialize(new { status = "invalid-arguments", error = exception.Message }));
+    var error = string.Join(Environment.NewLine, parseResult.Errors.Select(item => item.Message));
+    Console.Error.WriteLine(error);
+    Console.WriteLine(JsonSerializer.Serialize(new { status = "invalid-arguments", error }));
     return 2;
 }
 
+if (parseResult.Action is not null)
+{
+    return await parseResult.InvokeAsync();
+}
+
+if (parseResult.CommandResult.Command == parser.ScanCommand)
+{
+    return await ScanCommand.RunAsync(parser.GetScanOptions(parseResult));
+}
+
+if (parseResult.CommandResult.Command != parser.SmokeCommand)
+{
+    const string error = "A command is required. Use --help for usage.";
+    Console.Error.WriteLine(error);
+    Console.WriteLine(JsonSerializer.Serialize(new { status = "invalid-arguments", error }));
+    return 2;
+}
+
+var options = parser.GetSmokeOptions(parseResult);
 using var cancellation = new CancellationTokenSource();
 ConsoleCancelEventHandler interrupt = (_, eventArgs) =>
 {

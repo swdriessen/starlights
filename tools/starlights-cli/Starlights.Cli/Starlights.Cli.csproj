@@ -11,6 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Playwright" />
+    <PackageReference Include="System.CommandLine" />
     <InternalsVisibleTo Include="Starlights.Cli.Tests" />
   </ItemGroup>
 </Project>
