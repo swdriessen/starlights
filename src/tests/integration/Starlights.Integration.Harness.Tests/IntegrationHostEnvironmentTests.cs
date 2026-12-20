@@ -1,10 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using AwesomeAssertions;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Starlights.Integration;
 using Starlights.Integration.Extensions;
 using Starlights.Modules.Identity.Accounts;
@@ -74,6 +76,39 @@ public sealed class IntegrationHostEnvironmentTests : IntegrationTestBase
         await environment.DisposeAsync();
         Directory.Exists(dataDirectory).Should().BeFalse();
         Directory.Exists(otherEnvironment.DataDirectory).Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task HostDisposal_WaitsForHostedServiceToReleaseStorageBeforeEnvironmentCleanup()
+    {
+        // arrange: a hosted service that, like a loaded domain-event poller, needs longer than a moment to stop
+        await using var environment = new IntegrationTestEnvironment();
+        var storage = new SlowStoppingStorageService(
+            Path.Combine(environment.DataDirectory, "service.db"), TimeSpan.FromSeconds(5));
+        await using var host = new IntegrationHostBuilder()
+            .WithDriverAssemblies(typeof(IntegrationHostEnvironmentTests).Assembly)
+            .WithTestContext(TestContext)
+            .WithTestEnvironment(environment)
+            .ConfigureServices(services => services.AddSingleton<IHostedService>(storage))
+            .Build();
+        await storage.Opened.WaitAsync(TestContext.CancellationToken);
+
+        // act
+        await host.DisposeAsync();
+        IOException? cleanup = null;
+        try
+        {
+            await environment.DisposeAsync();
+        }
+        catch (IOException exception)
+        {
+            cleanup = exception;
+        }
+
+        // assert
+        storage.Released.Should().BeTrue();
+        cleanup.Should().BeNull();
+        Directory.Exists(environment.DataDirectory).Should().BeFalse();
     }
 
     [TestMethod]
@@ -231,5 +266,43 @@ public sealed class IntegrationHostEnvironmentTests : IntegrationTestBase
         };
         request.Headers.Add(antiforgery.HeaderName, antiforgery.RequestToken);
         return await browser.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Holds a SQLite file in the test data directory and releases it only after a stop delay.
+    /// </summary>
+    private sealed class SlowStoppingStorageService(string databasePath, TimeSpan stopDelay) : BackgroundService
+    {
+        private readonly TaskCompletionSource _opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Opened => _opened.Task;
+
+        public bool Released { get; private set; }
+
+        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+        {
+            await using (var connection = new SqliteConnection($"Data Source={databasePath};Pooling=False"))
+            {
+                await connection.OpenAsync(CancellationToken.None);
+                await using (var command = connection.CreateCommand())
+                {
+                    command.CommandText = "CREATE TABLE stored(value INTEGER)";
+                    await command.ExecuteNonQueryAsync(CancellationToken.None);
+                }
+
+                _opened.SetResult();
+                try
+                {
+                    await Task.Delay(Timeout.Infinite, stoppingToken);
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                }
+
+                await Task.Delay(stopDelay, CancellationToken.None);
+            }
+
+            Released = true;
+        }
     }
 }

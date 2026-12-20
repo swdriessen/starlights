@@ -1147,7 +1147,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     }
 
     [TestMethod]
-    [Timeout(30000, CooperativeCancellation = true)]
+    [Timeout(TestConstants.Timeout, CooperativeCancellation = true)]
     public async Task SignalR_UsesAuthenticatedOwnerGroupsAndSendsOnlyRevisionInvalidations()
     {
         using var owner = await SignIn("owner");

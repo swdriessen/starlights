@@ -125,7 +125,9 @@ Before designing, adding, changing or reviewing integration tests, read the
 [integration-testing standard](./INTEGRATION-TESTING.md). It owns mandatory
 harness reuse, prerequisite improvements, reusable drivers, isolation and
 event/state verification. A written requirement does not establish that the
-current harness already provides those capabilities.
+current harness already provides those capabilities. It also owns the shared
+[test budget](./INTEGRATION-TESTING.md#shared-harness-and-prerequisites) for
+integration and acceptance tests.
 
 ## Browser verification
 

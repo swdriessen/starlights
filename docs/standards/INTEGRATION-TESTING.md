@@ -64,11 +64,30 @@ verification.
   starting an HTTP host. Pure domain unit tests need no host. Browser journeys
   retain real HTTP/browser behavior through a shared hosting seam; they are
   not replaced by in-process API checks.
+- **Test budget:** Integration and acceptance tests share a default budget of
+  120 seconds, defined once as `TestConstants.Timeout` in the harness and used
+  as the default `IntegrationHostOptions.TestTimeout`,   which counts from first use
+    of the host's test context. A test with a `[Timeout]` attribute uses `TestConstants.Timeout`.
+  The earlier 30-second default suited tests that did less; under the
+  method-level parallel suite, ordinary tests exceeded it. At 120 seconds, a
+  test that hits the default usually tests or does too much: split it or
+  reduce its work rather than raising its budget. A specific long-running
+  test may declare a longer budget, such as 300 seconds, by setting
+  `IntegrationHostOptions.TestTimeout` (the `testTimeout` argument of
+  `WithTestContext`, or `ConfigureOptions` in `ConfigureIntegrationHost`) and
+  any matching `[Timeout]`, with a code comment that states the reason. Tests
+  of timeout or cancellation behavior may use shorter budgets. Unit-test
+  timeouts are outside this rule.
 - Explicitly isolate every participating database, file store, account/session
   and event buffer, and assign cleanup ownership. Use relational storage for
   persistence behavior and SQL Server for provider-specific constraints,
   concurrency and migration guarantees. Report provider checks that were not
-  executed separately from passing tests.
+  executed separately from passing tests. Dispose a host before deleting its
+  storage. Host disposal waits, within the harness's bounded
+  `HostOptions.ShutdownTimeout` (seconds, not milliseconds), for hosted
+  services such as the domain-event poller to stop and close their database
+  files; do not shorten it, because an abandoned service keeps its files open
+  while the environment deletes them.
 
 ## Reusable user journeys
 

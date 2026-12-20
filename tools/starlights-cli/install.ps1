@@ -33,7 +33,7 @@ if (Test-Path $packageDirectory) {
 }
 New-Item $packageDirectory -ItemType Directory | Out-Null
 
-Invoke-DotNet pack $project --configuration Release --output $packageDirectory -p:Version=$version
+Invoke-DotNet pack $project --configuration Release --output $packageDirectory "-p:Version=$version"
 
 # The repository nuget.config maps every package to nuget.org, so install from an isolated feed.
 @"
