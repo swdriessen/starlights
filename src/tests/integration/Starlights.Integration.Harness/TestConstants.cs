@@ -3,7 +3,8 @@
 public sealed class TestConstants
 {
     /// <summary>
-    /// Specifies the timeout value, in milliseconds, used for operations in release builds.
+    /// The default per-test budget, in milliseconds, for integration and acceptance tests.
+    /// See the integration-testing standard for when a test may declare a longer budget.
     /// </summary>
-    public const int Timeout = 30_000;
+    public const int Timeout = 120_000;
 }

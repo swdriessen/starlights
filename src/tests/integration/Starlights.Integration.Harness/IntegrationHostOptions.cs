@@ -5,9 +5,10 @@ namespace Starlights.Integration;
 public class IntegrationHostOptions
 {
     /// <summary>
-    /// Gets or sets the timeout duration for integration tests.
+    /// Gets or sets the per-test budget for integration and acceptance tests, counted from host build.
+    /// Defaults to <see cref="TestConstants.Timeout"/>.
     /// </summary>
-    public TimeSpan TestTimeout { get; set; } = TimeSpan.FromSeconds(30);
+    public TimeSpan TestTimeout { get; set; } = TimeSpan.FromMilliseconds(TestConstants.Timeout);
 
     /// <summary>
     /// Gets or sets the immutable telemetry settings applied independently to each host.

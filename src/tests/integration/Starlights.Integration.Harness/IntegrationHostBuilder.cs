@@ -201,7 +201,10 @@ public class IntegrationHostBuilder
                         }).AddScheme<AuthenticationSchemeOptions, IntegrationAuthenticationHandler>("IntegrationTests", _ => { });
                     }
 
-                    services.Configure<HostOptions>(hostOptions => hostOptions.ShutdownTimeout = TimeSpan.FromMilliseconds(250));
+                    // Wait for hosted services, such as the domain-event poller, to stop and release test-owned
+                    // storage before disposal returns; a short timeout abandons them under load and the environment
+                    // cleanup then races their open database files.
+                    services.Configure<HostOptions>(hostOptions => hostOptions.ShutdownTimeout = TimeSpan.FromSeconds(30));
 
                     services.AddSingleton(options);
                     services.AddSingleton<BrowserRequestHandler>();

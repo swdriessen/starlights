@@ -544,7 +544,7 @@ public sealed class ClientEventListenerTests(TestContext testContext)
         return new IntegrationHostBuilder()
             .RegisterDriverContext<IdentityDriverContext>()
             .WithDriverAssemblies(typeof(IdentityDriver).Assembly, typeof(CharacterNotificationsDriver).Assembly)
-            .WithTestContext(testContext, TimeSpan.FromSeconds(60))
+            .WithTestContext(testContext)
             .WithTestEnvironment(environment)
             .WithRealAuthentication()
             .ConfigureServices(services =>
