@@ -1,0 +1,27 @@
+.status-badge[data-slot="badge"] {
+  --status-background: var(--muted, oklch(0.135 0.012 285));
+  --status-foreground: var(--foreground, oklch(0.94 0.008 280));
+  --status-muted: var(--muted-foreground, oklch(0.74 0.02 280));
+  --status-border: var(--border, oklch(1 0 0 / 0.1));
+  --status-primary: var(--primary, oklch(0.82 0.13 75));
+  display: inline-flex;
+  width: auto;
+  height: auto;
+  min-height: 32px;
+  gap: 10px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--status-border);
+  border-radius: 4px;
+  background: var(--status-background);
+  color: var(--status-foreground);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+.status-badge[data-status="exploring"] { font-weight: 400; }
+.status-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--status-muted); }
+.status-badge[data-status="development"]::before { background: var(--status-primary); }
+.status-badge[data-status="exploring"]::before { background: var(--status-muted); }
+.status-badge > span { display: block; font: inherit; text-box: trim-both cap alphabetic; }
