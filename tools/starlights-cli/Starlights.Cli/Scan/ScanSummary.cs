@@ -37,7 +37,7 @@ internal static class ScanSummary
         {
             text.AppendLine($"| {step.Name} | {step.Status} | {Cell(step.Detail ?? "")} |");
         }
-        foreach (var topic in ScanTopics.All)
+        foreach (var topic in report.Counts.Keys)
         {
             AppendTopic(text, topic, report.Signals.Where(signal => signal.Topic == topic).ToArray());
         }

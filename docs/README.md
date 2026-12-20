@@ -51,6 +51,7 @@ promise that every check or limitation still describes the current checkout.
 ## Implementation references
 
 - [Local account administration, sessions and private-file operations](reference/LOCAL-OPERATIONS.md)
+- [Starlights CLI](../tools/starlights-cli/README.md)
 - [Performance investigations and Character build telemetry](reference/PERFORMANCE-INVESTIGATIONS.md)
 - [Typed integration-test notification listeners](reference/INTEGRATION-EVENT-LISTENERS.md)
 - [Ruleset content loading](reference/RULESET-CONTENT-LOADING.md)

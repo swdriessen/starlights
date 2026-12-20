@@ -21,11 +21,12 @@ internal sealed class ScanReport
     public string? Commit { get; set; }
     public bool? Dirty { get; set; }
     public required int SinceDays { get; init; }
+    public string? Topic { get; init; }
     public string Status { get; set; } = "failed";
     public ScanBaseline Baseline { get; } = new();
     public List<ScanStep> Steps { get; } = [];
     public List<ScanSignal> Signals { get; } = [];
 
-    public Dictionary<string, int> Counts => ScanTopics.All.ToDictionary(
+    public Dictionary<string, int> Counts => ScanTopics.All.Where(topic => Topic is null || topic == Topic).ToDictionary(
         topic => topic, topic => Signals.Count(signal => signal.Topic == topic));
 }

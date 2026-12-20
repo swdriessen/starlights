@@ -38,7 +38,7 @@ internal sealed class RepositoryScan
         await RequireIgnoredAsync(root, output, cancellationToken);
         Directory.CreateDirectory(output);
 
-        var report = new ScanReport { Id = id, SourcePath = root, OutputDirectory = output, SinceDays = options.SinceDays };
+        var report = new ScanReport { Id = id, SourcePath = root, OutputDirectory = output, SinceDays = options.SinceDays, Topic = options.Topic };
         report.Baseline.Mode = options.Baseline;
         await new RepositoryScan(options, report, cancellationToken).ExecuteAsync();
         report.Status = StatusOf(report.Baseline);
@@ -64,16 +64,32 @@ internal sealed class RepositoryScan
         var files = await GitActivity.TrackedFilesAsync(Root, _cancellationToken);
 
         await BaselineAsync();
-        await StepAsync("markdown-links", () => Task.FromResult(MarkdownLinks.Signals(Root, files)));
-        await StepAsync("source-markers", () => Task.FromResult(SourceMarkers.Signals(Root, files)));
-        await StepAsync("git-history", async () =>
+        if (Includes(ScanTopics.Documentation, ScanTopics.AgentWorkflowDocs))
         {
-            var churn = await GitActivity.ChurnAsync(Root, _options.SinceDays, _cancellationToken);
-            var tracked = files.ToHashSet(StringComparer.Ordinal);
-            return GitActivity.ChurnSignals(churn, tracked, _options.SinceDays)
-                .Concat(GitActivity.TestGapSignals(files, churn, _options.SinceDays));
-        });
-        await FrontendLintAsync();
+            await StepAsync("markdown-links", () => Task.FromResult(MarkdownLinks.Signals(Root, files)));
+        }
+        if (Includes(ScanTopics.CodeQuality, ScanTopics.ObsoleteTests, ScanTopics.DeadCode))
+        {
+            await StepAsync("source-markers", () => Task.FromResult(SourceMarkers.Signals(Root, files)));
+        }
+        if (Includes(ScanTopics.CodeQuality, ScanTopics.TestCoverageGaps))
+        {
+            await StepAsync("git-history", async () =>
+            {
+                var churn = await GitActivity.ChurnAsync(Root, _options.SinceDays, _cancellationToken);
+                var tracked = files.ToHashSet(StringComparer.Ordinal);
+                return GitActivity.ChurnSignals(churn, tracked, _options.SinceDays)
+                    .Concat(GitActivity.TestGapSignals(files, churn, _options.SinceDays));
+            });
+        }
+        if (Includes(ScanTopics.FrontendLint))
+        {
+            await FrontendLintAsync();
+        }
+        if (!Includes(ScanTopics.DependencyHygiene))
+        {
+            return;
+        }
         if (!_options.Dependencies)
         {
             _report.Steps.Add(new ScanStep("dependencies", "skipped", "Pass --dependencies to query NuGet and npm."));
@@ -86,6 +102,11 @@ internal sealed class RepositoryScan
         await StepAsync("npm-outdated", async () => ExternalReports.NpmOutdatedSignals(
             await FrontendAsync([0, 1], "npm", "outdated", "--json", "--workspaces", "--include-workspace-root"),
             WorkspacePackageNames()));
+    }
+
+    private bool Includes(params string[] topics)
+    {
+        return _options.Topic is null || topics.Contains(_options.Topic, StringComparer.Ordinal);
     }
 
     // npm outdated compares local workspace packages with unrelated public packages of the same name.
@@ -234,7 +255,7 @@ internal sealed class RepositoryScan
         Console.Error.WriteLine($"Scanning: {name}");
         try
         {
-            var signals = (await run()).ToArray();
+            var signals = (await run()).Where(signal => _options.Topic is null || signal.Topic == _options.Topic).ToArray();
             _report.Signals.AddRange(signals);
             _report.Steps.Add(new ScanStep(name, "completed", $"{signals.Length} signals." + (note is null ? "" : " " + note)));
         }
