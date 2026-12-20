@@ -1,8 +1,15 @@
 # Starlights UI design standard: the "Eclipse" landing page (v4)
 
-Status: the approved visual direction for a future Starlights landing-page implementation. Read the [shared UI design standard](UI-DESIGN.md) first, then use this page for landing-specific decisions. Follow [the frontend guidance](../../src/frontend/AGENTS.md) for where code belongs.
+Status: this document records the approved Eclipse direction for landing-page
+work outside the current `landing-page` app. For that app, follow its
+[scoped design](../../src/frontend/apps/landing-page/DESIGN.md), whose
+charcoal-and-gold palette and Barlow/Overpass typography take precedence where
+they conflict with the direction below. Read the
+[shared UI design standard](UI-DESIGN.md) for requirements that the app-specific
+design does not override, and follow
+[the frontend guidance](../../src/frontend/AGENTS.md) for where code belongs.
 
-The landing-page app is currently a minimal placeholder. When landing-page design work resumes, use this document and the Eclipse visual direction rather than restoring the removed variant pages.
+The current `landing-page` app follows its app-specific design above. Use the Eclipse direction below only for landing-page work outside that app.
 
 | Dark (home theme) | Light |
 | --- | --- |

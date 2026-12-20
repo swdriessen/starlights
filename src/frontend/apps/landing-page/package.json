@@ -12,6 +12,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/overpass": "^5.3.1",
+    "@fontsource/barlow": "^5.3.1",
+    "lucide-react": "^1.80.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "ui-framework": "*"

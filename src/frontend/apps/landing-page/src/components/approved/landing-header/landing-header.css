@@ -1,0 +1,75 @@
+.approved-landing-header {
+  --approved-header-background: var(--background, oklch(0.175 0.012 285));
+  --approved-header-foreground: var(--foreground, oklch(0.94 0.008 280));
+  --approved-header-primary: var(--primary, oklch(0.82 0.13 75));
+  --approved-header-on-primary: var(--primary-foreground, oklch(0.18 0.012 285));
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+  min-height: 84px;
+  padding: 0 max(5%, calc((100% - 1180px) / 2));
+  background: linear-gradient(to bottom, color-mix(in oklch, var(--approved-header-background) 86%, transparent), transparent);
+  color: var(--approved-header-foreground);
+  font: 400 16px / 1.5 "Overpass Variable", sans-serif;
+}
+.approved-landing-header,
+.approved-landing-header * { box-sizing: border-box; }
+.approved-landing-header a { text-decoration: none; }
+.approved-landing-header .approved-header-brand { display: inline-flex; align-items: center; gap: 12px; color: var(--approved-header-foreground); font-family: "Barlow", sans-serif; font-size: 19px; font-weight: 800; letter-spacing: .01em; white-space: nowrap; text-transform: uppercase; }
+.approved-header-brand > span { letter-spacing: .08em; }
+.approved-header-brand > svg { display: block; width: 26px; height: 26px; color: var(--approved-header-primary); }
+.approved-header-brand > svg circle { fill: var(--approved-header-background); }
+.approved-header-nav { display: flex; align-items: center; gap: 32px; font-size: 14px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.approved-header-nav a { color: var(--approved-header-foreground); transition: color .2s ease; }
+.approved-header-nav a:hover { color: var(--approved-header-primary); }
+.approved-header-actions { display: flex; align-items: center; gap: 12px; }
+.approved-landing-header .approved-header-action {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--approved-header-primary);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--approved-header-primary);
+  font-family: "Overpass Variable", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.approved-landing-header .approved-header-action:hover { background: var(--approved-header-primary); color: var(--approved-header-on-primary); }
+/* Overpass capitals sit above the line-box center. */
+.approved-header-action-label { transform: translateY(.12em); }
+.approved-landing-header a:focus-visible { outline: 2px solid var(--approved-header-primary); outline-offset: 3px; }
+.approved-landing-header .approved-header-action:focus-visible { border-color: var(--approved-header-primary); --tw-ring-color: color-mix(in oklab, var(--approved-header-primary) 50%, transparent); }
+@media (max-width: 900px) {
+  .approved-header-nav { gap: 18px; }
+}
+@media (max-width: 760px) {
+  .approved-landing-header { min-height: 70px; padding: 0 20px; }
+  .approved-landing-header .approved-header-brand { font-size: 16px; }
+  .approved-header-nav { display: none; }
+  .approved-landing-header .approved-header-action { padding: 0 10px; font-size: 11px; }
+}
+@media (max-width: 540px) {
+  .approved-landing-header { gap: 8px; }
+  .approved-header-brand > span { letter-spacing: .025em; }
+  .approved-header-actions { gap: 2px; }
+  .approved-landing-header .approved-header-action { font-size: 10px; }
+}
+@media (max-width: 380px) {
+  .approved-landing-header { padding: 0 10px; }
+  .approved-landing-header .approved-header-brand { gap: 5px; font-size: 12px; }
+  .approved-header-brand > svg { width: 20px; height: 20px; }
+  .approved-landing-header .approved-header-action { padding: 0 6px; font-size: 9px; }
+  .approved-header-action svg { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .approved-header-nav a,
+  .approved-landing-header .approved-header-action { transition: none; }
+}

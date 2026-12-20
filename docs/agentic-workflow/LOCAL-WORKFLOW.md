@@ -130,6 +130,13 @@ Independent checks may run in parallel only when their resources are isolated.
 Serialize them instead of creating copied checkouts, sources or output trees
 for parallelism. Use owned fixtures and clean up only resources created for
 the assignment.
+For browser verification that starts a temporary server, keep its launch
+handle, owner and port available through the last browser check. Then stop the
+agent-owned server and verify that its process or listener has exited before
+handoff. Keep it running only when the requester explicitly asks for continued
+access; report that service and its owner. If ownership or termination cannot
+be established, do not stop a possibly unrelated process; report the unresolved
+resource instead.
 Serializing separate build/test commands does not require serializing modules
 within a test invocation. Use the runner's default module parallelism for final
 QA; numeric overrides are explicit diagnostic settings. When full-tier checks
