@@ -6,7 +6,7 @@ using Starlights.Integration.Drivers.Rulesets;
 namespace Starlights.Integration.Acceptance.Tests.StepDefinitions;
 
 [Binding]
-public class CharacterCreationStepDefinitions
+public partial class CharacterCreationStepDefinitions
 {
     private readonly IIntegrationHost _host;
     private readonly ScenarioSessionContext _sessionContext;
@@ -23,14 +23,6 @@ public class CharacterCreationStepDefinitions
         _characters = _host.GetDriver<CharacterCreationDriver>();
         _builds = _host.GetDriver<CharacterBuildDriver>();
         _notifications = _host.GetDriver<CharacterNotificationsDriver>();
-    }
-
-    [Given(@"the ""([^""]*)"" ruleset exists")]
-    public async Task GivenTheRulesetExistsAsync(string ruleset)
-    {
-        var rulesets = _host.GetDriver<RulesetDriver>();
-        var single = await rulesets.GetRulesetByPackName(_sessionContext.Client, ruleset);
-        single.Should().NotBeNull($"the ruleset '{ruleset}' should exist");
     }
 
     [Given(@"the user is authenticated")]
@@ -92,31 +84,6 @@ public class CharacterCreationStepDefinitions
     public async Task WhenTheUserCreatesACharacterAsync()
     {
         await _characters.Create(_sessionContext.Client, "the name is not relevant");
-    }
-
-    [Then(@"the character should have the ""(.*)"" ability score generation method")]
-    public async Task ThenTheCharacterShouldHaveTheStandardArrayAbilityScoreGenerationMethodAsync(string method)
-    {
-        var build = await _builds.GetBuild(_sessionContext.Client);
-
-        build.AbilityGeneration.Method.Should()
-            .Be(method, $"the character should have the '{method}' ability score generation method");
-    }
-
-    [Then(@"the character should have the following ability scores:")]
-    public async Task ThenTheCharacterShouldHaveTheFollowingAbilityScoresAsync(DataTable dataTable)
-    {
-        var build = await _builds.GetBuild(_sessionContext.Client);
-
-        foreach (var row in dataTable.Rows)
-        {
-            var ability = row["ability"];
-            var baseScore = int.Parse(row["base score"]);
-
-            build.Abilities.Should()
-                .ContainSingle(a => a.Name == ability && a.Score == baseScore, $"the character should have {ability} with base score {baseScore}");
-
-        }
     }
 
     [Then(@"the character should offer a ""([^""]*)"" selection option")]
