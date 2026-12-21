@@ -152,7 +152,8 @@ already exists in discovery or in the feature file.
 | --- | --- | --- | --- |
 | `@R<n>-E<m>` | Scenario | Example ID | Required, exactly one per scenario. |
 | `@<area>` | Feature | Discovery `Area` line | Required, one lowercase kebab-case tag. Reuse an existing area tag, such as `@ability-score`, before adding a new one. |
-| `@backlog`, `@ignore` | Feature, Rule or Scenario | Existing lifecycle state | Preserve as found. Add or remove only on the requester's instruction. |
+| `@backlog`, `@ignore` | Feature, Rule or Scenario | Existing lifecycle state | Preserve as found. Add or remove only on the requester's instruction, or as `/bdd-implement` allows for scenarios it implements. |
+| `@blocked` | Scenario | Implementation outcome | Added with `@ignore` by `/bdd-implement` when a fully bound scenario fails because the application lacks the behavior; removed when the scenario passes. |
 
 The example `Type` (happy, rejected, alternative, boundary) is a discovery
 review aid for checking coverage; it is not a feature-file tag.
