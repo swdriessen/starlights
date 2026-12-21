@@ -15,5 +15,6 @@ export default defineConfig({
   server: {
     port: parseInt(env.PORT || "55060"),
     open: true,
+    allowedHosts: ["landing.dev.localhost", "aspire.dev.internal"],
   },
 })

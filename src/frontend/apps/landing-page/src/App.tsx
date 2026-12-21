@@ -2,6 +2,9 @@ import { LandingSection } from "./components/approved/landing-section/landing-se
 import { ExploringShowcase, LandingHeader, LandingHero, StatusBadge, ToolsShowcase } from "ui-framework"
 
 export function App() {
+  const characterBuilderUrl =
+    import.meta.env.VITE_CHARACTER_BUILDER_URL || "http://localhost:55052"
+
   return (
     <div className="landing-page" id="home">
       <LandingHeader
@@ -38,8 +41,8 @@ export function App() {
                 "A character builder to take your adventurer from first concept to the details that make them yours.",
               image:
                 "/images/the-sorcerer-delina-manipulates-wild-magic-to-create-unpredictable-wonders-by-winsu-tan.avif",
-              href: "#project-status",
-              linkLabel: "Character Builder Roadmap",
+              href: characterBuilderUrl,
+              linkLabel: "Open Character Builder",
               statusLabel: "In development",
               status: "development",
             }}

@@ -27,6 +27,7 @@ export default defineConfig(({ mode }) => {
     server: {
       port: parseInt(nodeEnv.PORT || "55052"),
       open: true,
+      allowedHosts: ["builder.dev.localhost", "aspire.dev.internal"],
       proxy: {
         "/api": {
           target: apiBase,

@@ -1,3 +1,5 @@
+using Aspire.Hosting.Yarp;
+
 if (args is ["--demo-account-terminal"])
 {
     return await DemoAccountCommandExtensions.RunTerminalAsync();
@@ -83,22 +85,36 @@ if (builder.ExecutionContext.IsRunMode)
 
 if (builder.ExecutionContext.IsRunMode)
 {
-    if (!verification)
-    {
-        builder.AddJavaScriptApp("app-landing-page", "../../frontend/apps/landing-page", "dev")
-            .WithEnvironment("BROWSER", "none")
-            .WithHttpEndpoint(env: "PORT")
-            .WithExternalHttpEndpoints()
-            .WithReference(application)
-            .WaitFor(application);
-    }
-
     var characterBuilder = builder.AddJavaScriptApp("app-character-builder", "../../frontend/apps/builder-app", "dev")
         .WithEnvironment("BROWSER", "none")
         .WithHttpEndpoint(env: "PORT")
+        .WithUrl("http://builder.dev.localhost", "builder.dev.localhost")
         .WithExternalHttpEndpoints()
         .WithReference(application)
         .WaitFor(application);
+
+    if (!verification)
+    {
+        var landingPage = builder.AddJavaScriptApp("app-landing-page", "../../frontend/apps/landing-page", "dev")
+            .WithEnvironment("BROWSER", "none")
+            .WithHttpEndpoint(env: "PORT")
+            .WithUrl("http://landing.dev.localhost", "landing.dev.localhost")
+            .WithExternalHttpEndpoints()
+            .WithEnvironment("VITE_CHARACTER_BUILDER_URL", "http://builder.dev.localhost")
+            .WithReference(application)
+            .WaitFor(application);
+
+        builder.AddYarp("local-proxy")
+            .WithHostPort(80)
+            .WithConfiguration(yarp =>
+            {
+                yarp.AddRoute(landingPage)
+                    .WithMatchHosts("landing.dev.localhost");
+
+                yarp.AddRoute(characterBuilder)
+                    .WithMatchHosts("builder.dev.localhost");
+            });
+    }
 
     if (verification)
     {
