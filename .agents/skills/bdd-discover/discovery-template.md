@@ -11,6 +11,8 @@ Status: in progress | agreed
 **Area:** `@<area>`
 
 **Out of scope:**
+<!-- Keep each item to one line; formulation copies this list into the
+     feature description's "Out of scope:" section. -->
 - <explicitly excluded behavior>
 
 ## Preconditions

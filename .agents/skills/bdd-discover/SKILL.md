@@ -1,7 +1,7 @@
 ---
 name: bdd-discover
 description: Grill the user about a feature's requirements and record the outcome as an example map (story, rules, examples, questions). Produces discovery notes, never Gherkin.
-argument-hint: <feature name or requirement source>
+argument-hint: <feature name, requirement source or existing .feature file>
 disable-model-invocation: true
 ---
 
@@ -10,6 +10,20 @@ disable-model-invocation: true
 Run a discovery conversation for one small story and record the result in
 `discovery/<feature-slug>/discovery.md` using [the template](./discovery-template.md).
 This phase produces discovery notes only. Do not write Gherkin or code.
+Discovery notes are temporary; see
+[discovery lifecycle](../../../docs/standards/BDD-STYLE.md#discovery-lifecycle).
+
+## Starting from a feature file
+
+To change existing behavior, start from its feature file in the acceptance
+test project. Seed `discovery.md` from it before asking questions:
+
+- the story and `Out of scope:` section from the feature description,
+- each `Background` step as a confirmed precondition,
+- each `Rule:` as R1, R2, ... in file order, and each scenario as a confirmed
+  example R<n>-E1, R<n>-E2, ... under its rule, with its steps joined by `;`.
+
+Then discover only the change. New rules and examples continue this numbering.
 
 ## Interview style
 

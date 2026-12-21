@@ -3,7 +3,9 @@
 ## Contents
 
 - [Scope](#scope)
+- [Discovery lifecycle](#discovery-lifecycle)
 - [Language](#language)
+- [Feature description](#feature-description)
 - [Rule statements](#rule-statements)
   - [Rewording during formulation](#rewording-during-formulation)
 - [Examples and steps](#examples-and-steps)
@@ -21,6 +23,31 @@ form; formulation turns it into the final, readable wording and checks the
 result against this standard. For the status of approved feature files as
 acceptance sources, see the [testing standard](TESTING.md#scope-and-test-levels).
 
+## Discovery lifecycle
+
+Discovery notes are temporary working artifacts. A feature file is finalized
+after the requester confirms its traceability report. From then on, the
+feature file in `src/tests/acceptance/Integration.Acceptance.Tests/Features/<Area>/`
+is the source of truth for its behavior. Finalization runs in this order:
+
+1. Move the feature file into the acceptance `Features/<Area>/` folder.
+   Convert the lowercase kebab-case `Area` tag to a PascalCase folder name;
+   for example, `@ability-scores` uses `AbilityScores`.
+2. Carry over what the feature file does not hold:
+   - Each open question must be resolved, or moved to an issue or to the
+     owning specification.
+   - New or changed terms must be in [GLOSSARY.md](../../GLOSSARY.md).
+   - Out-of-scope decisions must be in the
+     [feature description](#feature-description).
+3. Delete the `discovery/<feature-slug>/` folder.
+4. Remove the `@R<n>-E<m>` example-ID tags from the feature file. They trace
+   scenarios to discovery rows, so they must stay until the discovery folder
+   is deleted.
+
+To change the behavior later, start `/bdd-discover` from the feature file. Its
+story, description sections, `Background`, `Rule:` titles and scenarios seed
+the new discovery, which numbers rules and examples afresh.
+
 ## Language
 
 - Use terms from [GLOSSARY.md](../../GLOSSARY.md) and the discovery `Terms`
@@ -34,6 +61,21 @@ acceptance sources, see the [testing standard](TESTING.md#scope-and-test-levels)
   it in short form ("the Character").
 - Use a possessive only to distinguish owners or roles ("the Owner's Character"
   versus "another user's Character"). Otherwise, name the subject directly.
+
+## Feature description
+
+The feature description is the free text between the `Feature:` line and the
+`Background`. It starts with the story from discovery, unchanged, followed by
+these optional sections in this order:
+
+| Section | Content |
+| --- | --- |
+| `Out of scope:` | A short list of the discovery's out-of-scope items, one line each. |
+
+- Include a section only when discovery has content for it.
+- Write a section as its name on one line, followed by `- ` list items,
+  indented like the story and separated from it by a blank line.
+- The description is documentation only: it holds no rules, steps or examples.
 
 ## Rule statements
 
@@ -150,15 +192,15 @@ already exists in discovery or in the feature file.
 
 | Tag | Level | Source | Rule |
 | --- | --- | --- | --- |
-| `@R<n>-E<m>` | Scenario | Example ID | Required, exactly one per scenario. |
-| `@<area>` | Feature | Discovery `Area` line | Required, one lowercase kebab-case tag. Reuse an existing area tag, such as `@ability-score`, before adding a new one. |
+| `@R<n>-E<m>` | Scenario | Example ID | Required, exactly one per scenario, while the discovery folder exists. Removed after it is deleted, as described under [discovery lifecycle](#discovery-lifecycle). |
+| `@<area>` | Feature | Discovery `Area` line | Required, one lowercase kebab-case tag. Reuse an existing area tag, such as `@ability-scores`, before adding a new one. |
 | `@backlog`, `@ignore` | Feature, Rule or Scenario | Existing lifecycle state | Preserve as found. Add or remove only on the requester's instruction, or as `/bdd-implement` allows for scenarios it implements. |
 | `@blocked` | Scenario | Implementation outcome | Added with `@ignore` by `/bdd-implement` when a fully bound scenario fails because the application lacks the behavior; removed when the scenario passes. |
 
 The example `Type` (happy, rejected, alternative, boundary) is a discovery
 review aid for checking coverage; it is not a feature-file tag.
 
-Write scenario tags in this order: example ID, then lifecycle tags.
+Write scenario tags in this order: example ID, if present, then lifecycle tags.
 
 ## Worked example
 
@@ -168,6 +210,9 @@ illustrates style only; it is not an approved requirement.
 Discovery (`discovery/character-ability-scores/discovery.md`):
 
 ```markdown
+**Out of scope:**
+- Rules within point buy and dice rolls.
+
 ## Preconditions
 
 | # | Precondition | Applies to | Status |
@@ -185,11 +230,14 @@ Discovery (`discovery/character-ability-scores/discovery.md`):
 Feature file (`discovery/character-ability-scores/character-ability-scores.feature`):
 
 ```gherkin
-@ability-score
+@ability-scores
 Feature: Starting a Character with ability scores
   As a user
   I want to start a new D&D 5e5 Character with assigned ability scores
   In order to begin building without assigning all six scores first
+
+  Out of scope:
+  - Rules within point buy and dice rolls.
 
   Background:
     Given the user is authenticated
@@ -210,6 +258,8 @@ Feature: Starting a Character with ability scores
 
 - P1 and P2 become the `Background` steps in their recorded order; the scenario
   does not repeat them.
+- The discovery's out-of-scope item becomes the `Out of scope:` section of the
+  feature description.
 - The `Rule:` title rewords the discovery statement for readability: "the
   Ability Base Scores assigned to any two Abilities" becomes "any two Ability
   Base Scores", and the condition moves from `when` to `while`. The actor,

@@ -131,7 +131,8 @@ Classify each scenario as:
 - **Blocked:** it fails because the application lacks the behavior or behaves
   differently from the scenario, and production changes are not explicitly
   allowed for it. Keep the full bindings and add `@ignore @blocked` to the
-  scenario, after its example-ID tag, if not already present. Record the
+  scenario if not already present, in the tag order of the
+  [BDD writing standard](../../../docs/standards/BDD-STYLE.md#tags). Record the
   failure message as evidence. With explicit permission, implement the
   behavior instead and rerun until the scenario is green.
 
@@ -148,7 +149,7 @@ Report one row per in-scope scenario:
 
 | Scenario | Tags | Result | Evidence |
 | --- | --- | --- | --- |
-| `<scenario name>` | `@R1-E1` | green, blocked or out of scope | red failure, final run, blocker |
+| `<scenario name>` | `@ignore @blocked` | green, blocked or out of scope | red failure, final run, blocker |
 
 Also list new or reused bindings, driver, context and hook changes, any
 permitted production changes, every feature-file tag change, and checks that

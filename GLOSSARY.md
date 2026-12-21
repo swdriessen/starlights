@@ -121,8 +121,11 @@ In D&D character building, the first class of a Character, which determines star
 A fundamental Character attribute, such as Strength, represented by an Element.
 
 **Ability Base Score**:
-The score supplied for an Ability by the player or an ability-generation method, before applicable increases and limits. A player can change it; increases and limits do not change it.
+The score supplied for an Ability by the player or an Ability Generation Method, before applicable increases and limits. A player can change it; increases and limits do not change it.
 _Previously_: Ability Score Input (used in existing specifications)
+
+**Ability Generation Method**:
+The way a Character's Ability Base Scores are supplied, such as standard array, point buy or dice rolls.
 
 **Effective Ability Score**:
 The Ability score used by a Character's mechanics after applicable increases and limits.
