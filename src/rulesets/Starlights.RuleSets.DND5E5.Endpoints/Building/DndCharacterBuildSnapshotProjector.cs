@@ -130,7 +130,7 @@ internal sealed class DndCharacterBuildSnapshotProjector : ICharacterBuildSnapsh
                 offer.Decisions.Select(decision => new CharacterDecisionSummaryResponse(decision.Id, decision.Name, decision.Count)).ToArray(),
                 offer.Mechanics.Select(mechanic => new CharacterMechanicSummaryResponse(mechanic.Id, mechanic.Kind, mechanic.Summary)).ToArray())).ToArray())).ToArray();
         var currentAbilitiesAvailable = ready;
-        var responseAbilities = view.Abilities.Select(ability => new CharacterAbilityResponse(ability.Id, ability.Name, ability.Input,
+        var responseAbilities = view.Abilities.Select(ability => new CharacterAbilityResponse(ability.Id, ability.Name, ability.Input, ability.BaseScore,
             currentAbilitiesAvailable ? ability.Score : null, currentAbilitiesAvailable ? ability.Modifier : null,
             currentAbilitiesAvailable ? ability.OrdinaryScore : null,
             ability.Maximum, ability.IsFallback, ability.Issue, ability.Sources)

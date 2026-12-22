@@ -72,6 +72,7 @@ function result(data: ApiCharacterBuild | undefined, response: Response, error: 
     abilities: data.abilities.map((ability) => ({
       ...ability,
       input: ability.input == null ? null : readInteger(ability.input),
+      baseScore: readInteger(ability.baseScore),
       score: ability.score == null ? null : readInteger(ability.score),
       modifier: ability.modifier == null ? null : readInteger(ability.modifier),
       ordinaryScore: ability.ordinaryScore == null ? null : readInteger(ability.ordinaryScore),

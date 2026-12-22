@@ -785,6 +785,8 @@ export interface components {
             /** Format: int32 */
             input: null | number | string;
             /** Format: int32 */
+            baseScore: number | string;
+            /** Format: int32 */
             score: null | number | string;
             /** Format: int32 */
             modifier: null | number | string;

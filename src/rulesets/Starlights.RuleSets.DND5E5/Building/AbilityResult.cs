@@ -3,9 +3,10 @@ using Starlights.Modules.Characters.Domain.Building;
 namespace Starlights.RuleSets.DND5E5.Building;
 
 /// <summary>
-/// A recorded ability input and independently calculated score and modifier.
+/// A recorded ability input, resolved base score and independently calculated score and modifier.
 /// </summary>
-public sealed record AbilityResult(string Id, string Name, int? Input, int? Score, int? Modifier,
+/// <param name="BaseScore">Resolved input or fallback, not a persisted assignment; available even when calculations are unavailable.</param>
+public sealed record AbilityResult(string Id, string Name, int? Input, int BaseScore, int? Score, int? Modifier,
     int? OrdinaryScore, int Maximum, bool IsFallback, string? Issue, IReadOnlyList<string> Sources,
     IReadOnlyList<EligibilityReason>? Issues = null)
 {

@@ -38,6 +38,31 @@ async function findChromium() {
 
 const chromium = await findChromium();
 
+test("physical dice shows resolved base separately from an unassigned input", async () => {
+  const server = await createServer({
+    configFile: path.join(appDirectory, "vite.config.ts"),
+    logLevel: "silent",
+    server: { middlewareMode: true },
+  });
+  try {
+    const { CharacterAbilities } = await server.ssrLoadModule("/src/features/characters/character-abilities.tsx");
+    const saved = {
+      abilityGeneration: { method: "physical-dice", rolls: [] },
+      abilityInputOptions: [3, 18],
+      abilities: [{ id: "strength", name: "Strength", input: null, baseScore: 0,
+        ordinaryScore: null, maximum: 20, score: null, modifier: null,
+        isFallback: true, issue: "missing", sources: [] }],
+    };
+    const output = renderToStaticMarkup(createElement(CharacterAbilities, {
+      saved, inputs: {}, edit: () => {}, unsaved: false, generationPending: false,
+    }));
+    assert.match(output, /Base score: 0/);
+    assert.match(output, /Saved input: missing/);
+  } finally {
+    await server.close();
+  }
+});
+
 test("generic sheet renders attacks", async () => {
   const server = await createServer({
     configFile: path.join(appDirectory, "vite.config.ts"),

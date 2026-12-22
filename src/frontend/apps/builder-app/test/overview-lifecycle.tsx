@@ -21,7 +21,7 @@ type TestBuild = {
   ownedItems: unknown[];
   abilityInputOptions: number[];
   abilityGeneration: {
-    method: "standard-array";
+    method: "standard-array" | "physical-dice";
     rolls: unknown[];
     pointsSpent: null;
     pointsRemaining: null;
@@ -377,6 +377,37 @@ async function runDefenseStyleScenario() {
   await mounted.unmount();
 }
 
+async function runPhysicalDiceScenario() {
+  const id = "physical-dice-base-score";
+  const build = makeBuild(id);
+  build.abilityGeneration = { method: "physical-dice", rolls: [], pointsSpent: null, pointsRemaining: null };
+  build.abilityInputOptions = Array.from({ length: 16 }, (_, index) => index + 3);
+  build.abilities = ["Strength", "Dexterity"].map((name) => ({
+    id: name.toLowerCase(), name, input: null, baseScore: 0, score: 0, modifier: -5,
+    ordinaryScore: 0, maximum: 20, isFallback: true, issue: "Required ability assignment is missing.",
+    sources: [], issues: [],
+  }));
+  build.navigation.lastStageId = "abilities-fixture";
+  build.stages = [{ id: "abilities-fixture", label: "Abilities", state: "incomplete", reasons: [],
+    sections: [{ id: "abilities", kind: "abilities", decisionIds: [],
+      abilityIds: ["strength", "dexterity"], offerIds: [] }] }];
+  state.builds.set(id, build);
+  const heldCount = state.heldEdits.length;
+  const mounted = await mount(`/characters/${id}/build`);
+  await waitFor(() => Boolean(document.querySelector("#ability-strength")), "physical dice editor mounts");
+  invariant(textIncludes("Saved input: missing; Base score: 0"), "Unassigned base score was not displayed separately.");
+  invariant(document.querySelector<HTMLInputElement>("#ability-dexterity")?.value === "",
+    "A fallback was inserted into an unassigned input.");
+  await act(async () => setField("#ability-strength", "12"));
+  await waitFor(() => state.heldEdits.length === heldCount + 1, "physical dice assignment is sent");
+  const sent = state.edits.at(-1)!;
+  invariant(sent.path === `/api/characters/${id}/ability-scores`, "Unexpected physical dice edit route.");
+  invariant(JSON.stringify(sent.body.inputs) === JSON.stringify({ strength: 12 }),
+    "The draft submitted fallback values as recorded assignments.");
+  state.heldEdits[heldCount].resolve(jsonResponse(build));
+  await mounted.unmount();
+}
+
 function conflictProblem(kind: "recognized" | "unknown") {
   return kind === "recognized" ? {
     code: "character.content-unavailable",
@@ -687,6 +718,7 @@ async function runChecks() {
 
   await mounted.unmount();
   await runDefenseStyleScenario();
+  await runPhysicalDiceScenario();
   const failures = observedErrors.filter((error) => !error.toLowerCase().includes("failed to start the connection"));
   invariant(failures.length === 0, `Unexpected browser errors: ${failures.join(" | ")}`);
   invariant(state.unexpectedRequests.length === 0,

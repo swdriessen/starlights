@@ -53,6 +53,35 @@ public sealed class CharacterBuildDriver(
         return await ReadBuildResponse(response, characterId, "Character choice recording");
     }
 
+    /// <summary>
+    /// Changes an owned Character's Ability Generation Method through the HTTP API.
+    /// </summary>
+    public async Task<CharacterBuildResponse> ChangeAbilityGeneration(
+        HttpClient browser, Guid characterId, ChangeCharacterAbilityGenerationRequest request)
+    {
+        using var response = await writes.PostJson(browser, $"/api/characters/{characterId}/ability-generation", request);
+        return await ReadBuildResponse(response, characterId, "Ability Generation Method change");
+    }
+
+    /// <summary>
+    /// Sends an Ability Generation Method change and returns the unvalidated response for the caller to dispose.
+    /// </summary>
+    public Task<HttpResponseMessage> ChangeAbilityGenerationRaw(
+        HttpClient browser, Guid characterId, ChangeCharacterAbilityGenerationRequest request)
+    {
+        return writes.PostJson(browser, $"/api/characters/{characterId}/ability-generation", request);
+    }
+
+    /// <summary>
+    /// Replaces the specified Character's recorded Ability Base Scores.
+    /// </summary>
+    public async Task<CharacterBuildResponse> AssignAbilityScores(
+        HttpClient browser, Guid characterId, AssignCharacterAbilitiesRequest request)
+    {
+        using var response = await writes.PostJson(browser, $"/api/characters/{characterId}/ability-scores", request);
+        return await ReadBuildResponse(response, characterId, "Ability Base Score assignment");
+    }
+
     private async Task<CharacterBuildResponse> ReadBuildResponse(HttpResponseMessage response, Guid characterId, string operation)
     {
         testContext.CancellationToken.ThrowIfCancellationRequested();

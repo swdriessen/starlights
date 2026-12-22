@@ -88,7 +88,7 @@ export function CharacterAbilities({ saved, inputs, edit, unsaved, generationPen
               </NativeSelect>}
             <FieldDescription>
               {invalid && "Enter a whole-number total from 3 through 18. "}
-              Saved input: {ability.input ?? "missing"}; before limit: {ability.ordinaryScore ?? "unavailable"}; maximum: {ability.maximum};
+              Saved input: {ability.input ?? "missing"}; Base score: {ability.baseScore}; before limit: {ability.ordinaryScore ?? "unavailable"}; maximum: {ability.maximum};
               {" "}effective: {ability.score ?? "unavailable"}; modifier: {ability.modifier ?? "unavailable"}.
               {ability.isFallback && " Fallback-derived, not an answered assignment."}
               {ability.issue && ` ${ability.issue}`}

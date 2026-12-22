@@ -334,18 +334,22 @@ public sealed class ReferenceBuildTests
         var view = rules.View(new CharacterComposition(new("awaiting-choices"), viewFacts));
         var strength = view.Abilities.Single(ability => ability.Id == "strength");
         strength.Input.Should().BeNull();
+        strength.BaseScore.Should().Be(8);
         strength.Score.Should().Be(8);
         strength.Modifier.Should().Be(-1);
         strength.IsFallback.Should().BeTrue();
         strength.Issue.Should().Contain("missing");
         strength.Sources.Should().Contain(source => source.Contains("declared-default", StringComparison.Ordinal));
-        view.Abilities.Single(ability => ability.Id == "dexterity").Score.Should().Be(0);
+        var dexterity = view.Abilities.Single(ability => ability.Id == "dexterity");
+        dexterity.Score.Should().Be(0);
+        dexterity.BaseScore.Should().Be(0);
         view.BuildComplete.Should().BeFalse();
         view.SheetReady.Should().BeTrue();
         var invalidFacts = new BuildFacts(new Dictionary<string, IReadOnlyList<string>>(),
             new Dictionary<string, int> { ["strength"] = 0 }, [], null, null, sourceIds: ["source:test"]);
         var invalid = rules.View(new CharacterComposition(new("awaiting-choices"), invalidFacts)).Abilities.Single(ability => ability.Id == "strength");
         invalid.Input.Should().Be(0);
+        invalid.BaseScore.Should().Be(0);
         invalid.IsFallback.Should().BeFalse();
         invalid.Score.Should().BeNull();
         invalid.Issue.Should().NotBeNull();

@@ -31,6 +31,7 @@ public class IntegrationHostBuilderHooks
             .WithDriver<IdentityDriver>()
             .WithDriver<CharacterCreationDriver>()
             .WithDriver<CharacterBuildDriver>()
+            .WithDriver<CharacterAbilityGenerationDriver>()
             .WithDriver<CharacterClassDriver>()
             .WithDriver<CharacterNotificationsDriver>()
             .WithDriver<RulesetDriver>();

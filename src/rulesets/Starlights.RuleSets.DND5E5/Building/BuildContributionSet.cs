@@ -10,6 +10,7 @@ internal sealed class BuildContributionSet
     internal Dictionary<string, List<CompiledStatisticContribution>> Contributions { get; } = new(StringComparer.Ordinal);
     internal IReadOnlyList<(string Path, ContentElement Element, string? Decision)> AbilityDefinitions { get; private init; } = [];
     internal IReadOnlyDictionary<string, int> AbilityLimits { get; private init; } = new Dictionary<string, int>();
+    internal Dictionary<string, int> AbilityBaseScores { get; } = new(StringComparer.Ordinal);
 
     internal static BuildContributionSet Collect(BuildEvaluationIntent intent, ContentPack pack,
         IReadOnlyList<(string Path, ContentElement Element, string? Decision)> occurrences, string? inputIssue)
@@ -25,8 +26,10 @@ internal sealed class BuildContributionSet
         {
             var ability = occurrence.Element.Property<AbilityProperty>()!;
             var assigned = intent.Inputs.TryGetValue(ability.Prefix, out var input);
+            var baseScore = assigned ? input : ability.DefaultInput ?? 0;
+            result.AbilityBaseScores.Add(ability.Prefix, baseScore);
             result.Add($"{ability.Prefix}.score", inputIssue is not null ? "invalid.input"
-                : (assigned ? input : ability.DefaultInput ?? 0).ToString(CultureInfo.InvariantCulture),
+                : baseScore.ToString(CultureInfo.InvariantCulture),
                 assigned ? $"{occurrence.Path}/input/{intent.AbilityGeneration.Method}"
                     : $"{occurrence.Path}/fallback/{(ability.DefaultInput.HasValue ? "declared-default" : "zero")}");
             result.Add($"{ability.Prefix}.modifier", ability.Modifier, $"{occurrence.Path}/modifier");

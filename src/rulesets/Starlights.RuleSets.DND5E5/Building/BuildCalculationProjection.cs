@@ -47,6 +47,7 @@ internal static class BuildCalculationProjection
             var modifier = statistics.Single(statistic => statistic.Id == $"{ability.Prefix}.modifier");
             return new AbilityResult(ability.Prefix, occurrence.Element.Name,
                 intent.Inputs.TryGetValue(ability.Prefix, out var input) ? input : null,
+                collected.AbilityBaseScores[ability.Prefix],
                 calculation.Calculate($"{ability.Prefix}.score"), calculation.Calculate($"{ability.Prefix}.modifier"),
                 calculation.OrdinaryScores.GetValueOrDefault($"{ability.Prefix}.score"), ability.Maximum,
                 !intent.Inputs.ContainsKey(ability.Prefix),

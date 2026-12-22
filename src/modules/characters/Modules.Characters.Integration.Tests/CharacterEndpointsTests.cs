@@ -970,6 +970,8 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         pending.Name.Should().Be("Accepted");
         pending.Sheet.Should().BeNull();
         pending.SheetReady.Should().BeFalse();
+        pending.Abilities.Select(ability => ability.BaseScore).Should().Equal(15, 14, 13, 12, 10, 8);
+        pending.Abilities.Should().OnlyContain(ability => ability.Score == null && ability.Modifier == null && ability.OrdinaryScore == null);
         cancellation.Cancel();
         controlled.Release.TrySetResult();
         try { using var response = await sending; } catch (OperationCanceledException) { }
@@ -986,6 +988,8 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         {
             result.Sheet.Should().BeNull();
             result.Failure.Should().NotContain("Private internal failure");
+            result.Abilities.Select(ability => ability.BaseScore).Should().Equal(15, 14, 13, 12, 10, 8);
+            result.Abilities.Should().OnlyContain(ability => ability.Score == null && ability.Modifier == null && ability.OrdinaryScore == null);
         }
     }
 
@@ -1128,6 +1132,8 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         }
         state = await Action(browser, id, "ability-generation", new ChangeCharacterAbilityGenerationRequest(2, Guid.NewGuid(), "physical-dice", ConfirmReplacement: true));
         state.Abilities.Should().OnlyContain(ability => ability.Input == null && ability.IsFallback);
+        state.Abilities.Should().OnlyContain(ability => ability.Issue != null && ability.Issue.Contains("missing"));
+        state.Abilities.Should().OnlyContain(ability => ability.BaseScore == 0);
         state = await Action(browser, id, "ability-scores", new AssignCharacterAbilitiesRequest(3, Guid.NewGuid(),
             new() { ["strength"] = 3, ["dexterity"] = 18, ["constitution"] = 18, ["intelligence"] = 3, ["wisdom"] = 10, ["charisma"] = 12 }));
         state.Abilities.Select(ability => ability.Score).Should().Equal(3, 18, 18, 3, 10, 12);
