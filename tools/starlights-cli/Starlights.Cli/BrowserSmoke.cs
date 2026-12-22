@@ -16,9 +16,9 @@ internal static class BrowserSmoke
         return page.GetByRole(AriaRole.Button, new() { Name = name, Exact = true });
     }
 
-    internal static async Task ProvisionDemoAsync(IBrowser browser, string dashboardUrl, string password, string? videoPath)
+    internal static async Task ProvisionDemoAsync(IBrowser browser, string dashboardUrl, string password, string? videoPath, int resolution)
     {
-        await using var recording = await BrowserRecording.StartAsync(browser, videoPath, ignoreHttpsErrors: true);
+        await using var recording = await BrowserRecording.StartAsync(browser, videoPath, resolution, ignoreHttpsErrors: true);
         var page = recording.Page;
         page.SetDefaultTimeout(30_000);
         Console.Error.WriteLine("Setting the session-only demo password in the dashboard.");
@@ -39,9 +39,9 @@ internal static class BrowserSmoke
         await page.GetByText("Demo account created.", new() { Exact = true }).WaitForAsync(new() { Timeout = 90_000 });
     }
 
-    internal static async Task VerifyLoginAsync(IBrowser browser, string url, string password, string? videoPath)
+    internal static async Task VerifyLoginAsync(IBrowser browser, string url, string password, string? videoPath, int resolution)
     {
-        await using var recording = await BrowserRecording.StartAsync(browser, videoPath);
+        await using var recording = await BrowserRecording.StartAsync(browser, videoPath, resolution);
         var page = recording.Page;
         Console.Error.WriteLine("Signing in through the real builder UI.");
         await page.GotoAsync(url);
@@ -53,9 +53,9 @@ internal static class BrowserSmoke
         await SignInAsync(page, password);
     }
 
-    internal static async Task VerifyLoginAndCreateCharacterAsync(IBrowser browser, string url, string password, string? videoPath)
+    internal static async Task VerifyLoginAndCreateCharacterAsync(IBrowser browser, string url, string password, string? videoPath, int resolution)
     {
-        await using var recording = await BrowserRecording.StartAsync(browser, videoPath);
+        await using var recording = await BrowserRecording.StartAsync(browser, videoPath, resolution);
         var page = recording.Page;
         page.SetDefaultTimeout(30_000);
         Console.Error.WriteLine("Signing in, signing out, and signing in again through the real builder UI.");

@@ -2,6 +2,7 @@
   "recommendations": [
     "Reqnroll.reqnroll-ide-support-vscode",
     "ms-dotnettools.csdevkit",
-    "microsoft-aspire.aspire-vscode"
+    "microsoft-aspire.aspire-vscode",
+    "brodazz.mp4-player" // used for playing playwright-recorded videos in vscode directly (VP9 codec)
   ]
 }

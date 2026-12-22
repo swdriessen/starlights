@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 
 namespace Starlights.Cli.Tests;
@@ -19,10 +20,10 @@ public sealed class CommandLineTests
     [DataRow("--help", "verify", "scan")]
     [DataRow("verify -h", "smoke", "verify")]
     [DataRow("verify --help", "smoke", "verify")]
-    [DataRow("verify smoke -h", "--slow-mo", "--video")]
-    [DataRow("verify smoke --help", "--slow-mo", "--video")]
-    [DataRow("verify smoke2 -h", "--slow-mo", "--video")]
-    [DataRow("verify smoke2 --help", "--slow-mo", "--video")]
+    [DataRow("verify smoke -h", "--no-video", "--resolution")]
+    [DataRow("verify smoke --help", "--slow-mo", "--resolution")]
+    [DataRow("verify smoke2 -h", "--no-video", "--resolution")]
+    [DataRow("verify smoke2 --help", "--slow-mo", "--resolution")]
     [DataRow("scan -h", "--since-days", "--benchmark")]
     [DataRow("scan --help", "--topic", "slow-tests")]
     public async Task Help_DisplaysCommandsAndOptionsWithoutStartingWork(string arguments, string first, string second)
@@ -44,18 +45,68 @@ public sealed class CommandLineTests
     [DataRow("scan --topic")]
     [DataRow("verify smoke --slow-mo 5001")]
     [DataRow("verify smoke --slow-mo invalid")]
+    [DataRow("verify smoke --resolution")]
+    [DataRow("verify smoke --resolution 480")]
+    [DataRow("verify smoke --resolution invalid")]
+    [DataRow("verify smoke --human")]
+    [DataRow("verify smoke --video")]
     [DataRow("verify smoke --unknown")]
     [DataRow("verify smoke2 --slow-mo 5001")]
+    [DataRow("verify smoke2 --resolution 0")]
+    [DataRow("verify smoke2 --human")]
+    [DataRow("verify smoke2 --video")]
     [DataRow("verify smoke2 --unknown")]
     public async Task InvalidArguments_ReturnJsonAndExitTwo(string arguments)
     {
         // act
-        var (exitCode, output, error) = await RunAsync(arguments.Split(' '));
+        var (exitCode, output, error) = await RunAsync(arguments.Split(' '), Path.GetTempPath());
 
         // assert
         Assert.AreEqual(2, exitCode);
         Assert.Contains("\"status\":\"invalid-arguments\"", output);
         Assert.AreNotEqual(string.Empty, error);
+    }
+
+    [TestMethod]
+    [DataRow("smoke")]
+    [DataRow("smoke2")]
+    public async Task Verify_WhenResourceIsLocked_WritesResultToTimestampedSessionDirectory(string command)
+    {
+        // arrange
+        var root = Directory.CreateTempSubdirectory("verification-output-").FullName;
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(root, "Starlights.slnx"), "", _testContext.CancellationToken);
+            var appHost = Directory.CreateDirectory(Path.Combine(root, "src", "aspire", "Starlights.AppHost")).FullName;
+            await File.WriteAllTextAsync(Path.Combine(appHost, "Starlights.AppHost.csproj"), "", _testContext.CancellationToken);
+            var work = Directory.CreateDirectory(Path.Combine(root, ".agent-work")).FullName;
+            var lockPath = Path.Combine(work, "verification-smoke.lock");
+            await File.WriteAllTextAsync(lockPath, "existing lock", _testContext.CancellationToken);
+            var started = DateTime.UtcNow;
+
+            // act
+            var (exitCode, output, error) = await RunAsync(["verify", command], root);
+            var ended = DateTime.UtcNow;
+
+            // assert
+            Assert.AreEqual(1, exitCode, error);
+            using var result = JsonDocument.Parse(output);
+            var sessionId = result.RootElement.GetProperty("sessionId").GetString();
+            Assert.IsTrue(Guid.TryParse(sessionId, out _), "The result must retain its full GUID session ID.");
+            var directory = Assert.ContainsSingle(Directory.GetDirectories(Path.Combine(work, "verification")));
+            var folderName = Path.GetFileName(directory);
+            Assert.HasCount(53, folderName);
+            Assert.EndsWith("-" + sessionId, folderName);
+            var timestamp = DateTime.ParseExact(folderName[..16], "yyyyMMdd'T'HHmmss'Z'",
+                CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
+            Assert.IsInRange(started.AddSeconds(-1), ended, timestamp);
+            Assert.AreEqual(output.Trim(), (await File.ReadAllTextAsync(Path.Combine(directory, "result.json"), _testContext.CancellationToken)).Trim());
+            Assert.AreEqual("existing lock", await File.ReadAllTextAsync(lockPath, _testContext.CancellationToken));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     [TestMethod]
@@ -149,13 +200,14 @@ public sealed class CommandLineTests
         }
     }
 
-    private static async Task<(int ExitCode, string Output, string Error)> RunAsync(string[] arguments)
+    private static async Task<(int ExitCode, string Output, string Error)> RunAsync(string[] arguments, string? workingDirectory = null)
     {
         var start = new ProcessStartInfo("dotnet")
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            UseShellExecute = false
+            UseShellExecute = false,
+            WorkingDirectory = workingDirectory ?? Environment.CurrentDirectory
         };
         start.ArgumentList.Add(typeof(SmokeOptions).Assembly.Location);
         foreach (var argument in arguments)

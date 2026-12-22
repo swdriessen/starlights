@@ -6,26 +6,26 @@ namespace Starlights.Cli.Tests;
 public sealed class VerificationTests
 {
     [TestMethod]
-    public void HumanMode_IsVisibleAndSlowedWithIndependentDelay()
+    [DataRow("smoke")]
+    [DataRow("smoke2")]
+    public void BrowserOptions_EnableVideoByDefaultAndKeepDisplayAndDelayIndependent(string command)
     {
         // act / assert
-        Assert.AreEqual(new SmokeOptions(false, 0), ParseSmoke(["verify", "smoke"]));
-        Assert.AreEqual(new SmokeOptions(true, 500), ParseSmoke(["verify", "smoke", "--human"]));
-        Assert.AreEqual(new SmokeOptions(true, 0), ParseSmoke(["verify", "smoke", "--slow-mo", "0", "--human"]));
-        Assert.AreEqual(new SmokeOptions(true, 1000), ParseSmoke(["verify", "smoke", "--headed", "--slow-mo", "1000"]));
-        Assert.AreEqual(new SmokeOptions(true, 1000), ParseSmoke(["verify", "smoke", "--headed", "--slow-mo=1000"]));
-        Assert.AreEqual(new SmokeOptions(false, 0, Video: true), ParseSmoke(["verify", "smoke", "--video"]));
+        Assert.AreEqual(new SmokeOptions(false, 0, Video: true, Resolution: 720), ParseSmokeOptions(["verify", command]));
+        Assert.AreEqual(new SmokeOptions(false, 0, Video: false, Resolution: 720), ParseSmokeOptions(["verify", command, "--no-video"]));
+        Assert.AreEqual(new SmokeOptions(true, 1000, Video: true, Resolution: 720), ParseSmokeOptions(["verify", command, "--headed", "--slow-mo", "1000"]));
+        Assert.AreEqual(new SmokeOptions(false, 1000, Video: true, Resolution: 720), ParseSmokeOptions(["verify", command, "--slow-mo=1000"]));
     }
 
     [TestMethod]
-    public void Smoke2_UsesTheSameBrowserOptions()
+    [DataRow("smoke", 720)]
+    [DataRow("smoke", 1080)]
+    [DataRow("smoke2", 720)]
+    [DataRow("smoke2", 1080)]
+    public void Resolution_AcceptsSupportedValues(string command, int resolution)
     {
         // act / assert
-        Assert.AreEqual(new SmokeOptions(false, 0), ParseSmoke2(["verify", "smoke2"]));
-        Assert.AreEqual(new SmokeOptions(true, 500), ParseSmoke2(["verify", "smoke2", "--human"]));
-        Assert.AreEqual(new SmokeOptions(true, 0), ParseSmoke2(["verify", "smoke2", "--slow-mo", "0", "--human"]));
-        Assert.AreEqual(new SmokeOptions(true, 1000), ParseSmoke2(["verify", "smoke2", "--headed", "--slow-mo=1000"]));
-        Assert.AreEqual(new SmokeOptions(false, 0, Video: true), ParseSmoke2(["verify", "smoke2", "--video"]));
+        Assert.AreEqual(resolution, ParseSmokeOptions(["verify", command, "--resolution", resolution.ToString()]).Resolution);
     }
 
     [TestMethod]
@@ -33,7 +33,7 @@ public sealed class VerificationTests
     [DataRow("--slow-mo", "-1")]
     [DataRow("--slow-mo", "5001")]
     [DataRow("--slow-mo", "1.5")]
-    [DataRow("--slow-mo", "--human")]
+    [DataRow("--slow-mo", "--headed")]
     [DataRow("--source", "other")]
     public void InvalidOptions_FailBeforeStartingResources(params string[] args)
     {
@@ -42,11 +42,6 @@ public sealed class VerificationTests
     }
 
     private static SmokeOptions ParseSmoke(string[] args)
-    {
-        return ParseSmokeOptions(args);
-    }
-
-    private static SmokeOptions ParseSmoke2(string[] args)
     {
         return ParseSmokeOptions(args);
     }

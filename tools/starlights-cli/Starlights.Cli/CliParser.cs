@@ -115,10 +115,10 @@ internal sealed class CliParser
 
     private sealed class SmokeCommandOptions
     {
-        private readonly Option<bool> _human = new("--human") { Description = "Show the browser with a 500 ms action delay." };
-        private readonly Option<bool> _headed = new("--headed") { Description = "Show the browser without changing the action delay." };
-        private readonly Option<int?> _slowMo = new("--slow-mo") { Description = "Action delay in milliseconds (0-5000); overrides --human.", HelpName = "milliseconds" };
-        private readonly Option<bool> _video = new("--video") { Description = "Record dashboard and builder journeys as WebM files." };
+        private readonly Option<bool> _headed = new("--headed") { Description = "Show the browser." };
+        private readonly Option<int?> _slowMo = new("--slow-mo") { Description = "Action delay in milliseconds (0-5000).", HelpName = "milliseconds" };
+        private readonly Option<bool> _noVideo = new("--no-video") { Description = "Disable the default WebM recordings." };
+        private readonly Option<int> _resolution = new("--resolution") { Description = "Browser and video resolution: 720 or 1080 (default: 720).", HelpName = "height", DefaultValueFactory = _ => 720 };
 
         internal SmokeCommandOptions()
         {
@@ -131,20 +131,29 @@ internal sealed class CliParser
                     result.AddError("--slow-mo requires an integer from 0 to 5000.");
                 }
             });
+            _resolution.Validators.Add(result =>
+            {
+                if (!result.Implicit && (result.Tokens.Count != 1
+                    || !int.TryParse(result.Tokens[0].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var value)
+                    || value is not (720 or 1080)))
+                {
+                    result.AddError("--resolution requires 720 or 1080.");
+                }
+            });
         }
 
         internal Command CreateCommand(string name, string description)
         {
-            return new Command(name, description) { _human, _headed, _slowMo, _video };
+            return new Command(name, description) { _headed, _slowMo, _noVideo, _resolution };
         }
 
         internal SmokeOptions GetOptions(ParseResult result)
         {
-            var human = result.GetValue(_human);
             return new SmokeOptions(
-                human || result.GetValue(_headed),
-                result.GetValue(_slowMo) ?? (human ? 500 : 0),
-                result.GetValue(_video));
+                result.GetValue(_headed),
+                result.GetValue(_slowMo) ?? 0,
+                !result.GetValue(_noVideo),
+                result.GetValue(_resolution));
         }
     }
 }

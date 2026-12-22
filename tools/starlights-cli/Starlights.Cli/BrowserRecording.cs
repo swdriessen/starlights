@@ -2,12 +2,9 @@ using Microsoft.Playwright;
 
 namespace Starlights.Cli;
 
-/// <summary>A 1080p browser context whose page is optionally recorded to a WebM file when the context closes.</summary>
+/// <summary>A browser context whose page is optionally recorded to a WebM file when the context closes.</summary>
 internal sealed class BrowserRecording : IAsyncDisposable
 {
-    private const int _width = 1920;
-    private const int _height = 1080;
-
     private readonly IBrowserContext _context;
     private readonly string? _videoPath;
 
@@ -20,17 +17,18 @@ internal sealed class BrowserRecording : IAsyncDisposable
 
     internal IPage Page { get; }
 
-    internal static async Task<BrowserRecording> StartAsync(IBrowser browser, string? videoPath, bool ignoreHttpsErrors = false)
+    internal static async Task<BrowserRecording> StartAsync(IBrowser browser, string? videoPath, int resolution, bool ignoreHttpsErrors = false)
     {
+        var width = resolution * 16 / 9;
         var options = new BrowserNewContextOptions
         {
             IgnoreHTTPSErrors = ignoreHttpsErrors,
-            ViewportSize = new() { Width = _width, Height = _height },
+            ViewportSize = new() { Width = width, Height = resolution }
         };
         if (videoPath is not null)
         {
             options.RecordVideoDir = Path.GetDirectoryName(videoPath);
-            options.RecordVideoSize = new() { Width = _width, Height = _height };
+            options.RecordVideoSize = new() { Width = width, Height = resolution };
         }
         var context = await browser.NewContextAsync(options);
         return new BrowserRecording(context, await context.NewPageAsync(), videoPath);

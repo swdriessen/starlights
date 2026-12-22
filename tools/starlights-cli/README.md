@@ -54,16 +54,15 @@ invalid arguments and 130 for interruption.
 Run the smoke workflow with a visible browser:
 
 ```powershell
-dotnet starlights verify smoke --human
-dotnet starlights verify smoke2 --human --video
+dotnet starlights verify smoke --headed --slow-mo 500
+dotnet starlights verify smoke2 --headed --resolution 1080
 ```
 
-`--human` opens a fresh, visible Chromium browser and adds a 500 ms delay between
-Playwright actions. Use `--human --slow-mo 1000` for a longer delay, `--headed`
-for a visible browser without delay, or omit both for headless execution.
-`--slow-mo` accepts 0-5000 milliseconds and can also be used headlessly.
-The delay is for observing actions, not for readiness detection. The browser
-viewport is 1920×1080 in every mode.
+`--headed` opens a fresh, visible Chromium browser; omit it for headless
+execution. `--slow-mo` accepts 0-5000 milliseconds and can also be used
+headlessly. The delay is for observing actions, not for readiness detection.
+`--resolution` sets the browser viewport and video size to `720` (1280×720,
+the default) or `1080` (1920×1080).
 
 The CLI uses Aspire's existing CLI to start this checkout with
 `--isolated --verification`, wait for the builder, and discover its actual URL.
@@ -73,7 +72,7 @@ through the builder UI. The `smoke` command stops after this sign-in journey.
 The separate `smoke2` command continues by creating a level 3 Human Fighter
 with the Soldier background and Champion subclass, then verifies that its
 saved build reopens with a ready sheet. Both commands accept the same browser
-options: `--human`, `--headed`, `--slow-mo` and `--video`.
+options: `--headed`, `--slow-mo`, `--resolution` and `--no-video`.
 
 The CLI closes its browser and stops only its owned AppHost on completion or a
 handled failure. It does not verify public registration or seed an account
@@ -86,14 +85,16 @@ dotnet starlights verify smoke
 ```
 
 Exit code 0 requires a passed journey and cleanup. A credential-free result is
-also saved under `.agent-work/verification/<session-id>/result.json`.
+also saved under `.agent-work/verification/<UTC-timestamp>-<session-id>/result.json`.
+The timestamp uses `yyyyMMddTHHmmssZ`; the session ID remains a full GUID.
 No traces, screenshots or browser storage state are saved, because credential
-entry must not leak into those artifacts. Add `--video` to opt in to 1080p WebM
-recordings of the dashboard and builder journeys, saved as `01-dashboard.webm`
+entry must not leak into those artifacts. By default, VP9 WebM recordings are
+saved as `01-dashboard.webm`
 and `02-builder.webm` in the same folder and listed under `videos` in the
 result. For `smoke2`, the builder recording also includes Character creation
-and reopening. Passwords are typed into masked fields, but treat the videos as
-session-local evidence and do not commit or share them.
+and reopening. Use `--no-video` to disable recordings. Passwords are typed into
+masked fields, but treat the videos as potentially sensitive session-local
+evidence and do not commit or share them.
 
 The CLI refuses to reuse an AppHost already running in this checkout and
 locks out another smoke invocation. Do not run other builds or manually start

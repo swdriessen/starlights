@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.Playwright;
 
@@ -33,7 +34,8 @@ internal static class VerificationSmoke
         var aspire = new AspireCli(source);
         var password = $"Aa1!{Guid.NewGuid()}";
         var lockPath = Path.Combine(source, ".agent-work", "verification-smoke.lock");
-        var directory = Path.Combine(source, ".agent-work", "verification", result.SessionId);
+        var timestamp = DateTime.UtcNow.ToString("yyyyMMddTHHmmssZ", CultureInfo.InvariantCulture);
+        var directory = Path.Combine(source, ".agent-work", "verification", $"{timestamp}-{result.SessionId}");
         FileStream? sessionLock = null;
         IPlaywright? playwright = null;
         IBrowser? browser = null;
@@ -72,7 +74,7 @@ internal static class VerificationSmoke
             ], cancellationToken)));
             Console.Error.WriteLine($"Builder: {result.BuilderUrl}");
             await RunBrowserAsync(browser, dashboard.AbsoluteUri, result.BuilderUrl, password,
-                options.Video ? directory : null, createCharacter, cancellationToken);
+                options, directory, createCharacter, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             result.Status = "passed";
         }
@@ -123,7 +125,7 @@ internal static class VerificationSmoke
     }
 
     private static async Task RunBrowserAsync(IBrowser browser, string dashboardUrl, string builderUrl, string password,
-        string? videoDirectory, bool createCharacter, CancellationToken cancellationToken)
+        SmokeOptions options, string directory, bool createCharacter, CancellationToken cancellationToken)
     {
         var journey = RunJourneyAsync();
         try
@@ -140,20 +142,20 @@ internal static class VerificationSmoke
 
         async Task RunJourneyAsync()
         {
-            await BrowserSmoke.ProvisionDemoAsync(browser, dashboardUrl, password, VideoPath("01-dashboard.webm"));
+            await BrowserSmoke.ProvisionDemoAsync(browser, dashboardUrl, password, VideoPath("01-dashboard.webm"), options.Resolution);
             if (createCharacter)
             {
-                await BrowserSmoke.VerifyLoginAndCreateCharacterAsync(browser, builderUrl, password, VideoPath("02-builder.webm"));
+                await BrowserSmoke.VerifyLoginAndCreateCharacterAsync(browser, builderUrl, password, VideoPath("02-builder.webm"), options.Resolution);
             }
             else
             {
-                await BrowserSmoke.VerifyLoginAsync(browser, builderUrl, password, VideoPath("02-builder.webm"));
+                await BrowserSmoke.VerifyLoginAsync(browser, builderUrl, password, VideoPath("02-builder.webm"), options.Resolution);
             }
         }
 
         string? VideoPath(string fileName)
         {
-            return videoDirectory is null ? null : Path.Combine(videoDirectory, fileName);
+            return options.Video ? Path.Combine(directory, fileName) : null;
         }
     }
 }
