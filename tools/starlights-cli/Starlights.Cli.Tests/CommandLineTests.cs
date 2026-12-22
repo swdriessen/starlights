@@ -93,7 +93,7 @@ public sealed class CommandLineTests
             using var result = JsonDocument.Parse(output);
             var sessionId = result.RootElement.GetProperty("sessionId").GetString();
             Assert.IsTrue(Guid.TryParse(sessionId, out _), "The result must retain its full GUID session ID.");
-            var directory = Assert.ContainsSingle(Directory.GetDirectories(Path.Combine(work, "verification")));
+            var directory = Assert.ContainsSingle(Directory.GetDirectories(Path.Combine(root, "artifacts", "verification")));
             var folderName = Path.GetFileName(directory);
             Assert.HasCount(53, folderName);
             Assert.EndsWith("-" + sessionId, folderName);

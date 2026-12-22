@@ -35,7 +35,7 @@ internal static class VerificationSmoke
         var password = $"Aa1!{Guid.NewGuid()}";
         var lockPath = Path.Combine(source, ".agent-work", "verification-smoke.lock");
         var timestamp = DateTime.UtcNow.ToString("yyyyMMddTHHmmssZ", CultureInfo.InvariantCulture);
-        var directory = Path.Combine(source, ".agent-work", "verification", $"{timestamp}-{result.SessionId}");
+        var directory = Path.Combine(source, "artifacts", "verification", $"{timestamp}-{result.SessionId}");
         FileStream? sessionLock = null;
         IPlaywright? playwright = null;
         IBrowser? browser = null;

@@ -85,7 +85,7 @@ dotnet starlights verify smoke
 ```
 
 Exit code 0 requires a passed journey and cleanup. A credential-free result is
-also saved under `.agent-work/verification/<UTC-timestamp>-<session-id>/result.json`.
+also saved under `artifacts/verification/<UTC-timestamp>-<session-id>/result.json`.
 The timestamp uses `yyyyMMddTHHmmssZ`; the session ID remains a full GUID.
 No traces, screenshots or browser storage state are saved, because credential
 entry must not leak into those artifacts. By default, VP9 WebM recordings are
