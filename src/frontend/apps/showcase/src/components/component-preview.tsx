@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Code, Eye, Monitor, Moon, Smartphone, Sun } from "lucide-react"
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger, ToggleGroup, ToggleGroupItem, useTheme } from "ui-framework"
 
-export function ComponentPreview({ id, title, source }: { id: string; title: string; source: string }) {
+export function ComponentPreview({ id, title, source, variant }: { id: string; title: string; source: string; variant?: string }) {
   const [viewport, setViewport] = useState<"desktop" | "mobile">(() => matchMedia("(max-width: 767px)").matches ? "mobile" : "desktop")
   const { setTheme } = useTheme()
 
@@ -37,7 +37,7 @@ export function ComponentPreview({ id, title, source }: { id: string; title: str
         <div className="showcase-preview-canvas bg-muted p-4 sm:p-6" data-viewport={viewport}>
           <iframe
             title={`${title} preview`}
-            src={`?preview=${encodeURIComponent(id)}`}
+            src={`?preview=${encodeURIComponent(id)}${variant ? `&variant=${encodeURIComponent(variant)}` : ""}`}
             className="mx-auto block box-content h-[800px] w-[calc(100%_-_2px)] min-w-0 rounded-lg border bg-background data-[viewport=mobile]:h-[844px] data-[viewport=mobile]:max-w-[390px]"
             data-viewport={viewport}
           />

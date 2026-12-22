@@ -253,8 +253,9 @@ same-origin iframe so **Desktop** (the available canvas width, 800px tall) and
 Both modes fit the canvas without horizontal scrolling; mobile previews shrink
 to fit narrow windows. Long examples scroll vertically inside the preview.
 Padding and a dotted background keep component edges visible. AdventureCallout
-shows character- and campaign-themed examples together, using different artwork
-and copy.
+shows character- and campaign-themed examples in separate stacked containers,
+using different artwork and copy. Each has its own Preview/Code tabs and
+desktop/mobile width controls.
 The theme control synchronizes the shell and preview through the shared
 ThemeProvider; approved landing examples retain their charcoal-and-gold theme.
 Links between registered examples, such as the footer's Tools link, select that

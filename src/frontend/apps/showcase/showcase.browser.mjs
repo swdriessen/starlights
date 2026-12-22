@@ -133,12 +133,20 @@ export async function verifyShowcaseMobileViewportHeight() {
 export async function verifyAdventureCalloutVariants() {
   // arrange
   location.hash = "adventure-callout"
-  const preview = () => document.querySelector('iframe[title="AdventureCallout preview"]')
-  await waitFor(() => preview()?.contentDocument?.querySelector(".adventure-callout"), "AdventureCallout example did not load")
+  const previews = () => [...document.querySelectorAll("iframe")]
+  await waitFor(() => previews()[0]?.contentDocument?.querySelector(".adventure-callout"), "AdventureCallout example did not load")
 
   // assert
-  const examples = [...preview().contentDocument.querySelectorAll(".adventure-callout")]
-  if (examples.length !== 2) throw new Error("AdventureCallout needs two examples on the same page")
+  if (previews().length !== 2) throw new Error("AdventureCallout needs two separate preview containers on the same page")
+  await waitFor(() => previews().every((frame) => frame.contentDocument?.querySelector(".adventure-callout")), "AdventureCallout variants did not load")
+  const examples = previews().map((frame) => {
+    const callouts = frame.contentDocument.querySelectorAll(".adventure-callout")
+    if (callouts.length !== 1) throw new Error("Each preview container must contain only its own AdventureCallout")
+    return callouts[0]
+  })
+  if (previews()[1].getBoundingClientRect().top <= previews()[0].getBoundingClientRect().bottom) {
+    throw new Error("The second preview container must be below the first")
+  }
   if (examples[0].querySelector("img").getAttribute("src") === examples[1].querySelector("img").getAttribute("src")) {
     throw new Error("AdventureCallout examples reuse the same image")
   }
@@ -147,10 +155,10 @@ export async function verifyAdventureCalloutVariants() {
       throw new Error(`AdventureCallout examples reuse the same ${selector} copy`)
     }
   }
-  await preview().contentDocument.fonts.ready
+  await Promise.all(previews().map((frame) => frame.contentDocument.fonts.ready))
   for (const example of examples) {
     const heading = example.querySelector("h2")
-    const text = preview().contentDocument.createRange()
+    const text = example.ownerDocument.createRange()
     text.selectNodeContents(heading)
     const textBounds = text.getBoundingClientRect()
     const bounds = example.getBoundingClientRect()
@@ -159,7 +167,32 @@ export async function verifyAdventureCalloutVariants() {
     }
   }
   await waitFor(() => examples.every((example) => example.querySelector("img").naturalWidth > 0), "AdventureCallout artwork did not load")
-  return ["Two AdventureCallout examples with distinct artwork and copy"]
+
+  // act
+  const containers = previews().map((frame) => frame.closest('[data-slot="tabs"]'))
+  const originalViewport = previews()[0].dataset.viewport
+  const nextViewport = originalViewport === "mobile" ? "desktop" : "mobile"
+  containers[1].querySelector(`button[aria-label="${nextViewport === "mobile" ? "Mobile" : "Desktop"} preview"]`).click()
+
+  // assert
+  await waitFor(() => previews()[1]?.dataset.viewport === nextViewport, "Second preview width did not change")
+  if (previews()[0].dataset.viewport !== originalViewport) throw new Error("Variant width controls changed the first preview")
+
+  // act
+  containers[1].querySelector('[role="tab"][data-value="code"]').click()
+
+  // assert
+  await waitFor(() => containers[1].querySelector("pre code"), "Variant code tab did not open")
+  const source = containers[1].querySelector("pre code").textContent
+  if (!source.includes("/images/bastions.png") || source.includes("/images/paladin-fights-dragon.webp")) {
+    throw new Error("Variant code must contain only its own example")
+  }
+  if (!containers[0].querySelector("iframe")) throw new Error("Variant code tab changed the first preview")
+
+  // act
+  containers[1].querySelector('[role="tab"][data-value="preview"]').click()
+  await waitFor(() => previews()[1]?.contentDocument?.querySelector(".adventure-callout"), "Variant preview did not restore")
+  return ["Separate stacked AdventureCallout previews", "Distinct artwork and copy", "Independent width and code controls"]
 }
 
 async function waitFor(predicate, message) {

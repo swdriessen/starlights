@@ -14,6 +14,7 @@ import {
   ToolsShowcasePage,
   ExploringShowcasePage,
   AdventureCalloutPage,
+  AdventureCalloutCampaignPage,
   CampaignShowcasePage,
   LandingFooterPage,
 } from "./pages/component-pages"
@@ -52,6 +53,7 @@ type ShowcaseSection = {
   group: "Landing page" | "Character builder" | "Core components"
   source: string
   render: () => ReactNode
+  variants?: { id: string; label: string; source: string; render: () => ReactNode }[]
 }
 
 function landingExampleSource(name: string) {
@@ -111,6 +113,14 @@ const showcaseSections: ShowcaseSection[] = [
     group: "Landing page",
     render: () => <AdventureCalloutPage />,
     source: landingExampleSource("AdventureCalloutPage"),
+    variants: [
+      {
+        id: "campaign",
+        label: "Campaign",
+        source: landingExampleSource("AdventureCalloutCampaignPage"),
+        render: () => <AdventureCalloutCampaignPage />,
+      },
+    ],
   },
   {
     id: "campaign-showcase",
@@ -205,6 +215,7 @@ const showcaseSections: ShowcaseSection[] = [
 export function App() {
   const [activeId, setActiveId] = useState(() => window.location.hash.slice(1) || "hero")
   const previewId = new URLSearchParams(window.location.search).get("preview")
+  const variantId = new URLSearchParams(window.location.search).get("variant")
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -222,7 +233,10 @@ export function App() {
   const activeIndex = Math.max(0, showcaseSections.findIndex((section) => section.id === (previewId ?? activeId)))
   const active = showcaseSections[activeIndex] ?? showcaseSections[0]
 
-  if (previewId) return <div className="showcase-preview-document min-h-60 p-4 sm:p-6">{active.render()}</div>
+  if (previewId) {
+    const example = active.variants?.find((variant) => variant.id === variantId) ?? active
+    return <div className="showcase-preview-document min-h-60 p-4 sm:p-6">{example.render()}</div>
+  }
 
   return (
     <SidebarProvider>
@@ -304,6 +318,12 @@ function ShowcaseShell({ active, activeIndex }: { active: ShowcaseSection; activ
             <p className="text-sm text-muted-foreground">{active.description}</p>
           </div>
           <ComponentPreview key={active.id} id={active.id} title={active.label} source={active.source} />
+          {active.variants?.map((variant) => (
+            <div key={`${active.id}-${variant.id}`} className="flex flex-col gap-4">
+              <h2 className="text-lg font-semibold">{variant.label}</h2>
+              <ComponentPreview id={active.id} variant={variant.id} title={`${active.label} ${variant.label}`} source={variant.source} />
+            </div>
+          ))}
         </section>
       </SidebarInset>
     </>
