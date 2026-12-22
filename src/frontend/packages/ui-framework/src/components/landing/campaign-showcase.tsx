@@ -105,11 +105,11 @@ function CampaignParty({
               </AvatarFallback>
             </Avatar>
           </TooltipTrigger>
+          {/* Tooltips invert theme colors; retain the dark campaign theme through the portal. */}
           <TooltipContent
-            className="approved-campaign-tooltip"
+            className="dark approved-campaign-tooltip"
             id={`${partyId}-${index}-tooltip`}
             role="tooltip"
-            data-campaign-role={dungeonMasters ? "dungeon-master" : undefined}
           >
             <span className="approved-campaign-tooltip-copy">
               <span>{player.name}</span>
@@ -137,7 +137,7 @@ function CampaignParty({
               <AvatarFallback>+{remainingPlayers.length}</AvatarFallback>
             </Avatar>
           </TooltipTrigger>
-          <TooltipContent className="approved-campaign-tooltip" id={`${partyId}-${players.length}-tooltip`} role="tooltip">
+          <TooltipContent className="dark approved-campaign-tooltip" id={`${partyId}-${players.length}-tooltip`} role="tooltip">
             <span className="approved-campaign-roster">
               {remainingPlayers.map((player) => (
                 <span className="approved-campaign-roster-member" key={player.name}>

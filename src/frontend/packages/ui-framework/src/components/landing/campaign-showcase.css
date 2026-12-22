@@ -208,16 +208,9 @@
 .approved-campaign-controls { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 20px; }
 .approved-campaign-control { width: 44px; height: 44px; padding: 0; border-radius: 50%; }
 .approved-campaign-preview-note { margin: 16px 0 0; color: var(--campaign-muted); font-size: 12px; line-height: 1.6; text-align: center; }
-.approved-campaign-tooltip[data-campaign-role="dungeon-master"] {
-  background: var(--campaign-surface, var(--card, oklch(0.215 0.014 285)));
-  color: var(--campaign-foreground, var(--foreground, oklch(0.94 0.008 280)));
-}
-.approved-campaign-tooltip[data-campaign-role="dungeon-master"] [data-slot="tooltip-arrow"] {
-  background: var(--campaign-surface, var(--card, oklch(0.215 0.014 285)));
-  fill: var(--campaign-surface, var(--card, oklch(0.215 0.014 285)));
-}
-.approved-campaign-tooltip-copy { display: flex; flex-direction: column; gap: 2px; }
-.approved-campaign-tooltip-role { color: color-mix(in oklab, var(--campaign-primary, var(--primary, oklch(0.82 0.13 75))) 80%, var(--campaign-foreground, var(--foreground, oklch(0.94 0.008 280)))); font-size: 11px; }
+.approved-campaign-tooltip { font-family: "Overpass Variable", var(--font-sans, sans-serif); }
+.approved-campaign-tooltip-copy { display: flex; flex-direction: column; gap: 2px; text-align: left; }
+.approved-campaign-tooltip-role { color: color-mix(in oklab, var(--background) 75%, var(--foreground)); font-size: 11px; }
 .approved-campaign-roster { display: flex; flex-direction: column; gap: 8px; }
 .approved-campaign-roster-member { display: flex; align-items: center; gap: 8px; }
 @media (prefers-reduced-motion: no-preference) {

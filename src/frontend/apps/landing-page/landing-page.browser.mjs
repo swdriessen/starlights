@@ -4,8 +4,71 @@ export async function verifyLandingVisualRegressions() {
   await document.fonts.ready
   await verifyBadgeAlignment()
   await verifyLandingActionAlignment()
+  await verifyCampaignTooltips()
   await verifyCampaignTransitions()
-  return ["Status lettering is vertically centered", "Landing actions are vertically centered", "Campaign edges fade in both directions"]
+  return ["Status lettering is vertically centered", "Landing actions are vertically centered", "Campaign tooltips are consistently light and readable", "Campaign edges fade in both directions"]
+}
+
+export async function verifyCampaignTooltips() {
+  const triggers = [...document.querySelectorAll('[data-featured="true"] .approved-campaign-player')]
+  if (triggers.length === 0) throw new Error("No campaign portraits found")
+  const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })
+  if (!context) throw new Error("Canvas color sampling is unavailable")
+  const luminance = (color) => {
+    context.fillStyle = color
+    context.fillRect(0, 0, 1, 1)
+    const linear = [...context.getImageData(0, 0, 1, 1).data].slice(0, 3).map((value) => {
+      const channel = value / 255
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+    })
+    return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722
+  }
+  const dismiss = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+  const frame = () => new Promise(requestAnimationFrame)
+  let appearance
+
+  try {
+    for (const trigger of triggers) {
+      dismiss()
+      await frame()
+      trigger.scrollIntoView({ behavior: "instant", block: "center" })
+      trigger.click()
+      let tooltip
+      for (let attempt = 0; attempt < 60; attempt++) {
+        await frame()
+        tooltip = document.getElementById(trigger.getAttribute("aria-describedby"))
+        if (tooltip?.hasAttribute("data-open")) break
+      }
+      if (!tooltip?.hasAttribute("data-open")) throw new Error(`No tooltip for ${trigger.ariaLabel}`)
+      await Promise.all(tooltip.getAnimations().map((animation) => animation.finished))
+      const style = getComputedStyle(tooltip)
+      const background = luminance(style.backgroundColor)
+      if (background < 0.75) throw new Error(`${trigger.ariaLabel}: campaign tooltip is not light`)
+      for (const label of tooltip.querySelectorAll(".approved-campaign-tooltip-copy > span, .approved-campaign-roster-member > span:last-child")) {
+        const foreground = luminance(getComputedStyle(label).color)
+        const contrast = (background + 0.05) / (foreground + 0.05)
+        if (contrast < 4.5) throw new Error(`${trigger.ariaLabel}: tooltip text contrast is ${contrast.toFixed(2)}:1`)
+      }
+      const current = [style.backgroundColor, style.color, style.padding, style.borderRadius, style.fontFamily].join("|")
+      if (appearance && current !== appearance) throw new Error("Party and DM tooltip styling differs")
+      appearance = current
+      const arrow = tooltip.querySelector('[aria-hidden="true"]')
+      if (!arrow || getComputedStyle(arrow).backgroundColor !== style.backgroundColor) {
+        throw new Error(`${trigger.ariaLabel}: tooltip arrow does not match the surface`)
+      }
+      if (tooltip.dataset.align !== "center" || tooltip.dataset.side !== "top") {
+        throw new Error(`${trigger.ariaLabel}: tooltip is not centered above its portrait`)
+      }
+      const bounds = tooltip.getBoundingClientRect()
+      const portrait = trigger.getBoundingClientRect()
+      if (Math.abs(bounds.left + bounds.width / 2 - (portrait.left + portrait.width / 2)) > 1 || bounds.bottom > portrait.top) {
+        throw new Error(`${trigger.ariaLabel}: rendered tooltip is not aligned above its portrait`)
+      }
+    }
+  } finally {
+    dismiss()
+    await frame()
+  }
 }
 
 export async function verifyBadgeAlignment() {

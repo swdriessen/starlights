@@ -53,6 +53,8 @@ vertical offsets. Both variants and sizes are demonstrated in the showcase.
 Use a centered, artwork-led character-builder callout after the tool cards.
 Keep exploratory tools and AI possibilities in distinct sections. Present
 campaign examples as fictional previews, followed by a navigable footer.
+Use matching light tooltips for campaign party members and dungeon masters,
+with dark, readable name and role text and centered portrait anchoring.
 
 Avoid text gradients, aurora ribbons, excessive glow, faux-medieval fonts and
 parchment textures.
