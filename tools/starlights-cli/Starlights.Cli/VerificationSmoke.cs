@@ -26,7 +26,7 @@ internal static class VerificationSmoke
             or Win32Exception or OperationCanceledException or TimeoutException;
     }
 
-    internal static async Task<SmokeResult> RunAsync(SmokeOptions options, CancellationToken cancellationToken)
+    internal static async Task<SmokeResult> RunAsync(SmokeOptions options, CancellationToken cancellationToken, bool createCharacter = false)
     {
         var source = FindSource(Environment.CurrentDirectory);
         var result = new SmokeResult { SourcePath = source, Headed = options.Headed, SlowMo = options.SlowMo };
@@ -72,7 +72,7 @@ internal static class VerificationSmoke
             ], cancellationToken)));
             Console.Error.WriteLine($"Builder: {result.BuilderUrl}");
             await RunBrowserAsync(browser, dashboard.AbsoluteUri, result.BuilderUrl, password,
-                options.Video ? directory : null, cancellationToken);
+                options.Video ? directory : null, createCharacter, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             result.Status = "passed";
         }
@@ -123,7 +123,7 @@ internal static class VerificationSmoke
     }
 
     private static async Task RunBrowserAsync(IBrowser browser, string dashboardUrl, string builderUrl, string password,
-        string? videoDirectory, CancellationToken cancellationToken)
+        string? videoDirectory, bool createCharacter, CancellationToken cancellationToken)
     {
         var journey = RunJourneyAsync();
         try
@@ -141,7 +141,14 @@ internal static class VerificationSmoke
         async Task RunJourneyAsync()
         {
             await BrowserSmoke.ProvisionDemoAsync(browser, dashboardUrl, password, VideoPath("01-dashboard.webm"));
-            await BrowserSmoke.VerifyLoginAsync(browser, builderUrl, password, VideoPath("02-builder.webm"));
+            if (createCharacter)
+            {
+                await BrowserSmoke.VerifyLoginAndCreateCharacterAsync(browser, builderUrl, password, VideoPath("02-builder.webm"));
+            }
+            else
+            {
+                await BrowserSmoke.VerifyLoginAsync(browser, builderUrl, password, VideoPath("02-builder.webm"));
+            }
         }
 
         string? VideoPath(string fileName)

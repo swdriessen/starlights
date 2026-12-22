@@ -40,7 +40,8 @@ if (parseResult.CommandResult.Command == parser.SnapshotCompareCommand)
     return await RepositorySnapshot.CompareCommandAsync(before, after);
 }
 
-if (parseResult.CommandResult.Command != parser.SmokeCommand)
+if (parseResult.CommandResult.Command != parser.SmokeCommand
+    && parseResult.CommandResult.Command != parser.Smoke2Command)
 {
     const string error = "A command is required. Use --help for usage.";
     Console.Error.WriteLine(error);
@@ -58,7 +59,8 @@ ConsoleCancelEventHandler interrupt = (_, eventArgs) =>
 Console.CancelKeyPress += interrupt;
 try
 {
-    var result = await VerificationSmoke.RunAsync(options, cancellation.Token);
+    var createCharacter = parseResult.CommandResult.Command == parser.Smoke2Command;
+    var result = await VerificationSmoke.RunAsync(options, cancellation.Token, createCharacter);
     Console.WriteLine(JsonSerializer.Serialize(result, SmokeResult.JsonOptions));
     if (cancellation.IsCancellationRequested)
     {

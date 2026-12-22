@@ -18,6 +18,17 @@ public sealed class VerificationTests
     }
 
     [TestMethod]
+    public void Smoke2_UsesTheSameBrowserOptions()
+    {
+        // act / assert
+        Assert.AreEqual(new SmokeOptions(false, 0), ParseSmoke2(["verify", "smoke2"]));
+        Assert.AreEqual(new SmokeOptions(true, 500), ParseSmoke2(["verify", "smoke2", "--human"]));
+        Assert.AreEqual(new SmokeOptions(true, 0), ParseSmoke2(["verify", "smoke2", "--slow-mo", "0", "--human"]));
+        Assert.AreEqual(new SmokeOptions(true, 1000), ParseSmoke2(["verify", "smoke2", "--headed", "--slow-mo=1000"]));
+        Assert.AreEqual(new SmokeOptions(false, 0, Video: true), ParseSmoke2(["verify", "smoke2", "--video"]));
+    }
+
+    [TestMethod]
     [DataRow("--slow-mo")]
     [DataRow("--slow-mo", "-1")]
     [DataRow("--slow-mo", "5001")]
@@ -31,6 +42,16 @@ public sealed class VerificationTests
     }
 
     private static SmokeOptions ParseSmoke(string[] args)
+    {
+        return ParseSmokeOptions(args);
+    }
+
+    private static SmokeOptions ParseSmoke2(string[] args)
+    {
+        return ParseSmokeOptions(args);
+    }
+
+    private static SmokeOptions ParseSmokeOptions(string[] args)
     {
         var parser = new CliParser();
         var result = parser.Root.Parse(args);

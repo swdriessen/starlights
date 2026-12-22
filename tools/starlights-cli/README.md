@@ -8,7 +8,7 @@ checkout or worktree.
 
 - [Install](#install)
 - [Help and output](#help-and-output)
-- [Browser smoke workflow](#browser-smoke-workflow)
+- [Browser smoke workflows](#browser-smoke-workflows)
 - [Improvement scan](#improvement-scan)
 - [Repository snapshots](#repository-snapshots)
 
@@ -40,6 +40,7 @@ to list commands or see command-specific options:
 dotnet starlights --help
 dotnet starlights verify --help
 dotnet starlights verify smoke --help
+dotnet starlights verify smoke2 --help
 dotnet starlights scan --help
 dotnet starlights snapshot --help
 ```
@@ -48,12 +49,13 @@ Progress and errors go to stderr; command results are JSON on stdout, except
 for help and version text. Exit codes are 0 for success, 1 for failure, 2 for
 invalid arguments and 130 for interruption.
 
-## Browser smoke workflow
+## Browser smoke workflows
 
 Run the smoke workflow with a visible browser:
 
 ```powershell
 dotnet starlights verify smoke --human
+dotnet starlights verify smoke2 --human --video
 ```
 
 `--human` opens a fresh, visible Chromium browser and adds a 500 ms delay between
@@ -67,9 +69,15 @@ The CLI uses Aspire's existing CLI to start this checkout with
 `--isolated --verification`, wait for the builder, and discover its actual URL.
 Playwright sets a generated session-only demo password in the dashboard,
 runs **Create demo account**, then signs in, signs out, and signs in again
-through the builder UI. It closes its browser and stops only its owned AppHost
-on completion or a handled failure. It does not verify public registration,
-create a Character, or seed an account automatically during startup.
+through the builder UI. The `smoke` command stops after this sign-in journey.
+The separate `smoke2` command continues by creating a level 3 Human Fighter
+with the Soldier background and Champion subclass, then verifies that its
+saved build reopens with a ready sheet. Both commands accept the same browser
+options: `--human`, `--headed`, `--slow-mo` and `--video`.
+
+The CLI closes its browser and stops only its owned AppHost on completion or a
+handled failure. It does not verify public registration or seed an account
+automatically during startup.
 
 Agents can run the installed tool without browser display:
 
@@ -83,7 +91,8 @@ No traces, screenshots or browser storage state are saved, because credential
 entry must not leak into those artifacts. Add `--video` to opt in to 1080p WebM
 recordings of the dashboard and builder journeys, saved as `01-dashboard.webm`
 and `02-builder.webm` in the same folder and listed under `videos` in the
-result. Passwords are typed into masked fields, but treat the videos as
+result. For `smoke2`, the builder recording also includes Character creation
+and reopening. Passwords are typed into masked fields, but treat the videos as
 session-local evidence and do not commit or share them.
 
 The CLI refuses to reuse an AppHost already running in this checkout and

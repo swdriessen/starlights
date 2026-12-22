@@ -21,6 +21,8 @@ public sealed class CommandLineTests
     [DataRow("verify --help", "smoke", "verify")]
     [DataRow("verify smoke -h", "--slow-mo", "--video")]
     [DataRow("verify smoke --help", "--slow-mo", "--video")]
+    [DataRow("verify smoke2 -h", "--slow-mo", "--video")]
+    [DataRow("verify smoke2 --help", "--slow-mo", "--video")]
     [DataRow("scan -h", "--since-days", "--benchmark")]
     [DataRow("scan --help", "--topic", "slow-tests")]
     public async Task Help_DisplaysCommandsAndOptionsWithoutStartingWork(string arguments, string first, string second)
@@ -43,6 +45,8 @@ public sealed class CommandLineTests
     [DataRow("verify smoke --slow-mo 5001")]
     [DataRow("verify smoke --slow-mo invalid")]
     [DataRow("verify smoke --unknown")]
+    [DataRow("verify smoke2 --slow-mo 5001")]
+    [DataRow("verify smoke2 --unknown")]
     public async Task InvalidArguments_ReturnJsonAndExitTwo(string arguments)
     {
         // act
