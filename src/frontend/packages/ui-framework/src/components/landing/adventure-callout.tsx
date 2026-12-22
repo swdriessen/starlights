@@ -1,6 +1,5 @@
 import { useId, type CSSProperties, type ReactNode } from "react"
-import { ArrowRight } from "lucide-react"
-import { buttonVariants } from "../ui/button"
+import { LandingAction } from "./landing-action"
 import "./adventure-callout.css"
 
 export type AdventureCalloutProps = {
@@ -19,10 +18,7 @@ export function AdventureCallout({ title, description, image, imagePosition, act
       <div className="adventure-callout-copy">
         <h2 id={headingId}>{title}</h2>
         <p>{description}</p>
-        <a href={action.href} aria-label={action.ariaLabel} className={buttonVariants({ className: "adventure-callout-action" })}>
-          <span>{action.label}</span>
-          <ArrowRight data-icon="inline-end" />
-        </a>
+        <LandingAction href={action.href} label={action.label} aria-label={action.ariaLabel} className="adventure-callout-action" />
       </div>
     </section>
   )

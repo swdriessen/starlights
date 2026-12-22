@@ -20,5 +20,4 @@
 .adventure-callout-copy h2 { margin: 0; font: 800 clamp(2.6rem, 4.5vw, 4.4rem) / 1.03 "Barlow", sans-serif; letter-spacing: .01em; text-transform: uppercase; }
 .adventure-callout-copy h2 em { color: var(--adventure-primary); font-style: normal; }
 .adventure-callout-copy p { max-width: 580px; margin: 20px auto 0; color: var(--muted-foreground); font-size: 15px; line-height: 1.85; }
-.adventure-callout .adventure-callout-action { min-height: 44px; height: auto; max-width: 100%; margin-top: 28px; padding: 12px 20px; border-radius: 999px; font: 700 12px / 1.4 "Overpass Variable", sans-serif; letter-spacing: .04em; text-transform: uppercase; white-space: normal; }
-.adventure-callout-action:focus-visible { outline: 2px solid var(--adventure-primary); outline-offset: 3px; }
+.adventure-callout-action { margin-top: 28px; }

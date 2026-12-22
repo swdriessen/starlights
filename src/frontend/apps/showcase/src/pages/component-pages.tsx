@@ -1,4 +1,4 @@
-import { AdventureCallout, Badge, Button, CampaignShowcase, ExploringShowcase, LandingFooter, LandingHeader, SectionDivider, StatusBadge, ToolsShowcase, useTheme } from "ui-framework"
+import { AdventureCallout, Badge, Button, CampaignShowcase, ExploringShowcase, LandingAction, LandingFooter, LandingHeader, SectionDivider, StatusBadge, ToolsShowcase, useTheme } from "ui-framework"
 import { Moon, Sun } from "lucide-react"
 import type { ReactNode } from "react"
 
@@ -14,6 +14,26 @@ export function LandingHeaderPage() {
           ]}
           action={{ label: "Explore", href: "#preview" }}
         />
+      </div>
+    </ComponentPage>
+  )
+}
+
+export function LandingActionPage() {
+  return (
+    <ComponentPage title="LandingAction" description="Shared landing links with outline and solid variants, centered lettering and a trailing arrow. Use the small size for header navigation.">
+      <div className="landing-showcase-preview flex flex-col gap-6 rounded-lg p-6">
+        <div className="flex flex-wrap items-center gap-4">
+          <LandingAction href="#landing-action" label="Explore" variant="outline" size="sm" />
+          <LandingAction href="#landing-action" label="Explore" size="sm" />
+        </div>
+        <div className="flex flex-wrap items-center gap-4">
+          <LandingAction href="#landing-action" label="Explore the character builder" variant="outline" />
+          <LandingAction href="#landing-action" label="Explore the character builder" />
+        </div>
+        <div className="w-44">
+          <LandingAction href="#landing-action" label="Explore the character builder" />
+        </div>
       </div>
     </ComponentPage>
   )

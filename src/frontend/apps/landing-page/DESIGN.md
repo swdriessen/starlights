@@ -45,6 +45,11 @@ Use thin borders, visible keyboard focus, readable contrast and restrained
 motion. Preserve reduced-motion behavior and touch-sized controls. Keep the
 layout responsive from desktop to narrow mobile widths.
 
+Use the shared `LandingAction` for pill-shaped links: `outline` with size `sm`
+in the header, and the default `solid` style in artwork callouts. Its label owns
+vertical text trimming, including wrapped labels; do not add instance-specific
+vertical offsets. Both variants and sizes are demonstrated in the showcase.
+
 Use a centered, artwork-led character-builder callout after the tool cards.
 Keep exploratory tools and AI possibilities in distinct sections. Present
 campaign examples as fictional previews, followed by a navigable footer.

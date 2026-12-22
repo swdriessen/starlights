@@ -7,6 +7,7 @@ import { CharacterOverviewExample } from "./showcases/components/character-overv
 import HeroPage from "./pages/hero-page"
 import {
   LandingHeaderPage,
+  LandingActionPage,
   SectionDividerPage,
   StatusBadgePage,
   ThemeTogglePage,
@@ -42,6 +43,13 @@ const showcaseSections: ShowcaseSection[] = [
     description: "Navigation and primary action over the hero.",
     group: "Landing page",
     render: () => <LandingHeaderPage />,
+  },
+  {
+    id: "landing-action",
+    label: "LandingAction",
+    description: "Outline and solid landing actions with centered labels.",
+    group: "Landing page",
+    render: () => <LandingActionPage />,
   },
   {
     id: "tools",

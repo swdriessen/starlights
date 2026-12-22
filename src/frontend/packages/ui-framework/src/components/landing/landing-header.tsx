@@ -1,7 +1,6 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react"
-import { ArrowRight } from "lucide-react"
-import { buttonVariants } from "../ui/button"
 import { cn } from "../../lib/utils"
+import { LandingAction } from "./landing-action"
 import { StarMark } from "./star-mark"
 import "./landing-header.css"
 
@@ -34,10 +33,7 @@ export function LandingHeader({
         ))}
       </nav>
       <div className="approved-header-actions">
-        <a className={buttonVariants({ className: "approved-header-action" })} href={action.href}>
-          <span className="approved-header-action-label">{action.label}</span>
-          <ArrowRight data-icon="inline-end" />
-        </a>
+        <LandingAction className="approved-header-action" href={action.href} label={action.label} variant="outline" size="sm" />
       </div>
     </header>
   )

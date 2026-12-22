@@ -3,40 +3,66 @@
 export async function verifyLandingVisualRegressions() {
   await document.fonts.ready
   await verifyBadgeAlignment()
+  await verifyLandingActionAlignment()
   await verifyCampaignTransitions()
-  return ["Status lettering is vertically centered", "Campaign edges fade in both directions"]
+  return ["Status lettering is vertically centered", "Landing actions are vertically centered", "Campaign edges fade in both directions"]
 }
 
 export async function verifyBadgeAlignment() {
   // arrange
   const badges = [...document.querySelectorAll(".status-badge")]
   if (badges.length === 0) throw new Error("No status badges found")
+  for (const badge of badges) assertLabelCentered(badge)
+}
+
+export async function verifyLandingActionAlignment() {
+  // arrange
+  await document.fonts.ready
+  const actions = [...document.querySelectorAll(".approved-header-action, .adventure-callout-action")]
+  if (actions.length !== 2) throw new Error("Expected header and adventure actions")
+
+  for (const action of actions) {
+    // act
+    assertLabelCentered(action)
+    const icon = action.querySelector("svg")?.getBoundingClientRect()
+    const bounds = action.getBoundingClientRect()
+
+    // assert
+    if (!icon || Math.abs(icon.top + icon.height / 2 - (bounds.top + bounds.height / 2)) > 0.75) {
+      throw new Error(`"${action.textContent}" icon is not vertically centered`)
+    }
+    if (bounds.height < 42) throw new Error("Landing action is smaller than its touch target")
+  }
+}
+
+function assertLabelCentered(control) {
   const context = document.createElement("canvas").getContext("2d")
   if (!context) throw new Error("Canvas text metrics are unavailable")
+  const label = control.querySelector("span")
+  if (!label) throw new Error("Control has no label")
+  const markers = [document.createElement("i"), document.createElement("i")]
+  for (const marker of markers) {
+    marker.style.cssText = "display:inline-block;width:0;height:0;padding:0;margin:0;vertical-align:baseline"
+  }
 
-  for (const badge of badges) {
-    const label = badge.querySelector("span")
-    if (!label) throw new Error("Status badge has no label")
-    const baselineMarker = document.createElement("i")
-    baselineMarker.style.cssText = "display:inline-block;width:0;height:0;padding:0;margin:0;vertical-align:baseline"
+  // act
+  label.prepend(markers[0])
+  label.append(markers[1])
+  try {
+    context.font = getComputedStyle(control).font
+    const metrics = context.measureText(label.textContent.toUpperCase())
+    const inkTop = markers[0].getBoundingClientRect().top - metrics.actualBoundingBoxAscent
+    const inkBottom = markers[1].getBoundingClientRect().top + metrics.actualBoundingBoxDescent
+    const inkCenter = (inkTop + inkBottom) / 2
+    const bounds = control.getBoundingClientRect()
+    const offset = inkCenter - (bounds.top + bounds.height / 2)
 
-    // act
-    label.append(baselineMarker)
-    try {
-      context.font = getComputedStyle(badge).font
-      const metrics = context.measureText(label.textContent.toUpperCase())
-      const baseline = baselineMarker.getBoundingClientRect().top
-      const inkCenter = baseline + (metrics.actualBoundingBoxDescent - metrics.actualBoundingBoxAscent) / 2
-      const bounds = badge.getBoundingClientRect()
-      const offset = inkCenter - (bounds.top + bounds.height / 2)
-
-      // assert
-      if (Math.abs(offset) > 0.75) {
-        throw new Error(`"${label.textContent}" lettering is ${offset.toFixed(2)}px from vertical center`)
-      }
-    } finally {
-      baselineMarker.remove()
+    // assert
+    if (Math.abs(offset) > 0.75) {
+      throw new Error(`"${label.textContent}" lettering is ${offset.toFixed(2)}px from vertical center`)
     }
+  } finally {
+    markers.forEach((marker) => marker.remove())
   }
 }
 
