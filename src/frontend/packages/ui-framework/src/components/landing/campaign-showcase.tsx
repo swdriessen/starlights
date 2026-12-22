@@ -226,6 +226,7 @@ export function CampaignShowcase({
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       previousRects.current = new Map(
         Array.from(carousel.querySelectorAll<HTMLElement>(".approved-campaign-card"))
+          .filter((card) => card.dataset.featured === "true" || card.dataset.campaign === campaigns[index].name)
           .filter((card) => card.getBoundingClientRect().width > 0)
           .map((card) => [card.dataset.campaign ?? "", card.getBoundingClientRect()]),
       )
