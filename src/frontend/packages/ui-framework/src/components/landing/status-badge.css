@@ -24,6 +24,7 @@
 .status-badge[data-status="development"] { color: var(--status-primary); }
 .status-badge[data-status="exploring"] { color: var(--status-foreground); }
 .status-badge[data-status="ai"] { color: var(--status-muted); }
+.status-badge > span { transform: translateY(-1px); }
 
 .status-badge::before {
   content: "";

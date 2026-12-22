@@ -1,4 +1,4 @@
-import { Badge, Button, ExploringShowcase, LandingHeader, SectionDivider, StatusBadge, ToolsShowcase, useTheme } from "ui-framework"
+import { AdventureCallout, Badge, Button, CampaignShowcase, ExploringShowcase, LandingFooter, LandingHeader, SectionDivider, StatusBadge, ToolsShowcase, useTheme } from "ui-framework"
 import { Moon, Sun } from "lucide-react"
 import type { ReactNode } from "react"
 
@@ -118,6 +118,66 @@ export function ExploringShowcasePage() {
             { title: "Keep the story between sessions", description: "An idea for session notes that help a party remember clues, unfinished business, and favorite moments.", image: "/images/drow.jpg" },
             { title: "People worth remembering", description: "A way to explore keeping track of the allies, rivals, and curious characters a party meets along the way.", image: "/images/compendium.jpeg" },
           ]}
+        />
+      </div>
+    </ComponentPage>
+  )
+}
+
+export function AdventureCalloutPage() {
+  return (
+    <ComponentPage title="AdventureCallout" description="A centered artwork-led call to action.">
+      <div className="landing-showcase-preview">
+        <AdventureCallout
+          title={<>Every adventure<br /><em>starts somewhere.</em></>}
+          description="Imagine the hero you will bring to the table, from their first idea to their next adventure."
+          image="/images/paladin-fights-dragon.webp"
+          action={{ href: "#adventure-callout", label: "Explore the character builder" }}
+        />
+      </div>
+    </ComponentPage>
+  )
+}
+
+export function CampaignShowcasePage() {
+  const players = [
+    { name: "Mara", image: "/images/npc-healer.png" },
+    { name: "Tarin", image: "/images/character-origins.jpg" },
+    { name: "Ivo", image: "/images/bastions.png" },
+    { name: "Nessa", image: "/images/campaign-ledger.jpg" },
+  ]
+  return (
+    <ComponentPage title="CampaignShowcase" description="An interactive carousel of fictional campaign previews.">
+      <div className="landing-showcase-preview px-5 py-12">
+        <CampaignShowcase
+          heading="Campaign showcase"
+          description="Imagine the stories a party might share."
+          previewNote="Fictional campaigns and parties. Campaign management is planned; this is a design preview."
+          campaigns={[
+            { name: "The Ember Road", setting: "Highlands", description: "A scattered party follows an old road toward a forgotten beacon.", image: "/images/campaign-ledger.jpg", players, dungeonMasters: [players[0]] },
+            { name: "The Quiet Citadel", setting: "Northern reaches", description: "Strange lights draw a band of companions to an abandoned stronghold.", image: "/images/bastions.png", players, dungeonMasters: [players[1]] },
+            { name: "Beneath New Stars", setting: "The borderlands", description: "Four travelers look for the path home beneath an unfamiliar sky.", image: "/images/character-origins.jpg", players, dungeonMasters: [players[2]] },
+          ]}
+        />
+      </div>
+    </ComponentPage>
+  )
+}
+
+export function LandingFooterPage() {
+  return (
+    <ComponentPage title="LandingFooter" description="A responsive footer with navigation and a return-to-top action.">
+      <div className="landing-showcase-preview">
+        <LandingFooter
+          brand={{ label: "Starlights", href: "#landing-footer" }}
+          description="A tabletop toolset taking shape, beginning with character building."
+          signoff="Made for your table."
+          groups={[
+            { title: "Explore", links: [{ label: "Tools", href: "#tools" }, { label: "Ideas", href: "#exploring" }] },
+            { title: "Components", links: [{ label: "Showcase", href: "#landing-footer" }] },
+          ]}
+          bottomText="Starlights is a work in progress."
+          backToTop={{ label: "Back to top", href: "#landing-footer" }}
         />
       </div>
     </ComponentPage>

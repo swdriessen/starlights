@@ -44,6 +44,7 @@
   align-items: center;
   height: 100%;
   line-height: 1;
+  transform: translateY(-1px);
 }
 .approved-landing-header .approved-header-action svg {
   width: 16px;

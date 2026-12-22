@@ -95,12 +95,20 @@ if (builder.ExecutionContext.IsRunMode)
 
     if (!verification)
     {
+        var showcase = builder.AddJavaScriptApp("app-showcase", "../../frontend/apps/showcase", "dev")
+            .WithEnvironment("BROWSER", "none")
+            .WithHttpEndpoint(env: "PORT")
+            .WithExternalHttpEndpoints()
+            .WithReference(application)
+            .WaitFor(application);
+
         var landingPage = builder.AddJavaScriptApp("app-landing-page", "../../frontend/apps/landing-page", "dev")
             .WithEnvironment("BROWSER", "none")
             .WithHttpEndpoint(env: "PORT")
             .WithUrl("http://landing.dev.localhost", "landing.dev.localhost")
             .WithExternalHttpEndpoints()
             .WithEnvironment("VITE_CHARACTER_BUILDER_URL", "http://builder.dev.localhost")
+            .WithEnvironment("VITE_SHOWCASE_URL", showcase.GetEndpoint("http"))
             .WithReference(application)
             .WaitFor(application);
 
@@ -123,13 +131,6 @@ if (builder.ExecutionContext.IsRunMode)
     else
     {
         builder.AddJavaScriptApp("app-content-manager", "../../frontend/apps/content-manager", "dev")
-            .WithEnvironment("BROWSER", "none")
-            .WithHttpEndpoint(env: "PORT")
-            .WithExternalHttpEndpoints()
-            .WithReference(application)
-            .WaitFor(application);
-
-        builder.AddJavaScriptApp("app-showcase", "../../frontend/apps/showcase", "dev")
             .WithEnvironment("BROWSER", "none")
             .WithHttpEndpoint(env: "PORT")
             .WithExternalHttpEndpoints()

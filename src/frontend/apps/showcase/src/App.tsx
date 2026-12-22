@@ -12,6 +12,9 @@ import {
   ThemeTogglePage,
   ToolsShowcasePage,
   ExploringShowcasePage,
+  AdventureCalloutPage,
+  CampaignShowcasePage,
+  LandingFooterPage,
 } from "./pages/component-pages"
 import { useEffect, useState, type ReactNode } from "react"
 import { ArrowLeft, ArrowRight, Moon, Sun } from "lucide-react"
@@ -53,6 +56,27 @@ const showcaseSections: ShowcaseSection[] = [
     description: "Exploratory concept cards with status badges.",
     group: "Landing page",
     render: () => <ExploringShowcasePage />,
+  },
+  {
+    id: "adventure-callout",
+    label: "AdventureCallout",
+    description: "Centered cinematic call to action.",
+    group: "Landing page",
+    render: () => <AdventureCalloutPage />,
+  },
+  {
+    id: "campaign-showcase",
+    label: "CampaignShowcase",
+    description: "Interactive campaign preview carousel.",
+    group: "Landing page",
+    render: () => <CampaignShowcasePage />,
+  },
+  {
+    id: "landing-footer",
+    label: "LandingFooter",
+    description: "Responsive footer and navigation.",
+    group: "Landing page",
+    render: () => <LandingFooterPage />,
   },
   {
     id: "status-badge",

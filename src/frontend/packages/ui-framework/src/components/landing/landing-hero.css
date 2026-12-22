@@ -38,6 +38,9 @@
 .approved-landing-hero .approved-hero-copy .approved-hero-title { margin: 24px 0 0; color: var(--approved-hero-foreground); font-family: "Barlow", sans-serif; font-size: clamp(2.6rem, 5.7vw, 5.5rem); font-weight: 800; letter-spacing: .01em; line-height: 1.05; text-transform: uppercase; }
 .approved-hero-title > span { color: var(--approved-hero-primary); }
 .approved-landing-hero .approved-hero-copy .approved-hero-description { margin: 25px 0 0; color: var(--approved-hero-foreground); font-family: "Overpass Variable", sans-serif; font-size: clamp(1rem, 1.5vw, 1.15rem); font-weight: 400; letter-spacing: .02em; line-height: 1.6; text-transform: none; }
+@media (min-width: 1024px) {
+  .approved-landing-hero .approved-hero-copy .approved-hero-description { max-width: 65ch; margin-inline: auto; }
+}
 .approved-landing-hero .approved-hero-action { position: absolute; z-index: 1; bottom: 35px; display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--approved-hero-muted); font-size: 12px; font-weight: 600; letter-spacing: .17em; line-height: 1.5; text-decoration: none; text-transform: uppercase; }
 .approved-landing-hero .approved-hero-action:hover { color: var(--approved-hero-primary); }
 .approved-hero-action:focus-visible { outline: 2px solid var(--approved-hero-primary); outline-offset: 3px; }

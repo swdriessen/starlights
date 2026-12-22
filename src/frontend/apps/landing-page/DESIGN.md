@@ -45,5 +45,9 @@ Use thin borders, visible keyboard focus, readable contrast and restrained
 motion. Preserve reduced-motion behavior and touch-sized controls. Keep the
 layout responsive from desktop to narrow mobile widths.
 
+Use a centered, artwork-led character-builder callout after the tool cards.
+Keep exploratory tools and AI possibilities in distinct sections. Present
+campaign examples as fictional previews, followed by a navigable footer.
+
 Avoid text gradients, aurora ribbons, excessive glow, faux-medieval fonts and
 parchment textures.
