@@ -1,6 +1,6 @@
 import { AdventureCallout, Badge, Button, CampaignShowcase, ExploringShowcase, LandingAction, LandingFooter, LandingHeader, SectionDivider, StatusBadge, ToolsShowcase, useTheme } from "ui-framework"
 import { Moon, Sun } from "lucide-react"
-import type { ReactNode } from "react"
+import { ShowcaseContainer as ComponentPage } from "../showcases/showcase-container"
 
 export function LandingHeaderPage() {
   return (
@@ -201,21 +201,5 @@ export function LandingFooterPage() {
         />
       </div>
     </ComponentPage>
-  )
-}
-
-function ComponentPage({ title, description, children }: { title: string; description: string; children: ReactNode }) {
-  return (
-    <section className="mx-auto flex w-full max-w-[1180px] flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <div className="flex items-center gap-2"><Badge variant="outline">ui-framework</Badge></div>
-        <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
-        <p className="max-w-2xl text-sm text-muted-foreground">{description}</p>
-      </header>
-      <div className="overflow-hidden rounded-lg border border-border/80">
-        <div className="border-b border-border/80 px-4 py-3 text-sm font-medium">Preview</div>
-        {children}
-      </div>
-    </section>
   )
 }

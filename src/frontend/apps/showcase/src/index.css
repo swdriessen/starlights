@@ -20,3 +20,8 @@
 .landing-hero-demo {
   min-height: 520px;
 }
+
+.showcase-preview-canvas {
+  background-image: radial-gradient(color-mix(in oklab, var(--muted-foreground) 25%, transparent) 1px, transparent 1px);
+  background-size: 16px 16px;
+}

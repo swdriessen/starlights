@@ -13,6 +13,7 @@
   - [Final .NET QA](#final-net-qa)
   - [Test timing benchmarks](#test-timing-benchmarks)
   - [Frontend tests](#frontend-tests)
+  - [Component showcase](#component-showcase)
 
 For prerequisites and normal application startup, see [Getting started](../../README.md#getting-started).
 
@@ -237,3 +238,31 @@ this increment does not launch a UI server or automate a Playwright journey.
 
 Frontend build/lint and SQL Server, Azurite and UI/browser journeys remain
 separate checks.
+
+### Component showcase
+
+Open the **app-showcase** endpoint reported by Aspire. Its sidebar groups the
+shared landing, Character builder and core component examples. The sidebar
+toggle collapses desktop navigation and opens a navigation drawer on mobile;
+Ctrl/Cmd+B also toggles it.
+
+Each example has **Preview** and **Code** tabs. Code displays the actual example
+source, rather than a separately maintained snippet. The preview uses a
+same-origin iframe so **Desktop** (at least 1024px) and **Mobile** (up to 390px)
+exercise real viewport media queries. Mobile previews shrink to fit narrow
+windows; desktop previews scroll within the canvas without widening the page.
+Padding and a dotted background keep component edges visible.
+The theme control synchronizes the shell and preview through the shared
+ThemeProvider; approved landing examples retain their charcoal-and-gold theme.
+
+With the development showcase open at desktop width, run its focused browser
+check in the browser console:
+
+```javascript
+await (await import("/showcase.browser.mjs")).verifyShowcaseWorkbench()
+```
+
+This checks tabs, selected-example code, desktop/mobile navigation breakpoints,
+preview padding, theme synchronization and desktop sidebar collapse. Below
+768px browser width, run `verifyShowcaseMobileNavigation()` from the same
+module to check the drawer, selection/dismissal and contained mobile preview.

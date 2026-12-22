@@ -18,15 +18,49 @@ import {
   LandingFooterPage,
 } from "./pages/component-pages"
 import { useEffect, useState, type ReactNode } from "react"
-import { ArrowLeft, ArrowRight, Moon, Sun } from "lucide-react"
-import { Badge, Button, NativeSelect, NativeSelectOption, useTheme } from "ui-framework"
+import { ArrowLeft, ArrowRight } from "lucide-react"
+import {
+  Badge,
+  Button,
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger,
+  useSidebar,
+} from "ui-framework"
+import { ComponentPreview } from "./components/component-preview"
+import landingSource from "./pages/component-pages.tsx?raw"
+import heroSource from "./pages/hero-page.tsx?raw"
+import buttonSource from "./showcases/button.tsx?raw"
+import checkboxSource from "./showcases/checkbox.tsx?raw"
+import iconButtonSource from "./showcases/icon-button.tsx?raw"
+import typographySource from "./showcases/typography.tsx?raw"
+import abilitiesSource from "./showcases/components/abilities-example.tsx?raw"
+import characterSource from "./showcases/components/character-overview-example.tsx?raw"
 
 type ShowcaseSection = {
   id: string
   label: string
   description: string
   group: "Landing page" | "Character builder" | "Core components"
+  source: string
   render: () => ReactNode
+}
+
+function landingExampleSource(name: string) {
+  const source = landingSource.replaceAll("\r\n", "\n")
+  const start = source.indexOf(`export function ${name}(`)
+  if (start < 0) throw new Error(`Missing showcase example source: ${name}`)
+  const end = source.indexOf("\nexport function ", start + 1)
+  const imports = source.slice(0, source.indexOf("\n\n"))
+  return `${imports}\n\n${source.slice(start, end < 0 ? undefined : end).trim()}`
 }
 
 const showcaseSections: ShowcaseSection[] = [
@@ -36,6 +70,7 @@ const showcaseSections: ShowcaseSection[] = [
     description: "Full-viewport artwork and title treatment.",
     group: "Landing page",
     render: () => <HeroPage />,
+    source: heroSource,
   },
   {
     id: "landing-header",
@@ -43,6 +78,7 @@ const showcaseSections: ShowcaseSection[] = [
     description: "Navigation and primary action over the hero.",
     group: "Landing page",
     render: () => <LandingHeaderPage />,
+    source: landingExampleSource("LandingHeaderPage"),
   },
   {
     id: "landing-action",
@@ -50,6 +86,7 @@ const showcaseSections: ShowcaseSection[] = [
     description: "Outline and solid landing actions with centered labels.",
     group: "Landing page",
     render: () => <LandingActionPage />,
+    source: landingExampleSource("LandingActionPage"),
   },
   {
     id: "tools",
@@ -57,6 +94,7 @@ const showcaseSections: ShowcaseSection[] = [
     description: "Featured and planned tool cards.",
     group: "Landing page",
     render: () => <ToolsShowcasePage />,
+    source: landingExampleSource("ToolsShowcasePage"),
   },
   {
     id: "exploring",
@@ -64,6 +102,7 @@ const showcaseSections: ShowcaseSection[] = [
     description: "Exploratory concept cards with status badges.",
     group: "Landing page",
     render: () => <ExploringShowcasePage />,
+    source: landingExampleSource("ExploringShowcasePage"),
   },
   {
     id: "adventure-callout",
@@ -71,6 +110,7 @@ const showcaseSections: ShowcaseSection[] = [
     description: "Centered cinematic call to action.",
     group: "Landing page",
     render: () => <AdventureCalloutPage />,
+    source: landingExampleSource("AdventureCalloutPage"),
   },
   {
     id: "campaign-showcase",
@@ -78,6 +118,7 @@ const showcaseSections: ShowcaseSection[] = [
     description: "Interactive campaign preview carousel.",
     group: "Landing page",
     render: () => <CampaignShowcasePage />,
+    source: landingExampleSource("CampaignShowcasePage"),
   },
   {
     id: "landing-footer",
@@ -85,6 +126,7 @@ const showcaseSections: ShowcaseSection[] = [
     description: "Responsive footer and navigation.",
     group: "Landing page",
     render: () => <LandingFooterPage />,
+    source: landingExampleSource("LandingFooterPage"),
   },
   {
     id: "status-badge",
@@ -92,6 +134,7 @@ const showcaseSections: ShowcaseSection[] = [
     description: "Development, planned, exploring and AI statuses.",
     group: "Landing page",
     render: () => <StatusBadgePage />,
+    source: landingExampleSource("StatusBadgePage"),
   },
   {
     id: "section-divider",
@@ -99,6 +142,7 @@ const showcaseSections: ShowcaseSection[] = [
     description: "Gold star mark separated by fine rules.",
     group: "Landing page",
     render: () => <SectionDividerPage />,
+    source: landingExampleSource("SectionDividerPage"),
   },
   {
     id: "button",
@@ -106,6 +150,7 @@ const showcaseSections: ShowcaseSection[] = [
     description: "Primary, outline, ghost and destructive actions.",
     group: "Core components",
     render: () => <ButtonShowcase />,
+    source: buttonSource,
   },
   {
     id: "checkbox",
@@ -113,6 +158,7 @@ const showcaseSections: ShowcaseSection[] = [
     description: "Checkbox states and field layouts.",
     group: "Core components",
     render: () => <CheckboxShowcase />,
+    source: checkboxSource,
   },
   {
     id: "icon-button",
@@ -120,6 +166,7 @@ const showcaseSections: ShowcaseSection[] = [
     description: "Icon-led actions and icon-only sizes.",
     group: "Core components",
     render: () => <IconButtonShowcase />,
+    source: iconButtonSource,
   },
   {
     id: "typography",
@@ -127,6 +174,7 @@ const showcaseSections: ShowcaseSection[] = [
     description: "Headings, paragraphs and supporting text.",
     group: "Core components",
     render: () => <TypographyShowcase />,
+    source: typographySource,
   },
   {
     id: "theme",
@@ -134,6 +182,7 @@ const showcaseSections: ShowcaseSection[] = [
     description: "Light and dark theme control.",
     group: "Core components",
     render: () => <ThemeTogglePage />,
+    source: landingExampleSource("ThemeTogglePage"),
   },
   {
     id: "abilities",
@@ -141,6 +190,7 @@ const showcaseSections: ShowcaseSection[] = [
     description: "Character ability scores and modifiers.",
     group: "Character builder",
     render: () => <AbilitiesExample />,
+    source: abilitiesSource,
   },
   {
     id: "character-grid",
@@ -148,12 +198,13 @@ const showcaseSections: ShowcaseSection[] = [
     description: "Character collection cards and actions.",
     group: "Character builder",
     render: () => <CharacterOverviewExample />,
+    source: characterSource,
   },
 ]
 
 export function App() {
   const [activeId, setActiveId] = useState(() => window.location.hash.slice(1) || "hero")
-  const { theme, setTheme } = useTheme()
+  const previewId = new URLSearchParams(window.location.search).get("preview")
 
   useEffect(() => {
     const handleHashChange = () => setActiveId(window.location.hash.slice(1) || "hero")
@@ -161,66 +212,64 @@ export function App() {
     return () => window.removeEventListener("hashchange", handleHashChange)
   }, [])
 
-  const activeIndex = Math.max(0, showcaseSections.findIndex((section) => section.id === activeId))
+  const activeIndex = Math.max(0, showcaseSections.findIndex((section) => section.id === (previewId ?? activeId)))
   const active = showcaseSections[activeIndex] ?? showcaseSections[0]
 
+  if (previewId) return <div className="showcase-preview-document min-h-60 p-4 sm:p-6">{active.render()}</div>
+
+  return (
+    <SidebarProvider>
+      <ShowcaseShell active={active} activeIndex={activeIndex} />
+    </SidebarProvider>
+  )
+}
+
+function ShowcaseShell({ active, activeIndex }: { active: ShowcaseSection; activeIndex: number }) {
+  const { setOpenMobile, openMobile, isMobile, open } = useSidebar()
   const navigate = (id: string) => {
     window.location.hash = id
+    setOpenMobile(false)
   }
 
   const groups = ["Landing page", "Character builder", "Core components"] as const
 
   return (
-    <div className="grid min-h-svh grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-svh border-r border-border/80 bg-card/40 p-4 lg:block">
-        <div className="mb-6 flex items-center justify-between px-2">
+    <>
+      <Sidebar collapsible="offcanvas">
+        <SidebarHeader className="h-16 flex-row items-center justify-between px-4">
           <span className="text-sm font-semibold">ui-framework</span>
           <Badge variant="outline">Showcase</Badge>
-        </div>
-        <nav className="flex h-[calc(100%-56px)] flex-col overflow-y-auto" aria-label="Component groups">
-          {groups.map((group) => (
-            <div className="mb-5" key={group}>
-              <p className="mb-2 px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{group}</p>
-              <div className="flex flex-col gap-1">
-                {showcaseSections.filter((section) => section.group === group).map((section) => (
-                  <button
-                    key={section.id}
-                    type="button"
-                    onClick={() => navigate(section.id)}
-                    className={`rounded-md px-2 py-2 text-left text-sm transition-colors ${
-                      section.id === active.id
-                        ? "bg-accent text-accent-foreground"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                    }`}
-                  >
-                    {section.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-        </nav>
-      </aside>
-
-      <main className="min-w-0">
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border/80 bg-background/95 px-6 backdrop-blur">
-          <div className="hidden min-w-0 lg:block">
-            <p className="truncate text-sm font-medium">{active.group} / {active.label}</p>
-          </div>
-          <NativeSelect
-            className="w-[180px] lg:hidden"
-            aria-label="Select component"
-            value={active.id}
-            onChange={(event) => navigate(event.target.value)}
-          >
+        </SidebarHeader>
+        <SidebarContent>
+          <nav aria-label="Component groups">
             {groups.map((group) => (
-              <optgroup key={group} label={group}>
-                {showcaseSections.filter((section) => section.group === group).map((section) => (
-                  <NativeSelectOption key={section.id} value={section.id}>{section.label}</NativeSelectOption>
-                ))}
-              </optgroup>
+              <SidebarGroup key={group}>
+                <SidebarGroupLabel>{group}</SidebarGroupLabel>
+                <SidebarMenu>
+                  {showcaseSections.filter((section) => section.group === group).map((section) => (
+                    <SidebarMenuItem key={section.id}>
+                      <SidebarMenuButton
+                        onClick={() => navigate(section.id)}
+                        isActive={section.id === active.id}
+                        aria-current={section.id === active.id ? "page" : undefined}
+                      >
+                        {section.label}
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroup>
             ))}
-          </NativeSelect>
+          </nav>
+        </SidebarContent>
+      </Sidebar>
+
+      <SidebarInset className="min-w-0">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b bg-background/95 px-4 backdrop-blur sm:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <SidebarTrigger aria-label="Toggle component sidebar" aria-expanded={isMobile ? openMobile : open} />
+            <p className="truncate text-xs text-muted-foreground">{active.group}<span className="hidden sm:inline"> / {active.label}</span></p>
+          </div>
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
@@ -240,21 +289,17 @@ export function App() {
             >
               <ArrowRight />
             </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Toggle theme"
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            >
-              {theme === "dark" ? <Sun /> : <Moon />}
-            </Button>
           </div>
         </header>
-        <div className="p-6">
-          {active.render()}
-        </div>
-      </main>
-    </div>
+        <section className="mx-auto flex w-full max-w-[1480px] flex-col gap-8 p-4 py-8 sm:p-8 lg:p-10">
+          <div className="flex flex-col gap-2">
+            <h1 className="text-2xl font-semibold tracking-tight">{active.label}</h1>
+            <p className="text-sm text-muted-foreground">{active.description}</p>
+          </div>
+          <ComponentPreview key={active.id} id={active.id} title={active.label} source={active.source} />
+        </section>
+      </SidebarInset>
+    </>
   )
 }
 
