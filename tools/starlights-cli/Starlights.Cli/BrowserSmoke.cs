@@ -206,10 +206,15 @@ internal static class BrowserSmoke
         await page.WaitForFunctionAsync(
             """
             async id => {
-                const response = await fetch(`/api/characters/${id}/build`);
-                if (!response.ok) return false;
-                const build = await response.json();
-                return build.sheetReady || build.status === "failed";
+                try {
+                    const response = await fetch(`/api/characters/${id}/build`);
+                    if (!response.ok) return false;
+                    const build = await response.json();
+                    return build.sheetReady || build.status === "failed";
+                } catch (error) {
+                    if (error instanceof TypeError && error.message === "Failed to fetch") return false;
+                    throw error;
+                }
             }
             """,
             characterId,
