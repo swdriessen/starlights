@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react"
-import { Code, Eye, Monitor, Moon, Smartphone, Sun } from "lucide-react"
+import { Check, Code, CopyPlus, Eye, Monitor, Moon, Smartphone, Sun, Trash2, X, type LucideIcon } from "lucide-react"
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger, ToggleGroup, ToggleGroupItem, useTheme } from "ui-framework"
+import { createRemovalPrompt, createVariantPrompt } from "./example-prompts"
 
 export function ComponentPreview({ id, title, source, variant }: { id: string; title: string; source: string; variant?: string }) {
   const [viewport, setViewport] = useState<"desktop" | "mobile">(() => matchMedia("(max-width: 767px)").matches ? "mobile" : "desktop")
   const { setTheme } = useTheme()
+  const example = { id, title, variant }
 
   return (
     <Tabs defaultValue="preview" className="gap-0 overflow-hidden rounded-xl border">
@@ -13,7 +15,9 @@ export function ComponentPreview({ id, title, source, variant }: { id: string; t
           <TabsTrigger value="preview" data-value="preview"><Eye data-icon="inline-start" />Preview</TabsTrigger>
           <TabsTrigger value="code" data-value="code"><Code data-icon="inline-start" />Code</TabsTrigger>
         </TabsList>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <CopyPromptButton label="Variant prompt" description="Copy a prompt to create a variant of this example" icon={CopyPlus} prompt={createVariantPrompt(example)} />
+          <CopyPromptButton label="Removal prompt" description="Copy a prompt to remove this example" icon={Trash2} prompt={createRemovalPrompt(example)} />
           <Button variant="outline" size="icon" aria-label="Toggle theme" onClick={() => setTheme(document.documentElement.classList.contains("dark") ? "light" : "dark")}>
             <Sun className="hidden dark:block" />
             <Moon className="dark:hidden" />
@@ -46,6 +50,39 @@ export function ComponentPreview({ id, title, source, variant }: { id: string; t
         <pre className="max-h-[42rem] overflow-auto bg-background p-6 text-xs leading-6"><code>{source}</code></pre>
       </TabsContent>
     </Tabs>
+  )
+}
+
+function CopyPromptButton({ label, description, icon: Icon, prompt }: { label: string; description: string; icon: LucideIcon; prompt: string }) {
+  const [result, setResult] = useState<"copied" | "failed">()
+
+  useEffect(() => {
+    if (!result) return
+    const timeout = setTimeout(() => setResult(undefined), 2000)
+    return () => clearTimeout(timeout)
+  }, [result])
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(prompt)
+      setResult("copied")
+    } catch {
+      setResult("failed")
+    }
+  }
+
+  const StatusIcon = result === "copied" ? Check : result === "failed" ? X : Icon
+
+  return (
+    <>
+      <Button variant="outline" title={description} onClick={copy}>
+        <StatusIcon data-icon="inline-start" className={result === "failed" ? "text-destructive" : undefined} />
+        {label}
+      </Button>
+      <span role="status" className="sr-only">
+        {result === "copied" ? `${label} copied` : result === "failed" ? `${label} could not be copied` : ""}
+      </span>
+    </>
   )
 }
 

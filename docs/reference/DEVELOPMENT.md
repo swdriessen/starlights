@@ -279,3 +279,6 @@ links and placeholder-link isolation.
 The module also exports `verifyShowcasePreviewFit()`,
 `verifyShowcasePreviewHeight()` and `verifyAdventureCalloutVariants()` for
 the canvas fit, content-sized height limits and alternate callout examples.
+`verifyCharacterSplitVariant()` checks that the split character cards keep
+their illustration, details and actions in place at every size and width, and
+that selection shows the outline and heart.

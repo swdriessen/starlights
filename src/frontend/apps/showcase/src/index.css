@@ -1,7 +1,22 @@
 @import "../../../packages/ui-framework/src/index.css";
 @source "../../../packages/ui-framework/src";
 
-.landing-showcase-preview {
+/* The light and dark "Eclipse" palettes; landing previews are always dark. */
+.character-showcase-preview {
+  --background: oklch(0.985 0.004 285);
+  --foreground: oklch(0.2 0.012 285);
+  --muted: oklch(0.945 0.006 285);
+  --muted-foreground: oklch(0.45 0.02 285);
+  --primary: oklch(0.52 0.1 80);
+  --primary-foreground: oklch(0.985 0.004 285);
+  --border: oklch(0.2 0.012 285 / 12%);
+  --ring: var(--primary);
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.landing-showcase-preview,
+.dark .character-showcase-preview {
   --background: oklch(0.175 0.012 285);
   --foreground: oklch(0.94 0.008 280);
   --card: oklch(0.215 0.014 285);

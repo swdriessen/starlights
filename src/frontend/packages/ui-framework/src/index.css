@@ -15,6 +15,7 @@
 @import "./components/landing/adventure-callout.css";
 @import "./components/landing/campaign-showcase.css";
 @import "./components/landing/landing-footer.css";
+@import "./components/builder/character/lineup/character-lineup.css";
 
 @custom-variant dark (&:is(.dark *));
 

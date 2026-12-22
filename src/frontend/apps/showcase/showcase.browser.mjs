@@ -216,6 +216,174 @@ export async function verifyAdventureCalloutVariants() {
   return ["Separate stacked AdventureCallout previews", "Distinct artwork and copy", "Independent width and code controls"]
 }
 
+export async function verifyCharacterLineupVariant() {
+  // arrange
+  location.hash = "character-grid"
+  const root = () => document.querySelector('iframe[title="Character Grid Full-width character lineup preview"]')?.contentDocument
+  const cards = () => [...(root()?.querySelectorAll(".character-lineup-card") ?? [])]
+  await waitFor(() => cards().length === 15, "Character lineup did not show 15 characters")
+  const rowsFillWidth = () => {
+    const bounds = root().querySelector(".character-lineup").getBoundingClientRect()
+    const rowEnds = new Map()
+    for (const item of cards()) {
+      const { top, right } = item.getBoundingClientRect()
+      rowEnds.set(Math.round(top), Math.max(right, rowEnds.get(Math.round(top)) ?? 0))
+    }
+    return [...rowEnds.values()].every((right) => Math.abs(right - bounds.right) <= 1.5)
+  }
+  const details = (item) => root().getElementById(item.querySelector("[aria-controls]").getAttribute("aria-controls"))
+
+  // assert - resting rows
+  if (!rowsFillWidth()) throw new Error("Character lineup rows must fill the full width")
+  const lineup = root().querySelector(".character-lineup")
+  const isCompact = lineup.dataset.compact === "true"
+  if (!isCompact) {
+    const [firstRow, secondRow] = [...lineup.children].map((row) => row.getBoundingClientRect())
+    const [left, right] = cards().map((item) => item.querySelector(".character-lineup-panel").getBoundingClientRect())
+    const slant = Number.parseFloat(getComputedStyle(lineup).getPropertyValue("--lineup-slant"))
+    if (Math.abs(right.left + slant - left.right - (secondRow.top - firstRow.bottom)) > 0.5) {
+      throw new Error("Character lineup rows and cards must share one separation distance")
+    }
+  }
+
+  // act
+  const restingSize = cards()[1].getBoundingClientRect()
+  cards()[1].querySelector("[aria-controls]").click()
+
+  // assert - open card
+  await waitFor(() => {
+    const { width, height } = cards()[1].getBoundingClientRect()
+    return width + height > restingSize.width + restingSize.height + 50
+  }, "Character lineup did not expand the selected card")
+  if (cards().filter((item) => !details(item).inert).length !== 1) throw new Error("Character lineup must open one card at a time")
+  if (!rowsFillWidth()) throw new Error("Character lineup rows must stay full width while a card is open")
+  if (!isCompact && details(cards()[1]).querySelector("h3")?.textContent !== "Catti-brie") {
+    throw new Error("Character lineup must show the name in the expanded details")
+  }
+  const actions = [...details(cards()[1]).querySelectorAll("button")].map((button) => button.getAttribute("aria-label"))
+  if (actions.join() !== "Open Catti-brie,Delete Character") throw new Error(`Unexpected character lineup actions: ${actions}`)
+  cards()[1].querySelector("[aria-controls]").click()
+  return ["15 characters", "Full-width rows at rest and open", "Even row and card separation", "One open card at a time", "Name and two actions in the details"]
+}
+
+export async function verifyCharacterSplitVariant() {
+  // arrange
+  location.hash = "character-grid"
+  const preview = () => document.querySelector('iframe[title="Character Grid Split character cards preview"]')
+  const root = () => preview()?.contentDocument
+  const cards = () => [...(root()?.querySelectorAll('[data-slot="character-split-card"]') ?? [])]
+  await waitFor(() => cards().length === 4, "Split character cards did not load")
+  const container = preview().closest('[data-slot="tabs"]')
+
+  for (const viewport of ["Desktop", "Mobile"]) {
+    // act
+    container.querySelector(`button[aria-label="${viewport} preview"]`).click()
+    await waitFor(() => preview().dataset.viewport === viewport.toLowerCase() && (viewport === "Desktop" || preview().clientWidth <= 390), `${viewport} preview did not load`)
+
+    for (const size of ["sm", "md", "lg"]) {
+      const option = [...root().querySelectorAll('[aria-label="Size"] button')].find((button) => button.textContent === size)
+      if (option.getAttribute("aria-pressed") !== "true") option.click()
+      await waitFor(() => root().querySelector('[data-slot="character-split-grid"]').dataset.size === size, `Size ${size} was not applied`)
+
+      // assert
+      for (const card of cards()) {
+        const label = `${card.getAttribute("aria-label")} (${viewport}, ${size})`
+        const bounds = card.getBoundingClientRect()
+        const media = card.querySelector('[data-slot="character-split-media"]').getBoundingClientRect()
+        if (Math.abs(media.right - bounds.right) > 1 || Math.abs(media.height - bounds.height) > 1) {
+          throw new Error(`${label} must keep its illustration on the right at full height`)
+        }
+        for (const item of card.querySelectorAll('h3, p, button:not([aria-label^="Favorite"], [data-slot="character-split-select"])')) {
+          const { left, right, top, bottom } = item.getBoundingClientRect()
+          if (left < bounds.left || right > media.left + 1 || top < bounds.top || bottom > bounds.bottom || item.scrollWidth > item.clientWidth + 1) {
+            throw new Error(`${label} must keep its details beside the illustration`)
+          }
+        }
+        const actions = [...card.querySelectorAll("button")].map((button) => button.getAttribute("aria-label"))
+        const name = card.getAttribute("aria-label")
+        if (card.querySelector("[inert]") || actions.slice(1).join() !== `Edit Build ${name},Delete Character,Favorite ${name}`) {
+          throw new Error(`${label} must always expose its actions`)
+        }
+      }
+    }
+  }
+
+  // assert - resting card
+  const card = cards()[0]
+  const favorite = card.querySelector('[aria-label^="Favorite"]')
+  const select = card.querySelector('[data-slot="character-split-select"]')
+  const opacity = () => preview().contentWindow.getComputedStyle(favorite).opacity
+  const outline = () => preview().contentWindow.getComputedStyle(card, "::after").borderTopWidth
+  if (card.querySelector("dl")) throw new Error("Split cards must not show stats")
+  await waitFor(() => opacity() === "0" && outline() === "1px", "A resting card must hide its unset favorite and outline")
+
+  // act
+  select.click()
+
+  // assert - selected card
+  await waitFor(() => opacity() === "1" && outline() === "2px", "Selecting a card must show its favorite and outline")
+
+  // act
+  favorite.click()
+  select.click()
+
+  // assert - favorite card
+  await waitFor(() => favorite.getAttribute("aria-pressed") === "true" && outline() === "1px", "Deselecting must remove the outline")
+  if (opacity() !== "1") throw new Error("A favorite card must keep its heart visible")
+  favorite.click()
+  return ["Illustration always on the right", "Details fit at every size and width", "Actions always available", "Selection outline", "Favorite visibility"]
+}
+
+export async function verifyShowcasePromptButtons() {
+  // arrange
+  location.hash = "adventure-callout"
+  await waitFor(() => document.querySelectorAll("iframe").length === 2, "AdventureCallout examples did not load")
+  const containers = [...document.querySelectorAll("iframe")].map((frame) => frame.closest('[data-slot="tabs"]'))
+  const button = (container, label) => [...container.querySelectorAll("button")].find((item) => item.textContent === label)
+  const hasStatus = (container, text) => [...container.querySelectorAll('[role="status"]')].some((item) => item.textContent === text)
+  let copied = ""
+  let rejectCopy = false
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: {
+      writeText: async (text) => {
+        if (rejectCopy) throw new Error("Clipboard denied")
+        copied = text
+      },
+    },
+  })
+
+  try {
+    // act
+    button(containers[1], "Variant prompt").click()
+
+    // assert
+    await waitFor(() => hasStatus(containers[1], "Variant prompt copied"), "Copying the variant prompt was not confirmed")
+    if (!copied.startsWith("/starlights-ui-design ") || !copied.includes("variant `campaign` of section `adventure-callout`")) {
+      throw new Error("Variant prompt must invoke the design skill for the selected example")
+    }
+
+    // act
+    button(containers[0], "Removal prompt").click()
+
+    // assert
+    await waitFor(() => hasStatus(containers[0], "Removal prompt copied"), "Copying the removal prompt was not confirmed")
+    if (!copied.startsWith("Remove ") || !copied.includes("main example of section `adventure-callout`")) {
+      throw new Error("Removal prompt must identify the selected example")
+    }
+
+    // act
+    rejectCopy = true
+    button(containers[1], "Removal prompt").click()
+
+    // assert
+    await waitFor(() => hasStatus(containers[1], "Removal prompt could not be copied"), "A failed copy was not reported")
+  } finally {
+    delete navigator.clipboard
+  }
+  return ["Variant prompt", "Removal prompt", "Copy failure feedback"]
+}
+
 async function waitFor(predicate, message) {
   for (let attempt = 0; attempt < 180; attempt++) {
     if (predicate()) return

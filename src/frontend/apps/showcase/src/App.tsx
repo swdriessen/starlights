@@ -3,7 +3,9 @@ import { CheckboxShowcase } from "./showcases/checkbox"
 import { IconButtonShowcase } from "./showcases/icon-button"
 import { TypographyShowcase } from "./showcases/typography"
 import { AbilitiesExample } from "./showcases/components/abilities-example"
-import { CharacterOverviewExample } from "./showcases/components/character-overview-example"
+import { CharacterOverviewExample } from "./showcases/components/character/character-overview-example"
+import { CharacterLineupExample } from "./showcases/components/character/character-lineup-example"
+import { CharacterSplitExample } from "./showcases/components/character/character-split-example"
 import HeroPage from "./pages/hero-page"
 import {
   LandingHeaderPage,
@@ -44,7 +46,9 @@ import checkboxSource from "./showcases/checkbox.tsx?raw"
 import iconButtonSource from "./showcases/icon-button.tsx?raw"
 import typographySource from "./showcases/typography.tsx?raw"
 import abilitiesSource from "./showcases/components/abilities-example.tsx?raw"
-import characterSource from "./showcases/components/character-overview-example.tsx?raw"
+import characterSource from "./showcases/components/character/character-overview-example.tsx?raw"
+import characterLineupSource from "./showcases/components/character/character-lineup-example.tsx?raw"
+import characterSplitSource from "./showcases/components/character/character-split-example.tsx?raw"
 
 type ShowcaseSection = {
   id: string
@@ -209,6 +213,17 @@ const showcaseSections: ShowcaseSection[] = [
     group: "Character builder",
     render: () => <CharacterOverviewExample />,
     source: characterSource,
+    variants: [{
+      id: "lineup",
+      label: "Full-width character lineup",
+      render: () => <CharacterLineupExample />,
+      source: characterLineupSource,
+    }, {
+      id: "split",
+      label: "Split character cards",
+      render: () => <CharacterSplitExample />,
+      source: characterSplitSource,
+    }],
   },
 ]
 
