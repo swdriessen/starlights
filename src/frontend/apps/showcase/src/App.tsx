@@ -207,10 +207,17 @@ export function App() {
   const previewId = new URLSearchParams(window.location.search).get("preview")
 
   useEffect(() => {
-    const handleHashChange = () => setActiveId(window.location.hash.slice(1) || "hero")
+    const handleHashChange = () => {
+      const id = window.location.hash.slice(1)
+      if (previewId && window.parent !== window && id !== previewId && showcaseSections.some((section) => section.id === id)) {
+        window.parent.location.hash = id
+        return
+      }
+      setActiveId(id || "hero")
+    }
     window.addEventListener("hashchange", handleHashChange)
     return () => window.removeEventListener("hashchange", handleHashChange)
-  }, [])
+  }, [previewId])
 
   const activeIndex = Math.max(0, showcaseSections.findIndex((section) => section.id === (previewId ?? activeId)))
   const active = showcaseSections[activeIndex] ?? showcaseSections[0]

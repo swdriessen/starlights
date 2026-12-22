@@ -254,6 +254,8 @@ windows; desktop previews scroll within the canvas without widening the page.
 Padding and a dotted background keep component edges visible.
 The theme control synchronizes the shell and preview through the shared
 ThemeProvider; approved landing examples retain their charcoal-and-gold theme.
+Links between registered examples, such as the footer's Tools link, select that
+example in the outer showcase. Placeholder links stay within the current preview.
 
 With the development showcase open at desktop width, run its focused browser
 check in the browser console:
@@ -266,3 +268,5 @@ This checks tabs, selected-example code, desktop/mobile navigation breakpoints,
 preview padding, theme synchronization and desktop sidebar collapse. Below
 768px browser width, run `verifyShowcaseMobileNavigation()` from the same
 module to check the drawer, selection/dismissal and contained mobile preview.
+Run `verifyShowcaseExampleNavigation()` from the same module to check cross-example
+links and placeholder-link isolation.

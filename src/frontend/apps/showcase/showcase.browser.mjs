@@ -74,6 +74,26 @@ export async function verifyShowcaseMobileNavigation() {
   return ["Mobile navigation drawer", "Navigation closes drawer", "Contained mobile preview"]
 }
 
+export async function verifyShowcaseExampleNavigation() {
+  // arrange
+  location.hash = "landing-footer"
+  const footerLink = () => document.querySelector('iframe[title="LandingFooter preview"]')?.contentDocument?.querySelector('a[href="#tools"]')
+  await waitFor(footerLink, "Footer example did not load")
+
+  // act
+  footerLink().click()
+
+  // assert
+  await waitFor(() => location.hash === "#tools" && document.querySelector("h1")?.textContent === "ToolsShowcase", "Footer link did not select the linked showcase example")
+  const previewLink = () => document.querySelector('iframe[title="ToolsShowcase preview"]')?.contentDocument?.querySelector('a[href="#preview"]')
+  await waitFor(previewLink, "Tools example did not load")
+  previewLink().click()
+  await new Promise(requestAnimationFrame)
+  await new Promise(requestAnimationFrame)
+  if (location.hash !== "#tools") throw new Error("A placeholder preview link changed the selected example")
+  return ["Cross-example footer navigation", "Placeholder links preserve selected example"]
+}
+
 async function waitFor(predicate, message) {
   for (let attempt = 0; attempt < 180; attempt++) {
     if (predicate()) return
