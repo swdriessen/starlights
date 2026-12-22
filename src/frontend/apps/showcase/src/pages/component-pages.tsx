@@ -147,13 +147,23 @@ export function ExploringShowcasePage() {
 export function AdventureCalloutPage() {
   return (
     <ComponentPage title="AdventureCallout" description="A centered artwork-led call to action.">
-      <div className="landing-showcase-preview">
-        <AdventureCallout
-          title={<>Every adventure<br /><em>starts somewhere.</em></>}
-          description="Imagine the hero you will bring to the table, from their first idea to their next adventure."
-          image="/images/paladin-fights-dragon.webp"
-          action={{ href: "#adventure-callout", label: "Explore the character builder" }}
-        />
+      <div className="flex flex-col gap-8">
+        <div className="landing-showcase-preview">
+          <AdventureCallout
+            title={<>Every adventure<br /><em>starts somewhere.</em></>}
+            description="Imagine the hero you will bring to the table, from their first idea to their next adventure."
+            image="/images/paladin-fights-dragon.webp"
+            action={{ href: "#adventure-callout", label: "Explore the character builder" }}
+          />
+        </div>
+        <div className="landing-showcase-preview">
+          <AdventureCallout
+            title={<>Gather around<br /><em>your next chapter.</em></>}
+            description="From familiar taverns to unexplored horizons, imagine the next chapter your table will share."
+            image="/images/bastions.png"
+            action={{ href: "#campaign-showcase", label: "Explore campaign possibilities" }}
+          />
+        </div>
       </div>
     </ComponentPage>
   )

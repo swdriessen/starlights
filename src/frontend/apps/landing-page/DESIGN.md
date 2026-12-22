@@ -51,6 +51,8 @@ vertical text trimming, including wrapped labels; do not add instance-specific
 vertical offsets. Both variants and sizes are demonstrated in the showcase.
 
 Use a centered, artwork-led character-builder callout after the tool cards.
+Its display heading also scales to its copy container so narrow embedded
+previews do not clip the text.
 Keep exploratory tools and AI possibilities in distinct sections. Present
 campaign examples as fictional previews, followed by a navigable footer.
 Use matching light tooltips for campaign party members and dungeon masters,

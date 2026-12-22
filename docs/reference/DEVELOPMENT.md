@@ -248,10 +248,13 @@ Ctrl/Cmd+B also toggles it.
 
 Each example has **Preview** and **Code** tabs. Code displays the actual example
 source, rather than a separately maintained snippet. The preview uses a
-same-origin iframe so **Desktop** (at least 1024px) and **Mobile** (up to 390px)
-exercise real viewport media queries. Mobile previews shrink to fit narrow
-windows; desktop previews scroll within the canvas without widening the page.
-Padding and a dotted background keep component edges visible.
+same-origin iframe so **Desktop** (the available canvas width, 800px tall) and
+**Mobile** (up to 390px wide, 844px tall) exercise real viewport media queries.
+Both modes fit the canvas without horizontal scrolling; mobile previews shrink
+to fit narrow windows. Long examples scroll vertically inside the preview.
+Padding and a dotted background keep component edges visible. AdventureCallout
+shows character- and campaign-themed examples together, using different artwork
+and copy.
 The theme control synchronizes the shell and preview through the shared
 ThemeProvider; approved landing examples retain their charcoal-and-gold theme.
 Links between registered examples, such as the footer's Tools link, select that
@@ -270,3 +273,6 @@ preview padding, theme synchronization and desktop sidebar collapse. Below
 module to check the drawer, selection/dismissal and contained mobile preview.
 Run `verifyShowcaseExampleNavigation()` from the same module to check cross-example
 links and placeholder-link isolation.
+The module also exports `verifyShowcasePreviewFit()`,
+`verifyShowcaseMobileViewportHeight()` and `verifyAdventureCalloutVariants()` for
+the canvas fit, portrait viewport height and alternate callout examples.

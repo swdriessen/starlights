@@ -22,10 +22,11 @@ export async function verifyShowcaseWorkbench() {
 
   // act
   click('button[aria-label="Desktop preview"]')
-  await waitFor(() => preview()?.contentWindow?.innerWidth >= 1024, "Desktop preview did not resize")
+  await waitFor(() => preview()?.dataset.viewport === "desktop" && preview()?.contentWindow?.innerWidth > 390, "Desktop preview did not resize to the available width")
   const desktop = preview().contentWindow
-  if (desktop.getComputedStyle(desktop.document.querySelector(".approved-header-nav")).display === "none") {
-    throw new Error("Desktop preview is still using mobile media queries")
+  const hidden = desktop.getComputedStyle(desktop.document.querySelector(".approved-header-nav")).display === "none"
+  if (hidden !== desktop.matchMedia("(max-width: 760px)").matches) {
+    throw new Error("Full-width preview is not using its actual viewport media queries")
   }
   click('[role="tab"][data-value="code"]')
   await waitFor(() => document.querySelector('pre code')?.textContent.includes("LandingHeader"), "Code tab did not show the selected example")
@@ -92,6 +93,73 @@ export async function verifyShowcaseExampleNavigation() {
   await new Promise(requestAnimationFrame)
   if (location.hash !== "#tools") throw new Error("A placeholder preview link changed the selected example")
   return ["Cross-example footer navigation", "Placeholder links preserve selected example"]
+}
+
+export async function verifyShowcasePreviewFit() {
+  // arrange
+  location.hash = "landing-header"
+  const preview = () => document.querySelector('iframe[title="LandingHeader preview"]')
+  await waitFor(() => preview()?.contentDocument?.querySelector(".approved-header-nav"), "Header example did not load")
+
+  // act
+  for (const viewport of ["desktop", "mobile"]) {
+    click(`button[aria-label="${viewport === "desktop" ? "Desktop" : "Mobile"} preview"]`)
+    await waitFor(() => preview()?.dataset.viewport === viewport, "Preview width did not change")
+
+    // assert
+    const canvas = document.querySelector(".showcase-preview-canvas")
+    if (canvas.scrollWidth > canvas.clientWidth) throw new Error(`${viewport} preview has a horizontal canvas scrollbar`)
+    const root = preview().contentDocument.documentElement
+    if (root.scrollWidth > root.clientWidth) throw new Error(`${viewport} preview has horizontal document overflow`)
+  }
+  return ["Desktop and mobile previews fit without horizontal scrolling"]
+}
+
+export async function verifyShowcaseMobileViewportHeight() {
+  // arrange
+  location.hash = "landing-header"
+  const preview = () => document.querySelector('iframe[title="LandingHeader preview"]')
+  await waitFor(() => preview()?.contentDocument?.querySelector(".approved-header-nav"), "Header example did not load")
+
+  // act
+  click('button[aria-label="Mobile preview"]')
+  await waitFor(() => preview()?.dataset.viewport === "mobile", "Mobile preview did not activate")
+
+  // assert
+  if (preview().contentWindow.innerHeight < 800) throw new Error("Mobile preview viewport is too short to represent a portrait phone")
+  return ["Portrait-height mobile viewport"]
+}
+
+export async function verifyAdventureCalloutVariants() {
+  // arrange
+  location.hash = "adventure-callout"
+  const preview = () => document.querySelector('iframe[title="AdventureCallout preview"]')
+  await waitFor(() => preview()?.contentDocument?.querySelector(".adventure-callout"), "AdventureCallout example did not load")
+
+  // assert
+  const examples = [...preview().contentDocument.querySelectorAll(".adventure-callout")]
+  if (examples.length !== 2) throw new Error("AdventureCallout needs two examples on the same page")
+  if (examples[0].querySelector("img").getAttribute("src") === examples[1].querySelector("img").getAttribute("src")) {
+    throw new Error("AdventureCallout examples reuse the same image")
+  }
+  for (const selector of ["h2", "p", "a"]) {
+    if (examples[0].querySelector(selector).textContent === examples[1].querySelector(selector).textContent) {
+      throw new Error(`AdventureCallout examples reuse the same ${selector} copy`)
+    }
+  }
+  await preview().contentDocument.fonts.ready
+  for (const example of examples) {
+    const heading = example.querySelector("h2")
+    const text = preview().contentDocument.createRange()
+    text.selectNodeContents(heading)
+    const textBounds = text.getBoundingClientRect()
+    const bounds = example.getBoundingClientRect()
+    if (textBounds.left < bounds.left || textBounds.right > bounds.right) {
+      throw new Error("AdventureCallout heading is clipped by its container")
+    }
+  }
+  await waitFor(() => examples.every((example) => example.querySelector("img").naturalWidth > 0), "AdventureCallout artwork did not load")
+  return ["Two AdventureCallout examples with distinct artwork and copy"]
 }
 
 async function waitFor(predicate, message) {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { Code, Eye, Monitor, Moon, Smartphone, Sun } from "lucide-react"
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger, ToggleGroup, ToggleGroupItem, useTheme } from "ui-framework"
 
@@ -34,37 +34,18 @@ export function ComponentPreview({ id, title, source }: { id: string; title: str
         </div>
       </div>
       <TabsContent value="preview" className="min-w-0">
-        <div className="showcase-preview-canvas overflow-auto bg-muted p-4 sm:p-6" data-viewport={viewport}>
-          <PreviewFrame id={id} title={title} viewport={viewport} />
+        <div className="showcase-preview-canvas bg-muted p-4 sm:p-6" data-viewport={viewport}>
+          <iframe
+            title={`${title} preview`}
+            src={`?preview=${encodeURIComponent(id)}`}
+            className="mx-auto block box-content h-[800px] w-[calc(100%_-_2px)] min-w-0 rounded-lg border bg-background data-[viewport=mobile]:h-[844px] data-[viewport=mobile]:max-w-[390px]"
+            data-viewport={viewport}
+          />
         </div>
       </TabsContent>
       <TabsContent value="code" className="min-w-0">
         <pre className="max-h-[42rem] overflow-auto bg-background p-6 text-xs leading-6"><code>{source}</code></pre>
       </TabsContent>
     </Tabs>
-  )
-}
-
-function PreviewFrame({ id, title, viewport }: { id: string; title: string; viewport: "desktop" | "mobile" }) {
-  const [height, setHeight] = useState(240)
-  const observer = useRef<ResizeObserver | null>(null)
-
-  useEffect(() => () => observer.current?.disconnect(), [])
-
-  return (
-    <iframe
-      title={`${title} preview`}
-      src={`?preview=${encodeURIComponent(id)}`}
-      className="mx-auto block box-content w-full min-w-[1024px] rounded-lg border bg-background data-[viewport=mobile]:w-[390px] data-[viewport=mobile]:max-w-[calc(100%_-_2px)] data-[viewport=mobile]:min-w-0"
-      data-viewport={viewport}
-      style={{ height }}
-      onLoad={(event) => {
-        observer.current?.disconnect()
-        const root = event.currentTarget.contentDocument?.getElementById("root")
-        if (!root) throw new Error("Showcase preview document did not load")
-        observer.current = new ResizeObserver(() => setHeight(Math.max(240, Math.ceil(root.getBoundingClientRect().height))))
-        observer.current.observe(root)
-      }}
-    />
   )
 }
