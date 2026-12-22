@@ -145,7 +145,10 @@ function CampaignParty({
                     <AvatarImage src={player.image} alt="" loading="lazy" />
                     <AvatarFallback>{player.name.split(" ").map((part) => part[0]).join("")}</AvatarFallback>
                   </Avatar>
-                  <span>{player.name}</span>
+                  <span className="approved-campaign-tooltip-copy">
+                    <span>{player.name}</span>
+                    <span className="approved-campaign-tooltip-role">Party member</span>
+                  </span>
                 </span>
               ))}
             </span>

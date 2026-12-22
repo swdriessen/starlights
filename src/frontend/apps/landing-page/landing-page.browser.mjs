@@ -10,6 +10,7 @@ export async function verifyLandingVisualRegressions() {
 }
 
 export async function verifyCampaignTooltips() {
+  // arrange
   const triggers = [...document.querySelectorAll('[data-featured="true"] .approved-campaign-player')]
   if (triggers.length === 0) throw new Error("No campaign portraits found")
   const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })
@@ -32,19 +33,27 @@ export async function verifyCampaignTooltips() {
       dismiss()
       await frame()
       trigger.scrollIntoView({ behavior: "instant", block: "center" })
+      // act
       trigger.click()
       let tooltip
       for (let attempt = 0; attempt < 60; attempt++) {
         await frame()
         tooltip = document.getElementById(trigger.getAttribute("aria-describedby"))
-        if (tooltip?.hasAttribute("data-open")) break
+        if (tooltip?.hasAttribute("data-open") && !tooltip.hasAttribute("data-starting-style")) break
       }
       if (!tooltip?.hasAttribute("data-open")) throw new Error(`No tooltip for ${trigger.ariaLabel}`)
+      await frame()
       await Promise.all(tooltip.getAnimations().map((animation) => animation.finished))
       const style = getComputedStyle(tooltip)
       const background = luminance(style.backgroundColor)
+      // assert
       if (background < 0.75) throw new Error(`${trigger.ariaLabel}: campaign tooltip is not light`)
-      for (const label of tooltip.querySelectorAll(".approved-campaign-tooltip-copy > span, .approved-campaign-roster-member > span:last-child")) {
+      const entries = [...tooltip.querySelectorAll(".approved-campaign-tooltip-copy")]
+      const expectedRole = trigger.closest('[data-role="dungeon-masters"]') ? "Dungeon master" : "Party member"
+      if (entries.length === 0 || entries.some((entry) => entry.lastElementChild?.textContent !== expectedRole)) {
+        throw new Error(`${trigger.ariaLabel}: tooltip is missing its role text`)
+      }
+      for (const label of tooltip.querySelectorAll(".approved-campaign-tooltip-copy > span")) {
         const foreground = luminance(getComputedStyle(label).color)
         const contrast = (background + 0.05) / (foreground + 0.05)
         if (contrast < 4.5) throw new Error(`${trigger.ariaLabel}: tooltip text contrast is ${contrast.toFixed(2)}:1`)
