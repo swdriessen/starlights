@@ -48,10 +48,11 @@ export async function verifyCampaignTooltips() {
       const background = luminance(style.backgroundColor)
       // assert
       if (background < 0.75) throw new Error(`${trigger.ariaLabel}: campaign tooltip is not light`)
-      const entries = [...tooltip.querySelectorAll(".approved-campaign-tooltip-copy")]
+      const roster = [...tooltip.querySelectorAll(".approved-campaign-roster-member")]
+      const entries = (roster.length > 0 ? roster : [tooltip]).map((entry) => entry.querySelector(".approved-campaign-tooltip-copy"))
       const expectedRole = trigger.closest('[data-role="dungeon-masters"]') ? "Dungeon master" : "Party member"
-      if (entries.length === 0 || entries.some((entry) => entry.lastElementChild?.textContent !== expectedRole)) {
-        throw new Error(`${trigger.ariaLabel}: tooltip is missing its role text`)
+      if (entries.some((entry) => !entry?.firstElementChild?.textContent.trim() || entry.lastElementChild?.textContent !== expectedRole)) {
+        throw new Error(`${trigger.ariaLabel}: tooltip is missing its name or role text`)
       }
       for (const label of tooltip.querySelectorAll(".approved-campaign-tooltip-copy > span")) {
         const foreground = luminance(getComputedStyle(label).color)
