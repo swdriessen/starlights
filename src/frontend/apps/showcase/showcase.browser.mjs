@@ -115,19 +115,40 @@ export async function verifyShowcasePreviewFit() {
   return ["Desktop and mobile previews fit without horizontal scrolling"]
 }
 
-export async function verifyShowcaseMobileViewportHeight() {
+export async function verifyShowcasePreviewHeight() {
   // arrange
-  location.hash = "landing-header"
-  const preview = () => document.querySelector('iframe[title="LandingHeader preview"]')
-  await waitFor(() => preview()?.contentDocument?.querySelector(".approved-header-nav"), "Header example did not load")
-
-  // act
-  click('button[aria-label="Mobile preview"]')
-  await waitFor(() => preview()?.dataset.viewport === "mobile", "Mobile preview did not activate")
+  location.hash = "status-badge"
+  const preview = () => document.querySelector('iframe[title="StatusBadge preview"]')
+  await waitFor(() => preview()?.contentDocument?.querySelector(".showcase-preview-document"), "Badge example did not load")
+  const content = preview().contentDocument.querySelector(".showcase-preview-document")
+  const fitsContent = () => Math.abs(preview().clientHeight - Math.ceil(content.getBoundingClientRect().height)) <= 1
 
   // assert
-  if (preview().contentWindow.innerHeight < 800) throw new Error("Mobile preview viewport is too short to represent a portrait phone")
-  return ["Portrait-height mobile viewport"]
+  await waitFor(() => fitsContent() && preview().clientHeight < 240, "Short previews must shrink to their content and padding")
+
+  // arrange
+  const expansion = content.ownerDocument.createElement("div")
+  expansion.style.height = "1200px"
+  content.append(expansion)
+
+  try {
+    // act
+    for (const [viewport, maximum] of [["desktop", 800], ["mobile", 844]]) {
+      click(`button[aria-label="${viewport === "desktop" ? "Desktop" : "Mobile"} preview"]`)
+
+      // assert
+      await waitFor(() => preview().clientHeight === maximum, `${viewport} preview did not stop at its maximum height`)
+      const scrolling = preview().contentDocument.scrollingElement
+      scrolling.scrollTop = 100
+      if (scrolling.scrollTop === 0) throw new Error("Tall previews must remain vertically scrollable")
+    }
+  } finally {
+    expansion.remove()
+  }
+
+  // assert
+  await waitFor(fitsContent, "Preview did not shrink after its content became shorter")
+  return ["Content-sized preview height", "Desktop/mobile height caps", "Scrollable overflow", "Dynamic shrinking"]
 }
 
 export async function verifyAdventureCalloutVariants() {

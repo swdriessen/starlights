@@ -235,7 +235,7 @@ export function App() {
 
   if (previewId) {
     const example = active.variants?.find((variant) => variant.id === variantId) ?? active
-    return <div className="showcase-preview-document min-h-60 p-4 sm:p-6">{example.render()}</div>
+    return <div className="showcase-preview-document p-4 sm:p-6">{example.render()}</div>
   }
 
   return (

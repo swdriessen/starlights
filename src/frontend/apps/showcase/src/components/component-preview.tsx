@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Code, Eye, Monitor, Moon, Smartphone, Sun } from "lucide-react"
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger, ToggleGroup, ToggleGroupItem, useTheme } from "ui-framework"
 
@@ -35,11 +35,10 @@ export function ComponentPreview({ id, title, source, variant }: { id: string; t
       </div>
       <TabsContent value="preview" className="min-w-0">
         <div className="showcase-preview-canvas bg-muted p-4 sm:p-6" data-viewport={viewport}>
-          <iframe
+          <PreviewFrame
             title={`${title} preview`}
             src={`?preview=${encodeURIComponent(id)}${variant ? `&variant=${encodeURIComponent(variant)}` : ""}`}
-            className="mx-auto block box-content h-[800px] w-[calc(100%_-_2px)] min-w-0 rounded-lg border bg-background data-[viewport=mobile]:h-[844px] data-[viewport=mobile]:max-w-[390px]"
-            data-viewport={viewport}
+            viewport={viewport}
           />
         </div>
       </TabsContent>
@@ -47,5 +46,48 @@ export function ComponentPreview({ id, title, source, variant }: { id: string; t
         <pre className="max-h-[42rem] overflow-auto bg-background p-6 text-xs leading-6"><code>{source}</code></pre>
       </TabsContent>
     </Tabs>
+  )
+}
+
+function PreviewFrame({ title, src, viewport }: { title: string; src: string; viewport: "desktop" | "mobile" }) {
+  const ref = useRef<HTMLIFrameElement>(null)
+
+  useEffect(() => {
+    const frame = ref.current
+    if (!frame) return
+    let observer: ResizeObserver | undefined
+    let pending = 0
+    const observeContent = () => {
+      observer?.disconnect()
+      const content = frame.contentDocument?.body
+      if (!content) throw new Error(`Missing preview content: ${title}`)
+      frame.style.height = ""
+      const resize = () => {
+        frame.style.height = `${Math.ceil(content.getBoundingClientRect().height)}px`
+      }
+      observer = new ResizeObserver(() => {
+        cancelAnimationFrame(pending)
+        pending = requestAnimationFrame(resize)
+      })
+      observer.observe(content)
+      resize()
+    }
+    frame.addEventListener("load", observeContent)
+    if (frame.contentDocument?.readyState === "complete" && frame.contentDocument.URL !== "about:blank") observeContent()
+    return () => {
+      frame.removeEventListener("load", observeContent)
+      observer?.disconnect()
+      cancelAnimationFrame(pending)
+    }
+  }, [src, title, viewport])
+
+  return (
+    <iframe
+      ref={ref}
+      title={title}
+      src={src}
+      className="mx-auto block box-content h-[800px] max-h-[800px] w-[calc(100%_-_2px)] min-w-0 rounded-lg border bg-background data-[viewport=mobile]:h-[844px] data-[viewport=mobile]:max-h-[844px] data-[viewport=mobile]:max-w-[390px]"
+      data-viewport={viewport}
+    />
   )
 }
