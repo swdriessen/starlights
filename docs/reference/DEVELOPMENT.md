@@ -4,6 +4,7 @@
 
 - [Disposable verification environment](#disposable-verification-environment)
   - [Repeatable browser smoke workflow](#repeatable-browser-smoke-workflow)
+  - [Isolated browser E2E experiment](#isolated-browser-e2e-experiment)
 - [Improvement scan](#improvement-scan)
 - [Frontend dependencies](#frontend-dependencies)
 - [Running tests](#running-tests)
@@ -30,8 +31,9 @@ aspire describe app-character-builder --apphost src\aspire\Starlights.AppHost\St
 
 Use the builder URL reported by `aspire describe`. This mode starts a
 session-scoped SQL Server and Azurite without the development data volumes,
-applies migrations, and starts the backend and builder. It does not start the
-other frontends or developer tunnel. Frontend workspace dependencies must
+applies migrations, and starts the backend, builder, landing page, showcase and a
+dynamic-port local proxy. It does not start the content manager or
+developer tunnel. Frontend workspace dependencies must
 already be installed; verification mode does not install them at startup.
 The isolated AppHost does not inherit the normal AppHost's user secrets.
 To provision a demo account, set the secret parameter
@@ -58,6 +60,70 @@ at the same time.
 
 See the [Starlights CLI browser smoke workflow](../../tools/starlights-cli/README.md#browser-smoke-workflow)
 for installation, usage, output and cleanup.
+
+### Isolated browser E2E experiment
+
+The standalone [landing](../../src/tests/e2e/Integration.E2E.Tests/LandingNavigationTests.cs) and
+[Character creation](../../src/tests/e2e/Integration.E2E.Tests/CharacterCreationTests.cs) tests
+are a scoped experiment outside the shared in-process integration harness.
+They use `DistributedApplicationTestingBuilder`
+with `--verification`; no running development AppHost or preset accounts are
+needed. Docker, frontend workspace dependencies and Playwright Chromium must
+be available.
+
+From the repository root:
+
+```powershell
+dotnet test --project src\tests\e2e\Integration.E2E.Tests\Integration.E2E.Tests.csproj
+```
+
+If Chromium is missing, install the browser matching the built test project:
+
+```powershell
+pwsh src\tests\e2e\Integration.E2E.Tests\bin\Debug\net11.0\playwright.ps1 install chromium
+```
+
+The landing screenshot test opens `http://landing.dev.localhost:<assigned-port>`.
+Its class-scoped Aspire application and disposable SQL/Azurite containers are
+disposed during class cleanup. Each test has its own browser context and
+recording. The Character test owns its Aspire
+application. Normal development storage and port 80 are not used. Cold
+startup and migrations have a five-minute budget.
+
+Each test opens a browser and records a WebM (1280 by 720 by default), finalized
+even when navigation or an assertion fails. It attaches the recording to its results
+and logs its absolute path. Recording starts after application readiness, so
+container startup is not included.
+
+The landing `Screenshots` test also attaches `landing-viewport.png` and a full-page
+`landing-page.png` alongside `landing-screenshot.webm`. Screenshots disable animations during capture
+and are saved in the same unique test artifact directory as the video. This test
+uses a 1920-by-1080 viewport and recording. It scrolls through every image,
+waits for loading and decoding, reaches the footer and returns to the top before
+capturing the viewport first and then the full page. Broken images fail the test instead of producing an
+incomplete capture. This
+captures visual evidence; it does not compare against an approved image baseline.
+
+The project-local [E2E host builder](../../src/tests/e2e/Integration.E2E.Tests/Hosting/E2EHostBuilder.cs)
+uses `WithLandingApp()` or `WithBuilderApp()` to select an endpoint and its
+readiness checks, and configures the viewport and recording filename.
+`BuildApplicationAsync` starts the class-owned application; `BuildAsync` starts an
+isolated verification AppHost or uses that application and opens Chromium with a fresh
+context. Use `host.GetPage<TPage>()` for registered page objects. Dispose the returned host with
+`await using` to finalize and attach the video and release all owned resources;
+the class owns disposal of a supplied application. Failed startup also cleans up
+resources acquired so far. The
+[page objects](../../src/tests/e2e/Integration.E2E.Tests/Pages)
+own navigation and locators, while scenario assertions remain in each test.
+
+`WithDashboard()` opts into an authenticated dashboard on dynamic loopback ports
+and re-enables interactivity, which Aspire's testing defaults disable.
+The Character test sets a generated, session-only verification password without
+saving it to user secrets, runs **Create demo account** on the backend resource,
+signs in through the Character builder, and selects
+**Adventurer / SRD 5.2.1 catalog v3.0.0**, creates a Character and reopens it to
+verify persistence. It makes no Element selections and attaches
+`create-adventurer.webm`.
 
 ## Improvement scan
 

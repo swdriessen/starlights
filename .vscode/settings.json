@@ -17,7 +17,7 @@
     "**/.DS_Store": true,
     "**/Thumbs.db": true,
     "**/node_modules": true,
-    "**/TestResults": true,
+    "**/TestResults": false,
     "**/.vs": true,
     "**/.artifacts": true,
     "**/.agent-work": false,

@@ -93,36 +93,45 @@ if (builder.ExecutionContext.IsRunMode)
         .WithReference(application)
         .WaitFor(application);
 
-    if (!verification)
+    var landingPage = builder.AddJavaScriptApp("app-landing-page", "../../frontend/apps/landing-page", "dev")
+        .WithEnvironment("BROWSER", "none")
+        .WithHttpEndpoint(env: "PORT")
+        .WithUrl("http://landing.dev.localhost", "landing.dev.localhost")
+        .WithExternalHttpEndpoints()
+        .WithReference(application)
+        .WaitFor(application);
+
+    var showcase = builder.AddJavaScriptApp("app-showcase", "../../frontend/apps/showcase", "dev")
+        .WithEnvironment("BROWSER", "none")
+        .WithHttpEndpoint(env: "PORT")
+        .WithExternalHttpEndpoints()
+        .WithReference(application)
+        .WaitFor(application);
+
+    if (verification)
     {
-        var showcase = builder.AddJavaScriptApp("app-showcase", "../../frontend/apps/showcase", "dev")
-            .WithEnvironment("BROWSER", "none")
-            .WithHttpEndpoint(env: "PORT")
-            .WithExternalHttpEndpoints()
-            .WithReference(application)
-            .WaitFor(application);
-
-        var landingPage = builder.AddJavaScriptApp("app-landing-page", "../../frontend/apps/landing-page", "dev")
-            .WithEnvironment("BROWSER", "none")
-            .WithHttpEndpoint(env: "PORT")
-            .WithUrl("http://landing.dev.localhost", "landing.dev.localhost")
-            .WithExternalHttpEndpoints()
-            .WithEnvironment("VITE_CHARACTER_BUILDER_URL", "http://builder.dev.localhost")
-            .WithEnvironment("VITE_SHOWCASE_URL", showcase.GetEndpoint("http"))
-            .WithReference(application)
-            .WaitFor(application);
-
-        builder.AddYarp("local-proxy")
-            .WithHostPort(80)
-            .WithConfiguration(yarp =>
-            {
-                yarp.AddRoute(landingPage)
-                    .WithMatchHosts("landing.dev.localhost");
-
-                yarp.AddRoute(characterBuilder)
-                    .WithMatchHosts("builder.dev.localhost");
-            });
+        landingPage.WithEnvironment("VITE_CHARACTER_BUILDER_URL", characterBuilder.GetEndpoint("http"))
+            .WithNpm(install: false);
+        showcase.WithNpm(install: false);
     }
+    else
+    {
+        landingPage.WithEnvironment("VITE_CHARACTER_BUILDER_URL", "http://builder.dev.localhost")
+            .WithEnvironment("VITE_SHOWCASE_URL", showcase.GetEndpoint("http"));
+    }
+
+    builder.AddYarp("local-proxy")
+        .WithHostPort(verification ? null : 80)
+        .WithConfiguration(yarp =>
+        {
+            yarp.AddRoute(landingPage)
+                .WithMatchHosts("landing.dev.localhost");
+
+            yarp.AddRoute(characterBuilder)
+                .WithMatchHosts("builder.dev.localhost");
+        })
+        .WaitFor(landingPage)
+        .WaitFor(characterBuilder);
 
     if (verification)
     {

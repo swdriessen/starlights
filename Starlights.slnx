@@ -106,6 +106,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="src/tests/acceptance/Integration.Acceptance.Tests/Integration.Acceptance.Tests.csproj" />
+    <Project Path="src/tests/e2e/Integration.E2E.Tests/Integration.E2E.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/drivers/">
     <Project Path="src/tests/integration/drivers/Integration.Drivers.Characters/Integration.Drivers.Characters.csproj" />
