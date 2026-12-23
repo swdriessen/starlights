@@ -7,6 +7,7 @@ The [F00 platform foundation](../ROADMAP.md#f00-establish-the-platform-foundatio
 ## Contents
 
 - [F00: Identity and access](#f00-identity-and-access)
+- [F00-a: Self-service accounts](#f00-a-self-service-accounts)
 - [F00: Private file library](#f00-private-file-library)
 - [F01.1: Create, list and reopen a Character](#f011-create-list-and-reopen-a-character)
 - [Reliable Character edits](#reliable-character-edits)
@@ -73,7 +74,7 @@ These examples exercise the [Identity and access contract](./SPECIFICATION.md#id
 **When** the operator provisions two accounts using protected password entry  
 **Then** each account has a distinct, stable user GUID and can sign in with its username and password without an email address or profile  
 **And** passwords are not exposed in command arguments or ordinary logs  
-**And** no public registration or account-administration HTTP endpoints or UI are exposed
+**And** no account-administration HTTP endpoints or UI are exposed
 
 **Given** a user signs in through the real browser application  
 **When** the browser calls an authenticated API through the generated client and same-origin `/api` path  
@@ -123,6 +124,127 @@ These examples exercise the [Identity and access contract](./SPECIFICATION.md#id
 **When** an authenticated user without that capability requests the protected operation  
 **Then** the API returns 403 rather than an HTML redirect  
 **And** the policy uses module-owned resource facts without requiring Identity to know that module's domain model
+
+## F00-a: Self-service accounts
+
+These examples exercise the [self-service account contract](./SPECIFICATION.md#self-service-accounts-and-account-email). Unless stated otherwise, registration is enabled, confirmation is required and messages are captured instead of sent.
+
+**ACC-01: Register and confirm**  
+**Given** an unused username and email address  
+**When** a visitor registers them with a valid password  
+**Then** the request is accepted and one confirmation link is sent to that address  
+**And** signing in with the correct password reports that the address is unconfirmed  
+**When** the visitor submits the token from the link with their password  
+**Then** they can sign in with either the username or the email address  
+**And** a wrong password with a valid token returns 400 and leaves the address unconfirmed
+
+**ACC-02: Registration switched off**  
+**Given** registration is not enabled  
+**When** a visitor tries to register  
+**Then** the request is refused with 403 and no account or message is created
+
+**ACC-03: Invalid registration**  
+**When** a visitor registers with a taken username, a username containing `@`, a malformed email address or a password that violates the policy  
+**Then** the request returns 400, identifies the invalid field and creates no account
+
+**ACC-04: Registered email address**  
+**Given** an account that is not pending, including a disabled one, uses an email address  
+**When** someone registers another username with that address  
+**Then** the response is the same as for a new registration  
+**And** no account is created, the existing account is unchanged and its owner is told by email
+
+**ACC-05: Replace a pending registration**  
+**Given** an unconfirmed registration for an email address  
+**When** someone registers again with that address  
+**Then** only the latest username and password apply and the earlier link no longer works  
+**And** the new link cannot activate the registration with the earlier password
+
+**ACC-06: Expired registration**  
+**Given** a registration was not confirmed within the confirmation link lifetime, 24 hours by default, after its latest link was requested  
+**Then** its link no longer works  
+**And** its username and email address can be registered, its username can be provisioned by an operator and its address can be claimed by an email change
+
+**ACC-07: Resend confirmation**  
+**When** a visitor requests another confirmation for a pending, unconfirmed, confirmed or unknown address  
+**Then** every response is the same and only the pending and unconfirmed addresses receive a link  
+**And** the request extends the pending registration
+
+**ACC-08: Recover a password**  
+**Given** an account with an email address and active sessions  
+**When** its owner requests a reset and submits the token with a valid new password  
+**Then** the new password works, the old one does not and every existing session receives 401  
+**And** the token cannot be used again or after its lifetime, 1 hour by default  
+**And** a request for an unknown or disabled account gives the same response without sending a message
+
+**ACC-09: Recovery confirms the address**  
+**Given** a pending registration  
+**When** the address owner resets its password through an emailed link  
+**Then** the address is confirmed and only the new password can sign in
+
+**ACC-10: Change a password**  
+**Given** a user is signed in from two browsers  
+**When** they change their password in one with the correct current password  
+**Then** that session continues and the other receives 401  
+**And** an incorrect current password returns 400 without a change
+
+**ACC-11: Change an email address**  
+**Given** a signed-in user supplies a new address and their password  
+**When** the request is accepted  
+**Then** the current address still applies, the new address receives a link and the previous address receives a notice  
+**When** the token is submitted  
+**Then** the new address applies and every session receives 401  
+**And** an operator-provisioned account can add its first address this way
+
+**ACC-12: Address claimed by another account**  
+**Given** an active account uses an address  
+**When** another user requests a change to it  
+**Then** the response is the same as for an available address and neither account changes  
+**And** if the address is claimed after the link was sent, submitting the token returns 400 without a change
+
+**ACC-18: Address held by a pending registration**  
+**Given** someone else has a pending registration for an address  
+**When** a signed-in user confirms a change to that address  
+**Then** the change succeeds and the pending registration is removed
+
+**ACC-19: Confirmation setting changes**  
+**Given** a pending registration  
+**When** confirmation is no longer required  
+**Then** the registration still cannot sign in until its address is confirmed  
+**Given** an account registered while confirmation was not required  
+**When** confirmation becomes required  
+**Then** it must confirm its address before signing in, does not expire and cannot be replaced
+
+**ACC-13: Operator accounts**  
+**Given** an operator-provisioned account without an email address  
+**When** confirmation is required  
+**Then** it can still sign in with its username
+
+**ACC-14: Guessing is limited**  
+**When** a client exceeds the configured request limit  
+**Then** further self-service requests return 429  
+**And** when messages to one address exceed its limit, further messages are not sent and the response does not change  
+**And** reaching the limit for one kind of message does not suppress another kind  
+**And** repeated incorrect passwords lock an unconfirmed account in the same way as a confirmed one, including incorrect current passwords in account changes
+
+**ACC-15: Delivery modes**  
+**Given** no delivery mode is selected  
+**Then** no message leaves the application and no link is logged  
+**Given** Mailpit mode and a server address outside the local machine  
+**Then** the application refuses to start  
+**Given** real SMTP mode and an address that is not on the allowlist  
+**Then** registration and email changes for it return 400, and no message of any kind is delivered to it  
+**And** with the separate setting that allows any recipient, the address is accepted
+
+**ACC-16: Request protection**  
+**When** a self-service request has no valid antiforgery token  
+**Then** it returns 400 without changing state  
+**And** account changes without a session return 401
+
+**ACC-17: Local orchestration**  
+**Given** the application runs through Aspire, including in verification mode  
+**When** a visitor registers  
+**Then** the message appears in the Mailpit inbox and its link uses the Character builder's address  
+**And** real SMTP settings on the machine do not change the delivery mode
 
 ## F00: Private file library
 

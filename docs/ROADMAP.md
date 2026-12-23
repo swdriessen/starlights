@@ -10,6 +10,7 @@ This roadmap defines the target delivery sequence and acceptance boundaries for 
 - [Milestones](#milestones)
 - [Feature slices](#feature-slices)
   - [F00: Establish the platform foundation](#f00-establish-the-platform-foundation)
+  - [F00-a: Create and recover accounts](#f00-a-create-and-recover-accounts)
   - [F01: Build, save and reopen the reference character](#f01-build-save-and-reopen-the-reference-character)
   - [F02: Revise a character without losing work](#f02-revise-a-character-without-losing-work)
   - [F03: Choose how to generate ability scores](#f03-choose-how-to-generate-ability-scores)
@@ -66,6 +67,7 @@ This table is the current status summary for the roadmap and the only tracked de
 | Slice | Current status | Note |
 | ----- | -------------- | ---- |
 | F00: Establish the platform foundation | Done (requester-confirmed) | Marked complete at requester direction; no further confirmation required. |
+| F00-a: Create and recover accounts | Planned | API and email delivery first; browser pages follow in a later increment. |
 | F01: Build, save and reopen the reference character | Done (requester-confirmed) | Marked complete at requester direction; no further confirmation required. |
 | F02: Revise a character without losing work | Done (requester-confirmed) | Marked complete at requester direction; no further confirmation required. |
 | F03: Choose how to generate ability scores | Done (requester-confirmed) | Marked complete at requester direction; no further confirmation required. |
@@ -103,6 +105,18 @@ Milestones summarize outcomes, not additional implementation layers. Some M4 fea
 **Depends on:** none.
 
 **Detailed contract:** [Application architecture](./specifications/SPECIFICATION.md#application-architecture), [Identity and access](./specifications/SPECIFICATION.md#identity-and-access), [private file management](./specifications/SPECIFICATION.md#private-file-management), the [Identity behavior examples](./specifications/BEHAVIOR.md#f00-identity-and-access), the [file-library examples](./specifications/BEHAVIOR.md#f00-private-file-library) and the [local/private-network requirements](./specifications/SPECIFICATION.md#first-release).
+
+### F00-a: Create and recover accounts
+
+**User story:** As a player, I want to create an account and recover access to it myself, so that I do not depend on the operator.
+
+**Scope:** the API and email delivery for registration, email confirmation, password recovery, and password and email changes; configurable policies and abuse limits; and Mailpit in Aspire. Browser pages for these flows follow in a later increment, so the API increment alone does not complete the user story. Two-factor authentication, passkeys, account deletion, username changes, session management and external sign-in or linking are excluded.
+
+**Done when:** the [self-service account examples](./specifications/BEHAVIOR.md#f00-a-self-service-accounts) pass, operator-provisioned accounts keep working and the generated TypeScript client covers the new endpoints.
+
+**Depends on:** F00.
+
+**Detailed contract:** [Self-service accounts and account email](./specifications/SPECIFICATION.md#self-service-accounts-and-account-email).
 
 ### F01: Build, save and reopen the reference character
 
