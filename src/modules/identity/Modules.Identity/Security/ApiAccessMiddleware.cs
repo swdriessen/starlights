@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 
@@ -16,8 +17,7 @@ internal sealed class ApiAccessMiddleware(RequestDelegate next, ILogger<ApiAcces
         }
 
         context.Response.Headers.CacheControl = "no-store";
-        var isAnonymousEndpoint = context.Request.Path.Equals("/api/identity/antiforgery")
-            || context.Request.Path.Equals("/api/identity/sign-in");
+        var isAnonymousEndpoint = context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is not null;
 
         if (!isAnonymousEndpoint && context.User.Identity?.IsAuthenticated != true)
         {

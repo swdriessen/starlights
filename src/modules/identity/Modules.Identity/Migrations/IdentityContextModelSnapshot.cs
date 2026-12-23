@@ -16,14 +16,14 @@ partial class IdentityContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261124221125_InitialIdentity";
+    public override string LastMigrationId => "20261223222628_SelfServiceAccounts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
             .HasDefaultSchema("identity")
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -224,6 +224,9 @@ partial class IdentityContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("PhoneNumberConfirmed")
                     .HasColumnType("bit");
 
+                b.Property<DateTime?>("RegistrationExpiresAtUtc")
+                    .HasColumnType("datetime2");
+
                 b.Property<string>("SecurityStamp")
                     .HasColumnType("nvarchar(max)");
 
@@ -237,12 +240,16 @@ partial class IdentityContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("NormalizedEmail")
-                    .HasDatabaseName("EmailIndex");
+                    .IsUnique()
+                    .HasDatabaseName("EmailIndex")
+                    .HasFilter("[NormalizedEmail] IS NOT NULL");
 
                 b.HasIndex("NormalizedUserName")
                     .IsUnique()
                     .HasDatabaseName("UserNameIndex")
                     .HasFilter("[NormalizedUserName] IS NOT NULL");
+
+                b.HasIndex("RegistrationExpiresAtUtc");
 
                 b.ToTable("AspNetUsers", "identity");
             });

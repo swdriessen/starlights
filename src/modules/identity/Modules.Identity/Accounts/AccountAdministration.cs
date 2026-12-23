@@ -5,13 +5,15 @@ using Starlights.Modules.Identity.Features;
 
 namespace Starlights.Modules.Identity.Accounts;
 
-internal sealed class AccountAdministration(UserManager<ApplicationUser> users, ILogger<AccountAdministration> logger)
+internal sealed class AccountAdministration(
+    UserManager<ApplicationUser> users, IPendingRegistrations pending, ILogger<AccountAdministration> logger)
     : IAccountAdministration
 {
     public async Task<Guid> CreateAsync(string username, string password, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var activity = IdentitySessions.ActivitySource.StartActivity("CreateAccount");
+        await pending.ReleaseExpiredAsync(cancellationToken);
         var user = new ApplicationUser { Id = Guid.NewGuid(), UserName = username };
         EnsureSucceeded(await users.CreateAsync(user, password));
         logger.LogInformation("Operator created account {UserId}", user.Id);

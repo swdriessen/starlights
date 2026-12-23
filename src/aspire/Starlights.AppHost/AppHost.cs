@@ -50,6 +50,14 @@ application.WithReference(files).WaitFor(files);
 
 if (builder.ExecutionContext.IsRunMode)
 {
+    // Account email always goes to this local inbox, which never forwards it. These environment variables take
+    // precedence over any SMTP settings in user secrets.
+    var mailpit = builder.AddMailPit("mailpit");
+    application.WithReference(mailpit)
+        .WaitFor(mailpit)
+        .WithEnvironment("Email__Delivery", "Mailpit")
+        .WithEnvironment("Identity__Registration__Enabled", "true");
+
     var migrationResource = builder.AddMigrationsResource("migrations");
 
     var identity = migrationResource.WithMigrationWorker<Projects.Modules_Identity_MigrationService>("identity-context")
@@ -113,11 +121,13 @@ if (builder.ExecutionContext.IsRunMode)
         landingPage.WithEnvironment("VITE_CHARACTER_BUILDER_URL", characterBuilder.GetEndpoint("http"))
             .WithNpm(install: false);
         showcase.WithNpm(install: false);
+        application.WithEnvironment("Identity__Links__PublicBaseUrl", characterBuilder.GetEndpoint("http"));
     }
     else
     {
         landingPage.WithEnvironment("VITE_CHARACTER_BUILDER_URL", "http://builder.dev.localhost")
             .WithEnvironment("VITE_SHOWCASE_URL", showcase.GetEndpoint("http"));
+        application.WithEnvironment("Identity__Links__PublicBaseUrl", "http://builder.dev.localhost");
     }
 
     builder.AddYarp("local-proxy")

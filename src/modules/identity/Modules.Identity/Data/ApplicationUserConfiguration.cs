@@ -8,5 +8,8 @@ internal sealed class ApplicationUserConfiguration : IEntityTypeConfiguration<Ap
     public void Configure(EntityTypeBuilder<ApplicationUser> builder)
     {
         builder.Property(user => user.IsDisabled).IsRequired();
+        builder.Ignore(user => user.IsPendingRegistration);
+        builder.HasIndex(user => user.NormalizedEmail).IsUnique().HasDatabaseName("EmailIndex");
+        builder.HasIndex(user => user.RegistrationExpiresAtUtc);
     }
 }

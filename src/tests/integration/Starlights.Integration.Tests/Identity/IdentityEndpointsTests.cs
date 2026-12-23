@@ -171,15 +171,27 @@ public sealed class IdentityEndpointsTests(TestContext testContext) : NewIntegra
     }
 
     [TestMethod]
-    public async Task LocalCommands_RejectPasswordArguments_AndNoRegistrationEndpointExists()
+    public async Task LocalCommands_RejectPasswordArguments()
     {
+        // act
         var code = await AccountCommands.RunAsync(Host.Services, ["create", "user", "do-not-accept-passwords-here"], testContext.CancellationToken);
+
+        // assert
         code.Should().Be(1);
-        await CreateAccount("first");
+    }
+
+    [TestMethod]
+    public async Task Registration_IsOffUnlessConfigured()
+    {
+        // arrange
         using var browser = Host.CreateBrowserClient();
-        using var login = await SignIn(browser, "first", _password);
-        using var response = await Write(browser, "/api/identity/register");
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        // act
+        using var response = await Write(browser, "/api/identity/register",
+            new { username = "player", email = "player@example.test", password = _password });
+
+        // assert
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [TestMethod]

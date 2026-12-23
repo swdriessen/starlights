@@ -1,4 +1,5 @@
 using Starlights.Modules.Identity.Features.Session;
+using Starlights.Modules.Identity.Features.SignIn;
 
 namespace Starlights.Modules.Identity.Features;
 
@@ -8,9 +9,9 @@ namespace Starlights.Modules.Identity.Features;
 internal interface IIdentitySessions
 {
     /// <summary>
-    /// Signs in to a local account using a nonpersistent browser session.
+    /// Signs in with a username or email address using a nonpersistent browser session.
     /// </summary>
-    Task<bool> SignInAsync(string username, string password, CancellationToken cancellationToken);
+    Task<SignInOutcome> SignInAsync(string identifier, string password, CancellationToken cancellationToken);
 
     /// <summary>
     /// Ends the current browser session.

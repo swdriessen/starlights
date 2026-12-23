@@ -2,10 +2,10 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Starlights.Modules.Identity.Features.SignIn;
 
-/// <summary>Credentials for an operator-provisioned local account.</summary>
+/// <summary>Credentials for a local account.</summary>
 public sealed record SignInRequest
 {
-    /// <summary>Gets the account username.</summary>
+    /// <summary>Gets the account username or email address.</summary>
     [Required, MaxLength(256)]
     public required string Username { get; init; }
 

@@ -8,11 +8,18 @@ internal sealed class E2EApplication : IAsyncDisposable
     private readonly Stack<Func<ValueTask>> _cleanupActions = new();
     private Uri? _address;
     private Uri? _dashboardAddress;
+    private DistributedApplication? _application;
 
     internal Uri Address => _address ?? throw new InvalidOperationException("The E2E endpoint is not initialized.");
 
     internal Uri DashboardAddress => _dashboardAddress
         ?? throw new InvalidOperationException("Enable the Aspire dashboard with WithDashboard().");
+
+    internal Uri GetEndpoint(string resourceName)
+    {
+        return (_application ?? throw new InvalidOperationException("The E2E application is not started."))
+            .GetEndpoint(resourceName, "http");
+    }
 
     internal static async Task<E2EApplication> StartAsync(string endpointResource, string? hostName,
         IReadOnlyList<string> requiredResources, bool enableDashboard, CancellationToken cancellationToken)
@@ -54,6 +61,7 @@ internal sealed class E2EApplication : IAsyncDisposable
         var application = await builder.BuildAsync(cancellationToken);
         _cleanupActions.Push(application.DisposeAsync);
         await application.StartAsync(cancellationToken);
+        _application = application;
         foreach (var resource in requiredResources)
         {
             await application.ResourceNotifications.WaitForResourceHealthyAsync(resource, cancellationToken);
