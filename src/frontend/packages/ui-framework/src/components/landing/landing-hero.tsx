@@ -61,14 +61,14 @@ export function LandingHero({
     <section
       {...props}
       ref={sectionRef}
-      className={cn("approved-landing-hero", className)}
+      className={cn("landing-hero", className)}
       aria-labelledby={titleId}
       data-sheen={sheen}
       data-motion-active={motionActive && !motionPaused}
       data-effect={effect?.type}
     >
       <div
-        className="approved-hero-art"
+        className="hero-art"
         style={{
           ...(image ? { backgroundImage: `url(${JSON.stringify(image)})` } : {}),
           backgroundPosition: imagePosition,
@@ -76,7 +76,7 @@ export function LandingHero({
         aria-hidden="true"
       >
         {effect?.type === "parallax" && (
-          <div className="approved-hero-depth-scene">
+          <div className="hero-depth-scene">
             {([
               ["backdrop", effect.backdrop],
               ["subject", effect.subject],
@@ -84,7 +84,7 @@ export function LandingHero({
             ] as const).map(([depth, layer]) => (
               <div
                 key={depth}
-                className="approved-hero-depth"
+                className="hero-depth"
                 data-depth={depth}
                 style={{ backgroundImage: `url(${JSON.stringify(layer)})`, backgroundPosition: imagePosition }}
               />
@@ -92,20 +92,20 @@ export function LandingHero({
           </div>
         )}
         {transition === "fade" ? (
-          <div className="approved-hero-divider approved-hero-divider--fade" />
+          <div className="hero-divider hero-divider--fade" />
         ) : (
-          <svg className="approved-hero-divider" viewBox="0 0 1440 240" preserveAspectRatio="none" focusable="false">
+          <svg className="hero-divider" viewBox="0 0 1440 240" preserveAspectRatio="none" focusable="false">
             <path d={transition === "sweep" ? "M0 184C460 188 930 40 1440 40V242H0Z" : "M0 184L1440 40V242H0Z"} />
           </svg>
         )}
       </div>
       {effect?.type === "mist" && (
-        <div className="approved-hero-mist" aria-hidden="true">
+        <div className="hero-mist" aria-hidden="true">
           <span />
           <span />
         </div>
       )}
-      <div className="approved-hero-stars" aria-hidden="true">
+      <div className="hero-stars" aria-hidden="true">
         {Array.from({ length: 46 }, (_, index) => (
           <span
             key={index}
@@ -118,16 +118,16 @@ export function LandingHero({
           />
         ))}
       </div>
-      <div className="approved-hero-copy">
-        <div className="approved-hero-eyebrow">{eyebrow}</div>
-        <Heading className="approved-hero-title" id={titleId}>
+      <div className="hero-copy">
+        <div className="hero-eyebrow">{eyebrow}</div>
+        <Heading className="hero-title" id={titleId}>
           {title}
           <br />
           <span>{accent}</span>
         </Heading>
-        <p className="approved-hero-description">{description}</p>
+        <p className="hero-description">{description}</p>
       </div>
-      <a className="approved-hero-action" href={action.href}>
+      <a className="hero-action" href={action.href}>
         {action.label}
         <ArrowDown size={15} aria-hidden="true" />
       </a>
@@ -135,7 +135,7 @@ export function LandingHero({
         <Button
           variant="outline"
           size="sm"
-          className="approved-hero-motion-toggle"
+          className="hero-motion-toggle"
           onClick={() => setMotionPaused((paused) => !paused)}
         >
           {motionPaused ? "Play" : "Pause"} {effect.type === "mist" ? "mist" : "parallax"}

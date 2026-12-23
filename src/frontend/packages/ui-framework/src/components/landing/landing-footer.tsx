@@ -1,6 +1,5 @@
-import { ArrowUp } from "lucide-react"
+import { ArrowUp, Orbit } from "lucide-react"
 import { buttonVariants } from "../ui/button"
-import { StarMark } from "./star-mark"
 import "./landing-footer.css"
 
 export type LandingFooterProps = {
@@ -14,25 +13,25 @@ export type LandingFooterProps = {
 
 export function LandingFooter({ brand, description, signoff, groups, bottomText, backToTop }: LandingFooterProps) {
   return (
-    <footer className="approved-landing-footer">
-      <div className="approved-footer-wrap">
-        <div className="approved-footer-grid">
-          <div className="approved-footer-intro">
-            <a className="approved-footer-brand" href={brand.href}><StarMark /><span>{brand.label}</span></a>
+    <footer className="landing-footer">
+      <div className="footer-wrap">
+        <div className="footer-grid">
+          <div className="footer-intro">
+            <a className="footer-brand" href={brand.href}><Orbit size={22} strokeWidth={1.8} aria-hidden="true" /><span>{brand.label}</span></a>
             <p>{description}</p>
-            <span className="approved-footer-signoff">{signoff}</span>
+            <span className="footer-signoff">{signoff}</span>
           </div>
           {groups.map((group) => (
-            <nav className="approved-footer-column" aria-label={group.title} key={group.title}>
+            <nav className="footer-column" aria-label={group.title} key={group.title}>
               <h3>{group.title}</h3>
               {group.links.map((link) => <a key={`${link.href}-${link.label}`} href={link.href}>{link.label}</a>)}
             </nav>
           ))}
         </div>
-        <div className="approved-footer-bottom">
+        <div className="footer-bottom">
           <p>{bottomText}</p>
-          <a href={backToTop.href} className={buttonVariants({ variant: "outline", className: "approved-footer-top" })}>
-            <span>{backToTop.label}</span><ArrowUp data-icon="inline-end" />
+          <a href={backToTop.href} className={buttonVariants({ variant: "outline", className: "footer-top" })}>
+            {backToTop.label && <span>{backToTop.label}</span>}<ArrowUp data-icon="inline-end" />
           </a>
         </div>
       </div>

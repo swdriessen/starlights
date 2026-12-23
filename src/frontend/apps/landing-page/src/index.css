@@ -38,8 +38,3 @@ html {
   scroll-behavior: smooth;
 }
 
-.landing-callout-wrap,
-.landing-campaign-wrap {
-  width: min(1180px, calc(100% - 40px));
-  margin: 0 auto;
-}

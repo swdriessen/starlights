@@ -1,77 +1,77 @@
-.approved-landing-hero {
-  --approved-hero-background: var(--background, oklch(0.175 0.012 285));
-  --approved-hero-foreground: var(--foreground, oklch(0.94 0.008 280));
-  --approved-hero-muted: var(--muted-foreground, oklch(0.74 0.02 280));
-  --approved-hero-primary: var(--primary, oklch(0.82 0.13 75));
-  --approved-hero-primary-sheen: 6%;
+.landing-hero {
+  --hero-background: var(--background, oklch(0.175 0.012 285));
+  --hero-foreground: var(--foreground, oklch(0.94 0.008 280));
+  --hero-muted: var(--muted-foreground, oklch(0.74 0.02 280));
+  --hero-primary: var(--primary, oklch(0.82 0.13 75));
+  --hero-primary-sheen: 6%;
   position: relative;
   display: grid;
   place-items: center;
   min-width: 0;
   min-height: 100svh;
   overflow: hidden;
-  background: var(--approved-hero-background);
-  color: var(--approved-hero-foreground);
+  background: var(--hero-background);
+  color: var(--hero-foreground);
   font: 400 16px / 1.5 "Overpass Variable", sans-serif;
   text-align: center;
 }
-.approved-landing-hero,
-.approved-landing-hero * { box-sizing: border-box; }
-.approved-landing-hero[data-sheen="medium"] { --approved-hero-primary-sheen: 14%; }
-.approved-landing-hero[data-sheen="high"] { --approved-hero-primary-sheen: 28%; }
-.approved-hero-art { position: absolute; inset: 0; background-color: var(--approved-hero-background); background-size: cover; background-repeat: no-repeat; }
-.approved-hero-art::after {
+.landing-hero,
+.landing-hero * { box-sizing: border-box; }
+.landing-hero[data-sheen="medium"] { --hero-primary-sheen: 14%; }
+.landing-hero[data-sheen="high"] { --hero-primary-sheen: 28%; }
+.hero-art { position: absolute; inset: 0; background-color: var(--hero-background); background-size: cover; background-repeat: no-repeat; }
+.hero-art::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 18% 18%, color-mix(in oklch, var(--approved-hero-primary) var(--approved-hero-primary-sheen), transparent), transparent 58%), linear-gradient(to bottom, color-mix(in oklch, var(--approved-hero-background) 35%, transparent), color-mix(in oklch, var(--approved-hero-background) 65%, transparent) 65%, color-mix(in oklch, var(--approved-hero-background) 80%, transparent));
+  background: radial-gradient(ellipse at 18% 18%, color-mix(in oklch, var(--hero-primary) var(--hero-primary-sheen), transparent), transparent 58%), linear-gradient(to bottom, color-mix(in oklch, var(--hero-background) 35%, transparent), color-mix(in oklch, var(--hero-background) 65%, transparent) 65%, color-mix(in oklch, var(--hero-background) 80%, transparent));
   pointer-events: none;
 }
-.approved-hero-divider { position: absolute; z-index: 1; bottom: -1px; left: -1px; display: block; width: calc(100% + 2px); height: clamp(120px, 14vw, 220px); fill: var(--approved-hero-background); pointer-events: none; }
-.approved-hero-divider--fade { height: clamp(160px, 20vw, 320px); background: linear-gradient(to bottom, transparent 55%, var(--approved-hero-background)), linear-gradient(172deg, transparent 8%, color-mix(in oklch, var(--approved-hero-background) 50%, transparent) 36%, var(--approved-hero-background) 68%); mask-image: linear-gradient(to bottom, transparent, black 35%); }
-.approved-hero-stars { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.approved-hero-stars span { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: var(--approved-hero-primary); opacity: .7; animation: approved-hero-stardust 20s linear infinite paused; }
-.approved-landing-hero[data-motion-active="true"] .approved-hero-stars span { animation-play-state: running; }
-@keyframes approved-hero-stardust { 0% { transform: translateY(-45px); opacity: 0; } 15%, 85% { opacity: .65; } 100% { transform: translateY(90px); opacity: 0; } }
-.approved-hero-copy { position: relative; z-index: 1; width: 100%; padding: 100px 20px 70px; text-align: center; }
-.approved-hero-eyebrow { display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--approved-hero-primary); font-size: 12px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; }
-.approved-landing-hero .approved-hero-copy .approved-hero-title { margin: 24px 0 0; color: var(--approved-hero-foreground); font-family: "Barlow", sans-serif; font-size: clamp(2.6rem, 5.7vw, 5.5rem); font-weight: 800; letter-spacing: .01em; line-height: 1.05; text-transform: uppercase; }
-.approved-hero-title > span { color: var(--approved-hero-primary); }
-.approved-landing-hero .approved-hero-copy .approved-hero-description { margin: 25px 0 0; color: var(--approved-hero-foreground); font-family: "Overpass Variable", sans-serif; font-size: clamp(1rem, 1.5vw, 1.15rem); font-weight: 400; letter-spacing: .02em; line-height: 1.6; text-transform: none; }
+.hero-divider { position: absolute; z-index: 1; bottom: -1px; left: -1px; display: block; width: calc(100% + 2px); height: clamp(120px, 14vw, 220px); fill: var(--hero-background); pointer-events: none; }
+.hero-divider--fade { height: clamp(160px, 20vw, 320px); background: linear-gradient(to bottom, transparent 55%, var(--hero-background)), linear-gradient(172deg, transparent 8%, color-mix(in oklch, var(--hero-background) 50%, transparent) 36%, var(--hero-background) 68%); mask-image: linear-gradient(to bottom, transparent, black 35%); }
+.hero-stars { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.hero-stars span { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: var(--hero-primary); opacity: .7; animation: hero-stardust 20s linear infinite paused; }
+.landing-hero[data-motion-active="true"] .hero-stars span { animation-play-state: running; }
+@keyframes hero-stardust { 0% { transform: translateY(-45px); opacity: 0; } 15%, 85% { opacity: .65; } 100% { transform: translateY(90px); opacity: 0; } }
+.hero-copy { position: relative; z-index: 1; width: 100%; padding: 100px 20px 70px; text-align: center; }
+.hero-eyebrow { display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--hero-primary); font-size: 12px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; }
+.landing-hero .hero-copy .hero-title { margin: 24px 0 0; color: var(--hero-foreground); font-family: "Barlow", sans-serif; font-size: clamp(2.6rem, 5.7vw, 5.5rem); font-weight: 800; letter-spacing: .01em; line-height: 1.05; text-transform: uppercase; }
+.hero-title > span { color: var(--hero-primary); }
+.landing-hero .hero-copy .hero-description { margin: 25px 0 0; color: var(--hero-foreground); font-family: "Overpass Variable", sans-serif; font-size: clamp(1rem, 1.5vw, 1.15rem); font-weight: 400; letter-spacing: .02em; line-height: 1.6; text-transform: none; }
 @media (min-width: 1024px) {
-  .approved-landing-hero .approved-hero-copy .approved-hero-description { max-width: 65ch; margin-inline: auto; }
+  .landing-hero .hero-copy .hero-description { max-width: 65ch; margin-inline: auto; }
 }
-.approved-landing-hero .approved-hero-action { position: absolute; z-index: 1; bottom: 35px; display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--approved-hero-muted); font-size: 12px; font-weight: 600; letter-spacing: .17em; line-height: 1.5; text-decoration: none; text-transform: uppercase; }
-.approved-landing-hero .approved-hero-action:hover { color: var(--approved-hero-primary); }
-.approved-hero-action:focus-visible { outline: 2px solid var(--approved-hero-primary); outline-offset: 3px; }
-.approved-hero-action svg { display: block; flex-shrink: 0; }
-.approved-hero-mist { position: absolute; inset: 36% 0 0; overflow: hidden; pointer-events: none; mask-image: linear-gradient(transparent, black 28%, black 70%, transparent); }
-.approved-hero-mist span { position: absolute; inset: 0 -45%; background: radial-gradient(ellipse at 18% 68%, color-mix(in oklch, var(--approved-hero-foreground) 14%, transparent), transparent 34%), radial-gradient(ellipse at 63% 46%, color-mix(in oklch, var(--approved-hero-foreground) 12%, transparent), transparent 38%), radial-gradient(ellipse at 90% 78%, color-mix(in oklch, var(--approved-hero-foreground) 14%, transparent), transparent 32%); animation: approved-hero-mist-drift 18s ease-in-out infinite alternate paused; }
-.approved-hero-mist span:nth-child(2) { inset: 12% -50% -10%; opacity: .7; animation-duration: 24s; animation-delay: -12s; animation-direction: alternate-reverse; }
-.approved-hero-depth-scene { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.approved-hero-depth { position: absolute; inset: -28px; background-size: cover; background-repeat: no-repeat; animation: approved-hero-depth-far 20s ease-in-out infinite alternate paused; }
-.approved-hero-depth[data-depth="subject"] { animation-name: approved-hero-depth-subject; }
-.approved-hero-depth[data-depth="foreground"] { animation-name: approved-hero-depth-near; }
-.approved-landing-hero[data-motion-active="true"] :is(.approved-hero-mist span, .approved-hero-depth) { animation-play-state: running; }
-.approved-landing-hero .approved-hero-motion-toggle { position: absolute; z-index: 2; right: 24px; bottom: 30px; min-height: 36px; border-color: color-mix(in oklch, var(--approved-hero-foreground) 25%, transparent); border-radius: 999px; background: var(--approved-hero-background); color: var(--approved-hero-foreground); font-family: inherit; }
-.approved-landing-hero .approved-hero-motion-toggle:hover { background: var(--approved-hero-background); }
-.approved-hero-motion-toggle:focus-visible { outline: 2px solid var(--approved-hero-primary); outline-offset: 3px; }
-@keyframes approved-hero-mist-drift { from { transform: translate(-12%, 4%); opacity: .6; } to { transform: translate(12%, -4%); opacity: 1; } }
-@keyframes approved-hero-depth-far { from { transform: translate(-5px, -3px) scale(1.02); } to { transform: translate(5px, 3px) scale(1.02); } }
-@keyframes approved-hero-depth-subject { from { transform: translate(8px, 4px) scale(1.02); } to { transform: translate(-8px, -4px) scale(1.02); } }
-@keyframes approved-hero-depth-near { from { transform: translate(14px, 7px) scale(1.02); } to { transform: translate(-14px, -7px) scale(1.02); } }
+.landing-hero .hero-action { position: absolute; z-index: 1; bottom: 25px; display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--hero-muted); font-size: 12px; font-weight: 600; letter-spacing: .17em; line-height: 1.5; text-decoration: none; text-transform: uppercase; }
+.landing-hero .hero-action:hover { color: var(--hero-primary); }
+.hero-action:focus-visible { outline: 2px solid var(--hero-primary); outline-offset: 3px; }
+.hero-action svg { display: block; flex-shrink: 0; }
+.hero-mist { position: absolute; inset: 36% 0 0; overflow: hidden; pointer-events: none; mask-image: linear-gradient(transparent, black 28%, black 70%, transparent); }
+.hero-mist span { position: absolute; inset: 0 -45%; background: radial-gradient(ellipse at 18% 68%, color-mix(in oklch, var(--hero-foreground) 14%, transparent), transparent 34%), radial-gradient(ellipse at 63% 46%, color-mix(in oklch, var(--hero-foreground) 12%, transparent), transparent 38%), radial-gradient(ellipse at 90% 78%, color-mix(in oklch, var(--hero-foreground) 14%, transparent), transparent 32%); animation: hero-mist-drift 18s ease-in-out infinite alternate paused; }
+.hero-mist span:nth-child(2) { inset: 12% -50% -10%; opacity: .7; animation-duration: 24s; animation-delay: -12s; animation-direction: alternate-reverse; }
+.hero-depth-scene { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.hero-depth { position: absolute; inset: -28px; background-size: cover; background-repeat: no-repeat; animation: hero-depth-far 20s ease-in-out infinite alternate paused; }
+.hero-depth[data-depth="subject"] { animation-name: hero-depth-subject; }
+.hero-depth[data-depth="foreground"] { animation-name: hero-depth-near; }
+.landing-hero[data-motion-active="true"] :is(.hero-mist span, .hero-depth) { animation-play-state: running; }
+.landing-hero .hero-motion-toggle { position: absolute; z-index: 2; right: 24px; bottom: 30px; min-height: 36px; border-color: color-mix(in oklch, var(--hero-foreground) 25%, transparent); border-radius: 999px; background: var(--hero-background); color: var(--hero-foreground); font-family: inherit; }
+.landing-hero .hero-motion-toggle:hover { background: var(--hero-background); }
+.hero-motion-toggle:focus-visible { outline: 2px solid var(--hero-primary); outline-offset: 3px; }
+@keyframes hero-mist-drift { from { transform: translate(-12%, 4%); opacity: .6; } to { transform: translate(12%, -4%); opacity: 1; } }
+@keyframes hero-depth-far { from { transform: translate(-5px, -3px) scale(1.02); } to { transform: translate(5px, 3px) scale(1.02); } }
+@keyframes hero-depth-subject { from { transform: translate(8px, 4px) scale(1.02); } to { transform: translate(-8px, -4px) scale(1.02); } }
+@keyframes hero-depth-near { from { transform: translate(14px, 7px) scale(1.02); } to { transform: translate(-14px, -7px) scale(1.02); } }
 @media (max-width: 760px) {
-  .approved-landing-hero .approved-hero-motion-toggle { right: 16px; bottom: 18px; font-size: 11px; }
-  .approved-landing-hero[data-effect] .approved-hero-action { bottom: 78px; }
-  .approved-hero-depth { inset: -36px; }
+  .landing-hero .hero-motion-toggle { right: 16px; bottom: 18px; font-size: 11px; }
+  .landing-hero[data-effect] .hero-action { bottom: 68px; }
+  .hero-depth { inset: -36px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .approved-hero-stars { display: none; }
-  .approved-hero-stars span { animation: none; }
-  .approved-hero-mist,
-  .approved-hero-depth-scene,
-  .approved-landing-hero .approved-hero-motion-toggle { display: none; }
-  .approved-hero-depth,
-  .approved-hero-mist span { animation: none; }
-  .approved-landing-hero[data-effect] .approved-hero-action { bottom: 35px; }
+  .hero-stars { display: none; }
+  .hero-stars span { animation: none; }
+  .hero-mist,
+  .hero-depth-scene,
+  .landing-hero .hero-motion-toggle { display: none; }
+  .hero-depth,
+  .hero-mist span { animation: none; }
+  .landing-hero[data-effect] .hero-action { bottom: 25px; }
 }

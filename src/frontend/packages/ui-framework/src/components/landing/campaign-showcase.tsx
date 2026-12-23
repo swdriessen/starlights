@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react"
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { ArrowLeft, ArrowRight } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarGroup, AvatarImage } from "../ui/avatar"
 import { Button } from "../ui/button"
@@ -20,7 +20,7 @@ export type CampaignShowcaseCampaign = {
 
 export type CampaignShowcaseProps = {
   campaigns: readonly CampaignShowcaseCampaign[]
-  heading?: string
+  heading?: ReactNode
   description?: string
   previewNote?: string
   cardStyle?: "folio" | "poster" | "inset" | "folio-frame" | "folio-sweep" | "folio-frosted"
@@ -71,12 +71,12 @@ function CampaignParty({
   return (
     <AvatarGroup
       ref={groupRef}
-      className="approved-campaign-party space-x-0"
+      className="campaign-party space-x-0"
       data-role={dungeonMasters ? "dungeon-masters" : "players"}
       role="group"
       aria-label={dungeonMasters ? "Campaign dungeon masters" : "Campaign players"}
     >
-      <span className="approved-campaign-party-label" aria-hidden="true">
+      <span className="campaign-party-label" aria-hidden="true">
         {dungeonMasters ? (players.length > 1 ? "DMs" : "DM") : "Party"}
       </span>
       {visiblePlayers.map((player, index) => (
@@ -89,7 +89,7 @@ function CampaignParty({
         >
           <TooltipTrigger
             id={`${partyId}-${index}`}
-            className="approved-campaign-player"
+            className="campaign-player"
             aria-label={dungeonMasters ? `Dungeon master: ${player.name}` : player.name}
             aria-describedby={openPortrait === player.name ? `${partyId}-${index}-tooltip` : undefined}
             closeOnClick={false}
@@ -107,13 +107,13 @@ function CampaignParty({
           </TooltipTrigger>
           {/* Tooltips invert theme colors; retain the dark campaign theme through the portal. */}
           <TooltipContent
-            className="dark approved-campaign-tooltip"
+            className="dark campaign-tooltip"
             id={`${partyId}-${index}-tooltip`}
             role="tooltip"
           >
-            <span className="approved-campaign-tooltip-copy">
+            <span className="campaign-tooltip-copy">
               <span>{player.name}</span>
-              <span className="approved-campaign-tooltip-role">{dungeonMasters ? "Dungeon master" : "Party member"}</span>
+              <span className="campaign-tooltip-role">{dungeonMasters ? "Dungeon master" : "Party member"}</span>
             </span>
           </TooltipContent>
         </Tooltip>
@@ -127,7 +127,7 @@ function CampaignParty({
         >
           <TooltipTrigger
             id={`${partyId}-${players.length}`}
-            className="approved-campaign-player approved-campaign-party-overflow"
+            className="campaign-player campaign-party-overflow"
             aria-label={`Show ${remainingPlayers.length} more party members`}
             aria-describedby={openPortrait === "overflow" ? `${partyId}-${players.length}-tooltip` : undefined}
             closeOnClick={false}
@@ -137,17 +137,17 @@ function CampaignParty({
               <AvatarFallback>+{remainingPlayers.length}</AvatarFallback>
             </Avatar>
           </TooltipTrigger>
-          <TooltipContent className="dark approved-campaign-tooltip" id={`${partyId}-${players.length}-tooltip`} role="tooltip">
-            <span className="approved-campaign-roster">
+          <TooltipContent className="dark campaign-tooltip" id={`${partyId}-${players.length}-tooltip`} role="tooltip">
+            <span className="campaign-roster">
               {remainingPlayers.map((player) => (
-                <span className="approved-campaign-roster-member" key={player.name}>
+                <span className="campaign-roster-member" key={player.name}>
                   <Avatar>
                     <AvatarImage src={player.image} alt="" loading="lazy" />
                     <AvatarFallback>{player.name.split(" ").map((part) => part[0]).join("")}</AvatarFallback>
                   </Avatar>
-                  <span className="approved-campaign-tooltip-copy">
+                  <span className="campaign-tooltip-copy">
                     <span>{player.name}</span>
-                    <span className="approved-campaign-tooltip-role">Party member</span>
+                    <span className="campaign-tooltip-role">Party member</span>
                   </span>
                 </span>
               ))}
@@ -188,8 +188,8 @@ export function CampaignShowcase({
     if (previousRects.current.size === 0) return
     const oldRects = previousRects.current
     previousRects.current = new Map()
-    const cards = Array.from(carousel.querySelectorAll<HTMLElement>(".approved-campaign-card")).map((card) => {
-      const copy = card.querySelector<HTMLElement>(".approved-campaign-card-copy")
+    const cards = Array.from(carousel.querySelectorAll<HTMLElement>(".campaign-card")).map((card) => {
+      const copy = card.querySelector<HTMLElement>(".campaign-card-copy")
       return { card, rect: card.getBoundingClientRect(), copy, copyRect: copy?.getBoundingClientRect() }
     })
     cardAnimations.current = cards.flatMap(({ card, rect, copy, copyRect }) => {
@@ -222,13 +222,13 @@ export function CampaignShowcase({
     if (!carousel) return
     focusFeatured.current = moveFocus
     const activeElement = carousel.ownerDocument.activeElement
-    if (activeElement instanceof HTMLElement && carousel.contains(activeElement) && activeElement.closest(".approved-campaign-card")) {
+    if (activeElement instanceof HTMLElement && carousel.contains(activeElement) && activeElement.closest(".campaign-card")) {
       carousel.focus({ preventScroll: true })
     }
     previousRects.current.clear()
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       previousRects.current = new Map(
-        Array.from(carousel.querySelectorAll<HTMLElement>(".approved-campaign-card"))
+        Array.from(carousel.querySelectorAll<HTMLElement>(".campaign-card"))
           .filter((card) => card.dataset.featured === "true" || card.dataset.campaign === campaigns[index].name)
           .filter((card) => card.getBoundingClientRect().width > 0)
           .map((card) => [card.dataset.campaign ?? "", card.getBoundingClientRect()]),
@@ -250,14 +250,14 @@ export function CampaignShowcase({
   return (
     <TooltipProvider delay={200}>
       <div
-        className={cn("approved-campaign-showcase", className)}
+        className={cn("campaign-showcase", className)}
         data-card-style={cardStyle}
         data-card-size={cardSize}
         data-card-edge={cardEdge}
         data-campaign-borders={showBorders ? "true" : "false"}
         data-campaign-count={Math.min(campaigns.length, 3)}
       >
-        <header className="approved-campaign-heading">
+        <header className="campaign-heading">
           <h2>
             {heading}
           </h2>
@@ -266,7 +266,7 @@ export function CampaignShowcase({
         <div
           id={carouselId}
           ref={carouselRef}
-          className="approved-campaign-carousel"
+          className="campaign-carousel"
           role="region"
           aria-label="Featured campaign previews"
           tabIndex={0}
@@ -290,7 +290,7 @@ export function CampaignShowcase({
             const titleId = `${carouselId}-campaign-${index}-title`
             return (
               <article
-                className="approved-campaign-card"
+                className="campaign-card"
                 key={campaign.name}
                 data-campaign={campaign.name}
                 data-featured={isFeatured ? "true" : "false"}
@@ -300,21 +300,21 @@ export function CampaignShowcase({
                 {!isFeatured && (
                   <button
                     type="button"
-                    className="approved-campaign-card-select"
+                    className="campaign-card-select"
                     aria-label={`Show ${campaign.name}`}
                     onClick={(event) => {
                       selectCampaign(index, event.detail === 0)
                     }}
                   />
                 )}
-                <div className="approved-campaign-media">
+                <div className="campaign-media">
                   <img src={campaign.image} alt="" loading="lazy" style={{ objectPosition: campaign.imagePosition }} />
-                  <span className="approved-campaign-setting">{campaign.setting}</span>
+                  <span className="campaign-setting">{campaign.setting}</span>
                 </div>
-                <div className="approved-campaign-card-copy">
+                <div className="campaign-card-copy">
                   <h3 id={titleId}>{campaign.name}</h3>
                   {isFeatured && <p>{campaign.description}</p>}
-                  <div className="approved-campaign-table" inert={!isFeatured} aria-hidden={!isFeatured}>
+                  <div className="campaign-table" inert={!isFeatured} aria-hidden={!isFeatured}>
                     <CampaignParty players={campaign.players} active={isFeatured} />
                     <CampaignParty players={campaign.dungeonMasters} dungeonMasters active={isFeatured} />
                   </div>
@@ -323,13 +323,13 @@ export function CampaignShowcase({
             )
           })}
         </div>
-        <div className="approved-campaign-controls">
+        <div className="campaign-controls">
           <span className="sr-only" aria-live="polite" aria-atomic="true">
             Featured campaign: {campaigns[featured].name}
           </span>
           <Button
             variant="outline"
-            className="approved-campaign-control"
+            className="campaign-control"
             aria-label="Previous campaigns"
             aria-controls={carouselId}
             onClick={() => moveCampaigns(-1)}
@@ -338,7 +338,7 @@ export function CampaignShowcase({
           </Button>
           <Button
             variant="outline"
-            className="approved-campaign-control"
+            className="campaign-control"
             aria-label="Next campaigns"
             aria-controls={carouselId}
             onClick={() => moveCampaigns(1)}
@@ -346,7 +346,7 @@ export function CampaignShowcase({
             <ArrowRight aria-hidden="true" />
           </Button>
         </div>
-        {previewNote && <p className="approved-campaign-preview-note">{previewNote}</p>}
+        {previewNote && <p className="campaign-preview-note">{previewNote}</p>}
       </div>
     </TooltipProvider>
   )

@@ -8,6 +8,6 @@
     }
   },
   "enabledPlugins": {
-    "aspire@aspire-skills": true
+    "aspire@aspire-skills": false
   }
 }

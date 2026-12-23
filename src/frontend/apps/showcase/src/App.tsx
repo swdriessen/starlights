@@ -153,7 +153,7 @@ const showcaseSections: ShowcaseSection[] = [
   {
     id: "section-divider",
     label: "SectionDivider",
-    description: "Gold star mark separated by fine rules.",
+    description: "Gold Orbit icon separated by fine rules.",
     group: "Landing page",
     render: () => <SectionDividerPage />,
     source: landingExampleSource("SectionDividerPage"),

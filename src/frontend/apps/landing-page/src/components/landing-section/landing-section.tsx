@@ -5,5 +5,5 @@ import "./landing-section.css"
 export type LandingSectionProps = ComponentPropsWithoutRef<"section">
 
 export function LandingSection({ className, ...props }: LandingSectionProps) {
-  return <section {...props} className={cn("approved-landing-section", className)} />
+  return <section {...props} className={cn("landing-section", className)} />
 }

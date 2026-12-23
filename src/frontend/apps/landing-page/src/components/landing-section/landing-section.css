@@ -1,10 +1,10 @@
-.approved-landing-section {
+.landing-section {
   padding-block: 120px;
   scroll-margin-top: 24px;
 }
 
 @media (max-width: 760px) {
-  .approved-landing-section {
+  .landing-section {
     padding-block: 88px;
   }
 }

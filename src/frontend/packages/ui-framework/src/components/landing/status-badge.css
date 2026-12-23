@@ -3,6 +3,7 @@
   --status-foreground: var(--foreground, oklch(0.94 0.008 280));
   --status-muted: var(--muted-foreground, oklch(0.74 0.02 280));
   --status-primary: var(--primary, oklch(0.82 0.13 75));
+  --status-ai: oklch(0.72 0.15 300);
   --status-border: var(--border, oklch(1 0 0 / 10%));
   display: inline-flex;
   width: auto;
@@ -23,7 +24,7 @@
 }
 .status-badge[data-status="development"] { color: var(--status-primary); }
 .status-badge[data-status="exploring"] { color: var(--status-foreground); }
-.status-badge[data-status="ai"] { color: var(--status-muted); }
+.status-badge[data-status="ai"] { color: var(--status-ai); }
 .status-badge > span { text-box: trim-both cap alphabetic; }
 
 .status-badge::before {
@@ -35,4 +36,7 @@
 }
 .status-badge[data-status="development"]::before {
   background: var(--status-primary);
+}
+.status-badge[data-status="ai"]::before {
+  background: var(--status-ai);
 }

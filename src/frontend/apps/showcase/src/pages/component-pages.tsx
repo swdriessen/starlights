@@ -54,7 +54,7 @@ export function StatusBadgePage() {
 
 export function SectionDividerPage() {
   return (
-    <ComponentPage title="SectionDivider" description="A decorative separator using a shared star mark and fine rules.">
+    <ComponentPage title="SectionDivider" description="A decorative separator using the Orbit icon and fine rules.">
       <SectionDivider className="my-8" />
     </ComponentPage>
   )
@@ -128,11 +128,11 @@ export function ExploringShowcasePage() {
       <div className="landing-showcase-preview overflow-hidden rounded-lg py-12">
         <ExploringShowcase
           title={<>Beyond <em>the character sheet.</em></>}
-          description="Unexpected treasure, thriving Bastions, and memorable encounters. More possibilities for your table, still being explored."
+          description="Unexpected treasure, thriving strongholds, and memorable encounters. More possibilities for your table, still being explored."
           statusLabel="Exploring"
           items={[
             { title: "Loot worth the detour", description: "A random loot generator concept for coins, curious treasures, and rewards that make the next discovery feel special.", image: "/images/landing-page.webp" },
-            { title: "Bastions with a life of their own", description: "An idea for managing D&D Bastions, from facilities and hirelings to the turns that bring your stronghold to life.", image: "/images/drow.jpg" },
+            { title: "Strongholds with a life of their own", description: "An idea for managing strongholds, from facilities and hirelings to the turns that bring each place to life.", image: "/images/strongholds.png" },
             { title: "Build the next close call", description: "An encounter builder concept for choosing foes, shaping the challenge, and giving every clash a place in your story.", image: "/images/compendium.jpeg" },
             { title: "Spells at your fingertips", description: "A spellbook concept for keeping magical options organized and ready for the moments that matter.", image: "/images/landing-page.webp" },
             { title: "Keep the story between sessions", description: "An idea for session notes that help a party remember clues, unfinished business, and favorite moments.", image: "/images/drow.jpg" },
@@ -166,7 +166,7 @@ export function AdventureCalloutCampaignPage() {
         <AdventureCallout
           title={<>Gather around<br /><em>your next chapter.</em></>}
           description="From familiar taverns to unexplored horizons, imagine the next chapter your table will share."
-          image="/images/bastions.png"
+          image="/images/strongholds.png"
           action={{ href: "#campaign-showcase", label: "Explore campaign possibilities" }}
         />
       </div>
@@ -178,19 +178,19 @@ export function CampaignShowcasePage() {
   const players = [
     { name: "Mara", image: "/images/npc-healer.png" },
     { name: "Tarin", image: "/images/character-origins.jpg" },
-    { name: "Ivo", image: "/images/bastions.png" },
+    { name: "Ivo", image: "/images/strongholds.png" },
     { name: "Nessa", image: "/images/campaign-ledger.jpg" },
   ]
   return (
     <ComponentPage title="CampaignShowcase" description="An interactive carousel of fictional campaign previews.">
       <div className="landing-showcase-preview px-5 py-12">
         <CampaignShowcase
-          heading="Campaign showcase"
+          heading={<>Campaign <em>showcase</em></>}
           description="Imagine the stories a party might share."
           previewNote="Fictional campaigns and parties. Campaign management is planned; this is a design preview."
           campaigns={[
             { name: "The Ember Road", setting: "Highlands", description: "A scattered party follows an old road toward a forgotten beacon.", image: "/images/campaign-ledger.jpg", players, dungeonMasters: [players[0]] },
-            { name: "The Quiet Citadel", setting: "Northern reaches", description: "Strange lights draw a band of companions to an abandoned stronghold.", image: "/images/bastions.png", players, dungeonMasters: [players[1]] },
+            { name: "The Quiet Citadel", setting: "Northern reaches", description: "Strange lights draw a band of companions to an abandoned stronghold.", image: "/images/strongholds.png", players, dungeonMasters: [players[1]] },
             { name: "Beneath New Stars", setting: "The borderlands", description: "Four travelers look for the path home beneath an unfamiliar sky.", image: "/images/character-origins.jpg", players, dungeonMasters: [players[2]] },
           ]}
         />

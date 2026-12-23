@@ -1,7 +1,7 @@
-.approved-landing-header {
-  --approved-header-foreground: var(--foreground, oklch(0.94 0.008 280));
-  --approved-header-muted: var(--muted-foreground, oklch(0.74 0.02 280));
-  --approved-header-primary: var(--primary, oklch(0.82 0.13 75));
+.landing-header {
+  --header-foreground: var(--foreground, oklch(0.94 0.008 280));
+  --header-muted: var(--muted-foreground, oklch(0.74 0.02 280));
+  --header-primary: var(--primary, oklch(0.82 0.13 75));
   position: absolute;
   z-index: 3;
   top: 0;
@@ -12,19 +12,19 @@
   width: 100%;
   min-height: 72px;
   padding: 18px max(20px, calc((100% - 1180px) / 2));
-  color: var(--approved-header-foreground);
+  color: var(--header-foreground);
   font: 600 12px / 1.5 "Overpass Variable", sans-serif;
   letter-spacing: .12em;
   text-transform: uppercase;
 }
-.approved-header-brand { display: inline-flex; align-items: center; justify-self: start; gap: 10px; color: inherit; font: 800 16px / 1 "Barlow", sans-serif; letter-spacing: .18em; text-decoration: none; }
-.approved-header-brand svg { width: 22px; height: 22px; color: var(--approved-header-primary); }
-.approved-header-nav { display: flex; align-items: center; justify-self: center; gap: 32px; }
-.approved-header-nav a { color: var(--approved-header-muted); text-decoration: none; }
-.approved-header-nav a:hover { color: var(--approved-header-primary); }
-.approved-header-actions { justify-self: end; }
+.header-brand { display: inline-flex; align-items: center; justify-self: start; gap: 10px; color: inherit; font: 800 16px / 1 "Barlow", sans-serif; letter-spacing: .18em; text-decoration: none; }
+.header-brand svg { width: 22px; height: 22px; color: var(--header-primary); }
+.header-nav { display: flex; align-items: center; justify-self: center; gap: 32px; }
+.header-nav a { color: var(--header-muted); text-decoration: none; }
+.header-nav a:hover { color: var(--header-primary); }
+.header-actions { justify-self: end; }
 @media (max-width: 760px) {
-  .approved-landing-header { grid-template-columns: 1fr auto; }
-  .approved-header-nav { display: none; }
-  .approved-header-actions { grid-column: 2; }
+  .landing-header { grid-template-columns: 1fr auto; }
+  .header-nav { display: none; }
+  .header-actions { grid-column: 2; }
 }
