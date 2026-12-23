@@ -3,6 +3,9 @@
 ## Contents
 
 - [Account administration](#account-administration)
+  - [Self-service accounts](#self-service-accounts)
+  - [Email delivery](#email-delivery)
+  - [Account settings](#account-settings)
   - [Sessions and ownership](#sessions-and-ownership)
   - [Sample content](#sample-content)
 - [Private file library](#private-file-library)
@@ -28,18 +31,83 @@ dotnet run --project src\apps\Starlights.Application --no-launch-profile -- acco
 dotnet run --project src\apps\Starlights.Application --no-launch-profile -- accounts enable <username>
 ```
 
-Create and reset prompt for the password twice without echoing it; redirected password input is rejected. Passwords must satisfy ASP.NET Core Identity's default password policy. Accounts require a unique username, but no email or profile.
+Create and reset prompt for the password twice without echoing it; redirected password input is rejected. Passwords must satisfy the configured [password policy](#account-settings). Operator-created accounts require a unique username, but no email or profile. Without an email address, only the operator can reset the password. A signed-in user can add an address through `change-email`.
+
+### Self-service accounts
+
+These `/api/identity` operations have no builder pages yet. [Identity.http](../../src/apps/Starlights.Application/Identity.http) demonstrates each request.
+
+| Operation | Purpose |
+| --- | --- |
+| `register` | Create an account and send a confirmation link. Returns 403 while registration is off. |
+| `confirm-email` | Confirm the address with the emailed token and the registration password. |
+| `resend-confirmation` | Send another confirmation link. |
+| `forgot-password`, `reset-password` | Send a reset link, then set a new password with its token. |
+| `change-password` | Change the signed-in account's password and end its other sessions. |
+| `change-email`, `confirm-email-change` | Send a link to a new address, then apply it and end every session. |
+
+Emailed links open `/confirm-email`, `/reset-password` or `/confirm-email-change` at the configured public address. Until those pages exist, copy `userId` and `token` (and `email` for an address change) from the part of the link after `#` into the request. Decode `email` if it contains percent-encoded characters.
+
+The [self-service account contract](../specifications/SPECIFICATION.md#self-service-accounts-and-account-email) defines the behavior.
+
+### Email delivery
+
+Aspire always starts [Mailpit](https://mailpit.axllent.org/), turns registration on and sends account email only to Mailpit, in Debug and Release. Open the **mailpit** resource's HTTP address from the Aspire dashboard to read messages. Mailpit does not forward them, and its messages are lost when its container is removed.
+
+Outside Aspire, `Email:Delivery` selects one of these modes:
+
+| Mode | Behavior |
+| --- | --- |
+| `None` (default) | Discards messages and logs a warning without their content. |
+| `Mailpit` | Sends to the `mailpit` connection string, for example `endpoint=smtp://localhost:1025`. The application does not start if the server is not on the local machine. |
+| `Smtp` | Sends real email over an encrypted connection, only to permitted recipients. |
+
+To send real email from the application running without Aspire, set these values in its user secrets or another private configuration provider, never in source control:
+
+```json
+{
+  "Email": {
+    "Delivery": "Smtp",
+    "From": "Starlights <no-reply@your-domain.example>",
+    "AllowedRecipients": [ "you@example.com", "*@your-team.example" ],
+    "Smtp": { "Host": "smtp.your-provider.example", "Port": 587, "Username": "<username>", "Password": "<password>" }
+  },
+  "Identity": {
+    "Registration": { "Enabled": true },
+    "Links": { "PublicBaseUrl": "https://your-builder.example" }
+  }
+}
+```
+
+- An empty `AllowedRecipients` list permits nobody. Registration and address changes reject other addresses, and every message is checked again before sending.
+- `Email:AllowAnyRecipient` removes this protection. Set it to `true` only for a live deployment.
+- Port 587 uses STARTTLS. For a server that expects TLS immediately, usually on port 465, set `Email:Smtp:UseImplicitTls` to `true`.
+- Delivery is attempted once. After a failure or restart, request another message.
+
+### Account settings
+
+| Setting | Default |
+| --- | --- |
+| `Identity:Registration:Enabled` | `false`; Aspire sets `true` |
+| `Identity:SignIn:RequireConfirmedAccount` | `true`; accounts without an email address are exempt |
+| `Identity:Links:PublicBaseUrl` | None; required for `Mailpit` and `Smtp` |
+| `Identity:Links:ConfirmationLifetime` | `1.00:00:00` (24 hours) |
+| `Identity:Links:PasswordResetLifetime` | `01:00:00` |
+| `Identity:Limits:RequestsPerMinute` | `30` self-service requests per client IP address |
+| `Identity:Limits:MessagesPerAddress`, `MessageWindow` | `5` per `00:15:00` for each address and kind of message |
+| `Identity:Password:*`, `Identity:Lockout:*` | ASP.NET Core Identity's [password](https://learn.microsoft.com/dotnet/api/microsoft.aspnetcore.identity.passwordoptions) and [lockout](https://learn.microsoft.com/dotnet/api/microsoft.aspnetcore.identity.lockoutoptions) defaults |
+
+Limits are kept in memory for each application instance and reset on restart. Behind a reverse proxy, all clients share the proxy's address and therefore one request limit. Setting `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` uses the address the proxy forwards; do this only when clients cannot reach the backend directly, because they could otherwise forge that address and avoid the limit.
 
 ### Sessions and ownership
 
 The [Identity endpoint composition](../../src/modules/identity/Modules.Identity/Features/IdentityEndpoints.cs)
-registers four operation slices under
-[`Features`](../../src/modules/identity/Modules.Identity/Features/):
-`Antiforgery`, `SignIn`, `Session` and `SignOut`. Each slice owns its endpoint
+registers one operation slice for each endpoint under
+[`Features`](../../src/modules/identity/Modules.Identity/Features/). Each slice owns its endpoint
 and any operation-specific request or response contracts; session services
 and API protection remain shared.
 
-Sign in through the builder. Sessions have an eight-hour inactivity timeout and no remember-me option. Application restarts preserve valid sessions; sign-out revokes only the current session, while password reset and disabling revoke every account session by the next API request. Re-enabling requires a new sign-in. Keep the database, its persisted authentication keys and its backups private to the application and authorized operators.
+Sign in through the builder with a username or email address. Sessions have an eight-hour inactivity timeout and no remember-me option. Application restarts preserve valid sessions; sign-out revokes only the current session, while a password reset, an email address change and disabling revoke every account session by the next API request. Changing the password keeps only the current session. Re-enabling requires a new sign-in. Keep the database, its persisted authentication keys and its backups private to the application and authorized operators.
 
 The retained Character routes now require sign-in and enforce owner isolation, including lists and nested selections. The ownership migration leaves pre-existing ownerless development Characters inaccessible rather than assigning them to an arbitrary account. Reset disposable development data if needed; new Characters receive the authenticated user's stable GUID. This is a security adapter for the retained model, not the target Character redesign.
 

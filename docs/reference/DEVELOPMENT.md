@@ -30,7 +30,7 @@ aspire describe app-character-builder --apphost src\aspire\Starlights.AppHost\St
 ```
 
 Use the builder URL reported by `aspire describe`. This mode starts a
-session-scoped SQL Server and Azurite without the development data volumes,
+session-scoped SQL Server, Azurite and Mailpit without the development data volumes,
 applies migrations, and starts the backend, builder, landing page, showcase and a
 dynamic-port local proxy. It does not start the content manager or
 developer tunnel. Frontend workspace dependencies must
@@ -63,8 +63,9 @@ for installation, usage, output and cleanup.
 
 ### Isolated browser E2E experiment
 
-The standalone [landing](../../src/tests/e2e/Integration.E2E.Tests/LandingNavigationTests.cs) and
-[Character creation](../../src/tests/e2e/Integration.E2E.Tests/CharacterCreationTests.cs) tests
+The standalone [landing](../../src/tests/e2e/Integration.E2E.Tests/LandingNavigationTests.cs),
+[Character creation](../../src/tests/e2e/Integration.E2E.Tests/CharacterCreationTests.cs) and
+[account email](../../src/tests/e2e/Integration.E2E.Tests/AccountEmailTests.cs) tests
 are a scoped experiment outside the shared in-process integration harness.
 They use `DistributedApplicationTestingBuilder`
 with `--verification`; no running development AppHost or preset accounts are
@@ -90,7 +91,11 @@ recording. The Character test owns its Aspire
 application. Normal development storage and port 80 are not used. Cold
 startup and migrations have a five-minute budget.
 
-Each test opens a browser and records a WebM (1280 by 720 by default), finalized
+The account email test calls the API through the builder's address without a
+browser. It reads links from Mailpit to confirm a registration and an address
+change against SQL Server.
+
+Each browser test opens a browser and records a WebM (1280 by 720 by default), finalized
 even when navigation or an assertion fails. It attaches the recording to its results
 and logs its absolute path. Recording starts after application readiness, so
 container startup is not included.
@@ -146,7 +151,7 @@ With the development API running, regenerate the typed client contracts from `sr
 npm run generate -w @starlights/api-client -- http://localhost:5240/openapi/v1.json
 ```
 
-Use the API's actual HTTP address when Aspire assigns a different port. Set `STARLIGHTS_OPENAPI_TYPESCRIPT` to the CLI script of a locally installed `openapi-typescript` 7.13.0 before running generation. The command produces TypeScript contracts from the published OpenAPI document; use the live API contract as the source for request and response shapes. [Identity.http](../../src/apps/Starlights.Application/Identity.http) demonstrates token, sign-in, session and sign-out requests.
+Use the API's actual HTTP address when Aspire assigns a different port. Set `STARLIGHTS_OPENAPI_TYPESCRIPT` to the CLI script of a locally installed `openapi-typescript` 7.13.0 before running generation. The command produces TypeScript contracts from the published OpenAPI document; use the live API contract as the source for request and response shapes. [Identity.http](../../src/apps/Starlights.Application/Identity.http) demonstrates token, session and self-service account requests.
 
 ## Running Tests
 
@@ -184,6 +189,8 @@ restarts the application while preserving the test's isolated storage, so restar
 journeys do not need standalone application factories. Raw cookie-replay checks
 can use `Host.CreateBrowserClient(handleCookies: false)` without automatic
 antiforgery injection or redirects.
+Self-service account journeys use `AccountDriver`. `WithEmailInbox()` turns
+registration on and captures messages instead of sending them.
 Private-file upload, list and delete journeys use `FileDriver`; its POST and
 DELETE writes share the harness-owned browser token and cancellation helper.
 

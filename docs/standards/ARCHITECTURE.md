@@ -35,6 +35,7 @@ that every retained feature already follows the target.
 | Durable data | Entity Framework Core and SQL Server, with persistence adapting to the domain. |
 | Private files | Azure Blob Storage, with Azurite for local development and API-mediated access. |
 | Identity | ASP.NET Core Identity, cookie authentication and antiforgery validation for state-changing browser requests. |
+| Account email | MailKit over SMTP, with Mailpit as the local inbox orchestrated by Aspire. |
 | Frontend | React, TypeScript and Vite, with the shared Shadcn-based UI, Tailwind CSS and TanStack Query. |
 | API contracts | OpenAPI-generated TypeScript contracts; browser requests use the same-origin `/api` boundary. |
 | Local orchestration | Aspire AppHost and Service Defaults, including database/blob-emulator startup and migration workers. |

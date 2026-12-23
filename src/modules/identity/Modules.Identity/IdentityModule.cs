@@ -115,6 +115,7 @@ public static class IdentityModule
 
     private static void AddAccountWorkflows(IServiceCollection services)
     {
+        services.AddValidation();
         services.AddScoped<IPendingRegistrations, PendingRegistrations>();
         services.AddScoped<IAccountRegistration, AccountRegistration>();
         services.AddScoped<IPasswordRecovery, PasswordRecovery>();

@@ -10,6 +10,10 @@ namespace Starlights.Integration.Identity.Accounts;
 [TestClass]
 public sealed class RegistrationTests : AccountTestBase
 {
+    private const string _fiftyCharacters = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    private const string _overlongUsername = _fiftyCharacters + _fiftyCharacters + _fiftyCharacters
+        + _fiftyCharacters + _fiftyCharacters + _fiftyCharacters;
+
     [TestMethod]
     [DataRow("player")]
     [DataRow(Email)]
@@ -94,6 +98,8 @@ public sealed class RegistrationTests : AccountTestBase
     [TestMethod]
     [DataRow("taken", Email, Password, "username")]
     [DataRow("play@er", Email, Password, "username")]
+    [DataRow("", Email, Password, "username")]
+    [DataRow(_overlongUsername, Email, Password, "username")]
     [DataRow("play er", Email, Password, "username")]
     [DataRow("player", "not-an-address", Password, "email")]
     [DataRow("player", "Player <player@example.test>", Password, "email")]

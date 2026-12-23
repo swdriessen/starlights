@@ -43,7 +43,8 @@ cd starlights
 
 ### Configure a demo account
 
-The builder requires an account; there is no public registration. From the
+The builder requires an account. Self-service registration is available through
+the API but has no builder pages yet, so use a demo account. From the
 repository root, set a local demo password at the masked prompt before
 starting Aspire:
 

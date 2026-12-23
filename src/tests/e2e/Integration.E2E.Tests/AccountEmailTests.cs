@@ -9,7 +9,9 @@ namespace Starlights.Integration.E2E.Tests;
 /// <summary>
 /// Verifies account email through the orchestrated application, Mailpit and SQL Server.
 /// </summary>
+// Starting the builder rebuilds the UI package in this checkout, which breaks another application loading it.
 [TestClass]
+[DoNotParallelize]
 public sealed class AccountEmailTests(TestContext testContext)
 {
     private const string _password = "Only-for-local-tests-42!";
