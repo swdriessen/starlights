@@ -97,7 +97,26 @@ internal sealed class AccountChanges : IAccountChanges
     public async Task<AccountErrors> ConfirmEmailChangeAsync(Guid userId, string newEmail, string token, CancellationToken cancellationToken)
     {
         using var activity = IdentitySessions.ActivitySource.StartActivity("ConfirmEmailChange");
-        return await _context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        try
+        {
+            return await ApplyEmailChangeAsync(userId, newEmail, token, cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // The unique index rejects an address that was claimed after the check inside the transaction.
+            _context.ChangeTracker.Clear();
+            if (await _users.FindByEmailAsync(newEmail) is null)
+            {
+                throw;
+            }
+
+            return AccountErrors.InvalidLink;
+        }
+    }
+
+    private Task<AccountErrors> ApplyEmailChangeAsync(Guid userId, string newEmail, string token, CancellationToken cancellationToken)
+    {
+        return _context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
         {
             _context.ChangeTracker.Clear();
             var user = await _users.FindByIdAsync(userId.ToString());
