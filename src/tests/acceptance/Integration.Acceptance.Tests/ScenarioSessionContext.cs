@@ -4,7 +4,7 @@ using Starlights.Integration.Eventing;
 namespace Starlights.Integration.Acceptance.Tests;
 
 /// <summary>
-/// Holds the signed-in session and notification listener for one scenario.
+/// Holds account clients, the signed-in session and notification listener for one scenario.
 /// </summary>
 public sealed class ScenarioSessionContext
 {
@@ -12,6 +12,11 @@ public sealed class ScenarioSessionContext
     /// Gets or sets the scenario's signed-in session.
     /// </summary>
     public IdentitySession? Session { get; set; }
+
+    /// <summary>
+    /// Gets or sets the scenario's anonymous account API client.
+    /// </summary>
+    public HttpClient? AnonymousClient { get; set; }
 
     /// <summary>
     /// Gets or sets the scenario's Character notification listener.
@@ -48,9 +53,16 @@ public sealed class ScenarioSessionContext
         }
         finally
         {
-            if (Session is not null)
+            try
             {
-                await Session.DisposeAsync();
+                if (Session is not null)
+                {
+                    await Session.DisposeAsync();
+                }
+            }
+            finally
+            {
+                AnonymousClient?.Dispose();
             }
         }
     }

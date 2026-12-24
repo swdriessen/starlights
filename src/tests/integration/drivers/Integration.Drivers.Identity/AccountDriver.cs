@@ -1,7 +1,14 @@
 using System.Net;
+using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Starlights.Integration.Authentication;
+using Starlights.Modules.Identity.Accounts;
+using Starlights.Modules.Identity.Data;
 using Starlights.Modules.Identity.Email;
+using Starlights.Modules.Identity.Features.Session;
 
 namespace Starlights.Integration.Drivers.Identity;
 
@@ -18,6 +25,74 @@ public sealed class AccountDriver(
     public Task<AccountResponse> Register(HttpClient browser, string username, string email, string password)
     {
         return Post(browser, "register", new { username, email, password });
+    }
+
+    /// <summary>
+    /// Creates an anonymous browser client for account API requests.
+    /// </summary>
+    public HttpClient CreateBrowserClient()
+    {
+        return host.CreateBrowserClient();
+    }
+
+    /// <summary>
+    /// Enables or disables public registration for this isolated host.
+    /// </summary>
+    public void SetPublicRegistrationEnabled(bool enabled)
+    {
+        host.Services.GetRequiredService<IOptions<RegistrationOptions>>().Value.Enabled = enabled;
+    }
+
+    /// <summary>
+    /// Reads the number of persisted accounts in this isolated host.
+    /// </summary>
+    public async Task<int> ReadAccountCount()
+    {
+        using var scope = host.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<IdentityContext>().Users
+            .CountAsync(testContext.CancellationToken);
+    }
+
+    /// <summary>
+    /// Reads an account's persisted registration state and optionally checks its password.
+    /// </summary>
+    public async Task<AccountSnapshot?> ReadAccount(string username, string? password = null)
+    {
+        using var scope = host.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await users.FindByNameAsync(username);
+        if (user is null)
+        {
+            return null;
+        }
+
+        bool? passwordMatches = password is null ? null : await users.CheckPasswordAsync(user, password);
+        return new AccountSnapshot(
+            user.UserName ?? throw new InvalidOperationException($"Account '{username}' has no username."),
+            user.Email,
+            user.EmailConfirmed,
+            user.IsPendingRegistration,
+            user.IsDisabled,
+            passwordMatches);
+    }
+
+    /// <summary>
+    /// Disables an existing account through the operator administration contract.
+    /// </summary>
+    public async Task SetAccountDisabled(string username, bool disabled)
+    {
+        using var scope = host.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<IAccountAdministration>()
+            .SetDisabledAsync(username, disabled, testContext.CancellationToken);
+    }
+
+    /// <summary>
+    /// Replaces the confirmation code in a captured email link.
+    /// </summary>
+    public ReceivedEmail ReplaceConfirmationCode(ReceivedEmail email, string confirmationCode)
+    {
+        var existingCode = email.FromLink("token");
+        return email with { Body = email.Body.Replace(existingCode, confirmationCode, StringComparison.Ordinal) };
     }
 
     /// <summary>
@@ -93,6 +168,22 @@ public sealed class AccountDriver(
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Reads the current session, returning null when the browser is signed out.
+    /// </summary>
+    public async Task<SessionResponse?> ReadSession(HttpClient browser)
+    {
+        using var response = await browser.GetAsync("/api/identity/session", testContext.CancellationToken);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            return null;
+        }
+
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<SessionResponse>(testContext.CancellationToken)
+            ?? throw new InvalidOperationException("The identity session response was empty.");
     }
 
     /// <summary>

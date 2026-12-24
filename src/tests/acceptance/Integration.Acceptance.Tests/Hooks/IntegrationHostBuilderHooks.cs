@@ -28,7 +28,10 @@ public class IntegrationHostBuilderHooks
             .WithTestContext(testContext)
             .WithTestEnvironment(_environment)
             .WithRealAuthentication()
+            .WithEmailInbox()
+            .RegisterDriverContext<AccountDriverContext>()
             .WithDriver<IdentityDriver>()
+            .WithDriver<AccountDriver>()
             .WithDriver<CharacterCreationDriver>()
             .WithDriver<CharacterBuildDriver>()
             .WithDriver<CharacterAbilityGenerationDriver>()
@@ -47,6 +50,7 @@ public class IntegrationHostBuilderHooks
         // inject the host and driver context into the scenario container to ease dependency resolution
         _scenarioContext.ScenarioContainer.RegisterInstanceAs<IIntegrationHost>(_host);
         _scenarioContext.ScenarioContainer.RegisterInstanceAs(_host.Services.GetRequiredService<IntegrationTestContext>());
+        _scenarioContext.ScenarioContainer.RegisterInstanceAs(_host.Services.GetRequiredService<AccountDriverContext>());
         _scenarioContext.ScenarioContainer.RegisterInstanceAs(_sessionContext);
     }
 
