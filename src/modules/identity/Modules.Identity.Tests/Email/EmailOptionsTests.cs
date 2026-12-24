@@ -12,6 +12,19 @@ namespace Modules.Identity.Tests.Email;
 public sealed class EmailOptionsTests
 {
     [TestMethod]
+    public void WithoutASelectedMode_MessagesAreDiscarded()
+    {
+        // arrange
+        using var host = BuildHost([]);
+
+        // act
+        var sender = host.Services.GetRequiredService<IAccountEmailSender>();
+
+        // assert
+        sender.Should().BeOfType<DiscardingEmailSender>();
+    }
+
+    [TestMethod]
     [DataRow("endpoint=smtp://localhost:1025")]
     [DataRow("Endpoint=smtp://127.0.0.1:1025")]
     [DataRow("endpoint=smtp://[::1]:1025")]
@@ -148,10 +161,15 @@ public sealed class EmailOptionsTests
 
     private static EmailOptions Resolve(Dictionary<string, string?> settings)
     {
+        using var host = BuildHost(settings);
+        return host.Services.GetRequiredService<IOptions<EmailOptions>>().Value;
+    }
+
+    private static IHost BuildHost(Dictionary<string, string?> settings)
+    {
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
         builder.Configuration.AddInMemoryCollection(settings);
         builder.AddIdentityModule();
-        using var host = builder.Build();
-        return host.Services.GetRequiredService<IOptions<EmailOptions>>().Value;
+        return builder.Build();
     }
 }

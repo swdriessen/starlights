@@ -101,13 +101,13 @@ internal sealed class AccountChanges : IAccountChanges
         {
             return await ApplyEmailChangeAsync(userId, newEmail, token, cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException exception)
         {
             // The unique index rejects an address that was claimed after the check inside the transaction.
             _context.ChangeTracker.Clear();
             if (await _users.FindByEmailAsync(newEmail) is null)
             {
-                throw;
+                throw IdentityContext.WithoutStoredValues(exception);
             }
 
             return AccountErrors.InvalidLink;

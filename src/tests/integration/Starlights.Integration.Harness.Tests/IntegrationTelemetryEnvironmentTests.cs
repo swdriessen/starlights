@@ -81,6 +81,27 @@ public sealed class IntegrationTelemetryEnvironmentTests(TestContext testContext
     }
 
     [TestMethod]
+    [DoNotParallelize] // Enables process-wide production EF instrumentation.
+    public async Task FailedCommand_IsTracedWithoutTheDatabaseMessage()
+    {
+        // arrange
+        await using var host = CreateHostBuilder()
+            .WithTelemetryEnvironment(telemetry => telemetry.WithEntityFrameworkCoreInstrumentation())
+            .Build();
+        var context = CreateTraceContext();
+        var commands = new ConcurrentQueue<Activity>();
+        using var listener = ObserveCommands(context.TraceId, commands);
+
+        // act
+        await ExecuteFailingSqlCommand(context);
+
+        // assert
+        var command = commands.Should().ContainSingle().Subject;
+        command.Status.Should().Be(ActivityStatusCode.Error);
+        command.StatusDescription.Should().BeNull();
+    }
+
+    [TestMethod]
     [DoNotParallelize] // Captures process-wide console output.
     public async Task TelemetrySnapshot_HostsOwnProcessorsAndDisposalIndependently()
     {
@@ -213,6 +234,16 @@ public sealed class IntegrationTelemetryEnvironmentTests(TestContext testContext
         var inserted = await database.Database.ExecuteSqlRawAsync(
             "INSERT INTO telemetry_probe VALUES (1)", testContext.CancellationToken);
         inserted.Should().Be(1);
+    }
+
+    private async Task ExecuteFailingSqlCommand(ActivityContext context)
+    {
+        using var source = new ActivitySource("Starlights.Modules.Identity");
+        using var operation = source.StartActivity("Character.Telemetry.Command", ActivityKind.Internal, context);
+        await using var database = new IdentityContext(new DbContextOptionsBuilder<IdentityContext>()
+            .UseSqlite("Data Source=:memory:;Pooling=False").Options);
+        var query = () => database.Database.ExecuteSqlRawAsync("DELETE FROM \"player@example.test\"", testContext.CancellationToken);
+        await query.Should().ThrowAsync<Exception>().WithMessage("*player@example.test*");
     }
 
     private sealed class RecordingExportHandler : HttpMessageHandler
