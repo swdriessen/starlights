@@ -130,28 +130,25 @@ These examples exercise the [Identity and access contract](./SPECIFICATION.md#id
 These examples exercise the [self-service account contract](./SPECIFICATION.md#self-service-accounts-and-account-email). Unless stated otherwise, registration is enabled, confirmation is required and messages are captured instead of sent.
 
 **ACC-01: Register and confirm**  
-**Given** an unused username and email address  
-**When** a visitor registers them with a valid password  
-**Then** the request is accepted and one confirmation link is sent to that address  
-**And** signing in with the correct password reports that the address is unconfirmed  
-**When** the visitor submits the token from the link with their password  
-**Then** they can sign in with either the username or the email address  
-**And** a wrong password with a valid token returns 400 and leaves the address unconfirmed
+The [account registration and email confirmation feature](../../src/tests/acceptance/Integration.Acceptance.Tests/Features/Accounts/account-registration-confirmation.feature) owns the core registration, confirmation-email, confirmation and sign-in-before/after-confirmation scenarios.
+
+Additional sign-in identifier coverage, outside that feature:
+
+**Given** a confirmed account with an email address  
+**When** the user signs in with either its username or email address and the correct password  
+**Then** the user is signed in
+
+Transport-level response checks remain in the [registration API integration tests](../../src/tests/integration/Starlights.Integration.Tests/Identity/Accounts/RegistrationTests.cs).
 
 **ACC-02: Registration switched off**  
-**Given** registration is not enabled  
-**When** a visitor tries to register  
-**Then** the request is refused with 403 and no account or message is created
+See the [account registration and email confirmation feature](../../src/tests/acceptance/Integration.Acceptance.Tests/Features/Accounts/account-registration-confirmation.feature) for registration availability and confirmation-email outcomes.
 
 **ACC-03: Invalid registration**  
 **When** a visitor registers with a taken username, a username containing `@`, a malformed email address or a password that violates the policy  
 **Then** the request returns 400, identifies the invalid field and creates no account
 
 **ACC-04: Registered email address**  
-**Given** an account that is not pending, including a disabled one, uses an email address  
-**When** someone registers another username with that address  
-**Then** the response is the same as for a new registration  
-**And** no account is created, the existing account is unchanged and its owner is told by email
+See the [account registration and email confirmation feature](../../src/tests/acceptance/Integration.Acceptance.Tests/Features/Accounts/account-registration-confirmation.feature) for response privacy, existing-account preservation and already-registered notices, including disabled accounts.
 
 **ACC-05: Replace a pending registration**  
 **Given** an unconfirmed registration for an email address  
