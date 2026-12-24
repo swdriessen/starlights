@@ -32,6 +32,17 @@ public class IntegrationHostBuilder
     /// </summary>
     public Dictionary<string, object> Properties { get; } = [];
 
+    /// <summary>Starts an isolated Aspire host with the configured test drivers.</summary>
+    public async Task<IIntegrationHost> BuildAspireAsync(CancellationToken cancellationToken = default)
+    {
+        var options = new IntegrationHostOptions();
+        foreach (var configure in _configureOptionsCollection)
+        {
+            configure(options);
+        }
+        return await AspireIntegrationHost.StartAsync(options, _configureServices, Properties, cancellationToken);
+    }
+
     /// <summary>
     /// Adds a configuration action to customize the integration host options.
     /// </summary>
@@ -163,7 +174,7 @@ public class IntegrationHostBuilder
 
         var hostAccessor = new IntegrationHostAccessor();
 
-        var factory = new WebApplicationFactory<Program>()
+        var factory = new WebApplicationFactory<Starlights.Application.Program>()
             .WithWebHostBuilder(builder =>
             {
                 // allow separation from Development using appsettings.Integration.json

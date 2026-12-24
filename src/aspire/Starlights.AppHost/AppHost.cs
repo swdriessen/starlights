@@ -1,4 +1,6 @@
 using Aspire.Hosting.Yarp;
+using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.Yarp.Transforms;
 
 if (args is ["--demo-account-terminal"])
 {
@@ -96,18 +98,22 @@ if (builder.ExecutionContext.IsRunMode)
     var characterBuilder = builder.AddJavaScriptApp("app-character-builder", "../../frontend/apps/builder-app", "dev")
         .WithEnvironment("BROWSER", "none")
         .WithHttpEndpoint(env: "PORT")
-        .WithUrl("http://builder.dev.localhost", "builder.dev.localhost")
+        .WithUrl("http://starlights.dev.localhost/builder", "Builder through gateway")
         .WithExternalHttpEndpoints()
-        .WithReference(application)
-        .WaitFor(application);
+        .WithReference(application);
+
+    var account = builder.AddJavaScriptApp("app-account", "../../frontend/apps/account-app", "dev")
+        .WithEnvironment("BROWSER", "none")
+        .WithHttpEndpoint(env: "PORT")
+        .WithUrl("http://starlights.dev.localhost/account", "Account through gateway")
+        .WithExternalHttpEndpoints();
 
     var landingPage = builder.AddJavaScriptApp("app-landing-page", "../../frontend/apps/landing-page", "dev")
         .WithEnvironment("BROWSER", "none")
         .WithHttpEndpoint(env: "PORT")
-        .WithUrl("http://landing.dev.localhost", "landing.dev.localhost")
+        .WithUrl("http://starlights.dev.localhost", "Landing through gateway")
         .WithExternalHttpEndpoints()
-        .WithReference(application)
-        .WaitFor(application);
+        .WithReference(application);
 
     var showcase = builder.AddJavaScriptApp("app-showcase", "../../frontend/apps/showcase", "dev")
         .WithEnvironment("BROWSER", "none")
@@ -118,34 +124,41 @@ if (builder.ExecutionContext.IsRunMode)
 
     if (verification)
     {
-        landingPage.WithEnvironment("VITE_CHARACTER_BUILDER_URL", characterBuilder.GetEndpoint("http"))
-            .WithNpm(install: false);
+        landingPage.WithNpm(install: false);
         showcase.WithNpm(install: false);
-        application.WithEnvironment("Identity__Links__PublicBaseUrl", characterBuilder.GetEndpoint("http"));
     }
     else
     {
-        landingPage.WithEnvironment("VITE_CHARACTER_BUILDER_URL", "http://builder.dev.localhost")
-            .WithEnvironment("VITE_SHOWCASE_URL", showcase.GetEndpoint("http"));
-        application.WithEnvironment("Identity__Links__PublicBaseUrl", "http://builder.dev.localhost");
+        landingPage.WithEnvironment("VITE_SHOWCASE_URL", showcase.GetEndpoint("http"));
     }
 
-    builder.AddYarp("local-proxy")
+    var proxy = builder.AddYarp("local-proxy")
         .WithHostPort(verification ? null : 80)
         .WithConfiguration(yarp =>
         {
-            yarp.AddRoute(landingPage)
-                .WithMatchHosts("landing.dev.localhost");
+            yarp.AddRoute("/api/{**catch-all}", application);
+            yarp.AddRoute("/account", account).WithTransformPathSet("/account/");
+            yarp.AddRoute("/account/{**catch-all}", account);
+            yarp.AddRoute("/builder", characterBuilder).WithTransformPathSet("/builder/");
+            yarp.AddRoute("/builder/{**catch-all}", characterBuilder);
+            yarp.AddRoute("/", landingPage);
+            yarp.AddRoute("/{**catch-all:regex(^(?!homebrew(/|$)).*)}", landingPage);
+        });
 
-            yarp.AddRoute(characterBuilder)
-                .WithMatchHosts("builder.dev.localhost");
-        })
-        .WaitFor(landingPage)
-        .WaitFor(characterBuilder);
+    if (verification)
+    {
+        application.WithEnvironment("Identity__Links__PublicBaseUrl",
+            ReferenceExpression.Create($"{proxy.GetEndpoint("http")}/account"));
+    }
+    else
+    {
+        application.WithEnvironment("Identity__Links__PublicBaseUrl", "http://starlights.dev.localhost/account");
+    }
 
     if (verification)
     {
         characterBuilder.WithNpm(install: false);
+        account.WithNpm(install: false);
     }
     else
     {

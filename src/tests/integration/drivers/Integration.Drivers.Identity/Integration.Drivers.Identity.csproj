@@ -6,6 +6,7 @@
   <ItemGroup>
     <PackageReference Include="AwesomeAssertions" />
     <PackageReference Include="MSTest.TestFramework" />
+    <PackageReference Include="Microsoft.Playwright" />
     <ProjectReference Include="..\..\..\..\modules\identity\Modules.Identity\Modules.Identity.csproj" />
     <ProjectReference Include="..\..\Starlights.Integration.Harness\Starlights.Integration.Harness.csproj" />
   </ItemGroup>

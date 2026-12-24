@@ -6,6 +6,14 @@ import { loadConfigFromFile } from "vite";
 const configFile = fileURLToPath(new URL("./vite.config.ts", import.meta.url));
 const keys = ["VITE_API_BASE", "services__backend__https__0", "services__backend__http__0"];
 
+test("builder assets and HMR use the builder path on the gateway", async () => {
+  // arrange and act
+  const result = await loadConfigFromFile({ command: "serve", mode: "test" }, configFile);
+  // assert
+  assert.equal(result.config.base, "/builder/");
+  assert.ok(result.config.server.allowedHosts.includes("starlights.dev.localhost"));
+});
+
 async function proxyTarget(t, values) {
   const original = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
   t.after(() => {

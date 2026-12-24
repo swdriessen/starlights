@@ -5,6 +5,7 @@
     "packages/api-client",
     "packages/ui-framework",
     "apps/landing-page",
+    "apps/account-app",
     "apps/builder-app",
     "apps/content-manager",
     "apps/showcase"
@@ -13,9 +14,10 @@
     "dev": "npm run dev -w apps/builder-app",
     "content": "npm run dev -w apps/content-manager",
     "landing": "npm run dev -w apps/landing-page",
+    "account": "npm run dev -w apps/account-app",
     "showcase": "npm run dev -w apps/showcase",
     "build:packages": "npm run build -w packages/api-client && npm run build -w packages/ui-framework",
-    "build:apps": "npm run build:packages && npm run build -w apps/builder-app && npm run build -w apps/showcase && npm run build -w apps/landing-page && npm run build -w apps/content-manager",
+    "build:apps": "npm run build:packages && npm run build -w apps/account-app && npm run build -w apps/builder-app && npm run build -w apps/showcase && npm run build -w apps/landing-page && npm run build -w apps/content-manager",
     "build": "npm run build:apps",
     "lint": "oxlint apps packages",
     "preview": "npm run preview -w apps/builder-app"

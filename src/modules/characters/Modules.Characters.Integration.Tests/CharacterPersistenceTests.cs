@@ -60,7 +60,7 @@ public sealed class CharacterPersistenceTests(TestContext testContext)
         capabilityServices.AddSingleton<ContentPackReader>();
         capabilityServices.AddSingleton<CharacterRulesets>();
         AuthoredCapabilityContent.AddTo(capabilityServices);
-        capabilityServices.AddSingleton(Program.CreateCharacterContentCatalog);
+        capabilityServices.AddSingleton(Starlights.Application.Program.CreateCharacterContentCatalog);
         _capabilityServices = capabilityServices.BuildServiceProvider();
         _productionResolver = _capabilityServices
             .GetRequiredService<IPersistedCompositionContentValidatorResolver>();

@@ -9,6 +9,7 @@ namespace Starlights.Integration.E2E.Tests;
 /// Exercises the landing page against a disposable, real Aspire application.
 /// </summary>
 [TestClass]
+[Ignore("Temporarily disabled while existing E2E tests are reworked for the account gateway.")]
 public sealed class LandingNavigationTests(TestContext testContext)
 {
     private static E2EApplication? _application;

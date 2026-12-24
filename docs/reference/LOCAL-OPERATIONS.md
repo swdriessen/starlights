@@ -35,7 +35,9 @@ Create and reset prompt for the password twice without echoing it; redirected pa
 
 ### Self-service accounts
 
-These `/api/identity` operations have no builder pages yet. [Identity.http](../../src/apps/Starlights.Application/Identity.http) demonstrates each request.
+Use `/account` on the shared application origin to sign in, register and manage
+an account. [Identity.http](../../src/apps/Starlights.Application/Identity.http)
+also demonstrates the `/api/identity` requests.
 
 | Operation | Purpose |
 | --- | --- |
@@ -46,7 +48,10 @@ These `/api/identity` operations have no builder pages yet. [Identity.http](../.
 | `change-password` | Change the signed-in account's password and end its other sessions. |
 | `change-email`, `confirm-email-change` | Send a link to a new address, then apply it and end every session. |
 
-Emailed links open `/confirm-email`, `/reset-password` or `/confirm-email-change` at the configured public address. Until those pages exist, copy `userId` and `token` (and `email` for an address change) from the part of the link after `#` into the request. Decode `email` if it contains percent-encoded characters.
+Emailed links open `/account/confirm-email`, `/account/reset-password` or
+`/account/confirm-email-change` on the shared application origin. Opening a
+link does not submit it. The confirmation form also requires the registration
+password.
 
 The [self-service account contract](../specifications/SPECIFICATION.md#self-service-accounts-and-account-email) defines the behavior.
 
@@ -74,7 +79,7 @@ To send real email from the application running without Aspire, set these values
   },
   "Identity": {
     "Registration": { "Enabled": true },
-    "Links": { "PublicBaseUrl": "https://your-builder.example" }
+    "Links": { "PublicBaseUrl": "https://your-site.example/account" }
   }
 }
 ```
@@ -107,7 +112,9 @@ registers one operation slice for each endpoint under
 and any operation-specific request or response contracts; session services
 and API protection remain shared.
 
-Sign in through the builder with a username or email address. Sessions have an eight-hour inactivity timeout and no remember-me option. Application restarts preserve valid sessions; sign-out revokes only the current session, while a password reset, an email address change and disabling revoke every account session by the next API request. Changing the password keeps only the current session. Re-enabling requires a new sign-in. Keep the database, its persisted authentication keys and its backups private to the application and authorized operators.
+Sign in through the account app with a username or email address. The gateway
+serves the account app, builder and API on one origin so their host-only session
+cookie is shared. Sessions have an eight-hour inactivity timeout and no remember-me option. Application restarts preserve valid sessions; sign-out revokes only the current session, while a password reset, an email address change and disabling revoke every account session by the next API request. Changing the password keeps only the current session. Re-enabling requires a new sign-in. Keep the database, its persisted authentication keys and its backups private to the application and authorized operators.
 
 The retained Character routes now require sign-in and enforce owner isolation, including lists and nested selections. The ownership migration leaves pre-existing ownerless development Characters inaccessible rather than assigning them to an arbitrary account. Reset disposable development data if needed; new Characters receive the authenticated user's stable GUID. This is a security adapter for the retained model, not the target Character redesign.
 
@@ -117,7 +124,7 @@ The application loads its Ruleset-based Character content from bundled content p
 
 ## Private file library
 
-Open **Private files** in the signed-in account bar, or navigate to `/files`. Upload, list, view and permanently delete your own PNG, JPEG and WebP images. Images must be at most 5 MiB and 4096 pixels per side; animated images, SVG and malformed content are rejected. Originals, including embedded metadata, are preserved rather than sanitized or re-encoded. Uploading again creates a new file identifier.
+Open **Private files** in the signed-in builder account bar, or navigate to `/builder/files`. Upload, list, view and permanently delete your own PNG, JPEG and WebP images. Images must be at most 5 MiB and 4096 pixels per side; animated images, SVG and malformed content are rejected. Originals, including embedded metadata, are preserved rather than sanitized or re-encoded. Uploading again creates a new file identifier.
 
 `Modules.FileManagement` owns SQL metadata in `file_management` and private blob content. Aspire supplies the `files` storage connection, starts a persistent Azurite emulator and waits for the FileManagement migration worker. The emulator skips API-version-header checks because the current Azure SDK is newer than its supported version list; this setting applies only to local emulation. The worker creates the `private-files` container without public access and fails startup if an existing container is public.
 

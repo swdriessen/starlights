@@ -20,6 +20,7 @@ export default defineConfig(({ mode }) => {
   console.log("================================");
 
   return {
+    base: "/builder/",
     plugins: [react(), tailwindcss()],
     resolve: {
       tsconfigPaths: true,
@@ -27,7 +28,7 @@ export default defineConfig(({ mode }) => {
     server: {
       port: parseInt(nodeEnv.PORT || "55052"),
       open: true,
-      allowedHosts: ["builder.dev.localhost", "aspire.dev.internal"],
+      allowedHosts: ["builder.dev.localhost", "starlights.dev.localhost", "aspire.dev.internal"],
       proxy: {
         "/api": {
           target: apiBase,

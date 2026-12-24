@@ -28,9 +28,9 @@ public sealed class Us02bAuthoredBrowserHostTests : BrowserIntegrationTestBase
             await accounts.CreateAsync("us02b-owner", password, TestContext.CancellationToken);
             await accounts.CreateAsync("us02b-foreign", password, TestContext.CancellationToken);
         }
-        using var owner = Host.CreateBrowserClient();
-        using var foreign = Host.CreateBrowserClient();
-        using var anonymous = Host.CreateBrowserClient();
+        using var owner = KestrelHost.CreateBrowserClient();
+        using var foreign = KestrelHost.CreateBrowserClient();
+        using var anonymous = KestrelHost.CreateBrowserClient();
         async Task<HttpResponseMessage> Post(HttpClient client, string path, object payload)
         {
             var token = await client.GetFromJsonAsync<AntiforgeryResponse>("/api/identity/antiforgery",

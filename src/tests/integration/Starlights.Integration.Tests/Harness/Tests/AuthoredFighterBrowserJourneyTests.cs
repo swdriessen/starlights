@@ -75,7 +75,7 @@ public sealed class AuthoredFighterBrowserJourneyTests : BrowserIntegrationTestB
         {
             ActivitySource.AddActivityListener(listener);
         }
-        var host = Host;
+        var host = KestrelHost;
         var username = "authored-fighter-" + Guid.NewGuid().ToString("N");
         var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)) + "-aA1!";
         var otherUsername = "authored-other-" + Guid.NewGuid().ToString("N");

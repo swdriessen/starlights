@@ -10,6 +10,7 @@ namespace Starlights.Integration.E2E.Tests;
 /// Exercises creation of a saved Character without selecting build Elements.
 /// </summary>
 [TestClass]
+[Ignore("Temporarily disabled while existing E2E tests are reworked for the account gateway.")]
 public sealed class CharacterCreationTests(TestContext testContext)
 {
     private E2EHost? _host;

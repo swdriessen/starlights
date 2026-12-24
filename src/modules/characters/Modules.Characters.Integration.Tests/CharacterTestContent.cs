@@ -103,7 +103,7 @@ internal static class CharacterTestContent
                 var assembly = typeof(CharacterTestContent).Assembly;
                 var catalog = reconstitutionFailure
                     ? CreateF04TestCatalog(provider)
-                    : Program.CreateCharacterContentCatalog(provider);
+                    : Starlights.Application.Program.CreateCharacterContentCatalog(provider);
                 if (!replaceWithDeepEvaluationFixture)
                 {
                     catalog.AddEmbeddedPack(assembly, "Starlights.Modules.Characters.Integration.Tests.Fixtures.f04-synthetic.json");

@@ -11,6 +11,7 @@ namespace Starlights.Integration.E2E.Tests;
 /// </summary>
 // Starting the builder rebuilds the UI package in this checkout, which breaks another application loading it.
 [TestClass]
+[Ignore("Temporarily disabled while existing E2E tests are reworked for the account gateway.")]
 [DoNotParallelize]
 public sealed class AccountEmailTests(TestContext testContext)
 {

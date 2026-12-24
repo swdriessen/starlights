@@ -9,7 +9,7 @@ import { LandingSection } from "./components/landing-section/landing-section"
 
 export function App() {
   const characterBuilderUrl =
-    import.meta.env.VITE_CHARACTER_BUILDER_URL || "http://localhost:55052"
+    import.meta.env.VITE_CHARACTER_BUILDER_URL || "/builder/"
   const showcaseUrl =
     import.meta.env.VITE_SHOWCASE_URL || "http://localhost:55054"
   return (
@@ -19,6 +19,8 @@ export function App() {
         links={[
           { label: "Getting Started", href: "#tools" },
           { label: "Exploring", href: "#exploring" },
+          { label: "Sign in", href: "/account/sign-in" },
+          { label: "Register", href: "/account/register" },
         ]}
       />
       <main>

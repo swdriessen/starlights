@@ -49,7 +49,7 @@ const router = createBrowserRouter([{ element: <AuthGate />, hydrateFallbackElem
     ],
   },
   ...characterRoutes,
-]}]);
+]}], { basename: "/builder" });
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

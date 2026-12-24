@@ -56,7 +56,7 @@ public sealed class BrowserEnvironment : IAsyncDisposable
         builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", "");
     }
 
-    internal void ConfigureFactory(WebApplicationFactory<Program> factory)
+    internal void ConfigureFactory(WebApplicationFactory<Starlights.Application.Program> factory)
     {
         factory.UseKestrel(options =>
         {

@@ -11,14 +11,14 @@ namespace Starlights.Integration;
 /// </summary>
 public class IntegrationHost : IIntegrationHost, IDisposable, IAsyncDisposable
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly WebApplicationFactory<Starlights.Application.Program> _factory;
     private readonly AsyncServiceScope _scope;
     private readonly bool _useTestAuthentication;
     private readonly ConditionalWeakTable<HttpClient, Uri> _browserClients = new();
     private int _disposedValue;
 
     internal IntegrationHost(
-        WebApplicationFactory<Program> factory,
+        WebApplicationFactory<Starlights.Application.Program> factory,
         Dictionary<string, object> properties,
         bool useTestAuthentication,
         BrowserEnvironment? browserEnvironment = null)

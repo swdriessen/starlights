@@ -25,16 +25,21 @@ builder using the current checkout:
 
 ```powershell
 aspire start --non-interactive --isolated --apphost src\aspire\Starlights.AppHost\Starlights.AppHost.csproj -- --verification
-aspire wait app-character-builder --apphost src\aspire\Starlights.AppHost\Starlights.AppHost.csproj
-aspire describe app-character-builder --apphost src\aspire\Starlights.AppHost\Starlights.AppHost.csproj
+aspire wait local-proxy --apphost src\aspire\Starlights.AppHost\Starlights.AppHost.csproj
+aspire describe local-proxy --apphost src\aspire\Starlights.AppHost\Starlights.AppHost.csproj
 ```
 
-Use the builder URL reported by `aspire describe`. This mode starts a
+Use the gateway URL reported by `aspire describe`, adding `/account` or
+`/builder` as needed. Normal development uses `http://starlights.dev.localhost`
+for the landing page and the same paths. Direct Vite ports are not the
+shared-session origin. This mode starts a
 session-scoped SQL Server, Azurite and Mailpit without the development data volumes,
-applies migrations, and starts the backend, builder, landing page, showcase and a
+applies migrations, and starts the backend, account app, builder, landing page, showcase and a
 dynamic-port local proxy. It does not start the content manager or
 developer tunnel. Frontend workspace dependencies must
 already be installed; verification mode does not install them at startup.
+Run `npm run build:packages` from `src/frontend` before starting Aspire;
+account startup does not depend on the builder building shared packages.
 The isolated AppHost does not inherit the normal AppHost's user secrets.
 To provision a demo account, set the secret parameter
 **verification-demo-password** in the Aspire dashboard, then select **Create
@@ -71,6 +76,11 @@ They use `DistributedApplicationTestingBuilder`
 with `--verification`; no running development AppHost or preset accounts are
 needed. Docker, frontend workspace dependencies and Playwright Chromium must
 be available.
+
+These existing E2E cases are temporarily ignored while they are reworked for
+the gateway. The active register/confirm/sign-in and builder-independence
+journeys live in `Starlights.Integration.Tests/Identity/Accounts/AccountBrowserJourneyTests.cs`;
+they use isolated Aspire and Mailpit resources.
 
 From the repository root:
 
@@ -254,7 +264,7 @@ From `src/frontend`, run all workspace default test scripts:
 npm test --workspaces --if-present
 ```
 
-The builder's Node.js suite is currently the only default workspace test script.
+The account and builder Node.js suites run as default workspace test scripts.
 Confirm the expected suites executed and report failures and skips separately.
 Under the [verification resource rules](../agentic-workflow/LOCAL-WORKFLOW.md#verification-resources),
 these tests may run alongside the .NET test phase after relevant builds finish.

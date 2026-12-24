@@ -4,7 +4,6 @@ import { Link, Outlet, useNavigate } from "react-router-dom";
 import { Button } from "@starlights/ui-framework/button";
 import { FieldError } from "@starlights/ui-framework/field";
 import { getSession, sessionKey, signOut, type Session } from "./session-api";
-import { SignInPage } from "./sign-in-page";
 
 export function AuthGate() {
   const client = useQueryClient();
@@ -25,11 +24,11 @@ export function AuthGate() {
     <p role="alert">Unable to check your session. Check your connection and try again.</p>
     <Button onClick={() => void session.refetch()}>Retry</Button>
   </main>;
-  if (!session.data) return <SignInPage onSignedIn={(account) => {
-    void client.cancelQueries({ queryKey: sessionKey });
-    client.setQueryData(sessionKey, account);
-    navigate("/", { replace: true });
-  }} />;
+  if (!session.data) {
+    const destination = `${window.location.pathname}${window.location.search}`;
+    window.location.replace(`/account/sign-in?returnTo=${encodeURIComponent(destination)}`);
+    return <main role="status">Redirecting to sign in...</main>;
+  }
 
   return <SignedIn key={session.data.userId} session={session.data} onSignedOut={() => {
     void client.cancelQueries({ queryKey: sessionKey });
@@ -51,6 +50,7 @@ function SignedIn({ session, onSignedOut }: { session: Session; onSignedOut: () 
   return <QueryClientProvider client={privateQueries}>
     <div className="flex flex-wrap items-center justify-end gap-4 border-b px-4 py-2">
       <Link to="/files" className="text-sm underline underline-offset-4">Private files</Link>
+      <a href="/account/settings" className="text-sm underline underline-offset-4">Account settings</a>
       <span className="text-sm">Signed in as {session.username}</span>
       <Button variant="outline" size="sm" onClick={() => mutation.mutate()} disabled={mutation.isPending}>
         {mutation.isPending ? "Signing out..." : "Sign out"}

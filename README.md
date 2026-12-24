@@ -43,10 +43,9 @@ cd starlights
 
 ### Configure a demo account
 
-The builder requires an account. Self-service registration is available through
-the API but has no builder pages yet, so use a demo account. From the
-repository root, set a local demo password at the masked prompt before
-starting Aspire:
+The builder requires an account. Register through the account app, or
+optionally create a demo account. To use the demo account, set a local demo
+password at the masked prompt before starting Aspire:
 
 ```shell
 aspire secret set DemoAccount:Password
@@ -69,6 +68,7 @@ start Aspire:
 ```shell
 cd src/frontend
 npm ci
+npm run build:packages
 cd ../..
 aspire run
 ```
@@ -77,9 +77,14 @@ Open the Aspire dashboard URL shown in the terminal. The AppHost starts SQL
 Server and Azurite, applies migrations, and runs the backend and frontend
 applications. Development data persists locally.
 
-Wait for **backend** to run, then select **Create demo account** on its
-dashboard resource. Open **app-character-builder** from the dashboard and
-sign in as `demo` using the password you set. If the account already exists,
+Open `http://starlights.dev.localhost/` for the landing page,
+`/account` for account operations and `/builder` for the builder. These
+paths share one origin and session; direct frontend ports do not. Registration
+emails appear in the **mailpit** resource in the Aspire dashboard.
+
+To use the optional demo account, wait for **backend** to run, then select
+**Create demo account** on its dashboard resource and sign in as `demo`
+using the password you set. If the account already exists,
 creation fails and changing the secret does not change its password; see
 [account administration](docs/reference/LOCAL-OPERATIONS.md#account-administration).
 

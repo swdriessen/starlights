@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.Testing" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
@@ -25,6 +26,7 @@
     <EmbeddedResource Include="Fixtures\us02b-conditional-grant.json"
                       LogicalName="Starlights.Integration.Fixtures.us02b-conditional-grant.json" />
     <ProjectReference Include="..\..\..\apps\Starlights.Application\Starlights.Application.csproj" />
+    <ProjectReference Include="..\..\..\aspire\Starlights.AppHost\Starlights.AppHost.csproj" />
   </ItemGroup>
 
 </Project>

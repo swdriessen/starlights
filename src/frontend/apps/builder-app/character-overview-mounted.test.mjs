@@ -93,7 +93,7 @@ test("mounted Character overview preserves edits and checks generic Defense choi
       await server.listen();
       const address = server.httpServer.address();
       assert.ok(address && typeof address === "object", "Vite did not bind the isolated loopback server.");
-      const url = `http://127.0.0.1:${address.port}/test/overview-lifecycle.html`;
+      const url = `http://127.0.0.1:${address.port}/builder/test/overview-lifecycle.html`;
       const browserProcess = spawn(chromium, [
         "--headless=new",
         "--no-sandbox",
