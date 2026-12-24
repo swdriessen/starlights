@@ -67,7 +67,7 @@ This table is the current status summary for the roadmap and the only tracked de
 | Slice | Current status | Note |
 | ----- | -------------- | ---- |
 | F00: Establish the platform foundation | Done (requester-confirmed) | Marked complete at requester direction; no further confirmation required. |
-| F00-a: Create and recover accounts | Planned | API and email delivery first; browser pages follow in a later increment. |
+| F00-a: Create and recover accounts | In progress | API and email delivery verified; browser pages remain. |
 | F01: Build, save and reopen the reference character | Done (requester-confirmed) | Marked complete at requester direction; no further confirmation required. |
 | F02: Revise a character without losing work | Done (requester-confirmed) | Marked complete at requester direction; no further confirmation required. |
 | F03: Choose how to generate ability scores | Done (requester-confirmed) | Marked complete at requester direction; no further confirmation required. |
