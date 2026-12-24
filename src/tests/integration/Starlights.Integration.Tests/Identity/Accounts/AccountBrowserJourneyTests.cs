@@ -10,7 +10,7 @@ public sealed class AccountBrowserJourneyTests : BrowserIntegrationTestBase
 
     protected override void ConfigureIntegrationHost(IntegrationHostBuilder builder)
     {
-        builder.WithDriver<AccountBrowserDriver>();
+        builder.WithDriver<AccountBrowserDriver>().WithAspireBuilder();
     }
 
     [TestMethod]
@@ -48,6 +48,29 @@ public sealed class AccountBrowserJourneyTests : BrowserIntegrationTestBase
 
         // act
         await ((AspireIntegrationHost)Host).StopBuilderAsync(TestContext.CancellationToken);
+
+        // assert
+        Assert.IsTrue(await driver.AccountAndApiAvailableAsync(TestContext.CancellationToken));
+    }
+}
+
+[TestClass]
+public sealed class AccountBrowserIndependenceTests : BrowserIntegrationTestBase
+{
+    protected override bool UseAspire => true;
+
+    protected override void ConfigureIntegrationHost(IntegrationHostBuilder builder)
+    {
+        builder.WithDriver<AccountBrowserDriver>().WithAspireBuilderStopped();
+    }
+
+    [TestMethod]
+    // Cold Aspire container startup and migrations require a longer budget.
+    [Timeout(300_000, CooperativeCancellation = true)]
+    public async Task Account_RemainsAvailable_WithoutStartingBuilder()
+    {
+        // arrange
+        var driver = Host.GetDriver<AccountBrowserDriver>();
 
         // assert
         Assert.IsTrue(await driver.AccountAndApiAvailableAsync(TestContext.CancellationToken));

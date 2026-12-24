@@ -1,5 +1,6 @@
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.JavaScript;
 using Aspire.Hosting.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Starlights.Integration.Extensions;
@@ -38,8 +39,13 @@ public sealed class AspireIntegrationHost : IIntegrationHost
 
     internal static async Task<IIntegrationHost> StartAsync(IntegrationHostOptions options,
         IEnumerable<Action<IServiceCollection>> configureServices, Dictionary<string, object> properties,
+        bool waitForBuilder, bool stopBuilder,
         CancellationToken cancellationToken)
     {
+        if (waitForBuilder && stopBuilder)
+        {
+            throw new InvalidOperationException("The builder cannot be both required and stopped.");
+        }
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         budget.CancelAfter(options.TestTimeout);
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.Starlights_AppHost>(
@@ -49,11 +55,19 @@ public sealed class AspireIntegrationHost : IIntegrationHost
         try
         {
             builder.Configuration["ASPIRE_INTERACTIVITY_ENABLED"] = "true";
+            if (stopBuilder)
+            {
+                builder.CreateResourceBuilder<JavaScriptAppResource>("app-character-builder").WithExplicitStart();
+            }
             application = await builder.BuildAsync(budget.Token);
             await application.StartAsync(budget.Token);
-            foreach (var name in new[] { "local-proxy", "backend", "mailpit", "app-account", "app-character-builder" })
+            foreach (var name in new[] { "local-proxy", "backend", "mailpit", "app-account" })
             {
                 await application.ResourceNotifications.WaitForResourceHealthyAsync(name, budget.Token);
+            }
+            if (waitForBuilder)
+            {
+                await application.ResourceNotifications.WaitForResourceHealthyAsync("app-character-builder", budget.Token);
             }
 
             var endpoints = new AspireBrowserEndpoints(application.GetEndpoint("local-proxy", "http"),

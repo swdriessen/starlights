@@ -26,6 +26,8 @@ public class IntegrationHostBuilder
     private readonly List<Action<IServiceCollection>> _configureServices = [];
     private readonly List<Action<IntegrationHostOptions>> _configureOptionsCollection = [];
     internal bool UseBrowserEnvironment { get; set; }
+    private bool _waitForAspireBuilder;
+    private bool _stopAspireBuilder;
 
     /// <summary>
     /// Gets a collection of custom properties associated with the current instance.
@@ -40,7 +42,22 @@ public class IntegrationHostBuilder
         {
             configure(options);
         }
-        return await AspireIntegrationHost.StartAsync(options, _configureServices, Properties, cancellationToken);
+        return await AspireIntegrationHost.StartAsync(options, _configureServices, Properties,
+            _waitForAspireBuilder, _stopAspireBuilder, cancellationToken);
+    }
+
+    /// <summary>Waits for the builder in an Aspire journey that uses it.</summary>
+    public IntegrationHostBuilder WithAspireBuilder()
+    {
+        _waitForAspireBuilder = true;
+        return this;
+    }
+
+    /// <summary>Leaves the isolated builder stopped for an independent account journey.</summary>
+    public IntegrationHostBuilder WithAspireBuilderStopped()
+    {
+        _stopAspireBuilder = true;
+        return this;
     }
 
     /// <summary>
