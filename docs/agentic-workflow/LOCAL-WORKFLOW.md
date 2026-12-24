@@ -357,9 +357,11 @@ when a concrete risk must be resolved before dependent work.
 Before dispatching the verifier, commit all in-scope changes, write the
 [handoff packet](./HANDOFF.md), pause writers and establish
 [verification resource ownership](#verification-resources). Dispatch a fresh
-verifier on a model from a different vendor than the implementer when the runtime
-allows model selection; otherwise report the limitation with the delivery.
-Retry a blocked verification only after the missing condition changes.
+verifier. Prefer a model from a different vendor than the implementer when
+available. If the vendor or model is unknown or the same, report that
+limitation with the delivery; it does not by itself block verification or
+delivery. Retry a blocked verification only after an actual blocking condition
+changes.
 The verifier returns all findings in one verdict. The implementer repairs them
 together, reruns affected and invalidated handoff checks and hands off again.
 The verifier checks the repaired commit, reuses still-valid evidence and

@@ -63,10 +63,10 @@ sequential work yourself; do not hand off between your own steps.
    write a [handoff packet](../../docs/agentic-workflow/HANDOFF.md). If local
    commits are restricted, capture a repository snapshot instead under
    [uncommitted snapshots](../../docs/agentic-workflow/PROCEDURES.md#uncommitted-snapshots)
-   and name it in the packet. Dispatch
-   `starlights-verifier` with the packet, using a model from a different
-   vendor than yours when the runtime allows model selection; otherwise
-   report that limitation. Do not write to the checkout while it verifies.
+   and name it in the packet. Dispatch `starlights-verifier` with the packet.
+   Prefer a model from a different vendor when available; if the vendor or
+   model is unknown or the same, report that limitation without blocking
+   verification or delivery. Do not write to the checkout while it verifies.
    A failed, skipped or unavailable required check blocks handoff.
 5. **Repair:** Save the verdict in the packet. Fix all findings together,
    rerun affected checks, commit and hand off again. After two failed
