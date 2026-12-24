@@ -110,9 +110,11 @@ Milestones summarize outcomes, not additional implementation layers. Some M4 fea
 
 **User story:** As a player, I want to create an account and recover access to it myself, so that I do not depend on the operator.
 
-**Scope:** the API and email delivery for registration, email confirmation, password recovery, and password and email changes; configurable policies and abuse limits; and Mailpit in Aspire. Browser pages for these flows follow in a later increment, so the API increment alone does not complete the user story. Two-factor authentication, passkeys, account deletion, username changes, session management and external sign-in or linking are excluded.
+**Scope:** the API, email delivery and separate account browser application for registration, email confirmation, sign-in, password recovery, and password and email changes; configurable policies and abuse limits; Mailpit and a shared-origin gateway in Aspire. The builder delegates sign-in to account and the landing page links to account. Two-factor authentication, passkeys, account deletion, username changes, session management and external sign-in or linking are excluded.
 
-**Done when:** the [self-service account examples](./specifications/BEHAVIOR.md#f00-a-self-service-accounts) pass, operator-provisioned accounts keep working and the generated TypeScript client covers the new endpoints.
+The browser increment must not change backend account code; a blocking API gap stops the increment for requester review. Existing `Integration.E2E.Tests` cases may be temporarily ignored for this increment while the new registration, confirmation and sign-in browser journey remains active.
+
+**Done when:** the [self-service account examples](./specifications/BEHAVIOR.md#f00-a-self-service-accounts) pass through the API and applicable browser journeys, operator-provisioned accounts keep working, the generated TypeScript client covers the endpoints, and the separate account app remains usable when the builder is stopped.
 
 **Depends on:** F00.
 

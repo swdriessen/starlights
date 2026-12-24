@@ -243,8 +243,48 @@ These examples exercise the [self-service account contract](./SPECIFICATION.md#s
 **ACC-17: Local orchestration**  
 **Given** the application runs through Aspire, including in verification mode  
 **When** a visitor registers  
-**Then** the message appears in the Mailpit inbox and its link uses the Character builder's address  
+**Then** the message appears in the Mailpit inbox and its link uses the common origin's `/account` address, including the dynamically assigned gateway port in verification mode  
 **And** real SMTP settings on the machine do not change the delivery mode
+
+**ACC-20: Browser registration and sign-in**  
+**Given** a visitor registers in the account app  
+**Then** the page shows “If this address can be used, you'll receive an email.” regardless of whether the address is registered  
+**When** they open their confirmation link  
+**Then** the fragment is removed from the address bar and no account change occurs until they submit their registration password  
+**When** they sign in after confirmation  
+**Then** their session works in the builder on the same origin  
+**And** either their username or email address works as the sign-in identifier
+
+**ACC-21: Browser recovery and settings**  
+**Given** an account has no email address  
+**When** its signed-in owner requests and confirms an address change  
+**Then** the address is added and the browser directs them to sign in again  
+**And** a password reset also directs them to sign in, while a password change retains the current session  
+**And** resend and forgotten-password requests show the same non-enumerating message for known and unknown addresses  
+**When** they sign out  
+**Then** the current browser session ends
+
+**ACC-22: Browser errors and safe navigation**  
+**Given** a sign-in attempt uses the correct password for an unconfirmed address  
+**Then** the account app offers a way to resend confirmation  
+**And** invalid or expired link tokens offer a way to request a new link  
+**And** field errors appear beside their fields, a rate limit is reported as a request to try later, and disabled registration is reported  
+**When** an unauthenticated builder visitor signs in  
+**Then** they return only to a validated same-origin address; malformed, protocol-relative and external return addresses cannot redirect them off-origin  
+**And** landing links to sign-in and registration, and builder links to account when a session is absent
+
+**ACC-23: Independent browser applications**  
+**Given** the builder is stopped but account and the API remain available  
+**When** a visitor opens an account page through the common origin  
+**Then** the account page and its API requests still work  
+**And** deep links and development WebSocket hot reload work through their owning paths  
+**And** pages use shared shadcn controls and theme provider in a task-centered layout with home navigation and secondary links, and support keyboard navigation, visible focus, announced feedback, mobile layouts and both themes
+
+**ACC-24: Browser request protection**  
+**Given** a browser submits a state-changing account request  
+**Then** it first obtains an antiforgery token  
+**And** sign-in and sign-out each cause a fresh token to be obtained for the next write  
+**And** a 429 response tells the visitor to try again later
 
 ## F00: Private file library
 
