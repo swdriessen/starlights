@@ -1,12 +1,30 @@
-# Character Building
+# Starlights glossary
 
-The language used to describe game content and a player's character-building decisions.
+The language used to describe accounts, game content and a player's character-building decisions.
 
 ## Contents
 
+- [Accounts](#accounts)
 - [Game content](#game-content)
 - [Characters and decisions](#characters-and-decisions)
 - [Spells and equipment](#spells-and-equipment)
+
+## Accounts
+
+**account**:
+An identity used to sign in to Starlights and own private resources.
+
+**visitor**:
+The person taking part in an **account** registration or email-confirmation journey.
+
+**registration**:
+A request to create an **account** with a username, email address and password.
+
+**pending registration**:
+A **registration** awaiting required email confirmation.
+
+**confirmation link**:
+An emailed link for confirming the email address associated with a **registration**.
 
 ## Game content
 

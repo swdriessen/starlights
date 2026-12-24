@@ -107,6 +107,7 @@
   <Folder Name="/tests/">
     <Project Path="src/tests/acceptance/Integration.Acceptance.Tests/Integration.Acceptance.Tests.csproj" />
     <Project Path="src/tests/e2e/Integration.E2E.Tests/Integration.E2E.Tests.csproj" />
+    <Project Path="src/tests/integration/Starlights.Integration.Tests/Starlights.Integration.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/drivers/">
     <Project Path="src/tests/integration/drivers/Integration.Drivers.Characters/Integration.Drivers.Characters.csproj" />
@@ -118,11 +119,9 @@
     <Project Path="src/tests/integration/Starlights.Integration.Harness.Tests/Starlights.Integration.Harness.Tests.csproj" />
     <Project Path="src/tests/integration/Starlights.Integration.Harness/Starlights.Integration.Harness.csproj" />
   </Folder>
-  <Folder Name="/tests/old/">
-    <Project Path="src/tests/integration/Starlights.Integration.Tests/Starlights.Integration.Tests.csproj" />
-  </Folder>
-  <Folder Name="/tools/">
-    <Project Path="tools/starlights-cli/Starlights.Cli/Starlights.Cli.csproj" />
+  <Folder Name="/tools/" />
+  <Folder Name="/tools/cli/">
     <Project Path="tools/starlights-cli/Starlights.Cli.Tests/Starlights.Cli.Tests.csproj" />
+    <Project Path="tools/starlights-cli/Starlights.Cli/Starlights.Cli.csproj" />
   </Folder>
 </Solution>
