@@ -52,6 +52,7 @@ public sealed class StarlightsApplicationIntegrationHostFactory : IStarlightsApp
         try
         {
             options.UseTestAuthentication = false;
+            options.DataDirectory = environment.DataDirectory;
             var browserServices = new List<Action<IServiceCollection>>(configureServices);
             await IsolatedApplicationStorageExtensions.ConfigureAsync(
                 browserServices,
@@ -105,8 +106,9 @@ public sealed class StarlightsApplicationIntegrationHostFactory : IStarlightsApp
         }
 
         var hostAccessor = new IntegrationHostAccessor();
-        var factory = new StarlightsWebApplicationFactory();
-        factory.WithWebHostBuilder(builder =>
+        WebApplicationFactory<Starlights.Application.Program> factory =
+            new WebApplicationFactory<Starlights.Application.Program>();
+        factory = factory.WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Integration");
             builder.UseSetting(WebHostDefaults.EnvironmentKey, "Integration");
@@ -158,7 +160,17 @@ public sealed class StarlightsApplicationIntegrationHostFactory : IStarlightsApp
 
                 foreach (var configureServices in configureServices)
                 {
+                    var protectedConfiguration = browserEnvironment is null
+                        ? []
+                        : services.Where(BrowserEnvironment.IsProtectedConfiguration).ToArray();
                     configureServices(services);
+                    if (browserEnvironment is not null
+                        && !protectedConfiguration.SequenceEqual(
+                            services.Where(BrowserEnvironment.IsProtectedConfiguration)))
+                    {
+                        throw new InvalidOperationException(
+                            "Browser environments own server and authentication configuration; do not replace these registrations.");
+                    }
                 }
 
                 services.ConfigureIntegrationTelemetry(options.TelemetryEnvironment);
@@ -169,7 +181,8 @@ public sealed class StarlightsApplicationIntegrationHostFactory : IStarlightsApp
         try
         {
             browserEnvironment?.ConfigureFactory(factory);
-            host = new IntegrationHost(factory, copiedProperties, options.UseTestAuthentication, browserEnvironment);
+            var applicationFactory = new StarlightsWebApplicationFactory(factory);
+            host = new IntegrationHost(applicationFactory, copiedProperties, options.UseTestAuthentication, browserEnvironment);
             hostAccessor.Host = host;
             return host;
         }
@@ -194,23 +207,30 @@ public sealed class StarlightsApplicationIntegrationHostFactory : IStarlightsApp
     }
 
 
-    private sealed class StarlightsWebApplicationFactory :
-        WebApplicationFactory<Starlights.Application.Program>,
-        IIntegrationApplicationFactory
+    private sealed class StarlightsWebApplicationFactory : IIntegrationApplicationFactory
     {
+        private readonly WebApplicationFactory<Starlights.Application.Program> _factory;
+
+        public StarlightsWebApplicationFactory(WebApplicationFactory<Starlights.Application.Program> factory)
+        {
+            _factory = factory;
+        }
+
+        public IServiceProvider Services => _factory.Services;
+
         public HttpClient CreateClient(Uri address)
         {
-            var tokensClient = CreateClient(new WebApplicationFactoryClientOptions
+            var tokensClient = _factory.CreateClient(new WebApplicationFactoryClientOptions
             {
                 BaseAddress = address,
                 HandleCookies = false
             });
-            return CreateDefaultClient(address, new IntegrationAntiforgeryHandler(tokensClient));
+            return _factory.CreateDefaultClient(address, new IntegrationAntiforgeryHandler(tokensClient));
         }
 
         public HttpClient CreateBrowserClient(Uri address, bool handleCookies)
         {
-            return CreateClient(new WebApplicationFactoryClientOptions
+            return _factory.CreateClient(new WebApplicationFactoryClientOptions
             {
                 BaseAddress = address,
                 AllowAutoRedirect = false,
@@ -218,9 +238,14 @@ public sealed class StarlightsApplicationIntegrationHostFactory : IStarlightsApp
             });
         }
 
-        public new void Dispose()
+        public void Dispose()
         {
-            base.Dispose();
+            _factory.Dispose();
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            return _factory.DisposeAsync();
         }
 
     }
