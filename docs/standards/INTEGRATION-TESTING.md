@@ -25,6 +25,13 @@ verification.
   harness and driver infrastructure tests in `Starlights.Integration.Harness.Tests`
   and Reqnroll scenarios in `Integration.Acceptance.Tests`, using the same
   harness and drivers.
+- **Build independence:** The integration harness must not directly or transitively
+  require a frontend JavaScript project, generated frontend `dist` directory or
+  frontend build as a metadata or reference output. Backend and AppHost
+  project references may remain when the harness starts the application; JavaScript
+  applications remain runtime resources owned by AppHost. Browser journeys may
+  require Node and installed frontend dependencies when they execute, but API and
+  backend integration builds must remain possible without frontend build artifacts.
 - **Base class and host:** Derive test classes from the harness
   [IntegrationTestBase](../../src/testing/harness/Starlights.Integration.Harness/IntegrationTestBase.cs)
   hierarchy: `NewIntegrationTestBase` for in-process host tests and
