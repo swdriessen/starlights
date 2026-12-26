@@ -24,11 +24,11 @@
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "lucide-react": "^1.79.0",
+    "lucide-react": "^1.96.0",
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
-    "@types/node": "^26.6.7",
-    "oxlint": "^1.95.0"
+    "@types/node": "^26.6.12",
+    "oxlint": "^1.99.0"
   }
 }

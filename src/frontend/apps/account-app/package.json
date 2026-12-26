@@ -11,24 +11,24 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@hookform/resolvers": "^7.0.9",
+    "@hookform/resolvers": "^7.0.29",
     "@starlights/api-client": "file:../../packages/api-client",
     "@starlights/ui-framework": "file:../../packages/ui-framework",
     "@tailwindcss/vite": "^4.3.5",
-    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-query": "^5.108.10",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-hook-form": "^7.92.0",
-    "react-router-dom": "^7.18.7",
+    "react-hook-form": "^7.94.0",
+    "react-router-dom": "^7.18.8",
     "tailwindcss": "^4.3.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^26.6.7",
-    "@types/react": "^19.3.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
-    "typescript": "~7.0.2",
-    "vite": "^8.3.8"
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "~7.1.2",
+    "vite": "^8.4.6"
   }
 }

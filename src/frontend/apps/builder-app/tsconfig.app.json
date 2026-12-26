@@ -25,7 +25,6 @@
     "forceConsistentCasingInFileNames": true,
 
     // shadcn addition
-    "ignoreDeprecations": "6.0",
     "paths": {
       "@/*": ["./src/*"],
       "@starlights/api-client": ["../../packages/api-client/src/index.ts"],
