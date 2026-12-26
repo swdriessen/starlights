@@ -11,27 +11,12 @@
 - [Private file library](#private-file-library)
 
 Use the [local setup instructions](../../README.md#getting-started) to start Aspire
-and provision a demo account. This reference describes the current account and
-private-file operations, not completion of the target Character redesign.
-Run the operator commands below from the repository root in PowerShell.
-After a timeout or cancellation of the dashboard account-creation command,
-check whether the account exists before retrying.
+and register an account. This reference describes the current account
+and private-file operations, not completion of the target Character redesign.
 
 ## Account administration
 
 The Characters migration host explicitly runs without an authenticated user. It can construct the ownership-aware persistence services for schema migration without impersonating an account or bypassing ownership checks for Character operations.
-
-From a private operator terminal, supply the SQL Server connection string for the same database used by Aspire through `ConnectionStrings__starlights-db` (or an operator-managed configuration provider). Do not commit credentials or pass passwords as command arguments:
-
-```powershell
-${env:ConnectionStrings__starlights-db} = "<operator-connection-string>"
-dotnet run --project src\apps\Starlights.Application --no-launch-profile -- accounts create <username>
-dotnet run --project src\apps\Starlights.Application --no-launch-profile -- accounts reset-password <username>
-dotnet run --project src\apps\Starlights.Application --no-launch-profile -- accounts disable <username>
-dotnet run --project src\apps\Starlights.Application --no-launch-profile -- accounts enable <username>
-```
-
-Create and reset prompt for the password twice without echoing it; redirected password input is rejected. Passwords must satisfy the configured [password policy](#account-settings). Operator-created accounts require a unique username, but no email or profile. Without an email address, only the operator can reset the password. A signed-in user can add an address through `change-email`.
 
 ### Self-service accounts
 

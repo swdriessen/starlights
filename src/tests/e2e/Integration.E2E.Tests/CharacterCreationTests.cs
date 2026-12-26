@@ -1,8 +1,10 @@
 using System.Text.Json;
 using Microsoft.Playwright;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Starlights.Integration.Drivers.Identity;
 using Starlights.Integration.E2E.Tests.Hosting;
 using Starlights.Integration.E2E.Tests.Pages;
+using Starlights.Integration.Extensions;
 
 namespace Starlights.Integration.E2E.Tests;
 
@@ -11,11 +13,18 @@ namespace Starlights.Integration.E2E.Tests;
 /// </summary>
 [TestClass]
 [Ignore("Temporarily disabled while existing E2E tests are reworked for the account gateway.")]
-public sealed class CharacterCreationTests(TestContext testContext)
+public sealed class CharacterCreationTests(TestContext testContext) : BrowserIntegrationTestBase
 {
-    private E2EHost? _host;
+    private E2EHost? _browser;
 
-    private E2EHost Host => _host ?? throw new InvalidOperationException("The Character browser is not initialized.");
+    private E2EHost Browser => _browser ?? throw new InvalidOperationException("The Character browser is not initialized.");
+
+    protected override bool UseAspire => true;
+
+    protected override void ConfigureIntegrationHost(IntegrationHostBuilder builder)
+    {
+        builder.WithDriver<IdentityDriver>().WithAspireBuilder();
+    }
 
     /// <summary>
     /// Starts an isolated application and signs in to the Character builder.
@@ -23,17 +32,16 @@ public sealed class CharacterCreationTests(TestContext testContext)
     [TestInitialize]
     public async Task StartBrowserAsync()
     {
-        _host = await E2EHost.CreateBuilder(testContext)
-            .WithBuilderApp()
-            .WithDashboard()
+        _browser = await E2EHost.CreateBuilder(testContext)
+            .WithIntegrationHost(Host)
             .WithVideo("create-adventurer.webm")
             .BuildAsync(testContext.CancellationToken);
         var password = $"Aa1!{Guid.NewGuid():N}";
-        var dashboard = Host.GetPage<AspireDashboardPage>();
-        await dashboard.CreateDemoAccountAsync(password);
-        var signIn = Host.GetPage<SignInPage>();
+        var username = "character-" + Guid.NewGuid().ToString("N");
+        await Host.GetDriver<IdentityDriver>().CreateAccount(username, password);
+        var signIn = Browser.GetPage<SignInPage>();
         await signIn.OpenAsync();
-        await signIn.SignInAsync("demo", password);
+        await signIn.SignInAsync(username, password);
         await Assertions.Expect(signIn.SignOutButton).ToBeVisibleAsync();
     }
 
@@ -43,9 +51,9 @@ public sealed class CharacterCreationTests(TestContext testContext)
     [TestCleanup]
     public async Task StopBrowserAsync()
     {
-        if (_host is not null)
+        if (_browser is not null)
         {
-            await _host.DisposeAsync();
+            await _browser.DisposeAsync();
         }
     }
 
@@ -59,7 +67,7 @@ public sealed class CharacterCreationTests(TestContext testContext)
     {
         // arrange
         const string characterName = "E2E Adventurer";
-        var creation = Host.GetPage<CharacterCreationPage>();
+        var creation = Browser.GetPage<CharacterCreationPage>();
         await creation.OpenAsync();
 
         // act
@@ -70,9 +78,9 @@ public sealed class CharacterCreationTests(TestContext testContext)
         using var created = JsonDocument.Parse(await response.TextAsync());
         var characterId = created.RootElement.GetProperty("id").GetGuid();
         Assert.AreNotEqual(Guid.Empty, characterId);
-        var address = new Uri(Host.Address, $"/characters/{characterId}");
-        await Assertions.Expect(Host.Page).ToHaveURLAsync(address.AbsoluteUri);
-        var character = Host.GetPage<CharacterPage>();
+        var address = new Uri(Browser.Address, $"/characters/{characterId}");
+        await Assertions.Expect(Browser.Page).ToHaveURLAsync(address.AbsoluteUri);
+        var character = Browser.GetPage<CharacterPage>();
         await character.OpenAsync(address);
         await Assertions.Expect(character.Name(characterName)).ToBeVisibleAsync();
     }

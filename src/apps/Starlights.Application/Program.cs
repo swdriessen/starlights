@@ -1,7 +1,6 @@
 using Scalar.AspNetCore;
 using Starlights.Modules.Identity;
 using Starlights.Modules.FileManagement;
-using Starlights.Modules.Identity.Accounts;
 using Starlights.Modules.Characters.Data.EntityFramework;
 using Starlights.Modules.Characters.Data.EntityFramework.EventProcessing;
 using Starlights.Modules.Characters.Endpoints;
@@ -21,21 +20,13 @@ public sealed class Program
 {
     public static async Task<int> Main(string[] args)
     {
-        var accountCommand = args is ["accounts", ..];
-        var builder = WebApplication.CreateBuilder(accountCommand ? [] : args);
+        var builder = WebApplication.CreateBuilder(args);
         builder.AddServiceDefaults();
 
         builder.Services.AddAuthorization();
         builder.Services.AddOpenApi();
         builder.Services.AddValidation();
         builder.Services.AddProblemDetails();
-
-        if (accountCommand)
-        {
-            builder.AddIdentityModule();
-            await using var operatorHost = builder.Build();
-            return await AccountCommands.RunAsync(operatorHost.Services, args[1..]);
-        }
 
         builder.Services.AddCors(options =>
         {

@@ -66,9 +66,9 @@ the default) or `1080` (1920×1080).
 
 The CLI uses Aspire's existing CLI to start this checkout with
 `--isolated --verification`, wait for the builder, and discover its actual URL.
-Playwright sets a generated session-only demo password in the dashboard,
-runs **Create demo account**, then signs in, signs out, and signs in again
-through the builder UI. The `smoke` command stops after this sign-in journey.
+Playwright registers and confirms a generated session-only account through the
+account UI, then signs in, signs out, and signs in again through the builder UI.
+The `smoke` command stops after this sign-in journey.
 The separate `smoke2` command continues by creating a level 3 Human Fighter
 with the Soldier background and Champion subclass, then verifies that its
 saved build reopens with a ready sheet. Both commands accept the same browser

@@ -1,11 +1,19 @@
-<Project Sdk="Aspire.AppHost.Sdk/17.0.2">
+<Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <UserSecretsId>cbb03bdb-5460-46ee-8472-49e071fcb55d</UserSecretsId>
-  </PropertyGroup>
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<UserSecretsId>cbb03bdb-5460-46ee-8472-49e071fcb55d</UserSecretsId>
+		<NoWarn>$(NoWarn);ASPIRERESOURCETRAITS001</NoWarn>
+	</PropertyGroup>
 
-  <ItemGroup>
+	<ItemGroup>
+		<Using Include="Aspire.Hosting.JavaScript" />
+		<Using Include="Aspire.Hosting.Yarp.Transforms" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Aspire.Hosting.AppHost" />
+		<PackageReference Include="Aspire.Hosting.Dotnet" />
     <PackageReference Include="Aspire.Hosting.DevTunnels" />
     <PackageReference Include="Aspire.Hosting.JavaScript" />
     <PackageReference Include="Aspire.Hosting.SqlServer" />

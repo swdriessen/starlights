@@ -128,4 +128,21 @@ internal sealed class AspireCli(string sourcePath)
         }
         return url.AbsoluteUri;
     }
+
+    internal static Uri MailpitUrl(JsonElement description)
+    {
+        var resources = description.GetProperty("resources").EnumerateArray()
+            .Where(resource => resource.GetProperty("displayName").GetString() == "mailpit").ToArray();
+        if (resources.Length != 1)
+        {
+            throw new InvalidOperationException("Expected exactly one Mailpit resource.");
+        }
+        var endpoints = resources[0].GetProperty("urls").EnumerateArray()
+            .Where(endpoint => endpoint.GetProperty("name").GetString() == "http").ToArray();
+        if (endpoints.Length != 1)
+        {
+            throw new InvalidOperationException("Expected one Mailpit HTTP endpoint.");
+        }
+        return new Uri(endpoints[0].GetProperty("url").GetString()!, UriKind.Absolute);
+    }
 }

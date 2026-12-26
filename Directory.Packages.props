@@ -6,7 +6,7 @@
   <PropertyGroup Label="Package Versions">
     <MicrosoftExtensionsVersion>11.0.1</MicrosoftExtensionsVersion>
     <EntityFrameworkCoreVersion>11.0.1</EntityFrameworkCoreVersion>
-    <AspireVersion>17.0.0</AspireVersion>
+    <AspireVersion>17.0.2</AspireVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
@@ -21,12 +21,16 @@
     <PackageVersion Include="System.CommandLine" Version="2.0.0" />
     <PackageVersion Include="SkiaSharp" Version="4.157.0" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.157.0" />
+    <!-- transient packages with CVE fixes -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
   <ItemGroup Label="Aspire">
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="11.1.0" />
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.1.0" />
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
-    <PackageVersion Include="Aspire.Hosting.SqlServer" Version="17.0.2" />
+		<PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.2" />
+		<PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.2" />
+		<PackageVersion Include="Aspire.Hosting.SqlServer" Version="17.0.2" />
     <PackageVersion Include="Aspire.Hosting.Azure.Storage" Version="17.0.2" />
     <PackageVersion Include="Aspire.Hosting.Javascript" Version="17.0.2" />
     <PackageVersion Include="Aspire.Hosting.DevTunnels" Version="17.0.2" />

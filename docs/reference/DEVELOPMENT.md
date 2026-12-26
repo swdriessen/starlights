@@ -41,13 +41,8 @@ builds the shared packages before starting frontend apps. Node.js and npm must
 be available; dependency installation may require registry access. Normal
 development startup uses the same preparation.
 The isolated AppHost does not inherit the normal AppHost's user secrets.
-To provision a demo account, set the secret parameter
-**verification-demo-password** in the Aspire dashboard, then select **Create
-demo account** on the running **backend** resource. The username is `demo`;
-the password must meet the Identity password policy. Leave **Save to user
-secrets** unchecked for a session-only value. Account creation is a separate
-dashboard command; it does not happen automatically at startup. Changing the
-parameter does not change an existing account's password.
+Verification accounts are created by the real account registration flow and are
+discarded with the session-only SQL Server and data volume.
 
 Stop only this AppHost when finished:
 
@@ -134,9 +129,8 @@ own navigation and locators, while scenario assertions remain in each test.
 
 `WithDashboard()` opts into an authenticated dashboard on dynamic loopback ports
 and re-enables interactivity, which Aspire's testing defaults disable.
-The Character test sets a generated, session-only verification password without
-saving it to user secrets, runs **Create demo account** on the backend resource,
-signs in through the Character builder, and selects
+The Character test creates a generated test account through the integration
+host, signs in through the Character builder, and selects
 **Adventurer / SRD 5.2.1 catalog v3.0.0**, creates a Character and reopens it to
 verify persistence. It makes no Element selections and attaches
 `create-adventurer.webm`.

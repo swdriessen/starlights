@@ -12,7 +12,6 @@ If you'd like to see the project grow, please consider giving it a star :star:
 
 - [Getting started](#getting-started)
   - [Prerequisites](#prerequisites)
-  - [Configure a demo account](#configure-a-demo-account)
   - [Run the application](#run-the-application)
 - [Architecture](#architecture)
 - [Agentic workflow](#agentic-workflow)
@@ -41,25 +40,6 @@ git clone https://github.com/swdriessen/starlights.git
 cd starlights
 ```
 
-### Configure a demo account
-
-The builder requires an account. Register through the account app, or
-optionally create a demo account. To use the demo account, set a local demo
-password at the masked prompt before starting Aspire:
-
-```shell
-aspire secret set DemoAccount:Password
-```
-
-Use at least six characters, including an uppercase letter, a lowercase
-letter, a digit and a non-alphanumeric character. Aspire stores the secret in
-the local Development secrets file; protect access to your machine and
-dashboard.
-
-Aspire 17 imports existing .NET user secrets the first time its Development
-secrets file is created. After that, use `aspire secret set` rather than
-`dotnet user-secrets` to update the password used by Aspire.
-
 ### Run the application
 
 From the repository root, install the frontend workspace dependencies and
@@ -81,12 +61,6 @@ Open `http://starlights.dev.localhost/` for the landing page,
 `/account` for account operations and `/builder` for the builder. These
 paths share one origin and session; direct frontend ports do not. Registration
 emails appear in the **mailpit** resource in the Aspire dashboard.
-
-To use the optional demo account, wait for **backend** to run, then select
-**Create demo account** on its dashboard resource and sign in as `demo`
-using the password you set. If the account already exists,
-creation fails and changing the secret does not change its password; see
-[account administration](docs/reference/LOCAL-OPERATIONS.md#account-administration).
 
 For development commands, tests and a disposable verification environment, see
 the [development and verification reference](docs/reference/DEVELOPMENT.md).

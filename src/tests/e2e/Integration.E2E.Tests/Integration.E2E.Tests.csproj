@@ -9,6 +9,7 @@
 		<PackageReference Include="Microsoft.Playwright" />
 		<ProjectReference Include="..\..\..\aspire\Starlights.AppHost\Starlights.AppHost.csproj" />
 		<ProjectReference Include="..\..\..\testing\harness\Starlights.Integration.Harness\Starlights.Integration.Harness.csproj" />
+		<ProjectReference Include="..\..\..\testing\drivers\Integration.Drivers.Identity\Integration.Drivers.Identity.csproj" />
 	</ItemGroup>
 
 </Project>

@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Net.Http.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
 namespace Starlights.Cli;
@@ -16,54 +18,80 @@ internal static class BrowserSmoke
         return page.GetByRole(AriaRole.Button, new() { Name = name, Exact = true });
     }
 
-    internal static async Task ProvisionDemoAsync(IBrowser browser, string dashboardUrl, string password, string? videoPath, int resolution)
+    internal static async Task<string> RegisterAccountAsync(
+        IBrowser browser, string builderUrl, Uri mailpitUrl, string password, string? videoPath, int resolution,
+        CancellationToken cancellationToken)
     {
         await using var recording = await BrowserRecording.StartAsync(browser, videoPath, resolution, ignoreHttpsErrors: true);
         var page = recording.Page;
         page.SetDefaultTimeout(30_000);
-        Console.Error.WriteLine("Setting the session-only demo password in the dashboard.");
-        await page.GotoAsync(dashboardUrl);
-        await page.GetByRole(AriaRole.Link, new() { Name = "verification-demo-password", Exact = true }).ClickAsync();
-        var value = page.GetByRole(AriaRole.Region, new() { Name = "Value", Exact = true });
-        await value.Locator("input[type=password]").FillAsync(password);
-        await value.GetByRole(AriaRole.Checkbox, new() { Name = "Save to user secrets" }).UncheckAsync();
-        await value.GetByRole(AriaRole.Button, new() { Name = "Set parameter", Exact = true }).ClickAsync();
-        await value.GetByRole(AriaRole.Button, new() { Name = "Delete value", Exact = true }).WaitForAsync();
+        var username = "smoke-" + Guid.NewGuid().ToString("N");
+        var email = username + "@example.test";
+        Console.Error.WriteLine("Registering and confirming a verification account through the account UI.");
+        await page.GotoAsync(new Uri(new Uri(builderUrl), "/account/register").AbsoluteUri);
+        await page.GetByLabel("Username", new() { Exact = true }).FillAsync(username);
+        await page.GetByLabel("Email address").FillAsync(email);
+        await page.GetByLabel("Password").FillAsync(password);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Register", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Status).WaitForAsync();
 
-        Console.Error.WriteLine("Creating the demo account through the backend dashboard command.");
-        await page.GetByRole(AriaRole.Link, new() { Name = "backend", Exact = true }).ClickAsync();
-        await page.GetByRole(AriaRole.Region, new() { Name = "Status", Exact = true })
-            .GetByRole(AriaRole.Button, new() { Name = "Actions for backend", Exact = true }).ClickAsync();
-        await page.GetByText("Create demo account", new() { Exact = true }).ClickAsync();
-        await Button(page, "Notifications").ClickAsync();
-        await page.GetByText("Demo account created.", new() { Exact = true }).WaitForAsync(new() { Timeout = 90_000 });
+        var link = await ReadConfirmationLinkAsync(mailpitUrl, email, cancellationToken);
+        await page.GotoAsync(link.AbsoluteUri);
+        await page.GetByLabel("Password").FillAsync(password);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Confirm email", Exact = true }).ClickAsync();
+        await page.GetByText("Email confirmed. Please sign in.").WaitForAsync();
+        return username;
     }
 
-    internal static async Task VerifyLoginAsync(IBrowser browser, string url, string password, string? videoPath, int resolution)
+    private static async Task<Uri> ReadConfirmationLinkAsync(Uri mailpitUrl, string email, CancellationToken cancellationToken)
+    {
+        using var client = new HttpClient { BaseAddress = mailpitUrl };
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(TimeSpan.FromSeconds(60));
+        while (true)
+        {
+            var search = await client.GetFromJsonAsync<JsonElement>(
+                $"/api/v1/search?query={Uri.EscapeDataString($"to:{email}")}", budget.Token);
+            foreach (var item in search.GetProperty("messages").EnumerateArray())
+            {
+                var message = await client.GetFromJsonAsync<JsonElement>(
+                    $"/api/v1/message/{item.GetProperty("ID").GetString()}", budget.Token);
+                var text = message.GetProperty("Text").GetString() ?? string.Empty;
+                var match = Regex.Match(text, @"https?://\S+");
+                if (match.Success && Uri.TryCreate(match.Value, UriKind.Absolute, out var link))
+                {
+                    return link;
+                }
+            }
+            await Task.Delay(TimeSpan.FromMilliseconds(250), budget.Token);
+        }
+    }
+
+    internal static async Task VerifyLoginAsync(IBrowser browser, string url, string username, string password, string? videoPath, int resolution)
     {
         await using var recording = await BrowserRecording.StartAsync(browser, videoPath, resolution);
         var page = recording.Page;
         Console.Error.WriteLine("Signing in through the real builder UI.");
         await page.GotoAsync(url);
-        await SignInAsync(page, password);
+        await SignInAsync(page, username, password);
         Console.Error.WriteLine("Signing out and verifying the sign-in screen.");
         await Button(page, "Sign out").ClickAsync();
         await Button(page, "Sign in").WaitForAsync();
         Console.Error.WriteLine("Signing in again with the same account.");
-        await SignInAsync(page, password);
+        await SignInAsync(page, username, password);
     }
 
-    internal static async Task VerifyLoginAndCreateCharacterAsync(IBrowser browser, string url, string password, string? videoPath, int resolution)
+    internal static async Task VerifyLoginAndCreateCharacterAsync(IBrowser browser, string url, string username, string password, string? videoPath, int resolution)
     {
         await using var recording = await BrowserRecording.StartAsync(browser, videoPath, resolution);
         var page = recording.Page;
         page.SetDefaultTimeout(30_000);
         Console.Error.WriteLine("Signing in, signing out, and signing in again through the real builder UI.");
         await page.GotoAsync(url);
-        await SignInAsync(page, password);
+        await SignInAsync(page, username, password);
         await Button(page, "Sign out").ClickAsync();
         await Button(page, "Sign in").WaitForAsync();
-        await SignInAsync(page, password);
+        await SignInAsync(page, username, password);
 
         Console.Error.WriteLine("Creating a level 3 Human Fighter with the Soldier background.");
         var characterId = await CreateHumanFighterCharacterAsync(page, url);
@@ -338,9 +366,9 @@ internal static class BrowserSmoke
         }
     }
 
-    private static async Task SignInAsync(IPage page, string password)
+    private static async Task SignInAsync(IPage page, string username, string password)
     {
-        await page.GetByRole(AriaRole.Textbox, new() { Name = "Username", Exact = true }).FillAsync("demo");
+        await page.GetByRole(AriaRole.Textbox, new() { Name = "Username", Exact = true }).FillAsync(username);
         await page.GetByRole(AriaRole.Textbox, new() { Name = "Password", Exact = true }).FillAsync(password);
         await Button(page, "Sign in").ClickAsync();
         await Button(page, "Sign out").WaitForAsync();

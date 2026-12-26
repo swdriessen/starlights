@@ -8,6 +8,9 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Modules.Identity\Modules.Identity.csproj" />
-    <ProjectReference Include="..\..\..\apps\Starlights.Application\Starlights.Application.csproj" />
+    <ProjectReference Include="..\..\characters\Modules.Characters\Modules.Characters.csproj" />
+    <ProjectReference Include="..\..\characters\Modules.Characters.Endpoints\Modules.Characters.Endpoints.csproj" />
+    <ProjectReference Include="..\..\file-management\Modules.FileManagement\Modules.FileManagement.csproj" />
+    <ProjectReference Include="..\..\..\platform\Starlights.Platform.Hosting\Starlights.Platform.Hosting.csproj" />
   </ItemGroup>
 </Project>

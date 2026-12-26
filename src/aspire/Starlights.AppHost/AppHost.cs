@@ -1,56 +1,52 @@
-using Aspire.Hosting.Yarp;
-using Aspire.Hosting.ApplicationModel;
-using Aspire.Hosting.JavaScript;
-using Aspire.Hosting.Yarp.Transforms;
+using Starlights.AppHost.Extensions;
 
-if (args is ["--demo-account-terminal"])
-{
-    return await DemoAccountCommandExtensions.RunTerminalAsync();
-}
+var integrationContext = new IntegrationContext(args);
+var builder = DistributedApplication.CreateBuilder(integrationContext.SanitizeArgs());
 
-var verification = args.Contains("--verification", StringComparer.Ordinal);
-if (verification && args.Contains("--demo-account-terminal", StringComparer.Ordinal))
+if (integrationContext.IsIntegrationMode && !builder.ExecutionContext.IsRunMode)
 {
-    Console.Error.WriteLine("The demo account terminal cannot be started in verification mode.");
+    Console.Error.WriteLine("Integration mode is only available when running the AppHost locally.");
     return 1;
 }
 
-var appHostArgs = args.Where(arg => !string.Equals(arg, "--verification", StringComparison.Ordinal)).ToArray();
-var builder = DistributedApplication.CreateBuilder(appHostArgs);
-if (verification && !builder.ExecutionContext.IsRunMode)
-{
-    Console.Error.WriteLine("Verification mode is only available when running the AppHost locally.");
-    return 1;
-}
+var admin = builder.AddParameter("admin-password", secret: true);
+admin.WithTags(["parameters"]);
 
-var sqlServer = builder.AddSqlServer("sql-server", port: verification ? null : 61070);
-if (!verification)
-{
-    sqlServer.WithLifetime(ContainerLifetime.Persistent)
-        .WithDataVolume();
-}
+// configure the SQL server
+var sqlServer = builder.AddSqlServer("sql-server", port: integrationContext.IsIntegrationMode ? null : 61070)
+    .ConfigureWhen(integrationContext.IsNormalMode, server =>
+    {
+        // in integration mode, we don't persist the database
+        server.WithLifetime(ContainerLifetime.Persistent)
+            .WithDataVolume();
+    })
+    .WithTags(["persistence"]);
 
-var database = sqlServer.AddDatabase("starlights-db", "starlights-db-env");
+var database = sqlServer.AddDatabase("starlights-db", "starlights-db-env")
+                        .WithTags(["persistence"]);
 
-var application = builder.AddProject<Projects.Starlights_Application>("backend")
-    .WithUrls(context => context.Urls.ForEach(url => url.DisplayLocation = UrlDisplayLocation.DetailsOnly))
-    .WithScalarCommand()
-    .WithScalarUrl()
-    .WithReference(database)
-    .WaitFor(database);
-
+// configure the file storage
 var files = builder.AddAzureStorage("file-storage")
     .RunAsEmulator(emulator =>
     {
         emulator.WithArgs("--skipApiVersionCheck");
-        if (!verification)
-        {
-            emulator.WithDataVolume();
-        }
+        emulator.ConfigureWhen(integrationContext.IsNormalMode, em => em.WithDataVolume());
     })
-    .AddBlobs("files");
-application.WithReference(files).WaitFor(files);
+    .AddBlobs("files")
+    .WithTags(["persistence"]);
 
+// configure the API backend
+var application = builder.AddDotnetProject("backend", @"../../apps/Starlights.Application")
+    .WithUrls(context => context.Urls.ForEach(url => url.DisplayLocation = UrlDisplayLocation.DetailsOnly))
+    .WithScalarCommand()
+    .WithScalarUrl()
+    .WithReference(database)
+    .WaitFor(database)
+    .WithReference(files)
+    .WaitFor(files)
+    .WithTags(["api"]);
+
+// configure local SMTP for development
 if (builder.ExecutionContext.IsRunMode)
 {
     // Account email always goes to this local inbox, which never forwards it. These environment variables take
@@ -60,36 +56,29 @@ if (builder.ExecutionContext.IsRunMode)
         .WaitFor(mailpit)
         .WithEnvironment("Email__Delivery", "Mailpit")
         .WithEnvironment("Identity__Registration__Enabled", "true");
+}
 
+// local development configuration
+if (builder.ExecutionContext.IsRunMode)
+{
     var migrationResource = builder.AddMigrationsResource("migrations");
 
-    var identity = migrationResource.WithMigrationWorker<Projects.Modules_Identity_MigrationService>("identity-context")
+    var identity = migrationResource.WithMigrationWorker("identity-context", "../../modules/identity/Modules.Identity.MigrationService/Modules.Identity.MigrationService.csproj")
         .WithReference(database)
         .WaitFor(database);
 
-    if (verification)
-    {
-        var demoPassword = builder.AddParameter("verification-demo-password", secret: true)
-            .AsOptional();
-        application.WithDemoAccountCommand(builder.Configuration, database.Resource, demoPassword.Resource);
-    }
-    else
-    {
-        application.WithDemoAccountCommand(builder.Configuration, database.Resource);
-    }
-
-    var fileManagement = migrationResource.WithMigrationWorker<Projects.Modules_FileManagement_MigrationService>("file-management-context")
+    var fileManagement = migrationResource.WithMigrationWorker("file-management-context", "../../modules/file-management/Modules.FileManagement.MigrationService/Modules.FileManagement.MigrationService.csproj")
         .WithReference(database)
         .WithReference(files)
         .WaitForCompletion(identity)
         .WaitFor(files);
-    application.WaitForCompletion(fileManagement);
 
-    var characters = migrationResource.WithMigrationWorker<Projects.Modules_Characters_Data_EntityFramework_MigrationService>("characters-context")
+    var characters = migrationResource.WithMigrationWorker("characters-context", "../../modules/characters/Modules.Characters.Data.EntityFramework.MigrationService/Modules.Characters.Data.EntityFramework.MigrationService.csproj")
         .WithReference(database)
         .WaitForCompletion(identity);
 
     // wait for the migration services to complete before starting the application
+    application.WaitForCompletion(fileManagement);
     application.WaitForCompletion(characters);
     application.WaitForCompletion(identity);
 }
@@ -134,13 +123,13 @@ if (builder.ExecutionContext.IsRunMode)
         .WaitFor(application)
         .WaitForCompletion(frontendWorkspace);
 
-    if (!verification)
+    if (!integrationContext.IsIntegrationMode)
     {
         landingPage.WithEnvironment("VITE_SHOWCASE_URL", showcase.GetEndpoint("http"));
     }
 
     var proxy = builder.AddYarp("local-proxy")
-        .WithHostPort(verification ? null : 80)
+        .WithHostPort(integrationContext.IsIntegrationMode ? null : 80)
         .WithConfiguration(yarp =>
         {
             yarp.AddRoute("/api/{**catch-all}", application);
@@ -152,7 +141,7 @@ if (builder.ExecutionContext.IsRunMode)
             yarp.AddRoute("/{**catch-all:regex(^(?!homebrew(/|$)).*)}", landingPage);
         });
 
-    if (verification)
+    if (integrationContext.IsIntegrationMode)
     {
         application.WithEnvironment("Identity__Links__PublicBaseUrl",
             ReferenceExpression.Create($"{proxy.GetEndpoint("http")}/account"));
@@ -162,7 +151,7 @@ if (builder.ExecutionContext.IsRunMode)
         application.WithEnvironment("Identity__Links__PublicBaseUrl", "http://starlights.dev.localhost/account");
     }
 
-    if (!verification)
+    if (!integrationContext.IsIntegrationMode)
     {
         builder.AddJavaScriptApp("app-content-manager", "../../frontend/apps/content-manager", "dev")
             .WithNpm(install: false)
@@ -175,7 +164,7 @@ if (builder.ExecutionContext.IsRunMode)
     }
 }
 
-if (builder.ExecutionContext.IsRunMode && !verification)
+if (builder.ExecutionContext.IsRunMode && !integrationContext.IsIntegrationMode)
 {
     // this section allows access to the frontend from outside the local network using a developer tunnel
     // this does not start the tunnel automatically, the tunnel must be started explicitly
@@ -201,3 +190,4 @@ if (builder.ExecutionContext.IsRunMode && !verification)
 
 builder.Build().Run();
 return 0;
+

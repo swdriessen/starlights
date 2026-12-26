@@ -24,7 +24,7 @@ internal sealed class CliParser
 
     internal CliParser()
     {
-        SmokeCommand = _smokeOptions.CreateCommand("smoke", "Verify demo sign-in/out/in in an isolated Aspire environment.");
+        SmokeCommand = _smokeOptions.CreateCommand("smoke", "Verify account registration and sign-in/out/in in an isolated Aspire environment.");
         Smoke2Command = _smoke2Options.CreateCommand("smoke2", "Create and verify a level 3 Human Fighter with the Soldier background.");
         var verify = new Command("verify", "Run verification workflows.") { SmokeCommand, Smoke2Command };
         ScanCommand = new Command("scan", "Collect improvement signals (default: build and test using PowerShell 7.2+).")

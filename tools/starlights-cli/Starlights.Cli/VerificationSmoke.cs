@@ -73,8 +73,12 @@ internal static class VerificationSmoke
                 "describe", "app-character-builder", "--format", "Json", "--apphost", aspire.AppHostPath
             ], cancellationToken)));
             Console.Error.WriteLine($"Builder: {result.BuilderUrl}");
-            await RunBrowserAsync(browser, dashboard.AbsoluteUri, result.BuilderUrl, password,
-                options, directory, createCharacter, cancellationToken);
+            var mailpitDescription = AspireCli.ParseJson(await aspire.ExecuteAsync([
+                "describe", "--format", "Json", "--apphost", aspire.AppHostPath
+            ], cancellationToken));
+            var mailpitUrl = AspireCli.MailpitUrl(mailpitDescription);
+            await RunBrowserAsync(browser, result.BuilderUrl, password,
+                mailpitUrl, options, directory, createCharacter, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             result.Status = "passed";
         }
@@ -124,7 +128,7 @@ internal static class VerificationSmoke
         return result;
     }
 
-    private static async Task RunBrowserAsync(IBrowser browser, string dashboardUrl, string builderUrl, string password,
+    private static async Task RunBrowserAsync(IBrowser browser, string builderUrl, string password, Uri mailpitUrl,
         SmokeOptions options, string directory, bool createCharacter, CancellationToken cancellationToken)
     {
         var journey = RunJourneyAsync();
@@ -142,14 +146,15 @@ internal static class VerificationSmoke
 
         async Task RunJourneyAsync()
         {
-            await BrowserSmoke.ProvisionDemoAsync(browser, dashboardUrl, password, VideoPath("01-dashboard.webm"), options.Resolution);
+            var username = await BrowserSmoke.RegisterAccountAsync(browser, builderUrl, mailpitUrl, password,
+                VideoPath("01-account.webm"), options.Resolution, cancellationToken);
             if (createCharacter)
             {
-                await BrowserSmoke.VerifyLoginAndCreateCharacterAsync(browser, builderUrl, password, VideoPath("02-builder.webm"), options.Resolution);
+                await BrowserSmoke.VerifyLoginAndCreateCharacterAsync(browser, builderUrl, username, password, VideoPath("02-builder.webm"), options.Resolution);
             }
             else
             {
-                await BrowserSmoke.VerifyLoginAsync(browser, builderUrl, password, VideoPath("02-builder.webm"), options.Resolution);
+                await BrowserSmoke.VerifyLoginAsync(browser, builderUrl, username, password, VideoPath("02-builder.webm"), options.Resolution);
             }
         }
 

@@ -31,7 +31,6 @@ public sealed class AccountJourneyTests : BrowserIntegrationTestBase
         await using var browser = await E2EHost.CreateBuilder(TestContext)
             .WithIntegrationHost(Host)
             .WithVideo($"{TestContext.TestName}.webm")
-            .WithSlowMo(500)
             .BuildAsync(TestContext.CancellationToken);
         var endpoints = Host.Services.GetRequiredService<AspireBrowserEndpoints>();
         using var inbox = new HttpClient { BaseAddress = endpoints.Mailpit };
@@ -56,7 +55,6 @@ public sealed class AccountJourneyTests : BrowserIntegrationTestBase
         await browser.Page.GetByText($"Signed in as {username}", new() { Exact = true }).WaitForAsync();
 
         await browser.Page.WaitForLoadStateAsync(LoadState.NetworkIdle);
-        await browser.TakeScreenshotAsync($"{TestContext.TestName}_builder-loaded.png");
 
         // act - change password
         await account.OpenSettingsAsync();
@@ -65,7 +63,6 @@ public sealed class AccountJourneyTests : BrowserIntegrationTestBase
         await account.SignOutAsync();
         await account.SignInAsync(email, newPassword);
         await browser.Page.GetByText($"Signed in as {username}", new() { Exact = true }).WaitForAsync();
-        await browser.TakeScreenshotAsync($"{TestContext.TestName}_change-password.png");
 
         // act - change email
         await account.OpenSettingsAsync();
@@ -74,11 +71,9 @@ public sealed class AccountJourneyTests : BrowserIntegrationTestBase
             inbox, browser.Address, newEmail, "/account/confirm-email-change", TestContext.CancellationToken);
         await account.ConfirmEmailChangeAsync(changeLink);
         await account.SignInAsync(newEmail, newPassword);
-        await browser.TakeScreenshotAsync($"{TestContext.TestName}_change-email.png");
 
         // assert - changed credentials
         await browser.Page.GetByText($"Signed in as {username}", new() { Exact = true }).WaitForAsync();
-        await browser.TakeScreenshotAsync($"{TestContext.TestName}_changed-credentials.png");
     }
 
     private static async Task<Uri> ReadConfirmationLinkAsync(

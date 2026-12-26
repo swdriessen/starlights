@@ -2,7 +2,6 @@ using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Starlights.Application;
 using Starlights.Modules.Characters.Endpoints;
 using Starlights.Modules.FileManagement;
 using Starlights.Modules.Identity;
@@ -109,16 +108,6 @@ public sealed class PlatformModuleCompositionTests
 
         // assert
         use.Should().Throw<InvalidOperationException>();
-    }
-
-    [TestMethod]
-    public async Task AccountCommand_HandlesInvalidArgumentsWithoutWebModuleStartup()
-    {
-        // act
-        var result = await Program.Main(["accounts"]);
-
-        // assert
-        result.Should().Be(1);
     }
 
     private static void RegisterDirect(WebApplicationBuilder builder, string module)

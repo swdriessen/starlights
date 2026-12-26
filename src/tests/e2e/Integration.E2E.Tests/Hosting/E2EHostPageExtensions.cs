@@ -8,7 +8,6 @@ internal static class E2EHostPageExtensions
     {
         [typeof(LandingPage)] = host => new LandingPage(host.Page, host.Address),
         [typeof(AccountPage)] = host => new AccountPage(host.Page, host.Address),
-        [typeof(AspireDashboardPage)] = host => new AspireDashboardPage(host.Page, host.DashboardAddress),
         [typeof(SignInPage)] = host => new SignInPage(host.Page, host.Address),
         [typeof(CharacterCreationPage)] = host => new CharacterCreationPage(host.Page, host.Address),
         [typeof(CharacterPage)] = host => new CharacterPage(host.Page)
