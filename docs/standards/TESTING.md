@@ -8,6 +8,7 @@
 - [Frameworks and shared infrastructure](#frameworks-and-shared-infrastructure)
 - [Browser verification](#browser-verification)
 - [Execution and evidence](#execution-and-evidence)
+  - [Cross-platform build and CI](#cross-platform-build-and-ci)
 
 These requirements apply to new and changed code and tests. Existing deviations
 are migration work, not precedent. Before the first release, also apply the
@@ -143,6 +144,29 @@ Test execution is not required for a change limited to non-executable comments
 or whitespace, such as adding AAA labels, when it does not affect behavior,
 test discovery, generated artifacts or configuration. This does not waive an
 explicitly requested test or verification required for other changes.
+
+### Cross-platform build and CI
+
+The development CI pipeline runs on Linux
+([`development-build.yml`](../../.github/workflows/development-build.yml)).
+Build, restore, generation and test configuration must therefore work on
+Windows and Linux.
+
+- MSBuild targets and external commands must use cross-platform paths. Prefer
+  forward slashes in project and target path strings and use MSBuild or runtime
+  path APIs rather than hardcoded Windows separators.
+- Literal paths passed from MSBuild to external processes must not contain a
+  backslash as a path separator. This includes `Inputs`, `Outputs`, `Exec`
+  arguments and generated resource paths. For example, use
+  `Content/AuthoredFighter/manifest.json`, not
+  `Content\AuthoredFighter\manifest.json`.
+- Platform-specific shell commands and scripts must be represented explicitly
+  or use a cross-platform equivalent. CI must not depend on PowerShell, CMD,
+  batch syntax or Windows-only tools unless the workflow declares a Windows
+  runner and the equivalent coverage is unnecessary on Linux.
+- Changes to build generation or shared build infrastructure must pass the
+  Linux CI solution build before delivery. A local Windows build alone is not
+  sufficient evidence.
 
 Follow [local workflow verification gates](../agentic-workflow/LOCAL-WORKFLOW.md#gates-and-local-delivery)
 for check timing, resource ownership, independent acceptance and reruns;
