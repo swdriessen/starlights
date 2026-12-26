@@ -72,13 +72,13 @@
     "vaul": "^1.1.2"
   },
   "devDependencies": {
-    "@types/node": "^26.6.10",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.2",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
-    "typescript": "~7.0.2",
-    "vite": "^8.3.8"
+    "typescript": "~7.1.2",
+    "vite": "^8.4.5"
   }
 }
