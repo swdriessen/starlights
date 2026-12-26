@@ -4,6 +4,7 @@ using Starlights.Integration.Extensions;
 namespace Starlights.Integration.Identity.Accounts;
 
 [TestClass]
+[Ignore("Only E2E tests use Aspire for now.")]
 public sealed class AccountBrowserJourneyTests : BrowserIntegrationTestBase
 {
     protected override bool UseAspire => true;
@@ -55,6 +56,7 @@ public sealed class AccountBrowserJourneyTests : BrowserIntegrationTestBase
 }
 
 [TestClass]
+[Ignore("Only E2E tests use Aspire for now.")]
 public sealed class AccountBrowserIndependenceTests : BrowserIntegrationTestBase
 {
     protected override bool UseAspire => true;

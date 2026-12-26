@@ -119,6 +119,9 @@ documented behavior.
 - Prefer immutable values, explicit access modifiers, nullable reference types,
   async I/O and constructor injection. Trust non-nullable DI parameters; add
   null checks only where runtime input requires them.
+- When creating or updating extension methods, declare them in C# 14
+  `extension(...)` blocks. Preserve existing signatures, receiver semantics and
+  behavior when converting methods.
 - Classes with more than three constructor parameters must use explicit
   constructors rather than primary constructors. This is a constructor-syntax
   requirement, separate from the argument-count design targets; it does not

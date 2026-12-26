@@ -4,6 +4,7 @@ using Starlights.Integration.Extensions;
 namespace Starlights.Integration.Harness.Tests;
 
 [TestClass]
+[Ignore("Only E2E tests use Aspire for now.")]
 public sealed class AspireHarnessTests
 {
     public TestContext TestContext { get; set; } = null!;

@@ -5,20 +5,26 @@
 	</PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="..\..\..\rulesets\Starlights.RuleSets.DND5E5.Tests\Fixtures\us02b-authored.json"
+                      LogicalName="Starlights.Integration.Fixtures.us02b-authored.json" />
+    <EmbeddedResource Include="Fixtures\us02b-owner-collision.json"
+                      LogicalName="Starlights.Integration.Fixtures.us02b-owner-collision.json" />
+    <EmbeddedResource Include="Fixtures\us02b-conditional-grant.json"
+                      LogicalName="Starlights.Integration.Fixtures.us02b-conditional-grant.json" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Starlights.Integration.Harness.Tests\Browser\OwnedNodeProcess.cs"
+    <Compile Include="..\..\..\testing\harness\Starlights.Integration.Harness.Tests\Browser\OwnedNodeProcess.cs"
              Link="Harness\Tests\Browser\OwnedNodeProcess.cs" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\drivers\Integration.Drivers.Characters\Integration.Drivers.Characters.csproj" />
-    <ProjectReference Include="..\drivers\Integration.Drivers.Files\Integration.Drivers.Files.csproj" />
-    <ProjectReference Include="..\drivers\Integration.Drivers.Identity\Integration.Drivers.Identity.csproj" />
-    <ProjectReference Include="..\drivers\Integration.Drivers.Rulesets\Integration.Drivers.Rulesets.csproj" />
-    <ProjectReference Include="..\Starlights.Integration.Harness\Starlights.Integration.Harness.csproj" />
+    <ProjectReference Include="..\..\..\testing\drivers\Integration.Drivers.Characters\Integration.Drivers.Characters.csproj" />
+    <ProjectReference Include="..\..\..\testing\drivers\Integration.Drivers.Files\Integration.Drivers.Files.csproj" />
+    <ProjectReference Include="..\..\..\testing\drivers\Integration.Drivers.Identity\Integration.Drivers.Identity.csproj" />
+    <ProjectReference Include="..\..\..\testing\drivers\Integration.Drivers.Rulesets\Integration.Drivers.Rulesets.csproj" />
+    <ProjectReference Include="..\..\..\testing\harness\Starlights.Integration.Harness\Starlights.Integration.Harness.csproj" />
   </ItemGroup>
 
 </Project>

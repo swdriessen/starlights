@@ -28,7 +28,7 @@ public class IntegrationHostBuilderHooks
             .WithTestContext(testContext)
             .WithTestEnvironment(_environment)
             .WithRealAuthentication()
-            .WithEmailInbox()
+            .WithIntegrationEmailInbox()
             .RegisterDriverContext<AccountDriverContext>()
             .WithDriver<IdentityDriver>()
             .WithDriver<AccountDriver>()

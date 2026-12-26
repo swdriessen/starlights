@@ -37,8 +37,6 @@ public static class AuthoredTestPackExtensions
     public const string ExpectedSha256 = "C7637C8CE59671DE93FB9398FB2FB7786774A98FA67A465BB6AF02E82D99D80D";
     /// <summary>The exact fixture Character binding.</summary>
     public static CharacterContentBinding Content => new("test-authored-us02b", "1.0.0", "test:character:authored");
-    /// <summary>The independent third-class fixture binding.</summary>
-    public static CharacterContentBinding ThirdClassContent => new("test-authored-us02b-third", "1.0.0", "test:character:third");
     /// <summary>The isolated same-display-ID owner collision fixture binding.</summary>
     public static CharacterContentBinding OwnerCollisionContent => new("test-authored-owner-collision", "1.0.0", "test:character:collision");
 
@@ -104,23 +102,4 @@ public static class AuthoredTestPackExtensions
         });
     }
 
-    /// <summary>Opts this test host into the separate three-class fixture.</summary>
-    public static IntegrationHostBuilder WithThirdAuthoredClassTestPack(this IntegrationHostBuilder builder)
-    {
-        ArgumentNullException.ThrowIfNull(builder);
-        var binding = ThirdClassContent;
-        var key = new CharacterCapabilityKey("DND5E5", binding.PackId, binding.PackVersion,
-            binding.CharacterElementId, "character-advancement", 2);
-        var descriptor = new RequiredCapabilityDescriptor(key, "Starlights.Integration.Fixtures.us02b-third-class.json",
-            typeof(AuthoredTestPackExtensions).Assembly, "9A7B072F46C26B0727FC01D42360CAEE56CBA894AEF772DD4FD0C1227D86C014",
-            typeof(ContentPackInterpreter), typeof(CharacterComposition), typeof(AuthoredAdvancementCapabilityProvider),
-            AuthoredAdvancementCapabilityProvider.AuthoredAdapterId);
-        return builder.ConfigureServices(services =>
-        {
-            services.RemoveAll<RequiredAuthoredCapabilityKeys>();
-            services.RemoveAll<AuthoredCapabilityDeclarations>();
-            services.AddSingleton(new RequiredAuthoredCapabilityKeys([key]));
-            services.AddSingleton(new AuthoredCapabilityDeclarations([descriptor]));
-        });
-    }
 }

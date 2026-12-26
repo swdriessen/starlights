@@ -3,8 +3,8 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\drivers\Integration.Drivers.Characters\Integration.Drivers.Characters.csproj" />
-    <ProjectReference Include="..\drivers\Integration.Drivers.Identity\Integration.Drivers.Identity.csproj" />
+    <ProjectReference Include="..\..\drivers\Integration.Drivers.Characters\Integration.Drivers.Characters.csproj" />
+    <ProjectReference Include="..\..\drivers\Integration.Drivers.Identity\Integration.Drivers.Identity.csproj" />
     <ProjectReference Include="..\Starlights.Integration.Harness\Starlights.Integration.Harness.csproj" />
   </ItemGroup>
 </Project>

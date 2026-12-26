@@ -14,7 +14,7 @@ namespace Starlights.Integration.Drivers.Identity;
 
 /// <summary>
 /// Performs self-service account requests and returns their unvalidated results.
-/// Requires <see cref="EmailInboxExtensions.WithEmailInbox"/> to read messages.
+/// Requires <see cref="EmailInboxExtensions.WithIntegrationEmailInbox"/> to read messages.
 /// </summary>
 public sealed class AccountDriver(
     IntegrationHost host, BrowserRequestHandler writes, IntegrationTestContext testContext) : IDriver
@@ -200,7 +200,7 @@ public sealed class AccountDriver(
     /// </summary>
     public Task<IReadOnlyList<ReceivedEmail>> ReadInbox()
     {
-        return host.Services.GetRequiredService<EmailInbox>()
+        return host.Services.GetRequiredService<IntegrationEmailService>()
             .ReadAsync(host.Services.GetRequiredService<IEmailQueue>(), testContext.CancellationToken);
     }
 

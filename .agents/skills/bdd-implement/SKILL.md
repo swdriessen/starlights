@@ -21,7 +21,7 @@ the application behavior it describes is what the scenarios prove.
   ambiguous or untestable, stop and ask; changes of meaning go back to
   `/bdd-discover` or `/bdd-formulate`.
 - **Test code only, by default.** Edit only the acceptance project and the
-  `src/tests/integration/drivers/Integration.Drivers.*` projects. Leave
+  `src/testing/drivers/Integration.Drivers.*` projects. Leave
   production code under `src/` unchanged, which keeps the implementation
   small. When a scenario needs behavior the application does not have, the
   scenario is blocked: report it and let the requester decide whether to
@@ -51,7 +51,7 @@ existing automation, because most steps should reuse it:
 | Step definitions | `Integration.Acceptance.Tests/StepDefinitions/` | `[Binding]` classes that translate one step into driver calls and assertions. Bindings are global across classes. |
 | Scenario session | `Integration.Acceptance.Tests/ScenarioSessionContext.cs` | Signed-in session, client and event listener of one scenario. |
 | Hooks | `Integration.Acceptance.Tests/Hooks/IntegrationHostBuilderHooks.cs` | Builds one isolated `IntegrationHost` per scenario, registers drivers with `WithDriver<T>()` and puts `IIntegrationHost` and the session context in the scenario container; disposes them afterward. |
-| Drivers | `src/tests/integration/drivers/Integration.Drivers.*` | `IDriver` classes that own application operations through real HTTP/application boundaries. |
+| Drivers | `src/testing/drivers/Integration.Drivers.*` | `IDriver` classes that own application operations through real HTTP/application boundaries. |
 | Driver context | `IDriverContext` classes beside their drivers | Host-scoped, therefore scenario-scoped, state shared by drivers, such as the last created Character. |
 | Host | `Starlights.Integration.Harness` | `IIntegrationHost`, `Host.GetDriver<T>()`, storage, authentication, browser writes and event observation. |
 

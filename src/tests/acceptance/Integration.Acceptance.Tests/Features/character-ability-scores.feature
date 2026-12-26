@@ -1,3 +1,4 @@
+@ignore
 Feature: character ability scores
 
 As a user

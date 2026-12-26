@@ -213,7 +213,7 @@ public sealed class AccountProtectionTests : AccountTestBase
         {
             options.Delivery = EmailDeliveryMode.Smtp;
             options.Smtp.Host = "smtp.example.test";
-            options.AllowedRecipients = ["*@example.test", "*@" + EmailInbox.MarkerDomain];
+            options.AllowedRecipients = ["*@example.test", "*@" + IntegrationEmailService.MarkerDomain];
         });
     }
 }

@@ -23,7 +23,7 @@ public abstract class AccountTestBase : NewIntegrationTestBase
 
     protected override void ConfigureIntegrationHost(IntegrationHostBuilder builder)
     {
-        builder.RegisterDriverContext<IdentityDriverContext>().WithRealAuthentication().WithEmailInbox()
+        builder.RegisterDriverContext<IdentityDriverContext>().WithRealAuthentication().WithIntegrationEmailInbox()
             .ConfigureServices(services =>
             {
                 services.RemoveAll<TimeProvider>();

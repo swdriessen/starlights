@@ -6,7 +6,7 @@ namespace Starlights.Integration.Drivers.Identity;
 /// <summary>
 /// Captures account messages at the delivery boundary; nothing leaves the test process.
 /// </summary>
-public sealed class EmailInbox : IAccountEmailSender
+public sealed class IntegrationEmailService : IAccountEmailSender
 {
     /// <summary>
     /// The domain of synthetic markers used to detect that delivery has caught up; allow it when restricting recipients.

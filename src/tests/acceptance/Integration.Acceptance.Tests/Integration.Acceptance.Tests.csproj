@@ -9,10 +9,10 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\..\integration\drivers\Integration.Drivers.Characters\Integration.Drivers.Characters.csproj" />
-		<ProjectReference Include="..\..\integration\drivers\Integration.Drivers.Identity\Integration.Drivers.Identity.csproj" />
-		<ProjectReference Include="..\..\integration\drivers\Integration.Drivers.Rulesets\Integration.Drivers.Rulesets.csproj" />
-		<ProjectReference Include="..\..\integration\Starlights.Integration.Harness\Starlights.Integration.Harness.csproj" />
+		<ProjectReference Include="..\..\..\testing\drivers\Integration.Drivers.Characters\Integration.Drivers.Characters.csproj" />
+		<ProjectReference Include="..\..\..\testing\drivers\Integration.Drivers.Identity\Integration.Drivers.Identity.csproj" />
+		<ProjectReference Include="..\..\..\testing\drivers\Integration.Drivers.Rulesets\Integration.Drivers.Rulesets.csproj" />
+		<ProjectReference Include="..\..\..\testing\harness\Starlights.Integration.Harness\Starlights.Integration.Harness.csproj" />
 	</ItemGroup>
 
 </Project>

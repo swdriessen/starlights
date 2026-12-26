@@ -1,5 +1,6 @@
 using Aspire.Hosting.Yarp;
 using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.JavaScript;
 using Aspire.Hosting.Yarp.Transforms;
 
 if (args is ["--demo-account-terminal"])
@@ -95,39 +96,45 @@ if (builder.ExecutionContext.IsRunMode)
 
 if (builder.ExecutionContext.IsRunMode)
 {
-    var characterBuilder = builder.AddJavaScriptApp("app-character-builder", "../../frontend/apps/builder-app", "dev")
+    var frontendWorkspace = builder.AddJavaScriptApp("frontend-workspace", "../../frontend", "build:packages")
+        .WithNpm(install: true, installArgs: ["--no-save", "--no-audit", "--no-fund"]);
+
+    var characterBuilder = builder.AddJavaScriptApp("app-character-builder", "../../frontend/apps/builder-app", "dev:prepared")
+        .WithNpm(install: false)
         .WithEnvironment("BROWSER", "none")
         .WithHttpEndpoint(env: "PORT")
         .WithUrl("http://starlights.dev.localhost/builder", "Builder through gateway")
         .WithExternalHttpEndpoints()
-        .WithReference(application);
+        .WithReference(application)
+        .WaitForCompletion(frontendWorkspace);
 
     var account = builder.AddJavaScriptApp("app-account", "../../frontend/apps/account-app", "dev")
+        .WithNpm(install: false)
         .WithEnvironment("BROWSER", "none")
         .WithHttpEndpoint(env: "PORT")
         .WithUrl("http://starlights.dev.localhost/account", "Account through gateway")
-        .WithExternalHttpEndpoints();
+        .WithExternalHttpEndpoints()
+        .WaitForCompletion(frontendWorkspace);
 
     var landingPage = builder.AddJavaScriptApp("app-landing-page", "../../frontend/apps/landing-page", "dev")
+        .WithNpm(install: false)
         .WithEnvironment("BROWSER", "none")
         .WithHttpEndpoint(env: "PORT")
         .WithUrl("http://starlights.dev.localhost", "Landing through gateway")
         .WithExternalHttpEndpoints()
-        .WithReference(application);
+        .WithReference(application)
+        .WaitForCompletion(frontendWorkspace);
 
     var showcase = builder.AddJavaScriptApp("app-showcase", "../../frontend/apps/showcase", "dev")
+        .WithNpm(install: false)
         .WithEnvironment("BROWSER", "none")
         .WithHttpEndpoint(env: "PORT")
         .WithExternalHttpEndpoints()
         .WithReference(application)
-        .WaitFor(application);
+        .WaitFor(application)
+        .WaitForCompletion(frontendWorkspace);
 
-    if (verification)
-    {
-        landingPage.WithNpm(install: false);
-        showcase.WithNpm(install: false);
-    }
-    else
+    if (!verification)
     {
         landingPage.WithEnvironment("VITE_SHOWCASE_URL", showcase.GetEndpoint("http"));
     }
@@ -155,19 +162,16 @@ if (builder.ExecutionContext.IsRunMode)
         application.WithEnvironment("Identity__Links__PublicBaseUrl", "http://starlights.dev.localhost/account");
     }
 
-    if (verification)
-    {
-        characterBuilder.WithNpm(install: false);
-        account.WithNpm(install: false);
-    }
-    else
+    if (!verification)
     {
         builder.AddJavaScriptApp("app-content-manager", "../../frontend/apps/content-manager", "dev")
+            .WithNpm(install: false)
             .WithEnvironment("BROWSER", "none")
             .WithHttpEndpoint(env: "PORT")
             .WithExternalHttpEndpoints()
             .WithReference(application)
-            .WaitFor(application);
+            .WaitFor(application)
+            .WaitForCompletion(frontendWorkspace);
     }
 }
 
@@ -181,13 +185,15 @@ if (builder.ExecutionContext.IsRunMode && !verification)
         .WithAnonymousAccess()
         .WithExplicitStart();
 
-    var app = builder.AddJavaScriptApp("dev-tunnel-react-builder-app", "../../frontend/apps/builder-app", "dev")
+    var app = builder.AddJavaScriptApp("dev-tunnel-react-builder-app", "../../frontend/apps/builder-app", "dev:prepared")
+        .WithNpm(install: false)
         .WithIconName("Cloud", IconVariant.Regular)
         .WithHttpEndpoint(env: "PORT")
         .WithExternalHttpEndpoints()
         .WithReference(application, tunnel)
         .WithParentRelationship(tunnel)
-        .WaitFor(application);
+        .WaitFor(application)
+        .WaitForCompletion(builder.CreateResourceBuilder<JavaScriptAppResource>("frontend-workspace"));
 
     tunnel.WithReference(application);
     tunnel.WithReference(app);

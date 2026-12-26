@@ -39,7 +39,6 @@
     <Project Path="src/modules/characters/Modules.Characters.Data.EntityFramework.MigrationService/Modules.Characters.Data.EntityFramework.MigrationService.csproj" />
   </Folder>
   <Folder Name="/src/modules/characters/tests/">
-    <Project Path="src/modules/characters/Modules.Characters.Integration.Tests/Modules.Characters.Integration.Tests.csproj" />
     <Project Path="src/modules/characters/Modules.Characters.Tests/Modules.Characters.Tests.csproj" />
   </Folder>
   <Folder Name="/src/modules/elements/">
@@ -104,20 +103,21 @@
     <Project Path="src/source-generators/Starlights.Platform.SourceGenerators.Tests/Starlights.Platform.SourceGenerators.Tests.csproj" />
     <Project Path="src/source-generators/Starlights.Platform.SourceGenerators/Starlights.Platform.SourceGenerators.csproj" />
   </Folder>
-  <Folder Name="/tests/">
+  <Folder Name="/testing/">
     <Project Path="src/tests/acceptance/Integration.Acceptance.Tests/Integration.Acceptance.Tests.csproj" />
     <Project Path="src/tests/e2e/Integration.E2E.Tests/Integration.E2E.Tests.csproj" />
+    <Project Path="src/tests/integration/Modules.Characters.Integration.Tests/Modules.Characters.Integration.Tests.csproj" />
     <Project Path="src/tests/integration/Starlights.Integration.Tests/Starlights.Integration.Tests.csproj" />
   </Folder>
-  <Folder Name="/tests/drivers/">
-    <Project Path="src/tests/integration/drivers/Integration.Drivers.Characters/Integration.Drivers.Characters.csproj" />
-    <Project Path="src/tests/integration/drivers/Integration.Drivers.Files/Integration.Drivers.Files.csproj" />
-    <Project Path="src/tests/integration/drivers/Integration.Drivers.Identity/Integration.Drivers.Identity.csproj" />
-    <Project Path="src/tests/integration/drivers/Integration.Drivers.Rulesets/Integration.Drivers.Rulesets.csproj" />
+  <Folder Name="/testing/drivers/">
+    <Project Path="src/testing/drivers/Integration.Drivers.Characters/Integration.Drivers.Characters.csproj" />
+    <Project Path="src/testing/drivers/Integration.Drivers.Files/Integration.Drivers.Files.csproj" />
+    <Project Path="src/testing/drivers/Integration.Drivers.Identity/Integration.Drivers.Identity.csproj" />
+    <Project Path="src/testing/drivers/Integration.Drivers.Rulesets/Integration.Drivers.Rulesets.csproj" />
   </Folder>
-  <Folder Name="/tests/harness/">
-    <Project Path="src/tests/integration/Starlights.Integration.Harness.Tests/Starlights.Integration.Harness.Tests.csproj" />
-    <Project Path="src/tests/integration/Starlights.Integration.Harness/Starlights.Integration.Harness.csproj" />
+  <Folder Name="/testing/harness/">
+    <Project Path="src/testing/harness/Starlights.Integration.Harness.Tests/Starlights.Integration.Harness.Tests.csproj" />
+    <Project Path="src/testing/harness/Starlights.Integration.Harness/Starlights.Integration.Harness.csproj" />
   </Folder>
   <Folder Name="/tools/" />
   <Folder Name="/tools/cli/">

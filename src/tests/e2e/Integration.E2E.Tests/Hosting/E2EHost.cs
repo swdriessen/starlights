@@ -10,16 +10,18 @@ internal sealed class E2EHost : IAsyncDisposable
     private readonly string _videoPath;
     private readonly ViewportSize _viewport;
     private readonly bool _enableDashboard;
+    private readonly int? _slowMo;
     private readonly Stack<Func<ValueTask>> _cleanupActions = new();
     private IPage? _page;
     private Uri? _address;
     private Uri? _dashboardAddress;
 
-    internal E2EHost(TestContext testContext, string videoFileName, ViewportSize viewport, bool enableDashboard)
+    internal E2EHost(TestContext testContext, string videoFileName, ViewportSize viewport, bool enableDashboard, int? slowMo)
     {
         _testContext = testContext;
         _viewport = viewport;
         _enableDashboard = enableDashboard;
+        _slowMo = slowMo;
         var resultsDirectory = testContext.TestResultsDirectory;
         if (resultsDirectory is null)
         {
@@ -95,10 +97,18 @@ internal sealed class E2EHost : IAsyncDisposable
     }
 
     internal async Task StartAsync(string? endpointResource, string? hostName,
-        IReadOnlyList<string> requiredResources, E2EApplication? sharedApplication, CancellationToken cancellationToken)
+        IReadOnlyList<string> requiredResources, E2EApplication? sharedApplication,
+        IIntegrationHost? integrationHost, CancellationToken cancellationToken)
     {
+        if (integrationHost is not null)
+        {
+            using var client = integrationHost.CreateClient();
+            _address = client.BaseAddress
+                ?? throw new InvalidOperationException("The integration host endpoint is unavailable.");
+        }
+
         var application = sharedApplication;
-        if (application is null)
+        if (application is null && integrationHost is null)
         {
             if (endpointResource is null)
             {
@@ -110,10 +120,13 @@ internal sealed class E2EHost : IAsyncDisposable
             _cleanupActions.Push(application.DisposeAsync);
         }
 
-        _address = application.Address;
-        if (_enableDashboard)
+        if (application is not null)
         {
-            _dashboardAddress = application.DashboardAddress;
+            _address = application.Address;
+            if (_enableDashboard)
+            {
+                _dashboardAddress = application.DashboardAddress;
+            }
         }
 
         await StartBrowserAsync();
@@ -127,7 +140,7 @@ internal sealed class E2EHost : IAsyncDisposable
             playwright.Dispose();
             return ValueTask.CompletedTask;
         });
-        var browser = await playwright.Chromium.LaunchAsync(new() { Headless = true, SlowMo = null });
+        var browser = await playwright.Chromium.LaunchAsync(new() { Headless = true, SlowMo = _slowMo });
         _cleanupActions.Push(async () => await browser.CloseAsync());
         var context = await browser.NewContextAsync(new()
         {

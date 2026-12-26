@@ -6,6 +6,7 @@
   "scripts": {
     "predev": "npm run build --workspace=ui-framework",
     "dev": "vite",
+    "dev:prepared": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint --config ../../.oxlintrc.json .",
     "test": "node --test vite.config.test.mjs reliable-edit-state.test.mjs character-build-projection.test.mjs character-overview-mounted.test.mjs",

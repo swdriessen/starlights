@@ -26,11 +26,11 @@ verification.
   and Reqnroll scenarios in `Integration.Acceptance.Tests`, using the same
   harness and drivers.
 - **Base class and host:** Derive test classes from the harness
-  [IntegrationTestBase](../../src/tests/integration/Starlights.Integration.Harness/IntegrationTestBase.cs)
+  [IntegrationTestBase](../../src/testing/harness/Starlights.Integration.Harness/IntegrationTestBase.cs)
   hierarchy: `NewIntegrationTestBase` for in-process host tests and
   `BrowserIntegrationTestBase` for browser journeys. Configure the host in
   `ConfigureIntegrationHost` and reach the application only through the
-  [IIntegrationHost](../../src/tests/integration/Starlights.Integration.Harness/IIntegrationHost.cs)
+  [IIntegrationHost](../../src/testing/harness/Starlights.Integration.Harness/IIntegrationHost.cs)
   the base class provides as `Host`. Do not create web application factories,
   host builders, `HttpClient` instances or service providers in a test. If no
   base class fits, extend the hierarchy in the harness rather than managing the
@@ -42,9 +42,9 @@ verification.
   the transport cases described under [reusable user journeys](#reusable-user-journeys).
   See `CharacterCreationTests` in the integration tests project for an example.
 - Application integration tests must use
-  [Starlights.Integration.Harness](../../src/tests/integration/Starlights.Integration.Harness)
+  [Starlights.Integration.Harness](../../src/testing/harness/Starlights.Integration.Harness)
   as their common hosting and lifecycle foundation. Extend its
-  [IntegrationHost](../../src/tests/integration/Starlights.Integration.Harness/IntegrationHost.cs)
+  [IntegrationHost](../../src/testing/harness/Starlights.Integration.Harness/IntegrationHost.cs)
   and builder rather than introducing independent application factories,
   host builders or per-suite authentication and storage infrastructure.
 - Improve the harness before moving dependent tests onto it. Establish the

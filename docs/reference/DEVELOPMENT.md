@@ -36,10 +36,10 @@ shared-session origin. This mode starts a
 session-scoped SQL Server, Azurite and Mailpit without the development data volumes,
 applies migrations, and starts the backend, account app, builder, landing page, showcase and a
 dynamic-port local proxy. It does not start the content manager or
-developer tunnel. Frontend workspace dependencies must
-already be installed; verification mode does not install them at startup.
-Run `npm run build:packages` from `src/frontend` before starting Aspire;
-account startup does not depend on the builder building shared packages.
+developer tunnel. On each startup, the AppHost runs one npm workspace install and
+builds the shared packages before starting frontend apps. Node.js and npm must
+be available; dependency installation may require registry access. Normal
+development startup uses the same preparation.
 The isolated AppHost does not inherit the normal AppHost's user secrets.
 To provision a demo account, set the secret parameter
 **verification-demo-password** in the Aspire dashboard, then select **Create
@@ -74,13 +74,14 @@ The standalone [landing](../../src/tests/e2e/Integration.E2E.Tests/LandingNaviga
 are a scoped experiment outside the shared in-process integration harness.
 They use `DistributedApplicationTestingBuilder`
 with `--verification`; no running development AppHost or preset accounts are
-needed. Docker, frontend workspace dependencies and Playwright Chromium must
-be available.
+needed. Docker, Node.js, npm and Playwright Chromium must be available.
 
 These existing E2E cases are temporarily ignored while they are reworked for
-the gateway. The active register/confirm/sign-in and builder-independence
-journeys live in `Starlights.Integration.Tests/Identity/Accounts/AccountBrowserJourneyTests.cs`;
-they use isolated Aspire and Mailpit resources.
+the gateway. The active
+[account journey](../../src/tests/e2e/Integration.E2E.Tests/AccountJourneyTests.cs)
+uses the shared `BrowserIntegrationTestBase` and `AspireIntegrationHost` so the
+isolated Aspire and Mailpit lifecycle is owned by the integration environment.
+The E2E host supplies only the browser context and test artifacts.
 
 From the repository root:
 
@@ -123,8 +124,8 @@ The project-local [E2E host builder](../../src/tests/e2e/Integration.E2E.Tests/H
 uses `WithLandingApp()` or `WithBuilderApp()` to select an endpoint and its
 readiness checks, and configures the viewport and recording filename.
 `BuildApplicationAsync` starts the class-owned application; `BuildAsync` starts an
-isolated verification AppHost or uses that application and opens Chromium with a fresh
-context. Use `host.GetPage<TPage>()` for registered page objects. Dispose the returned host with
+isolated verification AppHost or opens Chromium against a supplied application or
+`IIntegrationHost`. Use `host.GetPage<TPage>()` for registered page objects. Dispose the returned host with
 `await using` to finalize and attach the video and release all owned resources;
 the class owns disposal of a supplied application. Failed startup also cleans up
 resources acquired so far. The
@@ -199,7 +200,7 @@ restarts the application while preserving the test's isolated storage, so restar
 journeys do not need standalone application factories. Raw cookie-replay checks
 can use `Host.CreateBrowserClient(handleCookies: false)` without automatic
 antiforgery injection or redirects.
-Self-service account journeys use `AccountDriver`. `WithEmailInbox()` turns
+Self-service account journeys use `AccountDriver`. `WithIntegrationEmailInbox()` turns
 registration on and captures messages instead of sending them.
 Private-file upload, list and delete journeys use `FileDriver`; its POST and
 DELETE writes share the harness-owned browser token and cancellation helper.
@@ -216,14 +217,14 @@ dotnet test --project src\tests\acceptance\Integration.Acceptance.Tests\Integrat
 These scenarios use the shared harness with isolated storage and real cookie
 authentication, not browser UI automation. The driver records the latest
 successfully created Character ID in a scenario-owned
-[CharactersDriverContext](../../src/tests/integration/drivers/Integration.Drivers.Characters/CharactersDriverContext.cs).
+[CharactersDriverContext](../../src/testing/drivers/Integration.Drivers.Characters/CharactersDriverContext.cs).
 The same singleton is shared by the Character drivers in that scenario.
-The [creation driver](../../src/tests/integration/drivers/Integration.Drivers.Characters/CharacterCreationDriver.cs)
+The [creation driver](../../src/testing/drivers/Integration.Drivers.Characters/CharacterCreationDriver.cs)
 owns Character creation, details and collection transport.
-The [build driver](../../src/tests/integration/drivers/Integration.Drivers.Characters/CharacterBuildDriver.cs)
+The [build driver](../../src/testing/drivers/Integration.Drivers.Characters/CharacterBuildDriver.cs)
 owns build-read and Choice-write transport, using the same context for convenience
 reads and explicit Character IDs for multi-Character work.
-The [class driver](../../src/tests/integration/drivers/Integration.Drivers.Characters/CharacterClassDriver.cs)
+The [class driver](../../src/testing/drivers/Integration.Drivers.Characters/CharacterClassDriver.cs)
 owns class-selection lookup and edits, including revision and notification handling.
 Its no-ID overloads use the latest created Character; explicit-ID overloads support
 multi-Character scenarios. Steps retain the scenario's expected class and saved-answer assertions.
@@ -272,7 +273,7 @@ For concurrent QA, pass `-Profile final-qa-parallel-frontend` to the .NET QA
 command to keep its measurements separate; do not use those timings as a
 performance baseline. Use an uncontended run for timing comparisons.
 
-The opt-in [browser contract tests](../../src/tests/integration/Starlights.Integration.Harness.Tests/BrowserContractTests.cs)
+The opt-in [browser contract tests](../../src/testing/harness/Starlights.Integration.Harness.Tests/BrowserContractTests.cs)
 are not included in the default workspace tests. They reference frontend Node
 scripts that are absent from this checkout, so the corresponding checks fail
 until those scripts are restored or the tests are updated. With frontend
@@ -283,7 +284,7 @@ run from the repository root:
 $previous = $env:STARLIGHTS_RUN_BROWSER_CONTRACTS
 try {
     $env:STARLIGHTS_RUN_BROWSER_CONTRACTS = '1'
-    dotnet test --project src/tests/integration/Starlights.Integration.Harness.Tests/Starlights.Integration.Harness.Tests.csproj `
+    dotnet test --project src/testing/harness/Starlights.Integration.Harness.Tests/Starlights.Integration.Harness.Tests.csproj `
         --configuration Release --no-restore --filter "TestCategory=BrowserContracts"
 } finally {
     $env:STARLIGHTS_RUN_BROWSER_CONTRACTS = $previous

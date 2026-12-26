@@ -7,6 +7,7 @@ internal static class E2EHostPageExtensions
     private static readonly Dictionary<Type, Func<E2EHost, object>> _factories = new()
     {
         [typeof(LandingPage)] = host => new LandingPage(host.Page, host.Address),
+        [typeof(AccountPage)] = host => new AccountPage(host.Page, host.Address),
         [typeof(AspireDashboardPage)] = host => new AspireDashboardPage(host.Page, host.DashboardAddress),
         [typeof(SignInPage)] = host => new SignInPage(host.Page, host.Address),
         [typeof(CharacterCreationPage)] = host => new CharacterCreationPage(host.Page, host.Address),

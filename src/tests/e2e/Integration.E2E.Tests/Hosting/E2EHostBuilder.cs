@@ -12,6 +12,8 @@ internal sealed class E2EHostBuilder(TestContext testContext)
     private ViewportSize _viewport = new() { Width = 1280, Height = 720 };
     private bool _enableDashboard;
     private E2EApplication? _sharedApplication;
+    private IIntegrationHost? _integrationHost;
+    private int? _slowMo;
 
     internal E2EHostBuilder WithLandingApp()
     {
@@ -27,6 +29,13 @@ internal sealed class E2EHostBuilder(TestContext testContext)
     {
         ArgumentNullException.ThrowIfNull(application);
         _sharedApplication = application;
+        return this;
+    }
+
+    internal E2EHostBuilder WithIntegrationHost(IIntegrationHost host)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        _integrationHost = host;
         return this;
     }
 
@@ -66,11 +75,18 @@ internal sealed class E2EHostBuilder(TestContext testContext)
         return this;
     }
 
+    internal E2EHostBuilder WithSlowMo(int milliseconds)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(milliseconds);
+        _slowMo = milliseconds;
+        return this;
+    }
+
     internal Task<E2EApplication> BuildApplicationAsync(CancellationToken cancellationToken = default)
     {
-        if (_sharedApplication is not null)
+        if (_sharedApplication is not null || _integrationHost is not null)
         {
-            throw new InvalidOperationException("A shared application is already supplied.");
+            throw new InvalidOperationException("A shared test host is already supplied.");
         }
 
         if (_endpointResource is null)
@@ -84,15 +100,15 @@ internal sealed class E2EHostBuilder(TestContext testContext)
 
     internal async Task<E2EHost> BuildAsync(CancellationToken cancellationToken = default)
     {
-        if (_sharedApplication is null && _endpointResource is null)
+        if (_sharedApplication is null && _integrationHost is null && _endpointResource is null)
         {
             throw new InvalidOperationException("Select an E2E endpoint with WithEndpoint().");
         }
 
-        if (_sharedApplication is not null
+        if ((_sharedApplication is not null || _integrationHost is not null)
             && (_endpointResource is not null || _requiredResources.Count > 0 || _enableDashboard))
         {
-            throw new InvalidOperationException("Configure the endpoint, readiness and dashboard on the shared application.");
+            throw new InvalidOperationException("Configure the endpoint, readiness and dashboard on the shared host.");
         }
 
         if (_videoFileName is null)
@@ -100,11 +116,11 @@ internal sealed class E2EHostBuilder(TestContext testContext)
             throw new InvalidOperationException("Set the E2E recording name with WithVideo().");
         }
 
-        var host = new E2EHost(testContext, _videoFileName, _viewport, _enableDashboard);
+        var host = new E2EHost(testContext, _videoFileName, _viewport, _enableDashboard, _slowMo);
         try
         {
             await host.StartAsync(_endpointResource, _hostName, _requiredResources.ToArray(),
-                _sharedApplication, cancellationToken);
+                _sharedApplication, _integrationHost, cancellationToken);
             return host;
         }
         catch (Exception setupError)

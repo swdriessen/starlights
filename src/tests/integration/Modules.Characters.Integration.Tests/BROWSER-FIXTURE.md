@@ -16,7 +16,7 @@ is not an old-build save migration.
 From the repository root in an exclusive checkout, build the test project:
 
 ```powershell
-dotnet build src/modules/characters/Modules.Characters.Integration.Tests/Modules.Characters.Integration.Tests.csproj --no-restore --nologo -p:ShouldRunNpmInstall=false
+dotnet build src/tests/integration/Modules.Characters.Integration.Tests/Modules.Characters.Integration.Tests.csproj --no-restore --nologo -p:ShouldRunNpmInstall=false
 ```
 
 In the same PowerShell window, choose `1.2.0` for the generic fallback or
@@ -37,7 +37,7 @@ $env:STARLIGHTS_FIXTURE_PASSWORD = [Convert]::ToHexString([Security.Cryptography
 Write-Host "Rendezvous: $fixture"
 Write-Host "Username: $env:STARLIGHTS_FIXTURE_USERNAME"
 Write-Host "Password: $env:STARLIGHTS_FIXTURE_PASSWORD"
-dotnet test --project src/modules/characters/Modules.Characters.Integration.Tests/Modules.Characters.Integration.Tests.csproj --no-build --no-restore --filter "FullyQualifiedName~CharacterBrowserFixtureTests.RunIsolatedBrowserFixture" --results-directory $fixture --report-trx
+dotnet test --project src/tests/integration/Modules.Characters.Integration.Tests/Modules.Characters.Integration.Tests.csproj --no-build --no-restore --filter "FullyQualifiedName~CharacterBrowserFixtureTests.RunIsolatedBrowserFixture" --results-directory $fixture --report-trx
 ```
 
 The command remains running until signalled. In a second PowerShell window,
