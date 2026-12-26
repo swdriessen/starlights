@@ -75,6 +75,13 @@ jobs:
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
+      - name: Trust Local HTTPS Development Certificate
+        shell: bash
+        run: |
+          dotnet dev-certs https --export-path "$RUNNER_TEMP/aspnet-dev-cert.pem" --format Pem --no-password
+          sudo cp "$RUNNER_TEMP/aspnet-dev-cert.pem" /usr/local/share/ca-certificates/aspnet-dev-cert.crt
+          sudo update-ca-certificates
+
       - name: Install Node.js
         uses: actions/setup-node@v6
         with:
