@@ -6,6 +6,8 @@ using OpenTelemetry;
 using OpenTelemetry.Exporter;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
+using OpenTelemetry.Instrumentation.AspNetCore;
+using OpenTelemetry.Instrumentation.Http;
 using Starlights.Modules.Characters.Domain;
 using Starlights.Modules.FileManagement.Features;
 using Starlights.Modules.Identity.Features;

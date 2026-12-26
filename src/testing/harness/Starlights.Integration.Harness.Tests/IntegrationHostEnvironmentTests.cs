@@ -29,7 +29,7 @@ public sealed class IntegrationHostEnvironmentTests : IntegrationTestBase
         // arrange
         using var diagnostics = new RecordingLoggerProvider();
         await using var environment = new IntegrationTestEnvironment();
-        var builder = new IntegrationHostBuilder()
+        var builder = new IntegrationHostBuilder().WithStarlightsApplication()
             .WithDriverAssemblies(typeof(IntegrationHostEnvironmentTests).Assembly)
             .WithTestEnvironment(environment)
             .WithTestContext(TestContext)
@@ -108,7 +108,7 @@ public sealed class IntegrationHostEnvironmentTests : IntegrationTestBase
         await using var environment = new IntegrationTestEnvironment();
         var storage = new SlowStoppingStorageService(
             Path.Combine(environment.DataDirectory, "service.db"), TimeSpan.FromSeconds(5));
-        await using var host = new IntegrationHostBuilder()
+        await using var host = new IntegrationHostBuilder().WithStarlightsApplication()
             .WithDriverAssemblies(typeof(IntegrationHostEnvironmentTests).Assembly)
             .WithTestContext(TestContext)
             .WithTestEnvironment(environment)
@@ -137,7 +137,7 @@ public sealed class IntegrationHostEnvironmentTests : IntegrationTestBase
     [TestMethod]
     public async Task DefaultHostClient_RetainsTestAuthentication()
     {
-        var builder = new IntegrationHostBuilder()
+        var builder = new IntegrationHostBuilder().WithStarlightsApplication()
             .WithDriverAssemblies(typeof(IntegrationHostEnvironmentTests).Assembly)
             .WithTestContext(TestContext);
         await using var host = builder.Build();
@@ -155,7 +155,7 @@ public sealed class IntegrationHostEnvironmentTests : IntegrationTestBase
         // arrange
         await using var environment = new IntegrationTestEnvironment();
         var directory = Directory.CreateDirectory(Path.Combine(environment.DataDirectory, "storage;isolated")).FullName;
-        var builder = new IntegrationHostBuilder()
+        var builder = new IntegrationHostBuilder().WithStarlightsApplication()
             .WithDriverAssemblies(typeof(IntegrationHostEnvironmentTests).Assembly)
             .WithTestContext(TestContext)
             .WithTestEnvironment(environment)
@@ -204,7 +204,7 @@ public sealed class IntegrationHostEnvironmentTests : IntegrationTestBase
     {
         // arrange
         await using var environment = new IntegrationTestEnvironment();
-        var builder = new IntegrationHostBuilder();
+        var builder = new IntegrationHostBuilder().WithStarlightsApplication();
 
         // act
         await Assert.ThrowsExactlyAsync<OperationCanceledException>(() =>
@@ -228,7 +228,7 @@ public sealed class IntegrationHostEnvironmentTests : IntegrationTestBase
         Environment.SetEnvironmentVariable(setting, "conflict");
         try
         {
-            var builder = new IntegrationHostBuilder()
+            var builder = new IntegrationHostBuilder().WithStarlightsApplication()
                 .WithTelemetryEnvironment(telemetry => telemetry.WithAspireDashboard());
 
             // act
@@ -279,7 +279,7 @@ public sealed class IntegrationHostEnvironmentTests : IntegrationTestBase
 
     private IntegrationHostBuilder CreateHostBuilder(IntegrationTestEnvironment environment)
     {
-        return new IntegrationHostBuilder()
+        return new IntegrationHostBuilder().WithStarlightsApplication()
             .WithDriverAssemblies(typeof(IntegrationHostEnvironmentTests).Assembly)
             .WithTestContext(TestContext)
             .WithTestEnvironment(environment)

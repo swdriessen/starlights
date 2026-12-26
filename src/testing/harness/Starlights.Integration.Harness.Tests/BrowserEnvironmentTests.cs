@@ -31,7 +31,7 @@ public sealed class BrowserEnvironmentTests
         host.BrowserEnvironment.Should().BeNull();
         host.Services.GetRequiredService<IServer>().Should().BeOfType<TestServer>();
         Assert.ThrowsExactly<InvalidOperationException>(() =>
-            new IntegrationHostBuilder().WithBrowserEnvironment().Build());
+            new IntegrationHostBuilder().WithStarlightsApplication().WithBrowserEnvironment().Build());
     }
 
     [TestMethod]
@@ -106,7 +106,7 @@ public sealed class BrowserEnvironmentTests
         // act
         await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => builder.BuildAsync(TestContext.CancellationToken));
         await Assert.ThrowsExactlyAsync<OperationCanceledException>(() =>
-            new IntegrationHostBuilder().WithBrowserEnvironment().BuildAsync(new CancellationToken(true)));
+            new IntegrationHostBuilder().WithStarlightsApplication().WithBrowserEnvironment().BuildAsync(new CancellationToken(true)));
 
         // assert
         directory.Should().NotBeNull();
@@ -180,7 +180,7 @@ public sealed class BrowserEnvironmentTests
 
     private static IntegrationHostBuilder CreateBuilder()
     {
-        return new IntegrationHostBuilder().WithDriverAssemblies(typeof(BrowserEnvironmentTests).Assembly);
+        return new IntegrationHostBuilder().WithStarlightsApplication().WithDriverAssemblies(typeof(BrowserEnvironmentTests).Assembly);
     }
 
     private static async Task<HttpResponseMessage> SignIn(

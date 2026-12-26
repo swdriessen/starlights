@@ -23,7 +23,7 @@ public sealed class CharacterCreationTests(TestContext testContext) : BrowserInt
 
     protected override void ConfigureIntegrationHost(IntegrationHostBuilder builder)
     {
-        builder.WithDriver<IdentityDriver>().WithAspireBuilder();
+        builder.WithStarlightsAspireAppHost().WithDriver<IdentityDriver>().WithAspireBuilder();
     }
 
     /// <summary>

@@ -40,7 +40,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     public async Task Initialize()
     {
         _directory = CharacterTestStorage.CreateDirectory("CharacterBuildF04");
-        _host = (await new IntegrationHostBuilder()
+        _host = (await new IntegrationHostBuilder().WithStarlightsApplication()
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()
@@ -217,7 +217,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     public async Task UnsupportedBinding_ReturnsOwnerVisibleBuildConflictWithoutMutation()
     {
         await _host.DisposeAsync();
-        _host = (await new IntegrationHostBuilder()
+        _host = (await new IntegrationHostBuilder().WithStarlightsApplication()
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()
@@ -561,7 +561,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     public async Task UnexpectedEvaluatorFailure_RemainsServerErrorAndDoesNotAcceptAnEdit()
     {
         await _host.DisposeAsync();
-        _host = (await new IntegrationHostBuilder()
+        _host = (await new IntegrationHostBuilder().WithStarlightsApplication()
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()
@@ -621,7 +621,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
 
         // Replace only the isolated test catalog, not the saved pin, request, or receipt.
         await _host.DisposeAsync();
-        _host = (await new IntegrationHostBuilder()
+        _host = (await new IntegrationHostBuilder().WithStarlightsApplication()
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()
@@ -661,7 +661,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     public async Task UnexpectedRulesetReconstitutionFailure_RemainsGenericServerErrorWithoutWrites(string failure)
     {
         await _host.DisposeAsync();
-        _host = (await new IntegrationHostBuilder()
+        _host = (await new IntegrationHostBuilder().WithStarlightsApplication()
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()
@@ -817,7 +817,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     public async Task FactsNullInitializationOnlyState_ReconstitutesWithoutWritingOrSubstitution()
     {
         await _host.DisposeAsync();
-        _host = (await new IntegrationHostBuilder()
+        _host = (await new IntegrationHostBuilder().WithStarlightsApplication()
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()
@@ -1391,7 +1391,7 @@ public sealed class CharacterBuildF04IntegrationTests(TestContext testContext)
     private async Task Restart(bool withFixture)
     {
         await _host.DisposeAsync();
-        _host = (await new IntegrationHostBuilder()
+        _host = (await new IntegrationHostBuilder().WithStarlightsApplication()
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()

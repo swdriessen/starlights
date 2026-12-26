@@ -27,7 +27,7 @@ namespace Starlights.Integration;
 /// Host-owned isolated storage and a real loopback HTTP origin for external browser clients.
 /// Dispose the IntegrationHost before using or deleting its environment's resources.
 /// </summary>
-public sealed class BrowserEnvironment : IAsyncDisposable
+public sealed class BrowserEnvironment : IIntegrationBrowserEnvironment
 {
     private Uri? _baseAddress;
     internal IntegrationTestEnvironment Storage { get; } = new();

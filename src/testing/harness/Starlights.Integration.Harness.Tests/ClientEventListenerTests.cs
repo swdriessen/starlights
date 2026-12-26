@@ -541,7 +541,7 @@ public sealed class ClientEventListenerTests(TestContext testContext)
 
     private IntegrationHostBuilder CreateBuilder(IntegrationTestEnvironment environment)
     {
-        return new IntegrationHostBuilder()
+        return new IntegrationHostBuilder().WithStarlightsApplication()
             .RegisterDriverContext<IdentityDriverContext>()
             .WithDriverAssemblies(typeof(IdentityDriver).Assembly, typeof(CharacterNotificationsDriver).Assembly)
             .WithTestContext(testContext)

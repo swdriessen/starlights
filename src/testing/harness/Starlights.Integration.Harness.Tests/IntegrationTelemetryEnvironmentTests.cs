@@ -194,7 +194,7 @@ public sealed class IntegrationTelemetryEnvironmentTests(TestContext testContext
 
     private IntegrationHostBuilder CreateHostBuilder()
     {
-        return new IntegrationHostBuilder()
+        return new IntegrationHostBuilder().WithStarlightsApplication()
             .WithDriverAssemblies(typeof(IntegrationTelemetryEnvironmentTests).Assembly)
             .WithTestContext(testContext);
     }

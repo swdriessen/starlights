@@ -45,7 +45,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     public async Task Initialize()
     {
         _directory = CharacterTestStorage.CreateDirectory("CharacterEndpoints");
-        _host = (await new IntegrationHostBuilder()
+        _host = (await new IntegrationHostBuilder().WithStarlightsApplication()
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()
@@ -80,7 +80,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         list!.Characters.Select(character => character.CharacterId).Should().BeEquivalentTo([first, second]);
 
         await _host.DisposeAsync();
-        _host = (await new IntegrationHostBuilder()
+        _host = (await new IntegrationHostBuilder().WithStarlightsApplication()
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()
@@ -111,7 +111,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
 
         // act - restart and edit again
         await _host.DisposeAsync();
-        _host = (await new IntegrationHostBuilder()
+        _host = (await new IntegrationHostBuilder().WithStarlightsApplication()
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()
@@ -199,7 +199,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     [DataRow("duplicate-pair")]
     public async Task Startup_RejectsMissingOrAmbiguousTypedContentRegistration(string failure)
     {
-        var builder = (await new IntegrationHostBuilder()
+        var builder = (await new IntegrationHostBuilder().WithStarlightsApplication()
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()
@@ -251,7 +251,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         var contentRulesets = new RulesetContentRegistry([interpreter]);
         var characterRulesets = new CharacterRulesets([new Starlights.RuleSets.DND5E5.Rules.Ruleset()]);
         var pair = new CharacterContentRegistration<ContentPack>([interpreter], contentRulesets, characterRulesets);
-        var builder = (await new IntegrationHostBuilder()
+        var builder = (await new IntegrationHostBuilder().WithStarlightsApplication()
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()
@@ -420,7 +420,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     public async Task ExplicitTestHost_CreatesAndReopensSyntheticStateThroughTheSameApi()
     {
         await _host.DisposeAsync();
-        _host = (await new IntegrationHostBuilder()
+        _host = (await new IntegrationHostBuilder().WithStarlightsApplication()
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()
@@ -461,7 +461,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         browser.Dispose();
         other.Dispose();
         await _host.DisposeAsync();
-        _host = (await new IntegrationHostBuilder()
+        _host = (await new IntegrationHostBuilder().WithStarlightsApplication()
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()
@@ -659,7 +659,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         state.OwnedItems.Should().BeEquivalentTo(before.OwnedItems);
         state.Sheet!.Gold.Should().Be(18);
         await _host.DisposeAsync();
-        _host = (await new IntegrationHostBuilder()
+        _host = (await new IntegrationHostBuilder().WithStarlightsApplication()
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()
@@ -709,7 +709,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
             before.Revision, Guid.NewGuid(), selection.Id, ["srd521:species:human"]));
 
         await _host.DisposeAsync();
-        _host = (await new IntegrationHostBuilder()
+        _host = (await new IntegrationHostBuilder().WithStarlightsApplication()
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()
@@ -870,7 +870,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         }
 
         await _host.DisposeAsync();
-        _host = (await new IntegrationHostBuilder()
+        _host = (await new IntegrationHostBuilder().WithStarlightsApplication()
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken, sqlCharactersConnectionString: connectionString))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()
@@ -904,7 +904,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         current.Revision.Should().Be(2);
         browser.Dispose();
         await _host.DisposeAsync();
-        _host = (await new IntegrationHostBuilder()
+        _host = (await new IntegrationHostBuilder().WithStarlightsApplication()
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken, sqlCharactersConnectionString: connectionString))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()
@@ -950,7 +950,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
     {
         await _host.DisposeAsync();
         var controlled = new ControlledCharacterCalculation(fail);
-        _host = (await new IntegrationHostBuilder()
+        _host = (await new IntegrationHostBuilder().WithStarlightsApplication()
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()
@@ -1009,7 +1009,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
             await context.SaveChangesAsync(testContext.CancellationToken);
         }
         await _host.DisposeAsync();
-        _host = (await new IntegrationHostBuilder()
+        _host = (await new IntegrationHostBuilder().WithStarlightsApplication()
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()
@@ -1079,7 +1079,7 @@ public sealed class CharacterEndpointsTests(TestContext testContext)
         rerollReplay.AbilityGeneration.Should().BeEquivalentTo(rerolled.AbilityGeneration);
         await Action(browser, id, "name", new NameCharacterRequest(5, Guid.NewGuid(), "Unrelated edit"));
         await _host.DisposeAsync();
-        _host = (await new IntegrationHostBuilder()
+        _host = (await new IntegrationHostBuilder().WithStarlightsApplication()
             .WithIsolatedApplicationStorageAsync(_directory, testContext.CancellationToken))
             .WithDriverAssemblies(typeof(IntegrationHost).Assembly)
             .WithRealAuthentication()

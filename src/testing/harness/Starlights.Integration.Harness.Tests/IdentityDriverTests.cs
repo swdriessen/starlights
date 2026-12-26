@@ -33,7 +33,7 @@ public sealed class IdentityDriverTests
         await db.Database.EnsureCreatedAsync(TestContext.CancellationToken);
 
         var identityContext = new IdentityDriverContext();
-        _builder = new IntegrationHostBuilder()
+        _builder = new IntegrationHostBuilder().WithStarlightsApplication()
             .WithTestEnvironment(_environment)
             .WithRealAuthentication()
             .WithTestContext(TestContext, TimeSpan.FromMinutes(10))

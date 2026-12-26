@@ -24,7 +24,7 @@ public class IntegrationHostBuilderHooks
 
         _environment = new IntegrationTestEnvironment();
 
-        _builder = IntegrationHost.CreateBuilder()
+        _builder = IntegrationHost.CreateBuilder().WithStarlightsApplication()
             .WithTestContext(testContext)
             .WithTestEnvironment(_environment)
             .WithRealAuthentication()

@@ -28,11 +28,11 @@ public abstract class BrowserIntegrationTestBase : IntegrationTestBase
     [TestInitialize]
     public async Task InitializeBrowserIntegrationHostAsync()
     {
-        var builder = IntegrationHost.CreateBuilder()
+        var builder = IntegrationHost.CreateBuilder().WithStarlightsApplication()
             .WithTestContext(TestContext, UseAspire ? TimeSpan.FromSeconds(300) : default);
         if (!UseAspire)
         {
-            builder.WithBrowserEnvironment();
+            builder.WithStarlightsApplication().WithBrowserEnvironment();
         }
         ConfigureIntegrationHost(builder);
         _host = UseAspire

@@ -116,6 +116,8 @@
     <Project Path="src/testing/drivers/Integration.Drivers.Rulesets/Integration.Drivers.Rulesets.csproj" />
   </Folder>
   <Folder Name="/testing/harness/">
+    <Project Path="src/testing/harness/Starlights.Integration.Harness.Extensions.Application/Starlights.Integration.Harness.Extensions.Application.csproj" />
+    <Project Path="src/testing/harness/Starlights.Integration.Harness.Extensions.Aspire/Starlights.Integration.Harness.Extensions.Aspire.csproj" />
     <Project Path="src/testing/harness/Starlights.Integration.Harness.Tests/Starlights.Integration.Harness.Tests.csproj" />
     <Project Path="src/testing/harness/Starlights.Integration.Harness/Starlights.Integration.Harness.csproj" />
   </Folder>

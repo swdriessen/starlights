@@ -57,7 +57,8 @@ public abstract class NewIntegrationTestBase : IntegrationTestBase
 
     private async Task<IntegrationHost> CreateIntegrationHostAsync()
     {
-        var builder = IntegrationHost.CreateBuilder()
+        var builder = IntegrationHost.CreateBuilder().WithStarlightsApplication()
+            .WithStarlightsApplication()
             .WithTestEnvironment(Environment)
             .WithTestContext(TestContext);
         ConfigureIntegrationHost(builder);

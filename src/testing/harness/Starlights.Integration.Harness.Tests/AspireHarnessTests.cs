@@ -17,7 +17,8 @@ public sealed class AspireHarnessTests
     public async Task DynamicEndpointsAndDriver_AreOwnedByHost()
     {
         // arrange
-        var host = await IntegrationHost.CreateBuilder()
+        var host = await IntegrationHost.CreateBuilder().WithStarlightsApplication()
+            .WithStarlightsAspireAppHost()
             .WithAspireBuilderStopped()
             .WithDriver<DisposalProbe>()
             .ConfigureOptions(options => options.TestTimeout = TimeSpan.FromSeconds(300))
@@ -67,7 +68,8 @@ public sealed class AspireHarnessTests
     {
         // arrange
         Uri? gateway = null;
-        var builder = IntegrationHost.CreateBuilder()
+        var builder = IntegrationHost.CreateBuilder().WithStarlightsApplication()
+            .WithStarlightsAspireAppHost()
             .WithAspireBuilderStopped()
             .WithDriver<DisposalProbe>()
             .ConfigureOptions(options => options.TestTimeout = TimeSpan.FromSeconds(300))

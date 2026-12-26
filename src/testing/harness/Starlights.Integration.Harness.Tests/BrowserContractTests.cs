@@ -30,7 +30,7 @@ public sealed class BrowserContractTests
         var version = Version.Parse(versionText.Trim().TrimStart('v'));
         (version.Major == 22 && version.Minor >= 18 || version.Major >= 24).Should()
             .BeTrue("live checks require Node 22.18+ on 22.x or 24+ for native TypeScript stripping");
-        var builder = new IntegrationHostBuilder()
+        var builder = new IntegrationHostBuilder().WithStarlightsApplication()
             .WithDriverAssemblies(typeof(BrowserContractTests).Assembly)
             .WithBrowserEnvironment();
         await using var host = await builder.BuildAsync(TestContext.CancellationToken);

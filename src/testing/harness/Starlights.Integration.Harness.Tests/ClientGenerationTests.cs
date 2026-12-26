@@ -26,7 +26,7 @@ public sealed class ClientGenerationTests
             root = root.Parent;
         }
         var frontend = Path.Combine(root!.FullName, "src", "frontend");
-        await using var host = await new IntegrationHostBuilder()
+        await using var host = await new IntegrationHostBuilder().WithStarlightsApplication()
             .WithDriverAssemblies(typeof(ClientGenerationTests).Assembly)
             .WithTestContext(TestContext).WithBrowserEnvironment()
             .BuildAsync(TestContext.CancellationToken);

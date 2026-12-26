@@ -11,7 +11,7 @@ public sealed class AccountBrowserJourneyTests : BrowserIntegrationTestBase
 
     protected override void ConfigureIntegrationHost(IntegrationHostBuilder builder)
     {
-        builder.WithDriver<AccountBrowserDriver>().WithAspireBuilder();
+        builder.WithStarlightsAspireAppHost().WithDriver<AccountBrowserDriver>().WithAspireBuilder();
     }
 
     [TestMethod]
@@ -63,7 +63,7 @@ public sealed class AccountBrowserIndependenceTests : BrowserIntegrationTestBase
 
     protected override void ConfigureIntegrationHost(IntegrationHostBuilder builder)
     {
-        builder.WithDriver<AccountBrowserDriver>().WithAspireBuilderStopped();
+        builder.WithStarlightsAspireAppHost().WithDriver<AccountBrowserDriver>().WithAspireBuilderStopped();
     }
 
     [TestMethod]

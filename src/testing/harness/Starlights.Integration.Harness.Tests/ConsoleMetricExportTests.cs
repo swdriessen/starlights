@@ -22,7 +22,7 @@ public sealed class ConsoleMetricExportTests(TestContext testContext)
         Console.SetOut(TextWriter.Synchronized(output));
         try
         {
-            var builder = new IntegrationHostBuilder()
+            var builder = new IntegrationHostBuilder().WithStarlightsApplication()
                 .WithDriverAssemblies(typeof(ConsoleMetricExportTests).Assembly)
                 .WithTestContext(testContext)
                 .ConfigureServices(services => services.AddOpenTelemetry()
@@ -92,7 +92,7 @@ public sealed class ConsoleMetricExportTests(TestContext testContext)
         Console.SetOut(TextWriter.Synchronized(output));
         try
         {
-            var builder = new IntegrationHostBuilder()
+            var builder = new IntegrationHostBuilder().WithStarlightsApplication()
                 .WithDriverAssemblies(typeof(ConsoleMetricExportTests).Assembly)
                 .WithTestContext(testContext)
                 .WithTelemetryEnvironment(telemetry => telemetry.WithConsoleMetricExporter());

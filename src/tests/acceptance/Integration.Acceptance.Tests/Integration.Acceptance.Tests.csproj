@@ -13,6 +13,7 @@
 		<ProjectReference Include="..\..\..\testing\drivers\Integration.Drivers.Identity\Integration.Drivers.Identity.csproj" />
 		<ProjectReference Include="..\..\..\testing\drivers\Integration.Drivers.Rulesets\Integration.Drivers.Rulesets.csproj" />
 		<ProjectReference Include="..\..\..\testing\harness\Starlights.Integration.Harness\Starlights.Integration.Harness.csproj" />
+		<ProjectReference Include="..\..\..\testing\harness\Starlights.Integration.Harness.Extensions.Application\Starlights.Integration.Harness.Extensions.Application.csproj" />
 	</ItemGroup>
 
 </Project>

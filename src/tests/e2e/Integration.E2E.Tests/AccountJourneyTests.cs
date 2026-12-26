@@ -18,7 +18,7 @@ public sealed class AccountJourneyTests : BrowserIntegrationTestBase
 
     protected override void ConfigureIntegrationHost(IntegrationHostBuilder builder)
     {
-        builder.WithAspireBuilder()
+        builder.WithStarlightsAspireAppHost().WithAspireBuilder()
             .WithDriverAssemblies(typeof(AccountJourneyTests).Assembly);
     }
 

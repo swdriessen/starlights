@@ -1,8 +1,5 @@
 ﻿using System.Runtime.CompilerServices;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
-using Starlights.Application;
-using Starlights.Integration.Authentication;
 
 namespace Starlights.Integration;
 
@@ -11,17 +8,17 @@ namespace Starlights.Integration;
 /// </summary>
 public class IntegrationHost : IIntegrationHost, IDisposable, IAsyncDisposable
 {
-    private readonly WebApplicationFactory<Starlights.Application.Program> _factory;
+    private readonly IIntegrationApplicationFactory _factory;
     private readonly AsyncServiceScope _scope;
     private readonly bool _useTestAuthentication;
     private readonly ConditionalWeakTable<HttpClient, Uri> _browserClients = new();
     private int _disposedValue;
 
     internal IntegrationHost(
-        WebApplicationFactory<Starlights.Application.Program> factory,
+        IIntegrationApplicationFactory factory,
         Dictionary<string, object> properties,
         bool useTestAuthentication,
-        BrowserEnvironment? browserEnvironment = null)
+        IIntegrationBrowserEnvironment? browserEnvironment = null)
     {
         _factory = factory;
         BrowserEnvironment = browserEnvironment;
@@ -44,7 +41,7 @@ public class IntegrationHost : IIntegrationHost, IDisposable, IAsyncDisposable
     /// <summary>
     /// Gets the host-owned loopback environment, or null for the default in-memory host.
     /// </summary>
-    public BrowserEnvironment? BrowserEnvironment { get; }
+    public IIntegrationBrowserEnvironment? BrowserEnvironment { get; }
 
     /// <summary>
     /// Creates a new HTTP client for making requests to the application, allowing for end-to-end testing of API endpoints and application behavior during integration tests.
@@ -53,8 +50,7 @@ public class IntegrationHost : IIntegrationHost, IDisposable, IAsyncDisposable
     public HttpClient CreateClient()
     {
         var address = BrowserEnvironment?.BaseAddress ?? new Uri("https://localhost");
-        var tokensClient = _factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = address, HandleCookies = false });
-        return _factory.CreateDefaultClient(address, new IntegrationAntiforgeryHandler(tokensClient));
+        return _factory.CreateClient(address);
     }
 
     /// <summary>
@@ -79,12 +75,7 @@ public class IntegrationHost : IIntegrationHost, IDisposable, IAsyncDisposable
         }
 
         var origin = BrowserEnvironment?.BaseAddress ?? new Uri("https://localhost");
-        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
-        {
-            BaseAddress = origin,
-            AllowAutoRedirect = false,
-            HandleCookies = handleCookies
-        });
+        var client = _factory.CreateBrowserClient(origin, handleCookies);
         _browserClients.Add(client, origin);
         return client;
     }

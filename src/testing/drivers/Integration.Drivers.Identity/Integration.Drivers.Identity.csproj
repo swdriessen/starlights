@@ -9,5 +9,6 @@
     <PackageReference Include="Microsoft.Playwright" />
     <ProjectReference Include="..\..\..\modules\identity\Modules.Identity\Modules.Identity.csproj" />
     <ProjectReference Include="..\..\harness\Starlights.Integration.Harness\Starlights.Integration.Harness.csproj" />
+    <ProjectReference Include="..\..\harness\Starlights.Integration.Harness.Extensions.Aspire\Starlights.Integration.Harness.Extensions.Aspire.csproj" />
   </ItemGroup>
 </Project>

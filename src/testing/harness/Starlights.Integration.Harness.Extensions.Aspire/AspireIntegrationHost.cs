@@ -38,7 +38,7 @@ public sealed class AspireIntegrationHost : IIntegrationHost
     }
 
     internal static async Task<IIntegrationHost> StartAsync(IntegrationHostOptions options,
-        IEnumerable<Action<IServiceCollection>> configureServices, Dictionary<string, object> properties,
+        IEnumerable<Action<IServiceCollection>> configureServices, IReadOnlyDictionary<string, object> properties,
         bool waitForBuilder, bool stopBuilder,
         CancellationToken cancellationToken)
     {
@@ -81,7 +81,12 @@ public sealed class AspireIntegrationHost : IIntegrationHost
             }
             services.RegisterDrivers(options.DriverAssemblies);
             provider = services.BuildServiceProvider();
-            return new AspireIntegrationHost(builder, application, provider, endpoints, properties);
+            return new AspireIntegrationHost(
+                builder,
+                application,
+                provider,
+                endpoints,
+                properties.ToDictionary(p => p.Key, p => p.Value));
         }
         catch
         {

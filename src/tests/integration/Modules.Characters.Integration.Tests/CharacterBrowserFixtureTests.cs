@@ -50,7 +50,7 @@ public sealed class CharacterBrowserFixtureTests
 
         // Reserve the caller-owned rendezvous file without overwriting existing data.
         await using var ready = new FileStream(readyPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
-        var builder = new IntegrationHostBuilder()
+        var builder = new IntegrationHostBuilder().WithStarlightsApplication()
             .WithDriverAssemblies(typeof(CharacterBrowserFixtureTests).Assembly)
             .WithBrowserEnvironment();
 

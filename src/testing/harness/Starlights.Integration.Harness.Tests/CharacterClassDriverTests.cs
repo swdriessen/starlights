@@ -15,7 +15,7 @@ public sealed class CharacterClassDriverTests(TestContext testContext)
     public async Task Initialize()
     {
         _environment = new IntegrationTestEnvironment();
-        _host = await (await IntegrationHost.CreateBuilder()
+        _host = await (await IntegrationHost.CreateBuilder().WithStarlightsApplication()
             .WithTestContext(testContext)
             .WithTestEnvironment(_environment)
             .WithRealAuthentication()

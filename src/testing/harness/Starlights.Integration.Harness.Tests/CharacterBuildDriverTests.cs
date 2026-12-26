@@ -15,7 +15,7 @@ public sealed class CharacterBuildDriverTests(TestContext testContext)
     [TestInitialize]
     public void Initialize()
     {
-        _host = new IntegrationHostBuilder()
+        _host = new IntegrationHostBuilder().WithStarlightsApplication()
             .WithDriver<CharacterCreationDriver>()
             .WithDriver<CharacterBuildDriver>()
             .WithTestContext(testContext)
