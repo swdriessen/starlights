@@ -60,47 +60,44 @@ jobs:
         working-directory: src/frontend
         run: npm run lint
 
-      - name: Check Docker installation
-        shell: pwsh
-        run: |
-          Write-Host "Docker CLI:"
-          Get-Command docker -ErrorAction SilentlyContinue | Format-List Name,Source
+      - name: Run Unit Tests
+        run: dotnet test --configuration Release --no-build --filter "FullyQualifiedName!~Starlights.Integration.E2E.Tests"
 
-          Write-Host "Docker Desktop executable:"
-          $dockerDesktop = "${env:ProgramFiles}\Docker\Docker\Docker Desktop.exe"
-          Write-Host $dockerDesktop
-          Test-Path $dockerDesktop
+  e2e-tests:
+    name: Run Aspire E2E Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
 
-          Write-Host "Docker info:"
-          docker info
+      - name: Install .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      - name: Start Docker
-        shell: pwsh
-        run: |
-          $dockerDesktop = "${env:ProgramFiles}\Docker\Docker\Docker Desktop.exe"
+      - name: Install Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
 
-          if (-not (Test-Path $dockerDesktop)) {
-            throw "Docker Desktop is not installed on this runner"
-          }
+      - name: Restore Solution
+        run: dotnet restore
 
-          Start-Process $dockerDesktop
-          $deadline = (Get-Date).AddMinutes(5)
+      - name: Build Solution
+        run: dotnet build --configuration Release --no-restore
 
-          do {
-            docker info *> $null
-            if ($LASTEXITCODE -eq 0) {
-              Write-Host "Docker is ready"
-              exit 0
-            }
+      - name: Install Frontend Dependencies
+        working-directory: src/frontend
+        run: npm ci
 
-            Start-Sleep -Seconds 5
-          } while ((Get-Date) -lt $deadline)
-
-          docker info
-          throw "Docker did not become ready"
+      - name: Build Frontend
+        working-directory: src/frontend
+        run: npm run build
 
       - name: Install Playwright Chromium
-        run: pwsh src/tests/e2e/Integration.E2E.Tests/bin/Release/net11.0/playwright.ps1 install chromium
+        run: pwsh src/tests/e2e/Integration.E2E.Tests/bin/Release/net11.0/playwright.ps1 install --with-deps chromium
 
-      - name: Run Unit Tests
-        run: dotnet test --configuration Release --no-build
+      - name: Run E2E Tests
+        run: dotnet test src/tests/e2e/Integration.E2E.Tests/Integration.E2E.Tests.csproj --configuration Release --no-build
