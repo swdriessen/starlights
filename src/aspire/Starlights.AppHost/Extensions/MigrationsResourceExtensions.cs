@@ -1,3 +1,5 @@
+using Aspire.Hosting.Dotnet;
+
 #pragma warning disable IDE0130 // Namespace does not match folder structure
 namespace Aspire.Hosting;
 #pragma warning restore IDE0130 // Namespace does not match folder structure
@@ -18,10 +20,12 @@ public static class MigrationsResourceExtensions
     /// <summary>
     /// Adds a migration worker project to the migrations resource.
     /// </summary>
-    public static IResourceBuilder<ProjectResource> WithMigrationWorker<TProject>(this IResourceBuilder<MigrationsResource> migrationBuilder, string name)
-        where TProject : IProjectMetadata, new()
+    public static IResourceBuilder<DotnetProjectResource> WithMigrationWorker(
+        this IResourceBuilder<MigrationsResource> migrationBuilder,
+        string name,
+        string projectPath)
     {
-        var projectBuilder = migrationBuilder.ApplicationBuilder.AddProject<TProject>(name)
+        var projectBuilder = migrationBuilder.ApplicationBuilder.AddDotnetProject(name, projectPath)
             .WithParentRelationship(migrationBuilder.Resource);
 
         return projectBuilder;

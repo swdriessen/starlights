@@ -11,7 +11,10 @@ public readonly record struct ElementComponentId(Guid Value)
     /// <summary>
     /// Creates a new ElementComponentId with a Version 7 GUID.
     /// </summary>
-    public static ElementComponentId New() => new(Guid.CreateVersion7());
+    public static ElementComponentId New()
+    {
+        return new(Guid.CreateVersion7());
+    }
 
     /// <summary>
     /// Implicitly converts ElementComponentId to Guid.

@@ -1,0 +1,762 @@
+{
+  "elements": [
+    {
+      "id": "srd521:class:paladin",
+      "name": "Paladin",
+      "type": "class",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": {
+        "progression": {
+          "key": "class-level",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "weaponProficiency": {
+          "categories": [
+            "simple",
+            "martial"
+          ]
+        }
+      },
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "proficiency-bonus"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "proficiency-5",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "proficiency-9",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 9
+          }
+        },
+        {
+          "id": "proficiency-13",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 13
+          }
+        },
+        {
+          "id": "proficiency-17",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 17
+          }
+        },
+        {
+          "id": "wisdom-save",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "wisdom.save"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        },
+        {
+          "id": "charisma-save",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "charisma.save"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        },
+        {
+          "id": "skills",
+          "kind": "selection",
+          "count": 2,
+          "options": {
+            "ids": [
+              "srd521:skill:athletics",
+              "srd521:skill:insight",
+              "srd521:skill:intimidation",
+              "srd521:skill:medicine",
+              "srd521:skill:persuasion",
+              "srd521:skill:religion"
+            ]
+          }
+        },
+        {
+          "id": "vitality",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-hit-point-die"
+        },
+        {
+          "id": "lay-on-hands",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-lay-on-hands"
+        },
+        {
+          "id": "spellcasting",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-spellcasting"
+        },
+        {
+          "id": "weapon-mastery",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-weapon-mastery"
+        },
+        {
+          "id": "fighting-style",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-fighting-style",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 2
+          }
+        },
+        {
+          "id": "paladins-smite",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-paladins-smite",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 2
+          }
+        },
+        {
+          "id": "channel-divinity",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-channel-divinity",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "extra-attack",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-extra-attack",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "faithful-steed",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-faithful-steed",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "aura-of-protection",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-aura-of-protection",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 6
+          }
+        },
+        {
+          "id": "abjure-foes",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-abjure-foes",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 9
+          }
+        },
+        {
+          "id": "aura-of-courage",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-aura-of-courage",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 10
+          }
+        },
+        {
+          "id": "radiant-strikes",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-radiant-strikes",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 11
+          }
+        },
+        {
+          "id": "restoring-touch",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-restoring-touch",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 14
+          }
+        },
+        {
+          "id": "aura-expansion",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-aura-expansion",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 18
+          }
+        },
+        {
+          "id": "weapon-masteries",
+          "kind": "selection",
+          "options": {
+            "type": "mastery"
+          },
+          "count": 2
+        },
+        {
+          "id": "fighting-style-select",
+          "kind": "selection",
+          "options": {
+            "type": "fighting-style"
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 2
+          }
+        },
+        {
+          "id": "feat-4",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 4
+          }
+        },
+        {
+          "id": "feat-8",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 8
+          }
+        },
+        {
+          "id": "feat-12",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 12
+          }
+        },
+        {
+          "id": "feat-16",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 16
+          }
+        },
+        {
+          "id": "feat-19",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 19
+          }
+        },
+        {
+          "id": "subclass",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:subclass:oath-of-devotion"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:paladin-hit-point-die",
+      "name": "Hit Point Die",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": {
+        "hitPointGain": {
+          "mechanic": {
+            "id": "DND5E5.hit-point-gain",
+            "version": 1
+          },
+          "scope": {
+            "kind": "per-attained-level",
+            "progression": "class-level",
+            "subject": "current-or-nearest"
+          },
+          "target": "hit-points",
+          "die": 10,
+          "fixed": 6,
+          "modifier": "constitution.modifier",
+          "starting": "maximum-die"
+        }
+      },
+      "sheet": {
+        "entries": [
+          {
+            "id": "hit-point-die",
+            "name": "Hit Point Die",
+            "description": "D10 per Paladin level"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:paladin-proficiency-increase",
+      "name": "Proficiency Bonus",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "bonus",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "proficiency-bonus"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:paladin-lay-on-hands",
+      "name": "Lay On Hands",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "lay-on-hands",
+            "name": "Lay On Hands"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:paladin-spellcasting",
+      "name": "Spellcasting",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "spellcasting",
+            "name": "Spellcasting"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:paladin-weapon-mastery",
+      "name": "Weapon Mastery",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "weapon-mastery",
+            "name": "Weapon Mastery"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:paladin-fighting-style",
+      "name": "Fighting Style",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "fighting-style",
+            "name": "Fighting Style"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:paladin-paladins-smite",
+      "name": "Paladin’s Smite",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "paladins-smite",
+            "name": "Paladin’s Smite"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:paladin-channel-divinity",
+      "name": "Channel Divinity",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "channel-divinity",
+            "name": "Channel Divinity"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:paladin-extra-attack",
+      "name": "Extra Attack",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "extra-attack",
+            "name": "Extra Attack"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:paladin-faithful-steed",
+      "name": "Faithful Steed",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "faithful-steed",
+            "name": "Faithful Steed"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:paladin-aura-of-protection",
+      "name": "Aura of Protection",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "aura-of-protection",
+            "name": "Aura of Protection"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:paladin-abjure-foes",
+      "name": "Abjure Foes",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "abjure-foes",
+            "name": "Abjure Foes"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:paladin-aura-of-courage",
+      "name": "Aura of Courage",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "aura-of-courage",
+            "name": "Aura of Courage"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:paladin-radiant-strikes",
+      "name": "Radiant Strikes",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "radiant-strikes",
+            "name": "Radiant Strikes"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:paladin-restoring-touch",
+      "name": "Restoring Touch",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "restoring-touch",
+            "name": "Restoring Touch"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:paladin-aura-expansion",
+      "name": "Aura Expansion",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "aura-expansion",
+            "name": "Aura Expansion"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:paladin-oath-of-devotion-spells",
+      "name": "Oath of Devotion Spells",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "oath-of-devotion-spells",
+            "name": "Oath of Devotion Spells"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:paladin-sacred-weapon",
+      "name": "Sacred Weapon",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "sacred-weapon",
+            "name": "Sacred Weapon"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:paladin-aura-of-devotion",
+      "name": "Aura of Devotion",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "aura-of-devotion",
+            "name": "Aura of Devotion"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:paladin-smite-of-protection",
+      "name": "Smite of Protection",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "smite-of-protection",
+            "name": "Smite of Protection"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:paladin-holy-nimbus",
+      "name": "Holy Nimbus",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "holy-nimbus",
+            "name": "Holy Nimbus"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:subclass:oath-of-devotion",
+      "name": "Oath of Devotion",
+      "type": "subclass",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "oath-of-devotion-spells",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-oath-of-devotion-spells",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "sacred-weapon",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-sacred-weapon",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "aura-of-devotion",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-aura-of-devotion",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 7
+          }
+        },
+        {
+          "id": "smite-of-protection",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-smite-of-protection",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 15
+          }
+        },
+        {
+          "id": "holy-nimbus",
+          "kind": "grant",
+          "target": "srd521:feature:paladin-holy-nimbus",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 20
+          }
+        }
+      ]
+    }
+  ]
+}

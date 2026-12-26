@@ -1,0 +1,106 @@
+{
+  "format": "starlights-content/1",
+  "id": "test-authored-us02b",
+  "version": "1.0.0",
+  "name": "Authored Progression Test",
+  "licence": "test-only",
+  "attribution": "Original synthetic fixture; not official rules content.",
+  "sources": [
+    { "id": "test:source:authored", "name": "Synthetic Test Source" }
+  ],
+  "elements": [
+    {
+      "id": "test:character:authored",
+      "name": "Authored Test Character",
+      "type": "character",
+      "ruleset": "DND5E5",
+      "source": "test:source:authored",
+      "properties": [
+        { "kind": "standard-array", "values": [15, 14, 13, 12, 10, 8] }
+      ],
+      "rules": [
+        { "id": "strength", "kind": "grant", "target": "test:ability:strength" },
+        { "id": "dexterity", "kind": "grant", "target": "test:ability:dexterity" },
+        { "id": "constitution", "kind": "grant", "target": "test:ability:constitution" },
+        { "id": "intelligence", "kind": "grant", "target": "test:ability:intelligence" },
+        { "id": "wisdom", "kind": "grant", "target": "test:ability:wisdom" },
+        { "id": "charisma", "kind": "grant", "target": "test:ability:charisma" },
+        { "id": "class", "kind": "selection", "options": { "ids": ["test:class:aurora", "test:class:umbra"] } }
+      ]
+    },
+    {
+      "id": "test:ability:strength", "name": "Strength", "type": "ability", "ruleset": "DND5E5", "source": "test:source:authored",
+      "ability": { "prefix": "strength", "modifier": "floor((strength.score - 10) / 2)" }, "rules": []
+    },
+    {
+      "id": "test:ability:dexterity", "name": "Dexterity", "type": "ability", "ruleset": "DND5E5", "source": "test:source:authored",
+      "ability": { "prefix": "dexterity", "modifier": "floor((dexterity.score - 10) / 2)" }, "rules": []
+    },
+    {
+      "id": "test:ability:constitution", "name": "Constitution", "type": "ability", "ruleset": "DND5E5", "source": "test:source:authored",
+      "ability": { "prefix": "constitution", "modifier": "floor((constitution.score - 10) / 2)" }, "rules": []
+    },
+    {
+      "id": "test:ability:intelligence", "name": "Intelligence", "type": "ability", "ruleset": "DND5E5", "source": "test:source:authored",
+      "ability": { "prefix": "intelligence", "modifier": "floor((intelligence.score - 10) / 2)" }, "rules": []
+    },
+    {
+      "id": "test:ability:wisdom", "name": "Wisdom", "type": "ability", "ruleset": "DND5E5", "source": "test:source:authored",
+      "ability": { "prefix": "wisdom", "modifier": "floor((wisdom.score - 10) / 2)" }, "rules": []
+    },
+    {
+      "id": "test:ability:charisma", "name": "Charisma", "type": "ability", "ruleset": "DND5E5", "source": "test:source:authored",
+      "ability": { "prefix": "charisma", "modifier": "floor((charisma.score - 10) / 2)" }, "rules": []
+    },
+    {
+      "id": "test:class:aurora", "name": "Aurora", "type": "class", "ruleset": "DND5E5", "source": "test:source:authored",
+      "properties": { "progression": { "key": "class-level", "minimum": 1, "maximum": 4 } },
+      "rules": [
+        { "id": "vitality", "kind": "grant", "target": "test:feature:aurora-vitality" },
+        { "id": "second", "kind": "grant", "target": "test:feature:aurora-second",
+          "requirement": { "subject": "current-or-nearest", "progression": "class-level", "atLeast": 2 } }
+      ]
+    },
+    {
+      "id": "test:class:umbra", "name": "Umbra", "type": "class", "ruleset": "DND5E5", "source": "test:source:authored",
+      "properties": { "progression": { "key": "class-level", "minimum": 1, "maximum": 4 } },
+      "rules": [
+        { "id": "vitality", "kind": "grant", "target": "test:feature:umbra-vitality" },
+        { "id": "second", "kind": "grant", "target": "test:feature:umbra-second",
+          "requirement": { "subject": "current-or-nearest", "progression": "class-level", "atLeast": 2 } },
+        { "id": "second-choice", "kind": "selection", "options": { "ids": ["test:feature:choice"] },
+          "requirement": { "subject": "current-or-nearest", "progression": "class-level", "atLeast": 2 } }
+      ]
+    },
+    {
+      "id": "test:feature:aurora-vitality", "name": "Aurora Vitality", "type": "feature", "ruleset": "DND5E5", "source": "test:source:authored",
+      "properties": { "hitPointGain": {
+        "mechanic": { "id": "DND5E5.hit-point-gain", "version": 1 },
+        "scope": { "kind": "per-attained-level", "progression": "class-level", "subject": "current-or-nearest" },
+        "target": "hit-points", "die": 10, "fixed": 6, "modifier": "constitution.modifier", "starting": "maximum-die"
+      } },
+      "rules": []
+    },
+    {
+      "id": "test:feature:umbra-vitality", "name": "Umbra Vitality", "type": "feature", "ruleset": "DND5E5", "source": "test:source:authored",
+      "properties": { "hitPointGain": {
+        "mechanic": { "id": "DND5E5.hit-point-gain", "version": 1 },
+        "scope": { "kind": "per-attained-level", "progression": "class-level", "subject": "current-or-nearest" },
+        "target": "hit-points", "die": 8, "fixed": 5, "modifier": "intelligence.modifier", "starting": "maximum-die"
+      } },
+      "rules": []
+    },
+    {
+      "id": "test:feature:aurora-second", "name": "Aurora Second", "type": "feature", "ruleset": "DND5E5", "source": "test:source:authored",
+      "rules": []
+    },
+    {
+      "id": "test:feature:umbra-second", "name": "Umbra Second", "type": "feature", "ruleset": "DND5E5", "source": "test:source:authored",
+      "rules": []
+    },
+    {
+      "id": "test:feature:choice", "name": "Synthetic Choice", "type": "feature", "ruleset": "DND5E5", "source": "test:source:authored",
+      "rules": []
+    }
+  ]
+}

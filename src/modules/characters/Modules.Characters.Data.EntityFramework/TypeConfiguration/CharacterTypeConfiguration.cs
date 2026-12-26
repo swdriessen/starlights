@@ -11,6 +11,11 @@ public class CharacterTypeConfiguration : IEntityTypeConfiguration<Character>
         builder.ToTable("character");
 
         builder.HasKey(e => e.Id);
+        builder.Property(e => e.OwnerId).HasColumnName("owner_id");
+        builder.HasIndex(e => e.OwnerId);
+        builder.Property(e => e.RulesetId).HasColumnName("ruleset_id").HasMaxLength(32);
+        builder.Ignore(e => e.Build);
+        builder.Ignore(e => e.Navigation);
 
         builder.Property(e => e.Id)
             .HasColumnName("id")

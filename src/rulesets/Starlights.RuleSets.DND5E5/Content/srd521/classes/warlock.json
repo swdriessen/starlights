@@ -1,0 +1,617 @@
+{
+  "elements": [
+    {
+      "id": "srd521:class:warlock",
+      "name": "Warlock",
+      "type": "class",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": {
+        "progression": {
+          "key": "class-level",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "weaponProficiency": {
+          "categories": [
+            "simple"
+          ]
+        }
+      },
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "proficiency-bonus"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "proficiency-5",
+          "kind": "grant",
+          "target": "srd521:feature:warlock-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "proficiency-9",
+          "kind": "grant",
+          "target": "srd521:feature:warlock-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 9
+          }
+        },
+        {
+          "id": "proficiency-13",
+          "kind": "grant",
+          "target": "srd521:feature:warlock-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 13
+          }
+        },
+        {
+          "id": "proficiency-17",
+          "kind": "grant",
+          "target": "srd521:feature:warlock-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 17
+          }
+        },
+        {
+          "id": "wisdom-save",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "wisdom.save"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        },
+        {
+          "id": "charisma-save",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "charisma.save"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        },
+        {
+          "id": "skills",
+          "kind": "selection",
+          "count": 2,
+          "options": {
+            "ids": [
+              "srd521:skill:arcana",
+              "srd521:skill:deception",
+              "srd521:skill:history",
+              "srd521:skill:intimidation",
+              "srd521:skill:investigation",
+              "srd521:skill:nature",
+              "srd521:skill:religion"
+            ]
+          }
+        },
+        {
+          "id": "vitality",
+          "kind": "grant",
+          "target": "srd521:feature:warlock-hit-point-die"
+        },
+        {
+          "id": "eldritch-invocations",
+          "kind": "grant",
+          "target": "srd521:feature:warlock-eldritch-invocations"
+        },
+        {
+          "id": "pact-magic",
+          "kind": "grant",
+          "target": "srd521:feature:warlock-pact-magic"
+        },
+        {
+          "id": "magical-cunning",
+          "kind": "grant",
+          "target": "srd521:feature:warlock-magical-cunning",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 2
+          }
+        },
+        {
+          "id": "contact-patron",
+          "kind": "grant",
+          "target": "srd521:feature:warlock-contact-patron",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 9
+          }
+        },
+        {
+          "id": "mystic-arcanum",
+          "kind": "grant",
+          "target": "srd521:feature:warlock-mystic-arcanum",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 11
+          }
+        },
+        {
+          "id": "mystic-arcanum-7",
+          "kind": "grant",
+          "target": "srd521:feature:warlock-mystic-arcanum-7",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 13
+          }
+        },
+        {
+          "id": "mystic-arcanum-8",
+          "kind": "grant",
+          "target": "srd521:feature:warlock-mystic-arcanum-8",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 15
+          }
+        },
+        {
+          "id": "mystic-arcanum-9",
+          "kind": "grant",
+          "target": "srd521:feature:warlock-mystic-arcanum-9",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 17
+          }
+        },
+        {
+          "id": "eldritch-master",
+          "kind": "grant",
+          "target": "srd521:feature:warlock-eldritch-master",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 20
+          }
+        },
+        {
+          "id": "feat-4",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 4
+          }
+        },
+        {
+          "id": "feat-8",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 8
+          }
+        },
+        {
+          "id": "feat-12",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 12
+          }
+        },
+        {
+          "id": "feat-16",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 16
+          }
+        },
+        {
+          "id": "feat-19",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 19
+          }
+        },
+        {
+          "id": "subclass",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:subclass:fiend-patron"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:warlock-hit-point-die",
+      "name": "Hit Point Die",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": {
+        "hitPointGain": {
+          "mechanic": {
+            "id": "DND5E5.hit-point-gain",
+            "version": 1
+          },
+          "scope": {
+            "kind": "per-attained-level",
+            "progression": "class-level",
+            "subject": "current-or-nearest"
+          },
+          "target": "hit-points",
+          "die": 8,
+          "fixed": 5,
+          "modifier": "constitution.modifier",
+          "starting": "maximum-die"
+        }
+      },
+      "sheet": {
+        "entries": [
+          {
+            "id": "hit-point-die",
+            "name": "Hit Point Die",
+            "description": "D8 per Warlock level"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:warlock-proficiency-increase",
+      "name": "Proficiency Bonus",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "bonus",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "proficiency-bonus"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:warlock-eldritch-invocations",
+      "name": "Eldritch Invocations",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "eldritch-invocations",
+            "name": "Eldritch Invocations"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:warlock-pact-magic",
+      "name": "Pact Magic",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "pact-magic",
+            "name": "Pact Magic"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:warlock-magical-cunning",
+      "name": "Magical Cunning",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "magical-cunning",
+            "name": "Magical Cunning"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:warlock-contact-patron",
+      "name": "Contact Patron",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "contact-patron",
+            "name": "Contact Patron"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:warlock-mystic-arcanum",
+      "name": "Mystic Arcanum",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "mystic-arcanum",
+            "name": "Mystic Arcanum"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:warlock-mystic-arcanum-7",
+      "name": "Mystic Arcanum",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "mystic-arcanum-7",
+            "name": "Mystic Arcanum"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:warlock-mystic-arcanum-8",
+      "name": "Mystic Arcanum",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "mystic-arcanum-8",
+            "name": "Mystic Arcanum"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:warlock-mystic-arcanum-9",
+      "name": "Mystic Arcanum",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "mystic-arcanum-9",
+            "name": "Mystic Arcanum"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:warlock-eldritch-master",
+      "name": "Eldritch Master",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "eldritch-master",
+            "name": "Eldritch Master"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:warlock-dark-ones-blessing",
+      "name": "Dark One’s Blessing",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "dark-ones-blessing",
+            "name": "Dark One’s Blessing"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:warlock-fiend-spells",
+      "name": "Fiend Spells",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "fiend-spells",
+            "name": "Fiend Spells"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:warlock-dark-ones-own-luck",
+      "name": "Dark One’s Own Luck",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "dark-ones-own-luck",
+            "name": "Dark One’s Own Luck"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:warlock-fiendish-resilience",
+      "name": "Fiendish Resilience",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "fiendish-resilience",
+            "name": "Fiendish Resilience"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:warlock-hurl-through-hell",
+      "name": "Hurl Through Hell",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "hurl-through-hell",
+            "name": "Hurl Through Hell"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:subclass:fiend-patron",
+      "name": "Fiend Patron",
+      "type": "subclass",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "dark-ones-blessing",
+          "kind": "grant",
+          "target": "srd521:feature:warlock-dark-ones-blessing",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "fiend-spells",
+          "kind": "grant",
+          "target": "srd521:feature:warlock-fiend-spells",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "dark-ones-own-luck",
+          "kind": "grant",
+          "target": "srd521:feature:warlock-dark-ones-own-luck",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 6
+          }
+        },
+        {
+          "id": "fiendish-resilience",
+          "kind": "grant",
+          "target": "srd521:feature:warlock-fiendish-resilience",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 10
+          }
+        },
+        {
+          "id": "hurl-through-hell",
+          "kind": "grant",
+          "target": "srd521:feature:warlock-hurl-through-hell",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 14
+          }
+        }
+      ]
+    }
+  ]
+}

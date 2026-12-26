@@ -1,0 +1,84 @@
+{
+  "format": "starlights-content/1",
+  "id": "test-authored-owner-collision",
+  "version": "1.0.0",
+  "name": "Owner Collision Probe",
+  "licence": "test-only",
+  "attribution": "Original synthetic fixture; not official rules content.",
+  "sources": [{ "id": "test:source", "name": "Synthetic source" }],
+  "elements": [
+    {
+      "id": "test:character:collision", "name": "Collision Character", "type": "character",
+      "ruleset": "DND5E5", "source": "test:source",
+      "properties": [{ "kind": "standard-array", "values": [8, 8, 8, 8, 8, 8] }],
+      "rules": [
+        { "id": "int", "kind": "grant", "target": "test:ability:intelligence" },
+        { "id": "str", "kind": "grant", "target": "test:ability:strength" },
+        { "id": "dex", "kind": "grant", "target": "test:ability:dexterity" },
+        { "id": "wis", "kind": "grant", "target": "test:ability:wisdom" },
+        { "id": "cha", "kind": "grant", "target": "test:ability:charisma" },
+        { "id": "con", "kind": "grant", "target": "test:ability:constitution" },
+        { "id": "p/q", "kind": "grant", "target": "test:rule:a",
+          "requirement": { "subject": "character", "abilityInput": "intelligence", "atLeast": 12 } },
+        { "id": "p", "kind": "grant", "target": "test:rule:c",
+          "requirement": { "subject": "character", "abilityInput": "constitution", "atLeast": 12 } }
+      ]
+    },
+    {
+      "id": "test:ability:intelligence", "name": "Intelligence", "type": "ability",
+      "ruleset": "DND5E5", "source": "test:source",
+      "ability": { "prefix": "intelligence", "modifier": "floor((intelligence.score - 10) / 2)" }, "rules": []
+    },
+    {
+      "id": "test:ability:constitution", "name": "Constitution", "type": "ability",
+      "ruleset": "DND5E5", "source": "test:source",
+      "ability": { "prefix": "constitution", "modifier": "floor((constitution.score - 10) / 2)" }, "rules": []
+    },
+    {
+      "id": "test:ability:strength", "name": "Strength", "type": "ability",
+      "ruleset": "DND5E5", "source": "test:source",
+      "ability": { "prefix": "strength", "modifier": "floor((strength.score - 10) / 2)" }, "rules": []
+    },
+    {
+      "id": "test:ability:dexterity", "name": "Dexterity", "type": "ability",
+      "ruleset": "DND5E5", "source": "test:source",
+      "ability": { "prefix": "dexterity", "modifier": "floor((dexterity.score - 10) / 2)" }, "rules": []
+    },
+    {
+      "id": "test:ability:wisdom", "name": "Wisdom", "type": "ability",
+      "ruleset": "DND5E5", "source": "test:source",
+      "ability": { "prefix": "wisdom", "modifier": "floor((wisdom.score - 10) / 2)" }, "rules": []
+    },
+    {
+      "id": "test:ability:charisma", "name": "Charisma", "type": "ability",
+      "ruleset": "DND5E5", "source": "test:source",
+      "ability": { "prefix": "charisma", "modifier": "floor((charisma.score - 10) / 2)" }, "rules": []
+    },
+    {
+      "id": "test:rule:a", "name": "Owner A", "type": "rule", "ruleset": "DND5E5", "source": "test:source",
+      "rules": [{ "id": "class", "kind": "selection", "options": { "ids": ["test:class:umbra"] } }]
+    },
+    {
+      "id": "test:rule:c", "name": "Intermediate C", "type": "rule", "ruleset": "DND5E5", "source": "test:source",
+      "rules": [{ "id": "q", "kind": "grant", "target": "test:rule:b" }]
+    },
+    {
+      "id": "test:rule:b", "name": "Owner B", "type": "rule", "ruleset": "DND5E5", "source": "test:source",
+      "rules": [{ "id": "class", "kind": "selection", "options": { "ids": ["test:class:umbra"] } }]
+    },
+    {
+      "id": "test:class:umbra", "name": "Umbra", "type": "class", "ruleset": "DND5E5", "source": "test:source",
+      "properties": { "progression": { "key": "class-level", "minimum": 1, "maximum": 4 } },
+      "rules": [{ "id": "vitality", "kind": "grant", "target": "test:feature:vitality" }]
+    },
+    {
+      "id": "test:feature:vitality", "name": "Vitality", "type": "feature", "ruleset": "DND5E5", "source": "test:source",
+      "properties": { "hitPointGain": {
+        "mechanic": { "id": "DND5E5.hit-point-gain", "version": 1 },
+        "scope": { "kind": "per-attained-level", "progression": "class-level", "subject": "current-or-nearest" },
+        "target": "hit-points", "die": 8, "fixed": 5, "modifier": "intelligence.modifier", "starting": "maximum-die"
+      } },
+      "rules": []
+    }
+  ]
+}

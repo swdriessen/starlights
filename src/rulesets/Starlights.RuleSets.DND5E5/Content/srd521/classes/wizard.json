@@ -1,0 +1,560 @@
+{
+  "elements": [
+    {
+      "id": "srd521:class:wizard",
+      "name": "Wizard",
+      "type": "class",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": {
+        "progression": {
+          "key": "class-level",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "weaponProficiency": {
+          "categories": [
+            "simple"
+          ]
+        }
+      },
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "proficiency-bonus"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "proficiency-5",
+          "kind": "grant",
+          "target": "srd521:feature:wizard-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "proficiency-9",
+          "kind": "grant",
+          "target": "srd521:feature:wizard-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 9
+          }
+        },
+        {
+          "id": "proficiency-13",
+          "kind": "grant",
+          "target": "srd521:feature:wizard-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 13
+          }
+        },
+        {
+          "id": "proficiency-17",
+          "kind": "grant",
+          "target": "srd521:feature:wizard-proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 17
+          }
+        },
+        {
+          "id": "intelligence-save",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intelligence.save"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        },
+        {
+          "id": "wisdom-save",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "wisdom.save"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        },
+        {
+          "id": "skills",
+          "kind": "selection",
+          "count": 2,
+          "options": {
+            "ids": [
+              "srd521:skill:arcana",
+              "srd521:skill:history",
+              "srd521:skill:insight",
+              "srd521:skill:investigation",
+              "srd521:skill:medicine",
+              "srd521:skill:nature",
+              "srd521:skill:religion"
+            ]
+          }
+        },
+        {
+          "id": "vitality",
+          "kind": "grant",
+          "target": "srd521:feature:wizard-hit-point-die"
+        },
+        {
+          "id": "spellcasting",
+          "kind": "grant",
+          "target": "srd521:feature:wizard-spellcasting"
+        },
+        {
+          "id": "ritual-adept",
+          "kind": "grant",
+          "target": "srd521:feature:wizard-ritual-adept"
+        },
+        {
+          "id": "arcane-recovery",
+          "kind": "grant",
+          "target": "srd521:feature:wizard-arcane-recovery"
+        },
+        {
+          "id": "scholar",
+          "kind": "grant",
+          "target": "srd521:feature:wizard-scholar",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 2
+          }
+        },
+        {
+          "id": "memorize-spell",
+          "kind": "grant",
+          "target": "srd521:feature:wizard-memorize-spell",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "spell-mastery",
+          "kind": "grant",
+          "target": "srd521:feature:wizard-spell-mastery",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 18
+          }
+        },
+        {
+          "id": "signature-spells",
+          "kind": "grant",
+          "target": "srd521:feature:wizard-signature-spells",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 20
+          }
+        },
+        {
+          "id": "feat-4",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 4
+          }
+        },
+        {
+          "id": "feat-8",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 8
+          }
+        },
+        {
+          "id": "feat-12",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 12
+          }
+        },
+        {
+          "id": "feat-16",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 16
+          }
+        },
+        {
+          "id": "feat-19",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 19
+          }
+        },
+        {
+          "id": "subclass",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:subclass:evoker"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:wizard-hit-point-die",
+      "name": "Hit Point Die",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": {
+        "hitPointGain": {
+          "mechanic": {
+            "id": "DND5E5.hit-point-gain",
+            "version": 1
+          },
+          "scope": {
+            "kind": "per-attained-level",
+            "progression": "class-level",
+            "subject": "current-or-nearest"
+          },
+          "target": "hit-points",
+          "die": 6,
+          "fixed": 4,
+          "modifier": "constitution.modifier",
+          "starting": "maximum-die"
+        }
+      },
+      "sheet": {
+        "entries": [
+          {
+            "id": "hit-point-die",
+            "name": "Hit Point Die",
+            "description": "D6 per Wizard level"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:wizard-proficiency-increase",
+      "name": "Proficiency Bonus",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "bonus",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "proficiency-bonus"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:wizard-spellcasting",
+      "name": "Spellcasting",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "spellcasting",
+            "name": "Spellcasting"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:wizard-ritual-adept",
+      "name": "Ritual Adept",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "ritual-adept",
+            "name": "Ritual Adept"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:wizard-arcane-recovery",
+      "name": "Arcane Recovery",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "arcane-recovery",
+            "name": "Arcane Recovery"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:wizard-scholar",
+      "name": "Scholar",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "scholar",
+            "name": "Scholar"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:wizard-memorize-spell",
+      "name": "Memorize Spell",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "memorize-spell",
+            "name": "Memorize Spell"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:wizard-spell-mastery",
+      "name": "Spell Mastery",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "spell-mastery",
+            "name": "Spell Mastery"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:wizard-signature-spells",
+      "name": "Signature Spells",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "signature-spells",
+            "name": "Signature Spells"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:wizard-evocation-savant",
+      "name": "Evocation Savant",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "evocation-savant",
+            "name": "Evocation Savant"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:wizard-potent-cantrip",
+      "name": "Potent Cantrip",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "potent-cantrip",
+            "name": "Potent Cantrip"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:wizard-sculpt-spells",
+      "name": "Sculpt Spells",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "sculpt-spells",
+            "name": "Sculpt Spells"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:wizard-empowered-evocation",
+      "name": "Empowered Evocation",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "empowered-evocation",
+            "name": "Empowered Evocation"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:wizard-overchannel",
+      "name": "Overchannel",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "overchannel",
+            "name": "Overchannel"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:subclass:evoker",
+      "name": "Evoker",
+      "type": "subclass",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "evocation-savant",
+          "kind": "grant",
+          "target": "srd521:feature:wizard-evocation-savant",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "potent-cantrip",
+          "kind": "grant",
+          "target": "srd521:feature:wizard-potent-cantrip",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "sculpt-spells",
+          "kind": "grant",
+          "target": "srd521:feature:wizard-sculpt-spells",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 6
+          }
+        },
+        {
+          "id": "empowered-evocation",
+          "kind": "grant",
+          "target": "srd521:feature:wizard-empowered-evocation",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 10
+          }
+        },
+        {
+          "id": "overchannel",
+          "kind": "grant",
+          "target": "srd521:feature:wizard-overchannel",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 14
+          }
+        }
+      ]
+    }
+  ]
+}

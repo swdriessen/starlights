@@ -1,0 +1,464 @@
+{
+  "elements": [
+    {
+      "id": "srd521:species:human",
+      "name": "Human",
+      "type": "species",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "hand-positions",
+          "policy": "reference-human",
+          "positions": [
+            {
+              "id": "left-hand",
+              "label": "Left hand",
+              "uses": [
+                "wield"
+              ]
+            },
+            {
+              "id": "right-hand",
+              "label": "Right hand",
+              "uses": [
+                "wield"
+              ]
+            }
+          ]
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "resourceful",
+            "name": "Resourceful",
+            "description": "You regain Heroic Inspiration after a Long Rest."
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "size",
+          "kind": "selection",
+          "options": {
+            "type": "size"
+          }
+        },
+        {
+          "id": "speed",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "speed"
+          },
+          "operation": "increase",
+          "value": 30
+        },
+        {
+          "id": "skillful",
+          "kind": "selection",
+          "options": {
+            "type": "skill"
+          }
+        },
+        {
+          "id": "versatile",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:origin-feat:alert",
+              "srd521:origin-feat:savage-attacker"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd521:background:soldier",
+      "name": "Soldier",
+      "type": "background",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "ability-increases",
+          "kind": "selection",
+          "options": {
+            "type": "soldier-increases"
+          }
+        },
+        {
+          "id": "athletics",
+          "kind": "grant",
+          "target": "srd521:skill:athletics"
+        },
+        {
+          "id": "intimidation",
+          "kind": "grant",
+          "target": "srd521:skill:intimidation"
+        },
+        {
+          "id": "feat",
+          "kind": "grant",
+          "target": "srd521:origin-feat:savage-attacker"
+        },
+        {
+          "id": "gaming-set",
+          "kind": "selection",
+          "options": {
+            "type": "gaming-set"
+          }
+        },
+        {
+          "id": "equipment",
+          "kind": "selection",
+          "options": {
+            "type": "soldier-package"
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd521:size:medium",
+      "name": "Medium",
+      "type": "size",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": []
+    },
+    {
+      "id": "srd521:size:small",
+      "name": "Small",
+      "type": "size",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": []
+    },
+    {
+      "id": "srd521:language:common",
+      "name": "Common",
+      "type": "language",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "language",
+            "name": "Common"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:language:dwarvish",
+      "name": "Dwarvish",
+      "type": "language",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "language",
+            "name": "Dwarvish"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:language:elvish",
+      "name": "Elvish",
+      "type": "language",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "language",
+            "name": "Elvish"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:gaming-set:dice",
+      "name": "Dice",
+      "type": "gaming-set",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "tool-proficiency"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "tool-proficiency",
+            "name": "Dice proficiency"
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:origin-feat:alert",
+      "name": "Alert",
+      "type": "origin-feat",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "alert",
+            "description": "Add your Proficiency Bonus to Initiative. You may exchange Initiative with a willing ally."
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "initiative",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "initiative"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:origin-feat:savage-attacker",
+      "name": "Savage Attacker",
+      "type": "origin-feat",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "savage-attacker",
+            "description": "Once per turn, roll weapon damage dice twice and use either roll."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:soldier-increases:str-con",
+      "name": "Strength +2, Constitution +1",
+      "type": "soldier-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "strength",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "strength.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "constitution",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:soldier-increases:str-dex",
+      "name": "Strength +2, Dexterity +1",
+      "type": "soldier-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "strength",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "strength.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "dexterity",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "dexterity.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:soldier-increases:dex-str",
+      "name": "Dexterity +2, Strength +1",
+      "type": "soldier-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "dexterity",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "dexterity.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "strength",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "strength.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:soldier-increases:dex-con",
+      "name": "Dexterity +2, Constitution +1",
+      "type": "soldier-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "dexterity",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "dexterity.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "constitution",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:soldier-increases:con-str",
+      "name": "Constitution +2, Strength +1",
+      "type": "soldier-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "constitution",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "strength",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "strength.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:soldier-increases:con-dex",
+      "name": "Constitution +2, Dexterity +1",
+      "type": "soldier-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "constitution",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "dexterity",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "dexterity.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:soldier-increases:all",
+      "name": "Strength, Dexterity and Constitution +1",
+      "type": "soldier-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "strength",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "strength.score"
+          },
+          "operation": "increase",
+          "value": 1
+        },
+        {
+          "id": "dexterity",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "dexterity.score"
+          },
+          "operation": "increase",
+          "value": 1
+        },
+        {
+          "id": "constitution",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    }
+  ]
+}

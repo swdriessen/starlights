@@ -1,0 +1,15 @@
+﻿<Project Sdk="MSTest.Sdk">
+
+	<PropertyGroup>
+		<RootNamespace>Starlights.Integration.E2E.Tests</RootNamespace>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Playwright" />
+		<ProjectReference Include="..\..\..\testing\harness\Starlights.Integration.Harness\Starlights.Integration.Harness.csproj" />
+		<ProjectReference Include="..\..\..\testing\harness\Starlights.Integration.Harness.Extensions.Application\Starlights.Integration.Harness.Extensions.Application.csproj" />
+		<ProjectReference Include="..\..\..\testing\harness\Starlights.Integration.Harness.Extensions.Aspire\Starlights.Integration.Harness.Extensions.Aspire.csproj" />
+		<ProjectReference Include="..\..\..\testing\drivers\Integration.Drivers.Identity\Integration.Drivers.Identity.csproj" />
+	</ItemGroup>
+
+</Project>

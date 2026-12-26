@@ -1,0 +1,23 @@
+.adventure-callout {
+  --adventure-background: var(--muted, oklch(0.135 0.012 285));
+  --adventure-foreground: var(--foreground, oklch(0.94 0.008 280));
+  --adventure-primary: var(--primary, oklch(0.82 0.13 75));
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  justify-content: center;
+  min-height: 560px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--adventure-background);
+  color: var(--adventure-foreground);
+  font-family: "Overpass Variable", sans-serif;
+  text-align: center;
+}
+.adventure-callout > img { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.adventure-callout::before { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(to bottom, color-mix(in oklch, var(--adventure-background) 20%, transparent), color-mix(in oklch, var(--adventure-background) 92%, transparent) 65%, var(--adventure-background)); pointer-events: none; }
+.adventure-callout-copy { container-type: inline-size; align-self: flex-end; width: 100%; max-width: 780px; padding: clamp(32px, 5vw, 72px); }
+.adventure-callout-copy h2 { margin: 0; font: 800 min(clamp(2.6rem, 4.5vw, 4.4rem), 15cqi) / 1.03 "Barlow", sans-serif; letter-spacing: .01em; text-transform: uppercase; }
+.adventure-callout-copy h2 em { color: var(--adventure-primary); font-style: normal; }
+.adventure-callout-copy p { max-width: 580px; margin: 20px auto 0; color: var(--muted-foreground); font-size: 15px; line-height: 1.85; }
+.adventure-callout-action { margin-top: 28px; }

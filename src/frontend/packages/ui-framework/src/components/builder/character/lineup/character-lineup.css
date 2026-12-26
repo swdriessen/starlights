@@ -1,0 +1,188 @@
+/* One registered number drives the strip width, portrait and details together. */
+@property --lineup-open {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.character-lineup {
+  --lineup-title-size: 1.0625rem;
+  --lineup-pad: 14px;
+  /* Separates cards and rows alike, so the lineup reads as one grid. */
+  --lineup-gap: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--lineup-gap);
+  font-family: "Overpass Variable", var(--font-sans, sans-serif);
+}
+.character-lineup[data-size="sm"] { --lineup-title-size: 0.875rem; --lineup-pad: 12px; }
+.character-lineup[data-size="lg"] { --lineup-title-size: 1.375rem; --lineup-pad: 18px; }
+
+.character-lineup-row {
+  display: flex;
+  height: var(--lineup-height);
+  overflow: hidden;
+}
+
+/* Strips share the row by growth, so they always fill it exactly while moving. */
+.character-lineup-card {
+  --lineup-open: 0;
+  --slant-start: var(--lineup-slant);
+  --slant-end: var(--lineup-slant);
+  --edge-start: calc((var(--lineup-gap) - var(--lineup-slant)) / 2);
+  --edge-end: calc((var(--lineup-gap) - var(--lineup-slant)) / 2);
+  position: relative;
+  flex: 1 1 0;
+  flex-grow: calc(1 + var(--lineup-open) * var(--lineup-grow));
+  min-width: 0;
+  /* Only the slanted panel takes the pointer, not the rectangle around it. */
+  pointer-events: none;
+}
+.character-lineup-card[data-open="true"] { --lineup-open: 1; }
+.character-lineup-card:first-child { --slant-start: 0px; --edge-start: 0px; }
+.character-lineup-card:last-of-type { --slant-end: 0px; --edge-end: 0px; }
+
+.character-lineup-panel {
+  position: absolute;
+  inset: 0 var(--edge-end) 0 var(--edge-start);
+  overflow: hidden;
+  background: var(--muted);
+  color: var(--foreground);
+  clip-path: polygon(var(--slant-start) 0, 100% 0, calc(100% - var(--slant-end)) 100%, 0 100%);
+  pointer-events: auto;
+}
+
+/* Fills the strip at rest, then splits from the details along the card's own slant. */
+.character-lineup-media {
+  --media-width: max(var(--lineup-portrait), 100% * (1 - var(--lineup-open)));
+  position: absolute;
+  top: 0;
+  left: calc(min(0px, (100% - var(--media-width)) / 2) * (1 - var(--lineup-open)));
+  width: var(--media-width);
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 25%;
+  filter: grayscale(0.2);
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--lineup-slant) * var(--lineup-open)) 100%, 0 100%);
+}
+.character-lineup-card[data-open="true"] .character-lineup-media { filter: none; }
+.character-lineup-row[data-has-open="true"] .character-lineup-card[data-open="false"] .character-lineup-media { filter: grayscale(0.5) brightness(0.75); }
+
+.character-lineup-scrim {
+  position: absolute;
+  inset: 35% 0 0;
+  background: linear-gradient(to top, oklch(0.135 0.012 285 / 0.95) 15%, oklch(0.135 0.012 285 / 0.7) 50%, transparent);
+  opacity: calc(1 - 2 * var(--lineup-open));
+}
+
+.character-lineup-select { position: absolute; inset: 0; width: 100%; cursor: pointer; }
+.character-lineup-panel:has(> .character-lineup-select:focus-visible)::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: var(--primary);
+}
+
+/* The caption is sized for the narrowest strip, so it never moves or rewraps. */
+.character-lineup-caption {
+  position: absolute;
+  bottom: var(--lineup-pad);
+  left: calc(var(--lineup-pad) + 2px + var(--slant-start) * 0.4);
+  width: calc(var(--lineup-min) - var(--lineup-pad) - 12px - var(--lineup-slant) * 0.4);
+  color: oklch(0.94 0.008 280);
+  opacity: calc(1 - 2 * var(--lineup-open));
+  pointer-events: none;
+}
+.character-lineup-name {
+  font-family: "Barlow", sans-serif;
+  font-size: var(--lineup-title-size);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+/* A corner tab: the panel clips its outer edge and its inner edge runs parallel. */
+.character-lineup-heart {
+  --heart-size: 40px;
+  --heart-slant: calc(var(--heart-size) * var(--lineup-slope));
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--slant-start) + var(--heart-size));
+  height: var(--heart-size);
+  padding: 0 var(--heart-slant) 0 var(--slant-start);
+  border: 0;
+  border-radius: 0;
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--heart-slant)) 100%, 0 100%);
+}
+.character-lineup-heart:is(:hover, :focus-visible) { background: oklch(0.135 0.012 285 / 0.8); }
+.character-lineup-heart:focus-visible { box-shadow: inset 0 -3px var(--primary); }
+
+.character-lineup-details {
+  position: absolute;
+  top: var(--lineup-pad);
+  bottom: var(--lineup-pad);
+  left: calc(var(--lineup-portrait) + 10px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: calc(var(--lineup-details) - var(--lineup-slant) - var(--lineup-pad) - 8px);
+  opacity: calc(2 * var(--lineup-open) - 1);
+  transform: translateX(calc(20px * (1 - var(--lineup-open))));
+  pointer-events: none;
+}
+.character-lineup-details[inert] { visibility: hidden; }
+
+/* Too narrow for side-by-side strips: full-width bands that open downwards. */
+.character-lineup[data-compact="true"] {
+  --lineup-band: 88px;
+  --lineup-band-details: 76px;
+}
+.character-lineup[data-compact="true"][data-size="sm"] { --lineup-band: 72px; }
+.character-lineup[data-compact="true"][data-size="lg"] { --lineup-band: 128px; --lineup-band-details: 84px; }
+.character-lineup[data-compact="true"] .character-lineup-row {
+  height: auto;
+}
+.character-lineup[data-compact="true"] .character-lineup-card {
+  height: calc(var(--lineup-band) + var(--lineup-open) * var(--lineup-band-details));
+}
+.character-lineup[data-compact="true"] .character-lineup-media {
+  right: 0;
+  left: auto;
+  width: 52%;
+  height: var(--lineup-band);
+  clip-path: polygon(calc(var(--lineup-band) * var(--lineup-slope)) 0, 100% 0, 100% 100%, 0 100%);
+}
+.character-lineup[data-compact="true"] .character-lineup-scrim { display: none; }
+.character-lineup[data-compact="true"] .character-lineup-caption {
+  top: 0;
+  bottom: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: calc(48% - var(--lineup-pad) - 8px);
+  height: var(--lineup-band);
+  color: inherit;
+  opacity: 1;
+}
+.character-lineup[data-compact="true"] .character-lineup-heart {
+  right: 0;
+  left: auto;
+  padding: 0 0 0 var(--heart-slant);
+  clip-path: polygon(var(--heart-slant) 0, 100% 0, 100% 100%, 0 100%);
+}
+.character-lineup[data-compact="true"] .character-lineup-details {
+  top: calc(var(--lineup-band) + 4px);
+  right: 14px;
+  bottom: 12px;
+  left: calc(var(--lineup-pad) + 2px);
+  width: auto;
+  transform: translateY(calc(12px * (1 - var(--lineup-open))));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .character-lineup-card { transition: --lineup-open 450ms cubic-bezier(.16, 1, .3, 1); }
+  .character-lineup-media { transition: filter 300ms ease-out; }
+  .character-lineup-details { transition: visibility 200ms; }
+}

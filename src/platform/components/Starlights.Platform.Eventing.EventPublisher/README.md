@@ -1,48 +1,37 @@
 # Domain Event Handling (scope-per-handler wrapper)
 
-This component provides a simple pattern to ensure each domain event handler runs in its own DI scope (so scoped dependencies like DbContext are isolated), while keeping the publisher lean.
+This component publishes domain events in-process. Each registered handler
+invocation gets its own DI scope, isolating scoped dependencies such as
+`DbContext`. It does not provide a durable queue, replay or transactional delivery.
 
 ## What you get
 
 - A wrapper that creates a scope per handler invocation
 - DI helpers to register handlers via the wrapper (single or assembly scan)
-- A publisher that relies on wrappers (no per-handler scope logic)
+- A publisher that discovers handlers in a per-event scope and invokes their wrappers
 
 ## Wrapper
 
-```csharp
-// Starlights.Platform.Components.Data.EntityFramework
-// ScopedDomainEventHandler<TEvent, THandler>
-using Microsoft.Extensions.DependencyInjection;
-using Starlights.Platform.Eventing;
-
-public sealed class ScopedDomainEventHandler<TEvent, THandler> : IDomainEventHandler<TEvent>
-    where TEvent : IDomainEvent
-    where THandler : class, IDomainEventHandler<TEvent>
-{
-    private readonly IServiceScopeFactory _scopeFactory;
-
-    public ScopedDomainEventHandler(IServiceScopeFactory scopeFactory) => _scopeFactory = scopeFactory;
-
-    public async Task HandleAsync(TEvent domainEvent)
-    {
-        using var scope = _scopeFactory.CreateScope();
-        var inner = scope.ServiceProvider.GetRequiredService<THandler>();
-        await inner.HandleAsync(domainEvent).ConfigureAwait(false);
-    }
-}
-```
+The implementation is
+[`ScopedDomainEventHandler<TEvent, THandler>`](DomainEventHandlerWrapper.cs),
+in the `Starlights.Platform.Eventing.EventPublisher` namespace. It resolves
+the concrete handler from a new scope for each `HandleAsync` call and disposes
+that scope after the call completes.
 
 ## Registration
 
-Register a single handler:
+The platform's [event-publisher component](EventPublisherComponent.cs)
+registers `IDomainEventPublisher` as scoped. Register handlers using
+[the registration extensions](DomainEventHandlerRegistrationExtensions.cs).
+For an existing event and handler type:
 
 ```csharp
-// Registers the concrete handler as Scoped and exposes the wrapper as IDomainEventHandler<TEvent> (Singleton)
+using Starlights.Platform.Eventing.EventPublisher;
+
 services.AddDomainEventHandler<MyEvent, MyEventHandler>();
 ```
 
-Scan an assembly for all handlers:
+Alternatively, scan an assembly for handlers:
 
 ```csharp
 services.AddDomainEventHandlersFrom(typeof(MyEventHandler).Assembly);
@@ -52,41 +41,24 @@ Notes:
 
 - Concrete handlers can be `Scoped` and depend on `DbContext` safely.
 - Wrappers are `Singleton`; they open a scope per `HandleAsync` call.
-
-## Example handler
-
-```csharp
-using Microsoft.EntityFrameworkCore;
-using Starlights.Platform.Eventing;
-
-public sealed class MyEvent : IDomainEvent { /* ... */ }
-
-public sealed class MyEventHandler(MyDbContext db) : IDomainEventHandler<MyEvent>
-{
-    public async Task HandleAsync(MyEvent ev)
-    {
-        // use db safely; each invocation has its own scope
-        await db.SaveChangesAsync();
-    }
-}
-```
+- Use one registration path per handler; registering it twice adds two subscriptions.
 
 ## Publisher behavior
 
-`DomainEventPublisher` discovers `IEnumerable<IDomainEventHandler<TEvent>>` (the wrappers) and invokes `HandleAsync` on each. Each wrapper takes care of creating a scope and delegating to the concrete handler.
+[`DomainEventPublisher`](DomainEventPublisher.cs) discovers
+`IEnumerable<IDomainEventHandler<TEvent>>` for the event's concrete runtime
+type and invokes `HandleAsync` on each wrapper.
 
 ```csharp
 await publisher.PublishAsync(new MyEvent());
 ```
 
 - Multiple handlers for a single event are supported.
-- Publishing multiple events runs handlers concurrently per event.
-
-## Why this pattern?
-
-- Keeps scope management in one place (the wrapper) instead of the publisher.
-- Ensures scoped dependencies are isolated across handlers and invocations.
-- Simple registration and discoverability via `IEnumerable<IDomainEventHandler<T>>`.
+- Handler tasks for one event are awaited together. The collection overload also
+  awaits event publications together; neither overload guarantees handler order.
+- An event with no registered handlers completes without handler work.
+- Handler failures propagate to the publishing caller; this component does not
+  retry them or roll back side effects already completed by other handlers.
 
 ## Testing tips
 

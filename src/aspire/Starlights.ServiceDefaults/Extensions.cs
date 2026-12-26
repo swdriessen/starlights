@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
+using Starlights.ServiceDefaults;
 
 #pragma warning disable IDE0130 // Namespace does not match folder structure
 namespace Microsoft.Extensions.Hosting;
@@ -60,13 +61,15 @@ public static class Extensions
         builder.Services.AddOpenTelemetry()
             .WithMetrics(metrics =>
             {
-                metrics.AddAspNetCoreInstrumentation()
+                metrics.AddMeter("Starlights.Modules.Characters")
+                    .AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
                     .AddRuntimeInstrumentation();
             })
             .WithTracing(tracing =>
             {
-                tracing.AddSource(builder.Environment.ApplicationName, "Starlights.Modules.Characters", "Starlights.Modules.Elements") // TODO: use configuration or something from the platform
+                tracing.AddSource(builder.Environment.ApplicationName)
+                    .AddProcessor(new DatabaseErrorProcessor())
                     .AddAspNetCoreInstrumentation(tracing =>
                         // Exclude health check requests from tracing
                         tracing.Filter = context =>
@@ -75,7 +78,22 @@ public static class Extensions
                     )
                     // Uncomment the following line to enable gRPC instrumentation (requires the OpenTelemetry.Instrumentation.GrpcNetClient package)
                     //.AddGrpcClientInstrumentation()
-                    .AddHttpClientInstrumentation();
+                    .AddHttpClientInstrumentation()
+                    .AddEntityFrameworkCoreInstrumentation(options =>
+                    {
+                        options.EnrichWithIDbCommand = (activity, _) =>
+                        {
+                            activity.DisplayName = "Database.Command";
+                            // SQL and parameters can contain private Character or Identity data.
+                            foreach (var tag in activity.TagObjects.ToArray())
+                            {
+                                if (tag.Key is not ("db.system" or "db.system.name"))
+                                {
+                                    activity.SetTag(tag.Key, null);
+                                }
+                            }
+                        };
+                    });
             });
 
         builder.AddOpenTelemetryExporters();

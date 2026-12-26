@@ -1,0 +1,311 @@
+{
+  "elements": [
+    {
+      "id": "srd521:background:acolyte",
+      "name": "Acolyte",
+      "type": "background",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "ability-increases",
+          "kind": "selection",
+          "options": {
+            "type": "acolyte-increases"
+          }
+        },
+        {
+          "id": "insight",
+          "kind": "grant",
+          "target": "srd521:skill:insight"
+        },
+        {
+          "id": "religion",
+          "kind": "grant",
+          "target": "srd521:skill:religion"
+        },
+        {
+          "id": "feat",
+          "kind": "grant",
+          "target": "srd521:origin-feat:magic-initiate"
+        },
+        {
+          "id": "calligraphers-supplies",
+          "kind": "grant",
+          "target": "srd521:tool:calligraphers-supplies"
+        },
+        {
+          "id": "equipment",
+          "kind": "selection",
+          "options": {
+            "type": "acolyte-package"
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd521:acolyte-increases:int-wis",
+      "name": "Intelligence +2, Wisdom +1",
+      "type": "acolyte-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "intelligence",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intelligence.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "wisdom",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "wisdom.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:acolyte-increases:int-cha",
+      "name": "Intelligence +2, Charisma +1",
+      "type": "acolyte-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "intelligence",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intelligence.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "charisma",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "charisma.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:acolyte-increases:wis-int",
+      "name": "Wisdom +2, Intelligence +1",
+      "type": "acolyte-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "wisdom",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "wisdom.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "intelligence",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intelligence.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:acolyte-increases:wis-cha",
+      "name": "Wisdom +2, Charisma +1",
+      "type": "acolyte-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "wisdom",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "wisdom.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "charisma",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "charisma.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:acolyte-increases:cha-int",
+      "name": "Charisma +2, Intelligence +1",
+      "type": "acolyte-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "charisma",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "charisma.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "intelligence",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intelligence.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:acolyte-increases:cha-wis",
+      "name": "Charisma +2, Wisdom +1",
+      "type": "acolyte-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "charisma",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "charisma.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "wisdom",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "wisdom.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:acolyte-increases:all",
+      "name": "Intelligence, Wisdom and Charisma +1",
+      "type": "acolyte-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "intelligence",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intelligence.score"
+          },
+          "operation": "increase",
+          "value": 1
+        },
+        {
+          "id": "wisdom",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "wisdom.score"
+          },
+          "operation": "increase",
+          "value": 1
+        },
+        {
+          "id": "charisma",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "charisma.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:acolyte-package:a",
+      "name": "Acolyte package A",
+      "type": "acolyte-package",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "starting-package",
+          "gold": 8,
+          "items": [
+            {
+              "target": "srd521:tool:calligraphers-supplies",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:book",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:holy-symbol",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:parchment",
+              "quantity": 10
+            },
+            {
+              "target": "srd521:item:robe",
+              "quantity": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "srd521:acolyte-package:b",
+      "name": "Acolyte package B — 50 GP",
+      "type": "acolyte-package",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "starting-package",
+          "gold": 50,
+          "items": []
+        }
+      ]
+    }
+  ]
+}

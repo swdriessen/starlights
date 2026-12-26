@@ -1,0 +1,124 @@
+{
+  "elements": [
+    {
+      "id": "srd521:save:strength",
+      "name": "Strength Saving Throw",
+      "type": "saving-throw",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Physically resist direct force",
+      "rules": [
+        {
+          "id": "modifier",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "strength.save"
+          },
+          "operation": "increase",
+          "value": "strength.modifier"
+        }
+      ]
+    },
+    {
+      "id": "srd521:save:dexterity",
+      "name": "Dexterity Saving Throw",
+      "type": "saving-throw",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Dodge out of harm’s way",
+      "rules": [
+        {
+          "id": "modifier",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "dexterity.save"
+          },
+          "operation": "increase",
+          "value": "dexterity.modifier"
+        }
+      ]
+    },
+    {
+      "id": "srd521:save:constitution",
+      "name": "Constitution Saving Throw",
+      "type": "saving-throw",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Endure a toxic hazard",
+      "rules": [
+        {
+          "id": "modifier",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.save"
+          },
+          "operation": "increase",
+          "value": "constitution.modifier"
+        }
+      ]
+    },
+    {
+      "id": "srd521:save:intelligence",
+      "name": "Intelligence Saving Throw",
+      "type": "saving-throw",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Recognize an illusion as fake",
+      "rules": [
+        {
+          "id": "modifier",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intelligence.save"
+          },
+          "operation": "increase",
+          "value": "intelligence.modifier"
+        }
+      ]
+    },
+    {
+      "id": "srd521:save:wisdom",
+      "name": "Wisdom Saving Throw",
+      "type": "saving-throw",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Resist a mental assault",
+      "rules": [
+        {
+          "id": "modifier",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "wisdom.save"
+          },
+          "operation": "increase",
+          "value": "wisdom.modifier"
+        }
+      ]
+    },
+    {
+      "id": "srd521:save:charisma",
+      "name": "Charisma Saving Throw",
+      "type": "saving-throw",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Assert your identity",
+      "rules": [
+        {
+          "id": "modifier",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "charisma.save"
+          },
+          "operation": "increase",
+          "value": "charisma.modifier"
+        }
+      ]
+    }
+  ]
+}

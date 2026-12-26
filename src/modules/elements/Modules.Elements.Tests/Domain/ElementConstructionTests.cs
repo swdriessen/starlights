@@ -10,6 +10,7 @@ namespace Starlights.Modules.Elements.Tests.Domain;
 /// Tests for the construction of elements in the domain, the assertion is that elements can be created with various components.
 /// </summary>
 [TestClass]
+[Ignore("Rewrite retirement: exercises database Element components, not pinned Ruleset content loading. - Do not enable without explicit permission.")]
 public class ElementConstructionTests
 {
     [TestMethod]

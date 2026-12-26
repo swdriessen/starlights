@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>starlights-cli</AssemblyName>
+    <RootNamespace>Starlights.Cli</RootNamespace>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>starlights</ToolCommandName>
+    <PackageId>Starlights.Cli</PackageId>
+    <!-- Playwright's bundled driver scripts are payload, not NuGet install scripts. -->
+    <NoWarn>$(NoWarn);NU5111</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Playwright" />
+    <PackageReference Include="System.CommandLine" />
+    <InternalsVisibleTo Include="Starlights.Cli.Tests" />
+  </ItemGroup>
+</Project>

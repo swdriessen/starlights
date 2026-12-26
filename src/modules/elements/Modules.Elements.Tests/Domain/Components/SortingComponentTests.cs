@@ -5,6 +5,7 @@ using Starlights.Modules.Elements.Domain.Components;
 namespace Starlights.Modules.Elements.Tests.Domain.Components;
 
 [TestClass]
+[Ignore("Rewrite retirement: exercises database Element components, not pinned Ruleset content loading. - Do not enable without explicit permission.")]
 public class SortingComponentTests
 {
     [TestMethod]

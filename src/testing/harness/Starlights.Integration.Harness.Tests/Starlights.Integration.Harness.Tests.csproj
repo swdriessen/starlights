@@ -1,0 +1,12 @@
+<Project Sdk="MSTest.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\drivers\Integration.Drivers.Characters\Integration.Drivers.Characters.csproj" />
+    <ProjectReference Include="..\..\drivers\Integration.Drivers.Identity\Integration.Drivers.Identity.csproj" />
+    <ProjectReference Include="..\Starlights.Integration.Harness\Starlights.Integration.Harness.csproj" />
+    <ProjectReference Include="..\Starlights.Integration.Harness.Extensions.Application\Starlights.Integration.Harness.Extensions.Application.csproj" />
+    <ProjectReference Include="..\Starlights.Integration.Harness.Extensions.Aspire\Starlights.Integration.Harness.Extensions.Aspire.csproj" />
+  </ItemGroup>
+</Project>

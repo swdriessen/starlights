@@ -1,0 +1,21 @@
+{
+  "format": "starlights-content/1",
+  "id": "srd-5.2.1-fighter-authored",
+  "name": "SRD 5.2.1 — Human Fighter/Soldier and authored Fighter progression subset",
+  "version": "1.9.0",
+  "licence": "CC-BY-4.0",
+  "attribution": "This work includes material from the System Reference Document 5.2.1 by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd and licensed under https://creativecommons.org/licenses/by/4.0/legalcode. This bounded subset combines the level-1 Human Fighter/Soldier reference journey with authored Fighter and Champion progression; it is not the complete SRD. Reference mechanics are traced in docs/specifications/BEHAVIOR.md to SRD 5.2.1 pages 13, 20–22, 47–48, 83, 86–88 and 91–92.",
+  "sources": [
+    {
+      "id": "source:srd-5.2.1",
+      "name": "SRD 5.2.1"
+    }
+  ],
+  "fragments": [
+    "ruleset.json",
+    "origins.json",
+    "class.json",
+    "equipment.json",
+    "supporting.json"
+  ]
+}

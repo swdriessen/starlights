@@ -5,6 +5,7 @@ using Starlights.Modules.Characters.Domain.Registrations;
 namespace Starlights.Modules.Characters.Tests.Characters;
 
 [TestClass]
+[Ignore("Rewrite retirement: exercises registration-backed CharacterClass, not Ruleset build progression. - Do not enable without explicit permission.")]
 public class CharacterClassTests
 {
     [TestMethod]

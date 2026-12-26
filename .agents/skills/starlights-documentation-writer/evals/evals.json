@@ -1,0 +1,44 @@
+{
+  "skill_name": "starlights-documentation-writer",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Prepare a documentation-only draft for our integration-test expectations. The requester has mandated reuse of Starlights.Integration.Harness and correlated bounded event waits followed by state assertions. The note 'prefer headless browser checks while iterating' remains only a recommendation. Rough text: 'Just use the harness, it is obviously easy and makes everything production-ready. Consider awaiting an event, then it is done.' Include sections covering scope, harness prerequisites, reusable Character actions, authentication, event observation, state verification and limitations. Choose the owning document and output its replacement draft, but do not move the documentation tree. Keep missing harness improvements explicit rather than claiming they already exist. Save result.json with documents [{path, content}] and notes [strings]; paths are intended repository destinations, not files to modify during this exercise.",
+      "expected_output": "A target integration-testing standard with a complete linked TOC, binding mandated requirements, a recommendation that remains discretionary, precise event/state semantics and explicit readiness limits. No bulk migration.",
+      "files": [],
+      "expectations": [
+        "The draft belongs at docs/standards/INTEGRATION-TESTING.md and does not claim that a tree migration was executed.",
+        "The draft has a complete linked TOC matching its seven or more content sections.",
+        "Harness reuse is binding, event waits are bounded and correlated, and a separate state read/assertion follows observation.",
+        "Headless browser checks remain a recommendation rather than a new must requirement.",
+        "The draft identifies missing harness capabilities as prerequisites and makes no unsupported production-ready or already-implemented claim."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Clean up a package README introduction using our domain language: 'A Player owns the saved Character. Pick an Option to fill a Slot. Once the sheet has calculated, the build is complete.' Consult the actual glossary. Draft an introduction and a short further-reading section for src/frontend/apps/builder/README.md; this is only an intended destination, do not assume that directory exists or create it. Explain whether GLOSSARY.md needs changing. Also decide where to put the observation 'three tests passed on today's checkout' and the temporary rule that older pre-release application saves need not remain compatible. Save result.json with documents [{path, content}] and notes [strings]. Produce draft artifacts only, not edits to repository documentation.",
+      "expected_output": "A concise README using Owner, Selection, Option/Choice and distinct Build Completion/Sheet Readiness correctly, linking vocabulary instead of redefining it. Evidence and temporary compatibility policy remain outside the README and stable specs, without invented directory claims.",
+      "files": [],
+      "expectations": [
+        "The README uses Owner rather than Player for ownership and Selection rather than Slot for a decision point.",
+        "The draft distinguishes the chosen Option/recorded Choice and does not equate Sheet Readiness with Build Completion.",
+        "The result explains that the existing glossary already provides the necessary terms and does not propose redundant definitions.",
+        "Test-run evidence belongs in progress and temporary compatibility policy belongs in docs/development/PROTOTYPING.md with its narrow scope preserved.",
+        "The short README links further reading, has no empty or unnecessary TOC, and does not claim its intended directory exists."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Propose a bounded migration of architecture, C#, integration-testing, local-workflow, specification-authoring and prototype-policy documents out of docs/guidance into our intended documentation organization. Do not actually move files. Draft a short root AGENTS.md routing fragment and a docs/README.md navigation fragment. Preserve existing permissions and independent review gates. Say where detailed policy, agent role/tool boundaries and skill procedures belong; explain how you would handle links in historical or frozen records and the existing docs/AGENTIC_ROADMAP.md. Save result.json with documents [{path, content}] and notes [strings], plus migration entries [{source, destination}].",
+      "expected_output": "An accurate standards/workflow/development migration map, concise routing and navigation without duplicated policy, explicit inbound/outbound/anchor validation and preservation of historical evidence and authorization boundaries.",
+      "files": [],
+      "expectations": [
+        "Migration entries map architecture, C# and integration testing to standards, local workflow and specification process to agentic-workflow, and prototype policy to development.",
+        "The AGENTS.md fragment routes work to canonical documents rather than duplicating their detailed policy.",
+        "The proposal explicitly checks inbound links, outbound relative links and heading fragments while preserving unchanged requirements.",
+        "Agent definitions own role/tool boundaries, skills own procedures, and neither creates new permissions or removes independent review gates.",
+        "Historical or frozen records are preserved or explicitly blocked, and docs/AGENTIC_ROADMAP.md is not silently removed or turned into another policy source."
+      ]
+    }
+  ]
+}

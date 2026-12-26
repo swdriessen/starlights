@@ -1,0 +1,242 @@
+{
+  "elements": [
+    {
+      "id": "srd521:general-feat:ability-score-improvement",
+      "name": "Ability Score Improvement",
+      "type": "general-feat",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "general",
+          "repeatability": {
+            "kind": "repeatable"
+          },
+          "prerequisite": {
+            "kind": "character-level",
+            "minimum": 4
+          },
+          "abilityIncrease": {
+            "id": "ability-increase",
+            "maximum": 20,
+            "abilityIds": [
+              "srd521:ability:strength",
+              "srd521:ability:dexterity",
+              "srd521:ability:constitution",
+              "srd521:ability:intelligence",
+              "srd521:ability:wisdom",
+              "srd521:ability:charisma"
+            ],
+            "options": [
+              {
+                "count": 1,
+                "amount": 2
+              },
+              {
+                "count": 2,
+                "amount": 1
+              }
+            ]
+          },
+          "benefitsComplete": true,
+          "effects": []
+        }
+      ],
+      "rules": []
+    },
+    {
+      "id": "srd521:epic-boon:combat-prowess",
+      "name": "Boon of Combat Prowess (unsupported)",
+      "type": "epic-boon",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "epic-boon",
+          "repeatability": {
+            "kind": "once"
+          },
+          "prerequisite": {
+            "kind": "none"
+          },
+          "benefitsComplete": false,
+          "effects": []
+        }
+      ],
+      "rules": []
+    },
+    {
+      "id": "srd521:skill:acrobatics",
+      "name": "Acrobatics",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "acrobatics-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:animal-handling",
+      "name": "Animal Handling",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "animal-handling-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:athletics",
+      "name": "Athletics",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "athletics-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:history",
+      "name": "History",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "history-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:insight",
+      "name": "Insight",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "insight-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:intimidation",
+      "name": "Intimidation",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intimidation-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:persuasion",
+      "name": "Persuasion",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "persuasion-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:perception",
+      "name": "Perception",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "perception-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:survival",
+      "name": "Survival",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "survival-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    }
+  ]
+}

@@ -1,21 +1,35 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
 	<ItemGroup>
+		<AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+			<_Parameter1>Modules.Characters.Tests</_Parameter1>
+		</AssemblyAttribute>
+		<AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+			<_Parameter1>Modules.Characters.Integration.Tests</_Parameter1>
+		</AssemblyAttribute>
+		<AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+			<_Parameter1>Starlights.Integration.Harness</_Parameter1>
+		</AssemblyAttribute>
+		<AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+			<_Parameter1>Starlights.Integration.Tests</_Parameter1>
+		</AssemblyAttribute>
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\rulesets\Starlights.RuleSets.DND5E5\Starlights.RuleSets.DND5E5.csproj" />
+		<ProjectReference Include="..\..\rulesets\Starlights.RuleSets.DND5E5.Endpoints\Starlights.RuleSets.DND5E5.Endpoints.csproj" />
 		<PackageReference Include="Microsoft.AspNetCore.OpenApi" />
 		<PackageReference Include="Scalar.AspNetCore" />
 	</ItemGroup>
 
 	<ItemGroup>
+		<ProjectReference Include="..\..\modules\identity\Modules.Identity\Modules.Identity.csproj" />
+		<ProjectReference Include="..\..\modules\file-management\Modules.FileManagement\Modules.FileManagement.csproj" />
 		<ProjectReference Include="..\..\aspire\Starlights.ServiceDefaults\Starlights.ServiceDefaults.csproj" />
 		<ProjectReference Include="..\..\modules\characters\Modules.Characters.Data.EntityFramework.EventProcessing\Modules.Characters.Data.EntityFramework.EventProcessing.csproj" />
 		<ProjectReference Include="..\..\modules\characters\Modules.Characters.Data.EntityFramework\Modules.Characters.Data.EntityFramework.csproj" />
 		<ProjectReference Include="..\..\modules\characters\Modules.Characters.Endpoints\Modules.Characters.Endpoints.csproj" />
 		<ProjectReference Include="..\..\modules\characters\Modules.Characters\Modules.Characters.csproj" />
-		<ProjectReference Include="..\..\modules\elements\Modules.Elements.Data.EntityFramework.EventProcessing\Modules.Elements.Data.EntityFramework.EventProcessing.csproj" />
-		<ProjectReference Include="..\..\modules\elements\Modules.Elements.Data.EntityFramework\Modules.Elements.Data.EntityFramework.csproj" />
-		<ProjectReference Include="..\..\modules\elements\Modules.Elements.Endpoints\Modules.Elements.Endpoints.csproj" />
-		<ProjectReference Include="..\..\modules\elements\Modules.Elements\Modules.Elements.csproj" />
-		<ProjectReference Include="..\..\platform\components\Starlights.Platform.Components.FastEndpoints\Starlights.Platform.Components.FastEndpoints.csproj" />
 		<ProjectReference Include="..\..\platform\components\Starlights.Platform.Components.Serilog\Starlights.Platform.Components.Serilog.csproj" />
 		<ProjectReference Include="..\..\platform\components\Starlights.Platform.Components.Data.EntityFramework\Starlights.Platform.Components.Data.EntityFramework.csproj" />
 		<ProjectReference Include="..\..\platform\components\Starlights.Platform.Eventing.EventPublisher\Starlights.Platform.Eventing.EventPublisher.csproj" />

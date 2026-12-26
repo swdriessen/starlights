@@ -1,0 +1,50 @@
+{
+  "format": "starlights-content/1",
+  "id": "test-capability-numeric",
+  "version": "2.0.0",
+  "name": "Synthetic Numeric Capability",
+  "licence": "test-only",
+  "attribution": "Original synthetic fixture.",
+  "sources": [{ "id": "test:source:numeric", "name": "Synthetic Source" }],
+  "elements": [
+    {
+      "id": "test:character:numeric",
+      "name": "Synthetic Character",
+      "type": "character",
+      "ruleset": "DND5E5",
+      "source": "test:source:numeric",
+      "rules": []
+    },
+    {
+      "id": "test:ability:power",
+      "name": "Power",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "test:source:numeric",
+      "ability": { "prefix": "power", "modifier": "floor((power.score - 10) / 2)" },
+      "rules": []
+    },
+    {
+      "id": "test:feat:numeric",
+      "name": "Synthetic Numeric Feat",
+      "type": "general-feat",
+      "ruleset": "DND5E5",
+      "source": "test:source:numeric",
+      "properties": [{
+        "kind": "feat-definition",
+        "category": "general",
+        "repeatability": { "kind": "once" },
+        "prerequisite": { "kind": "none" },
+        "abilityIncrease": {
+          "id": "increase",
+          "maximum": 20,
+          "abilityIds": ["test:ability:power"],
+          "options": [{ "count": 1, "amount": 1 }]
+        },
+        "benefitsComplete": true,
+        "effects": []
+      }],
+      "rules": []
+    }
+  ]
+}

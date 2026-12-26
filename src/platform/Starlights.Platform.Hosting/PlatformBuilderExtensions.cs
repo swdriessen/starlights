@@ -99,7 +99,9 @@ internal static class PlatformBuilderExtensions
 
         var discoveredTypes = assemblies
             .SelectMany(GetTypesSafely)
-            .Where(t => typeof(IPlatformServiceComponent).IsAssignableFrom(t) && !t.IsAbstract && t.IsClass)
+            .Where(t => typeof(IPlatformServiceComponent).IsAssignableFrom(t)
+                && !typeof(IExplicitPlatformComponent).IsAssignableFrom(t) && !t.IsAbstract && t.IsClass)
+            .Concat(builder.Options.Components)
             .Distinct();
 
         types.AddRange(discoveredTypes);

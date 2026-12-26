@@ -1,87 +1,99 @@
 # Project Starlights
 
-This is a work-in-progress project intended as an online toolset to enhance tabletop role‑playing games. Its initial focus is creating characters for Dungeons & Dragons in the form of an online version of [Aurora](https://www.aurorabuilder.com), which was my original creation years ago.
+Starlights is a work-in-progress online toolset for tabletop role-playing games.
+Its initial focus is a character builder for Dungeons & Dragons, inspired by
+[Aurora](https://www.aurorabuilder.com), my original Windows application.
+There is no public website yet.
 
-If you'd like to see this project grow, please consider giving it a star :star: — thank you!
+If you'd like to see the project grow, please consider giving it a star :star:
+— thank you!
 
-There is no public-facing website hosted for this project at this time, and more details will be shared as development progresses.
+## Contents
 
-<hr />
+- [Getting started](#getting-started)
+  - [Prerequisites](#prerequisites)
+  - [Run the application](#run-the-application)
+- [Architecture](#architecture)
+- [Agentic workflow](#agentic-workflow)
+- [Acknowledgements](#acknowledgements)
+- [License](#license)
 
-_A screenshot from the experimental Development UI in this project._
-
-![Demo UI](./assets/images/development-ui.png)
-
-## Running Locally
-
-This project uses .NET Aspire for local orchestration. You can run it using Visual Studio or the command line.
+## Getting started
 
 ### Prerequisites
 
-- .NET 10 SDK
-- Node.js 20.19+
-- Docker Desktop (or compatible container runtime)
-- Visual Studio (recent version) or Visual Studio Code
+- [.NET 11 SDK](https://dotnet.microsoft.com/download), as selected by
+  [global.json](global.json).
+- [Aspire CLI](https://aspire.dev/get-started/install-cli/), version 17.0.0 or later.
+- [Node.js](https://nodejs.org/) 24 or later.
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) or a
+  compatible container runtime, running locally.
+- [Git](https://git-scm.com/) for the setup commands below.
+- [PowerShell](https://learn.microsoft.com/powershell/scripting/install/installing-powershell)
+  7.2 or later (`pwsh`) to install the Starlights CLI and run the test timing
+  benchmarks and improvement scan for development and verification.
 
-### Using Visual Studio
+Clone the repository and enter it:
 
-1. Open `Starlights.slnx` in Visual Studio.
-2. Ensure `Starlights.AppHost` is set as the startup project with `https` as the launch profile.
-3. Press **F5** to start debugging.
+```shell
+git clone https://github.com/swdriessen/starlights.git
+cd starlights
+```
 
-Once running, the Aspire Dashboard will launch automatically. From there, you can access the frontend application, backend API, and Scalar API documentation.
+### Run the application
 
-### Using Aspire CLI
+From the repository root, install the frontend workspace dependencies and
+start Aspire:
 
-To run the application using the Aspire CLI (see [aspire.dev](https://aspire.dev)), execute the following command in the root directory:
-
-```bash
+```shell
+cd src/frontend
+npm ci
+npm run build:packages
+cd ../..
 aspire run
 ```
 
-This will start the AppHost, which orchestrates:
+Open the Aspire dashboard URL shown in the terminal. The AppHost starts SQL
+Server and Azurite, applies migrations, and runs the backend and frontend
+applications. Development data persists locally.
 
-- **SQL Server**: A container (port `61070`)
-- **Migrations**: Automatically applies EF Core migrations
-- **Backend API**: The .NET Web API
-- **Frontend**: The React/Vite application
-- **Dashboard**: The Aspire dashboard for logs and metrics
+Open `http://starlights.dev.localhost/` for the landing page,
+`/account` for account operations and `/builder` for the builder. These
+paths share one origin and session; direct frontend ports do not. Registration
+emails appear in the **mailpit** resource in the Aspire dashboard.
 
-### Initial Setup
-
-Before using the application, initialize the sample data. In the Aspire Dashboard, locate the backend API resource and run the database initialization/seed action named **Initialize Database**.
-
-## Running Tests
-
-You can run the automated test suite using Visual Studio or the command line.
-
-### Using Visual Studio 2026
-
-1. Open the **Test Explorer** window (**Test** > **Test Explorer**).
-2. Click the **Run All Tests** button (or press **Ctrl+R, A**).
-
-### Using CLI
-
-To run all tests, execute the following command in the root directory:
-
-```bash
-dotnet test
-```
+For development commands, tests and a disposable verification environment, see
+the [development and verification reference](docs/reference/DEVELOPMENT.md).
+For CLI installation and usage, see the [Starlights CLI README](tools/starlights-cli/README.md).
 
 ## Architecture
 
-The project follows a **Modular Monolith** architecture, organized by business capability:
+Starlights is a modular monolith with an ASP.NET Core backend and React,
+TypeScript and Vite frontends. Modules own capabilities such as Identity,
+Characters and private files; Ruleset-specific mechanics are separated from
+shared Character functionality. SQL Server stores application data and
+Azurite emulates blob storage locally.
 
-- **Elements Module**: Manages game data (classes, abilities, features, rules).
-- **Characters Module**: Handles character creation and management.
-- **Platform Layer**: Provides shared infrastructure (hosting, logging, data, eventing).
+See the [architecture standard](docs/standards/ARCHITECTURE.md), the
+[product specification](docs/specifications/SPECIFICATION.md) and the
+[roadmap](docs/ROADMAP.md) for the intended design and current progress.
 
-Each module is self-contained with its own domain logic, data persistence, and API endpoints.
+## Agentic workflow
+
+The project uses a local agent workflow: an implementer develops a slice and an
+independent verifier reviews it. Small, scoped changes can be handled directly.
+See the [workflow overview](docs/agentic-workflow/README.md) for roles and
+entry points, and the [documentation index](docs/README.md) for the complete
+set of project documents. Agent skills can have task-specific prerequisites:
+PDF work uses Python libraries, while Playwright and shadcn work use Node
+package runners. Check the applicable skill before using those workflows; none
+of these are required to run Starlights locally.
 
 ## Acknowledgements
 
-This project builds on my experience developing [Aurora](https://www.aurorabuilder.com), a character builder for Windows.
+This project builds on my experience developing
+[Aurora](https://www.aurorabuilder.com), a character builder for Windows.
 
 ## License
 
-This project is being developed in the open under the [MIT License](./LICENSE).
+This project is being developed in the open under the [MIT License](LICENSE).

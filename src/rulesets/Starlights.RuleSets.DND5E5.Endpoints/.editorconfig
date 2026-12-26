@@ -1,0 +1,54 @@
+# Moved transport contracts retain their existing CLR identities.
+[Advancement/Gains/AuthoredLevelRequest.cs]
+dotnet_diagnostic.IDE0130.severity = none
+
+[Advancement/GainCorrections/AuthoredGainCorrectionRequest.cs]
+dotnet_diagnostic.IDE0130.severity = none
+
+[Advancement/Projection/AuthoredBuildResponse.cs]
+dotnet_diagnostic.IDE0130.severity = none
+
+[Advancement/GetAuthoredAdvancementOptions/AuthoredOptionsResponse.cs]
+dotnet_diagnostic.IDE0130.severity = none
+
+[Advancement/Operations/AuthoredOperationResponse.cs]
+dotnet_diagnostic.IDE0130.severity = none
+
+[Advancement/Operations/AuthoredPreviewLifecycleRequest.cs]
+dotnet_diagnostic.IDE0130.severity = none
+
+[Advancement/NumericFeatDecisions/EditNumericFeatDecision/NumericFeatDecisionRequest.cs]
+dotnet_diagnostic.IDE0130.severity = none
+
+[Advancement/NumericFeatDecisions/NumericFeatDecisionsResponse.cs]
+dotnet_diagnostic.IDE0130.severity = none
+
+[Advancement/NumericFeatDecisions/EditNumericFeatDecision/NumericFeatDecisionOperationResponse.cs]
+dotnet_diagnostic.IDE0130.severity = none
+
+[Advancement/Weapons/EditAuthoredWeapons/AuthoredWeaponAllocationRequest.cs]
+dotnet_diagnostic.IDE0130.severity = none
+
+[Advancement/Weapons/EditAuthoredWeapons/AuthoredWeaponRequest.cs]
+dotnet_diagnostic.IDE0130.severity = none
+
+[Advancement/Weapons/AuthoredWeaponsResponse.cs]
+dotnet_diagnostic.IDE0130.severity = none
+
+[Advancement/Weapons/AuthoredWeaponOfferResponse.cs]
+dotnet_diagnostic.IDE0130.severity = none
+
+[Advancement/Weapons/AuthoredWeaponUseResponse.cs]
+dotnet_diagnostic.IDE0130.severity = none
+
+[Advancement/Weapons/AuthoredWeaponAllocationResponse.cs]
+dotnet_diagnostic.IDE0130.severity = none
+
+[Advancement/Weapons/AuthoredWeaponAttackResponse.cs]
+dotnet_diagnostic.IDE0130.severity = none
+
+[Advancement/Weapons/AuthoredWeaponAlternativeResponse.cs]
+dotnet_diagnostic.IDE0130.severity = none
+
+[Advancement/Weapons/EditAuthoredWeapons/AuthoredWeaponOperationResponse.cs]
+dotnet_diagnostic.IDE0130.severity = none

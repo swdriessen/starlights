@@ -15,13 +15,13 @@ permissions:
   contents: read
 
 env:
-  DOTNET_VERSION: "10.0.x"
+  DOTNET_VERSION: "11.0.x"
   NODE_VERSION: "22.19.x"
 
 jobs:
   build-solution:
     name: Build & Test Solution
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7
@@ -52,5 +52,69 @@ jobs:
         working-directory: src/frontend
         run: npm run build
 
+      - name: Run Frontend Tests
+        working-directory: src/frontend
+        run: npm run test --workspace=apps/builder-app
+
+      - name: Lint Frontend
+        working-directory: src/frontend
+        run: npm run lint
+
       - name: Run Unit Tests
-        run: dotnet test --configuration Release --no-build
+        run: dotnet test --configuration Release --no-build --filter "FullyQualifiedName!~Starlights.Integration.E2E.Tests"
+
+  e2e-tests:
+    name: Run Aspire E2E Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Install .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Trust Local HTTPS Development Certificate
+        shell: bash
+        run: |
+          dotnet dev-certs https --export-path "$RUNNER_TEMP/aspnet-dev-cert.pem" --format Pem --no-password
+          sudo cp "$RUNNER_TEMP/aspnet-dev-cert.pem" /usr/local/share/ca-certificates/aspnet-dev-cert.crt
+          sudo update-ca-certificates
+
+      - name: Install Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+
+      - name: Restore Solution
+        run: dotnet restore
+
+      - name: Build Solution
+        run: dotnet build --configuration Release --no-restore
+
+      - name: Install Frontend Dependencies
+        working-directory: src/frontend
+        run: npm ci
+
+      - name: Build Frontend
+        working-directory: src/frontend
+        run: npm run build
+
+      - name: Install Playwright Chromium
+        run: pwsh src/tests/e2e/Integration.E2E.Tests/bin/Release/net11.0/playwright.ps1 install --with-deps chromium
+
+      - name: Run E2E Tests
+        run: dotnet test src/tests/e2e/Integration.E2E.Tests/Integration.E2E.Tests.csproj --configuration Release --no-build
+
+      - name: Upload E2E Test Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-test-results
+          path: |
+            TestResults/
+            src/tests/e2e/Integration.E2E.Tests/bin/Release/net11.0/**/*.webm
+          if-no-files-found: warn

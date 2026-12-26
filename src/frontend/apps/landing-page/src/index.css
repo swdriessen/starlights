@@ -1,2 +1,40 @@
 @import "../../../packages/ui-framework/src/index.css";
+@import "@fontsource/barlow/800.css";
+@import "@fontsource-variable/overpass";
+
 @source "../../../packages/ui-framework/src";
+
+.landing-page {
+  --background: oklch(0.175 0.012 285);
+  --foreground: oklch(0.94 0.008 280);
+  --card: oklch(0.215 0.014 285);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.82 0.13 75);
+  --primary-foreground: oklch(0.18 0.012 285);
+  --secondary: var(--card);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.135 0.012 285);
+  --muted-foreground: oklch(0.74 0.02 280);
+  --accent: var(--primary);
+  --accent-foreground: var(--primary-foreground);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: var(--primary);
+  --radius: 0.5rem;
+  --font-heading: "Barlow", sans-serif;
+  --font-sans: "Overpass Variable", sans-serif;
+  position: relative;
+  min-height: 100svh;
+  overflow-x: hidden;
+  background: var(--background);
+  color: var(--foreground);
+  color-scheme: dark;
+  font-family: var(--font-sans);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+

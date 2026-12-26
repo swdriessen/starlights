@@ -1,0 +1,35 @@
+{
+  "skill_name": "starlights-extract-approved-component",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "In the Northstar /v4 demo, extract the featured campaign card in #campaigns-centered as an approved React component. Keep the original and render the extracted version directly below it for comparison. Keep the current art, Party/DM groups, overflow tooltips, 12px corners, and appearance-controlled border identical.",
+      "expected_output": "A typed component in its own folder under the owning demo app's src/components/approved, with its scoped stylesheet alongside it, using existing shadcn primitives, portable styling, and asset/data props. A same-width duplicate below the untouched original uses identical fixture data, unique IDs, working interactions, and follows the appearance settings. Report actual visual and build checks without claiming full-carousel extraction.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "Extract section#tools from the /v4 landing demo as a reusable approved tools showcase. Add the extracted version below the original, make it usable in Starlights without the demo app's global CSS, and preserve its mobile layout, status badges, hover treatment, and roadmap links.",
+      "expected_output": "A reusable tools showcase in its own folder under the demo app's approved folder, with its scoped stylesheet alongside it, typed card content and destinations, existing shadcn composition, explicit theme requirements, and no demo artwork imports. The duplicate matches the original desktop/mobile layout with unique section and heading IDs. The source remains intact and parity is checked.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Use starlights-extract-approved-component on this demo page. I haven't selected an element yet.",
+      "expected_output": "Ask for an attached element or selector and route before creating a component or modifying the demo. Do not guess which section the user intends.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "Extract the centered campaign showcase from /v4 as an approved component and put it below the original. Match the previews, animated carousel, and Party/DM tooltips.",
+      "expected_output": "Both instances use the same campaign fixtures. Compact previews retain full-bleed artwork without split seams, navigation preserves the original animation including interruption and reduced-motion behavior, and portaled tooltips match the original's content, styling, and interaction. Check actual transitions and tooltip states in the browser; report unchecked states and any differences.",
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "Extract the Exploring cards from /v4 into an approved component below the original. I want to reuse them with different artwork.",
+      "expected_output": "Each image item accepts an optional typed imagePosition for horizontal and vertical crop control. Omitting it preserves the original crop, and a non-centered value is verified at desktop and mobile sizes. Images do not require dimensions when the card layout reserves their space.",
+      "files": []
+    }
+  ]
+}

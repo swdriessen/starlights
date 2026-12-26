@@ -1,0 +1,223 @@
+{
+  "elements": [
+    {
+      "id": "srd521:item:padded-armor",
+      "name": "Padded Armor",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "armor",
+          "armorClass": 11,
+          "dexterity": "full"
+        },
+        {
+          "kind": "item-role",
+          "role": "worn-armor"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:leather-armor",
+      "name": "Leather Armor",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "armor",
+          "armorClass": 11,
+          "dexterity": "full"
+        },
+        {
+          "kind": "item-role",
+          "role": "worn-armor"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:studded-leather",
+      "name": "Studded Leather Armor",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "armor",
+          "armorClass": 12,
+          "dexterity": "full"
+        },
+        {
+          "kind": "item-role",
+          "role": "worn-armor"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:hide-armor",
+      "name": "Hide Armor",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "armor",
+          "armorClass": 12
+        },
+        {
+          "kind": "item-role",
+          "role": "worn-armor"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:chain-shirt",
+      "name": "Chain Shirt",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "armor",
+          "armorClass": 13
+        },
+        {
+          "kind": "item-role",
+          "role": "worn-armor"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:scale-mail",
+      "name": "Scale Mail",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "armor",
+          "armorClass": 14
+        },
+        {
+          "kind": "item-role",
+          "role": "worn-armor"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:breastplate",
+      "name": "Breastplate",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "armor",
+          "armorClass": 14
+        },
+        {
+          "kind": "item-role",
+          "role": "worn-armor"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:half-plate-armor",
+      "name": "Half Plate Armor",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "armor",
+          "armorClass": 15
+        },
+        {
+          "kind": "item-role",
+          "role": "worn-armor"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:ring-mail",
+      "name": "Ring Mail",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "armor",
+          "armorClass": 14
+        },
+        {
+          "kind": "item-role",
+          "role": "worn-armor"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:chain-mail",
+      "name": "Chain Mail",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "armor",
+          "armorClass": 16
+        },
+        {
+          "kind": "item-role",
+          "role": "worn-armor"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:splint-armor",
+      "name": "Splint Armor",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "armor",
+          "armorClass": 17
+        },
+        {
+          "kind": "item-role",
+          "role": "worn-armor"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:plate-armor",
+      "name": "Plate Armor",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "armor",
+          "armorClass": 18
+        },
+        {
+          "kind": "item-role",
+          "role": "worn-armor"
+        }
+      ]
+    }
+  ]
+}

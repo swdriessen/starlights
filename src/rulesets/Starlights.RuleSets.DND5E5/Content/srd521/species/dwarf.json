@@ -1,0 +1,28 @@
+{
+  "elements": [
+    {
+      "id": "srd521:species:dwarf",
+      "name": "Dwarf",
+      "type": "species",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "size",
+          "kind": "grant",
+          "target": "srd521:size:medium"
+        },
+        {
+          "id": "speed",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "speed"
+          },
+          "operation": "increase",
+          "value": 30
+        }
+      ]
+    }
+  ]
+}

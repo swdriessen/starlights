@@ -5,9 +5,13 @@
 	</PropertyGroup>
 	
   <ItemGroup>
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\..\platform\components\Starlights.Platform.Eventing.EventPublisher\Starlights.Platform.Eventing.EventPublisher.csproj" />
     <ProjectReference Include="..\..\..\platform\Starlights.Platform.Hosting.Abstractions\Starlights.Platform.Hosting.Abstractions.csproj" />
-    <ProjectReference Include="..\..\elements\Modules.Elements.Integration.Abstractions\Modules.Elements.Integration.Abstractions.csproj" />
+    <ProjectReference Include="..\..\rulesets\Modules.Rulesets\Modules.Rulesets.csproj" />
     <ProjectReference Include="..\Modules.Characters.Data\Modules.Characters.Data.csproj" />
     <ProjectReference Include="..\Modules.Characters.Domain\Modules.Characters.Domain.csproj" />
   </ItemGroup>

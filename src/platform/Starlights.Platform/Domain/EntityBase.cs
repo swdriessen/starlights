@@ -26,10 +26,16 @@ public abstract class EntityBase<TKey> : IEntity<TKey>, IEventEntity where TKey 
     /// <summary>
     /// Adds a domain event.
     /// </summary>
-    protected void AddDomainEvent(IDomainEvent domainEvent) => _domainEvents.Add(domainEvent);
+    protected void AddDomainEvent(IDomainEvent domainEvent)
+    {
+        _domainEvents.Add(domainEvent);
+    }
 
     /// <summary>
     /// Clears all domain events.
     /// </summary>
-    public void ClearDomainEvents() => _domainEvents.Clear();
+    public void ClearDomainEvents()
+    {
+        _domainEvents.Clear();
+    }
 }

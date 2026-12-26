@@ -7,7 +7,10 @@ namespace Starlights.Modules.Elements.Tests.Domain.Components;
 [TestClass]
 public class IncludeRuleComponentTests
 {
-    private static ElementId CreateElementId() => new(Guid.NewGuid());
+    private static ElementId CreateElementId()
+    {
+        return new(Guid.NewGuid());
+    }
 
     [TestMethod]
     public void Constructor_ValidParameters_SetsProperties()

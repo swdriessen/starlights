@@ -1,0 +1,62 @@
+﻿using Starlights.Modules.Characters.Domain.Abilities.Eventing;
+using Starlights.Modules.Characters.Domain.Characters.Eventing;
+using Starlights.Modules.Characters.Domain.Classes.Eventing;
+using Starlights.Modules.Characters.Domain.Progression.Eventing;
+using Starlights.Modules.Characters.Domain.SavingThrows.Eventing;
+using Starlights.Modules.Characters.Domain.Skills.Eventing;
+using Starlights.Platform.Eventing;
+
+namespace Starlights.Integration.Eventing;
+
+internal sealed class IntegrationEventHandler :
+    IDomainEventHandler<CharacterCreatedEvent>,
+    IDomainEventHandler<AbilityScoreCreatedEvent>,
+    IDomainEventHandler<SkillCreatedEvent>,
+    IDomainEventHandler<SavingThrowCreatedEvent>,
+    IDomainEventHandler<CharacterClassCreatedEvent>,
+    IDomainEventHandler<CharacterLevelChangedEvent>,
+    IDomainEventHandler<CharacterClassRemovedEvent>
+{
+    private readonly EventObserverCollection _observers;
+
+    public IntegrationEventHandler(EventObserverCollection observers)
+    {
+        _observers = observers;
+    }
+
+    public Task HandleAsync(CharacterCreatedEvent domainEvent)
+    {
+        return _observers.HandleAsync(domainEvent);
+    }
+
+    public Task HandleAsync(AbilityScoreCreatedEvent domainEvent)
+    {
+        return _observers.HandleAsync(domainEvent);
+    }
+
+    public Task HandleAsync(SkillCreatedEvent domainEvent)
+    {
+        return _observers.HandleAsync(domainEvent);
+    }
+
+    public Task HandleAsync(SavingThrowCreatedEvent domainEvent)
+    {
+        return _observers.HandleAsync(domainEvent);
+    }
+
+    public Task HandleAsync(CharacterClassCreatedEvent domainEvent)
+    {
+        return _observers.HandleAsync(domainEvent);
+    }
+
+    public Task HandleAsync(CharacterClassRemovedEvent domainEvent)
+    {
+        return _observers.HandleAsync(domainEvent);
+    }
+
+    public Task HandleAsync(CharacterLevelChangedEvent domainEvent)
+    {
+        return _observers.HandleAsync(domainEvent);
+    }
+
+}

@@ -1,0 +1,30 @@
+{
+  "files.associations": {
+    "*.feature": "reqnroll"
+  },
+  "[reqnroll]": {
+    "editor.defaultFormatter": "Reqnroll.reqnroll-ide-support-vscode",
+    "editor.detectIndentation": false,
+    "editor.insertSpaces": true,
+    "editor.tabSize": 4,
+    "editor.formatOnSave": true
+  },
+  "files.exclude": {
+    "**/.git": true,
+    "**/.svn": true,
+    "**/.hg": true,
+    "**/.jj": true,
+    "**/.DS_Store": true,
+    "**/Thumbs.db": true,
+    "**/node_modules": true,
+    "**/TestResults": false,
+    "**/.vs": true,
+    "**/.artifacts": true,
+    "**/.agent-work": false,
+    "**/.agent-artifacts": false,
+    "**/bin": true,
+    "**/obj": true,
+    "**/*.csproj.user": true,
+    "**/Features/**/*.feature.cs": true
+  }
+}

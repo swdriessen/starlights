@@ -4,5 +4,8 @@ namespace Starlights.Platform.Components.Serilog;
 
 public static class SerilogComponentExtensions
 {
-    public static void AddSerilogComponent(this PlatformBuilderOptions options) => options.AdditionalAssemblies.Add(typeof(SerilogComponent).Assembly);
+    public static void AddSerilogComponent(this PlatformBuilderOptions options)
+    {
+        options.AdditionalAssemblies.Add(typeof(SerilogComponent).Assembly);
+    }
 }

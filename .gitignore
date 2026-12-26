@@ -68,6 +68,7 @@ dlldata.c
 
 # Benchmark Results
 BenchmarkDotNet.Artifacts/
+/**/.bdn
 
 # .NET Core
 project.lock.json
@@ -434,5 +435,17 @@ FodyWeavers.xsd
 /tools/converter
 /src/modules/elements/Modules.Elements.Import
 /src/apps/Starlights.Application/*.http
+!/src/apps/Starlights.Application/Identity.http
+!/src/apps/Starlights.Application/Files.http
 
 /src/frontend/**/package-lock.json
+/src/frontend/**/.migration
+src/frontend/apps/**/public/images/unused/*
+
+# Local agent work folder
+.agent-work/
+.agent-artifacts/
+.artifacts/
+
+# Per-worktree local tool manifest written by tools/starlights-cli/install.ps1
+/dotnet-tools.json

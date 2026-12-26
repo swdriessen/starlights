@@ -1,0 +1,119 @@
+{
+  "elements": [
+    {
+      "id": "srd521:fighting-style:archery",
+      "name": "Archery",
+      "type": "fighting-style",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "fighting-style",
+          "repeatability": {
+            "kind": "once"
+          },
+          "prerequisite": {
+            "kind": "none"
+          },
+          "benefitsComplete": true,
+          "effects": [
+            {
+              "kind": "ranged-weapon-attack-bonus",
+              "id": "ranged-attack",
+              "value": 2
+            }
+          ]
+        }
+      ],
+      "rules": []
+    },
+    {
+      "id": "srd521:fighting-style:defense",
+      "name": "Defense",
+      "type": "fighting-style",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "fighting-style",
+          "repeatability": {
+            "kind": "once"
+          },
+          "prerequisite": {
+            "kind": "none"
+          },
+          "benefitsComplete": false,
+          "effects": []
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "defense",
+            "name": "Defense",
+            "description": "While you’re wearing Light, Medium, or Heavy armor, you gain a +1 bonus to Armor Class."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:fighting-style:great-weapon-fighting",
+      "name": "Great Weapon Fighting",
+      "type": "fighting-style",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "fighting-style",
+          "repeatability": {
+            "kind": "once"
+          },
+          "prerequisite": {
+            "kind": "none"
+          },
+          "benefitsComplete": true,
+          "effects": [
+            {
+              "kind": "melee-two-hand-damage-die-minimum",
+              "id": "damage-die-minimum",
+              "rolledAtMost": 2,
+              "treatedAs": 3
+            }
+          ]
+        }
+      ],
+      "rules": []
+    },
+    {
+      "id": "srd521:fighting-style:two-weapon-fighting",
+      "name": "Two-Weapon Fighting",
+      "type": "fighting-style",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "fighting-style",
+          "repeatability": {
+            "kind": "once"
+          },
+          "prerequisite": {
+            "kind": "none"
+          },
+          "benefitsComplete": true,
+          "effects": [
+            {
+              "kind": "light-weapon-extra-damage-ability-modifier",
+              "id": "extra-damage"
+            }
+          ]
+        }
+      ],
+      "rules": []
+    }
+  ]
+}

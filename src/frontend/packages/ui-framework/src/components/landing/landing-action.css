@@ -1,0 +1,25 @@
+.landing-action[data-variant] {
+  --landing-action-primary: var(--primary, oklch(0.82 0.13 75));
+  --landing-action-on-primary: var(--primary-foreground, oklch(0.18 0.012 285));
+  height: auto;
+  min-height: 44px;
+  max-width: 100%;
+  gap: 8px;
+  padding: 12px 20px;
+  border: 1px solid var(--landing-action-primary);
+  border-radius: 999px;
+  background: var(--landing-action-primary);
+  color: var(--landing-action-on-primary);
+  font: 700 12px / 1.4 "Overpass Variable", sans-serif;
+  letter-spacing: .04em;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: normal;
+  text-decoration: none;
+}
+.landing-action[data-size="sm"] { min-height: 42px; padding: 10px 14px; font-weight: 600; letter-spacing: .12em; }
+.landing-action-label { min-width: 0; text-box: trim-both cap alphabetic; }
+.landing-action[data-variant="solid"]:hover { background: color-mix(in oklch, var(--landing-action-primary) 80%, transparent); }
+.landing-action[data-variant="outline"] { background: transparent; color: var(--landing-action-primary); }
+.landing-action[data-variant="outline"]:hover { background: var(--landing-action-primary); color: var(--landing-action-on-primary); }
+.landing-action:focus-visible { outline: 2px solid var(--landing-action-primary); outline-offset: 3px; }

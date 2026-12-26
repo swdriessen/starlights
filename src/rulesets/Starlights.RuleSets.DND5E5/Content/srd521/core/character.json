@@ -1,0 +1,529 @@
+{
+  "elements": [
+    {
+      "id": "srd521:character:adventurer",
+      "name": "Adventurer",
+      "type": "character",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "standard-array",
+          "values": [
+            15,
+            14,
+            13,
+            12,
+            10,
+            8
+          ]
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "create-your-character",
+            "name": "Create Your Character",
+            "description": "Here are the steps to make a character; each step is explored in detail:\n\n1: Choose a Class. Every adventurer is a member of a class. A class broadly describes a character’s vocation, special talents, and favored tactics.\n\n2: Determine Origin. A character’s origin includes two elements: background and species. How did the character spend the years leading up to a life of adventure? Who are the character’s ancestors? You can also choose your character’s languages.\n\n3: Determine Ability Scores. Much of what your character does in the game depends on the character’s six abilities.\n\n4: Choose an Alignment. Alignment is a shorthand for your character’s moral compass.\n\n5: Fill in Details. Using the choices you’ve made, fill in the remaining details on your character sheet."
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "strength",
+          "kind": "grant",
+          "target": "srd521:ability:strength"
+        },
+        {
+          "id": "dexterity",
+          "kind": "grant",
+          "target": "srd521:ability:dexterity"
+        },
+        {
+          "id": "constitution",
+          "kind": "grant",
+          "target": "srd521:ability:constitution"
+        },
+        {
+          "id": "intelligence",
+          "kind": "grant",
+          "target": "srd521:ability:intelligence"
+        },
+        {
+          "id": "wisdom",
+          "kind": "grant",
+          "target": "srd521:ability:wisdom"
+        },
+        {
+          "id": "charisma",
+          "kind": "grant",
+          "target": "srd521:ability:charisma"
+        },
+        {
+          "id": "class",
+          "kind": "selection",
+          "options": {
+            "type": "class"
+          }
+        },
+        {
+          "id": "species",
+          "kind": "selection",
+          "options": {
+            "type": "species"
+          }
+        },
+        {
+          "id": "background",
+          "kind": "selection",
+          "options": {
+            "type": "background"
+          }
+        },
+        {
+          "id": "common",
+          "kind": "grant",
+          "target": "srd521:language:common"
+        },
+        {
+          "id": "languages",
+          "kind": "selection",
+          "count": 2,
+          "options": {
+            "ids": [
+              "srd521:language:common-sign-language",
+              "srd521:language:draconic",
+              "srd521:language:dwarvish",
+              "srd521:language:elvish",
+              "srd521:language:giant",
+              "srd521:language:gnomish",
+              "srd521:language:goblin",
+              "srd521:language:halfling",
+              "srd521:language:orc"
+            ]
+          }
+        },
+        {
+          "id": "strength-save",
+          "kind": "grant",
+          "target": "srd521:save:strength"
+        },
+        {
+          "id": "dexterity-save",
+          "kind": "grant",
+          "target": "srd521:save:dexterity"
+        },
+        {
+          "id": "constitution-save",
+          "kind": "grant",
+          "target": "srd521:save:constitution"
+        },
+        {
+          "id": "intelligence-save",
+          "kind": "grant",
+          "target": "srd521:save:intelligence"
+        },
+        {
+          "id": "wisdom-save",
+          "kind": "grant",
+          "target": "srd521:save:wisdom"
+        },
+        {
+          "id": "charisma-save",
+          "kind": "grant",
+          "target": "srd521:save:charisma"
+        },
+        {
+          "id": "initial-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "proficiency-bonus"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-acrobatics-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "acrobatics-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-animal-handling-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "animal-handling-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-arcana-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "arcana-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-athletics-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "athletics-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-deception-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "deception-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-history-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "history-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-insight-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "insight-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-intimidation-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intimidation-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-investigation-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "investigation-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-medicine-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "medicine-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-nature-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "nature-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-perception-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "perception-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-performance-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "performance-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-persuasion-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "persuasion-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-religion-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "religion-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-sleight-of-hand-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "sleight-of-hand-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-stealth-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "stealth-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "initial-survival-proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "survival-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "acrobatics",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "acrobatics"
+          },
+          "operation": "increase",
+          "value": "dexterity.modifier + acrobatics-proficiency-contribution"
+        },
+        {
+          "id": "animal-handling",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "animal-handling"
+          },
+          "operation": "increase",
+          "value": "wisdom.modifier + animal-handling-proficiency-contribution"
+        },
+        {
+          "id": "arcana",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "arcana"
+          },
+          "operation": "increase",
+          "value": "intelligence.modifier + arcana-proficiency-contribution"
+        },
+        {
+          "id": "athletics",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "athletics"
+          },
+          "operation": "increase",
+          "value": "strength.modifier + athletics-proficiency-contribution"
+        },
+        {
+          "id": "deception",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "deception"
+          },
+          "operation": "increase",
+          "value": "charisma.modifier + deception-proficiency-contribution"
+        },
+        {
+          "id": "history",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "history"
+          },
+          "operation": "increase",
+          "value": "intelligence.modifier + history-proficiency-contribution"
+        },
+        {
+          "id": "insight",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "insight"
+          },
+          "operation": "increase",
+          "value": "wisdom.modifier + insight-proficiency-contribution"
+        },
+        {
+          "id": "intimidation",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intimidation"
+          },
+          "operation": "increase",
+          "value": "charisma.modifier + intimidation-proficiency-contribution"
+        },
+        {
+          "id": "investigation",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "investigation"
+          },
+          "operation": "increase",
+          "value": "intelligence.modifier + investigation-proficiency-contribution"
+        },
+        {
+          "id": "medicine",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "medicine"
+          },
+          "operation": "increase",
+          "value": "wisdom.modifier + medicine-proficiency-contribution"
+        },
+        {
+          "id": "nature",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "nature"
+          },
+          "operation": "increase",
+          "value": "intelligence.modifier + nature-proficiency-contribution"
+        },
+        {
+          "id": "perception",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "perception"
+          },
+          "operation": "increase",
+          "value": "wisdom.modifier + perception-proficiency-contribution"
+        },
+        {
+          "id": "performance",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "performance"
+          },
+          "operation": "increase",
+          "value": "charisma.modifier + performance-proficiency-contribution"
+        },
+        {
+          "id": "persuasion",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "persuasion"
+          },
+          "operation": "increase",
+          "value": "charisma.modifier + persuasion-proficiency-contribution"
+        },
+        {
+          "id": "religion",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "religion"
+          },
+          "operation": "increase",
+          "value": "intelligence.modifier + religion-proficiency-contribution"
+        },
+        {
+          "id": "sleight-of-hand",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "sleight-of-hand"
+          },
+          "operation": "increase",
+          "value": "dexterity.modifier + sleight-of-hand-proficiency-contribution"
+        },
+        {
+          "id": "stealth",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "stealth"
+          },
+          "operation": "increase",
+          "value": "dexterity.modifier + stealth-proficiency-contribution"
+        },
+        {
+          "id": "survival",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "survival"
+          },
+          "operation": "increase",
+          "value": "wisdom.modifier + survival-proficiency-contribution"
+        },
+        {
+          "id": "passive-perception",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "passive-perception"
+          },
+          "operation": "increase",
+          "value": "10 + perception"
+        },
+        {
+          "id": "initiative",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "initiative"
+          },
+          "operation": "increase",
+          "value": "dexterity.modifier"
+        }
+      ]
+    }
+  ]
+}

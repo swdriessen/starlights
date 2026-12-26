@@ -1,0 +1,7 @@
+<Project Sdk="MSTest.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\Modules.Characters\Modules.Characters.csproj" />
+    <ProjectReference Include="..\..\..\rulesets\Starlights.RuleSets.TEST\Starlights.RuleSets.TEST.csproj" />
+  </ItemGroup>
+</Project>

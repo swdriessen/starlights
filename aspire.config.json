@@ -1,5 +1,8 @@
 {
   "appHost": {
     "path": "src/aspire/Starlights.AppHost/Starlights.AppHost.csproj"
+  },
+  "sdk": {
+    "version": "17.0.2"
   }
 }

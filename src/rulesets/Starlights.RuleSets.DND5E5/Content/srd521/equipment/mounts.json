@@ -1,0 +1,358 @@
+{
+  "elements": [
+    {
+      "id": "srd521:item:camel",
+      "name": "Camel",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:elephant",
+      "name": "Elephant",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:draft-horse",
+      "name": "Horse, Draft",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:riding-horse",
+      "name": "Horse, Riding",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:mastiff",
+      "name": "Mastiff",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:mule",
+      "name": "Mule",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:pony",
+      "name": "Pony",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:warhorse",
+      "name": "Warhorse",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:carriage",
+      "name": "Carriage",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:cart",
+      "name": "Cart",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:chariot",
+      "name": "Chariot",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:feed",
+      "name": "Feed per day",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:exotic-saddle",
+      "name": "Exotic Saddle",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A saddle comes with a bit, a bridle, reins, and any other equipment needed to use the saddle. An Exotic Saddle is required for riding an aquatic or a flying mount.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:military-saddle",
+      "name": "Military Saddle",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A saddle comes with a bit, a bridle, reins, and any other equipment needed to use the saddle. A Military Saddle gives Advantage on any ability check you make to remain mounted.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:riding-saddle",
+      "name": "Riding Saddle",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A saddle comes with a bit, a bridle, reins, and any other equipment needed to use the saddle.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:sled",
+      "name": "Sled",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:stabling",
+      "name": "Stabling per day",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:wagon",
+      "name": "Wagon",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:airship",
+      "name": "Airship",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:galley",
+      "name": "Galley",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:keelboat",
+      "name": "Keelboat",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:longship",
+      "name": "Longship",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:rowboat",
+      "name": "Rowboat",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "A Rowboat can be carried and weighs 100 pounds.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:sailing-ship",
+      "name": "Sailing Ship",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:warship",
+      "name": "Warship",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    }
+  ]
+}

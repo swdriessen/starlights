@@ -1,21 +1,32 @@
-<Project Sdk="Aspire.AppHost.Sdk/13.4.6"> 
+<Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <UserSecretsId>cbb03bdb-5460-46ee-8472-49e071fcb55d</UserSecretsId>
-  </PropertyGroup>
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<UserSecretsId>cbb03bdb-5460-46ee-8472-49e071fcb55d</UserSecretsId>
+		<NoWarn>$(NoWarn);ASPIRERESOURCETRAITS001</NoWarn>
+	</PropertyGroup>
 
-  <ItemGroup>
+	<ItemGroup>
+		<Using Include="Aspire.Hosting.JavaScript" />
+		<Using Include="Aspire.Hosting.Yarp.Transforms" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Aspire.Hosting.AppHost" />
+		<PackageReference Include="Aspire.Hosting.Dotnet" />
     <PackageReference Include="Aspire.Hosting.DevTunnels" />
     <PackageReference Include="Aspire.Hosting.JavaScript" />
     <PackageReference Include="Aspire.Hosting.SqlServer" />
+    <PackageReference Include="Aspire.Hosting.Azure.Storage" />
+    <PackageReference Include="Aspire.Hosting.Yarp" />
+    <PackageReference Include="CommunityToolkit.Aspire.Hosting.MailPit" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\modules\identity\Modules.Identity.MigrationService\Modules.Identity.MigrationService.csproj" />
+    <ProjectReference Include="..\..\modules\file-management\Modules.FileManagement.MigrationService\Modules.FileManagement.MigrationService.csproj" />
     <ProjectReference Include="..\..\apps\Starlights.Application\Starlights.Application.csproj" />
-    <ProjectReference Include="..\..\frontend\apps\builder-app\Starlights.Builder.React.esproj" />
     <ProjectReference Include="..\..\modules\characters\Modules.Characters.Data.EntityFramework.MigrationService\Modules.Characters.Data.EntityFramework.MigrationService.csproj" />
-    <ProjectReference Include="..\..\modules\elements\Modules.Elements.Data.EntityFramework.MigrationService\Modules.Elements.Data.EntityFramework.MigrationService.csproj" />
   </ItemGroup>
 
 </Project>

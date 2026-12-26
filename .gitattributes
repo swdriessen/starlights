@@ -1,0 +1,2 @@
+/src/rulesets/Starlights.RuleSets.DND5E5/Content/srd-5.2.1*.json text eol=crlf -filter -ident -working-tree-encoding
+/src/rulesets/Starlights.RuleSets.DND5E5/Content/srd-5.2.1-fighter-authored-1.8.0.json text eol=lf -filter -ident -working-tree-encoding

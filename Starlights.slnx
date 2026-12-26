@@ -27,6 +27,7 @@
   </Folder>
   <Folder Name="/src/modules/" />
   <Folder Name="/src/modules/characters/">
+    <Project Path="src/modules/characters/Modules.Characters.Data.EntityFramework.MigrationService.Tests/Modules.Characters.Data.EntityFramework.MigrationService.Tests.csproj" />
     <Project Path="src/modules/characters/Modules.Characters.Data.EntityFramework/Modules.Characters.Data.EntityFramework.csproj" />
     <Project Path="src/modules/characters/Modules.Characters.Data/Modules.Characters.Data.csproj" />
     <Project Path="src/modules/characters/Modules.Characters.Domain/Modules.Characters.Domain.csproj" />
@@ -44,7 +45,6 @@
     <Project Path="src/modules/elements/Modules.Elements.Data.EntityFramework/Modules.Elements.Data.EntityFramework.csproj" />
     <Project Path="src/modules/elements/Modules.Elements.Data/Modules.Elements.Data.csproj" />
     <Project Path="src/modules/elements/Modules.Elements.Domain/Modules.Elements.Domain.csproj" />
-    <Project Path="src/modules/elements/Modules.Elements.Endpoints/Modules.Elements.Endpoints.csproj" />
     <Project Path="src/modules/elements/Modules.Elements/Modules.Elements.csproj" />
   </Folder>
   <Folder Name="/src/modules/elements/infrastructure/">
@@ -57,6 +57,24 @@
   <Folder Name="/src/modules/elements/tests/">
     <Project Path="src/modules/elements/Modules.Elements.Tests/Modules.Elements.Tests.csproj" />
   </Folder>
+  <Folder Name="/src/modules/file-management/">
+    <Project Path="src/modules/file-management/Modules.FileManagement.MigrationService/Modules.FileManagement.MigrationService.csproj" />
+    <Project Path="src/modules/file-management/Modules.FileManagement.Tests/Modules.FileManagement.Tests.csproj" />
+    <Project Path="src/modules/file-management/Modules.FileManagement/Modules.FileManagement.csproj" />
+  </Folder>
+  <Folder Name="/src/modules/identity/">
+    <Project Path="src/modules/identity/Modules.Identity.MigrationService/Modules.Identity.MigrationService.csproj" />
+    <Project Path="src/modules/identity/Modules.Identity/Modules.Identity.csproj" />
+  </Folder>
+  <Folder Name="/src/modules/identity/tests/">
+    <Project Path="src/modules/identity/Modules.Identity.Tests/Modules.Identity.Tests.csproj" />
+  </Folder>
+  <Folder Name="/src/modules/rulesets/">
+    <Project Path="src/modules/rulesets/Modules.Rulesets/Modules.Rulesets.csproj" />
+  </Folder>
+  <Folder Name="/src/modules/rulesets/tests/">
+    <Project Path="src/modules/rulesets/Modules.Rulesets.Tests/Modules.Rulesets.Tests.csproj" />
+  </Folder>
   <Folder Name="/src/platform/">
     <Project Path="src/platform/Starlights.Platform.Data/Starlights.Platform.Data.csproj" />
     <Project Path="src/platform/Starlights.Platform.Hosting.Abstractions/Starlights.Platform.Hosting.Abstractions.csproj" />
@@ -66,25 +84,46 @@
   <Folder Name="/src/platform/components/">
     <Project Path="src/platform/components/Starlights.Platform.Components.Data.EntityFramework.Tests/Starlights.Platform.Components.Data.EntityFramework.Tests.csproj" />
     <Project Path="src/platform/components/Starlights.Platform.Components.Data.EntityFramework/Starlights.Platform.Components.Data.EntityFramework.csproj" />
-    <Project Path="src/platform/components/Starlights.Platform.Components.FastEndpoints/Starlights.Platform.Components.FastEndpoints.csproj" />
     <Project Path="src/platform/components/Starlights.Platform.Components.Serilog/Starlights.Platform.Components.Serilog.csproj" />
     <Project Path="src/platform/components/Starlights.Platform.Eventing.EventPublisher/Starlights.Platform.Eventing.EventPublisher.csproj" />
   </Folder>
   <Folder Name="/src/platform/tests/">
     <Project Path="src/platform/Starlights.Platform.Tests/Starlights.Platform.Tests.csproj" />
   </Folder>
+  <Folder Name="/src/rulesets/">
+    <Project Path="src/rulesets/Starlights.RuleSets.DND5E5.Endpoints/Starlights.RuleSets.DND5E5.Endpoints.csproj" />
+    <Project Path="src/rulesets/Starlights.RuleSets.DND5E5/Starlights.RuleSets.DND5E5.csproj" />
+    <Project Path="src/rulesets/Starlights.RuleSets.TEST/Starlights.RuleSets.TEST.csproj" />
+  </Folder>
+  <Folder Name="/src/rulesets/tests/">
+    <Project Path="src/rulesets/Starlights.RuleSets.DND5E5.Tests/Starlights.RuleSets.DND5E5.Tests.csproj" />
+  </Folder>
   <Folder Name="/src/source-generators/">
     <Project Path="src/source-generators/Starlights.Platform.SourceGenerators.Entities.Attributes/Starlights.Platform.SourceGenerators.Entities.Attributes.csproj" />
     <Project Path="src/source-generators/Starlights.Platform.SourceGenerators.Tests/Starlights.Platform.SourceGenerators.Tests.csproj" />
     <Project Path="src/source-generators/Starlights.Platform.SourceGenerators/Starlights.Platform.SourceGenerators.csproj" />
   </Folder>
-  <Folder Name="/tests/">
-    <Project Path="src/tests/acceptance/Starlights.Integration.Acceptance.Tests/Starlights.Integration.Acceptance.Tests.csproj" Id="cd05f807-0896-429b-b647-4596724bf67a" />
+  <Folder Name="/testing/">
+    <Project Path="src/tests/acceptance/Integration.Acceptance.Tests/Integration.Acceptance.Tests.csproj" />
+    <Project Path="src/tests/e2e/Integration.E2E.Tests/Integration.E2E.Tests.csproj" />
+    <Project Path="src/tests/integration/Modules.Characters.Integration.Tests/Modules.Characters.Integration.Tests.csproj" />
     <Project Path="src/tests/integration/Starlights.Integration.Tests/Starlights.Integration.Tests.csproj" />
   </Folder>
-  <Folder Name="/tests/harness/">
-    <Project Path="src/tests/integration/Starlights.Integration.Harness.Drivers.Characters/Starlights.Integration.Harness.Drivers.Characters.csproj" />
-    <Project Path="src/tests/integration/Starlights.Integration.Harness.Drivers/Starlights.Integration.Harness.Drivers.csproj" Id="e045bdfd-4a12-4764-bd44-58c5b7ff9040" />
-    <Project Path="src/tests/integration/Starlights.Integration.Harness/Starlights.Integration.Harness.csproj" />
+  <Folder Name="/testing/drivers/">
+    <Project Path="src/testing/drivers/Integration.Drivers.Characters/Integration.Drivers.Characters.csproj" />
+    <Project Path="src/testing/drivers/Integration.Drivers.Files/Integration.Drivers.Files.csproj" />
+    <Project Path="src/testing/drivers/Integration.Drivers.Identity/Integration.Drivers.Identity.csproj" />
+    <Project Path="src/testing/drivers/Integration.Drivers.Rulesets/Integration.Drivers.Rulesets.csproj" />
+  </Folder>
+  <Folder Name="/testing/harness/">
+    <Project Path="src/testing/harness/Starlights.Integration.Harness.Extensions.Application/Starlights.Integration.Harness.Extensions.Application.csproj" />
+    <Project Path="src/testing/harness/Starlights.Integration.Harness.Extensions.Aspire/Starlights.Integration.Harness.Extensions.Aspire.csproj" />
+    <Project Path="src/testing/harness/Starlights.Integration.Harness.Tests/Starlights.Integration.Harness.Tests.csproj" />
+    <Project Path="src/testing/harness/Starlights.Integration.Harness/Starlights.Integration.Harness.csproj" />
+  </Folder>
+  <Folder Name="/tools/" />
+  <Folder Name="/tools/cli/">
+    <Project Path="tools/starlights-cli/Starlights.Cli.Tests/Starlights.Cli.Tests.csproj" />
+    <Project Path="tools/starlights-cli/Starlights.Cli/Starlights.Cli.csproj" />
   </Folder>
 </Solution>

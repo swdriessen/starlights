@@ -1,0 +1,2177 @@
+{
+  "format": "starlights-content/1",
+  "id": "srd-5.2.1-fighter-authored",
+  "name": "SRD 5.2.1 — Authored Fighter progression (incomplete)",
+  "version": "1.8.0",
+  "licence": "CC-BY-4.0",
+  "attribution": "This work includes material from the System Reference Document 5.2.1 by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd and licensed under https://creativecommons.org/licenses/by/4.0/legalcode. This pack is an incomplete Fighter and Champion subset, not the complete SRD.",
+  "sources": [
+    {
+      "id": "source:srd-5.2.1",
+      "name": "SRD 5.2.1"
+    }
+  ],
+  "elements": [
+    {
+      "id": "srd521:character:authored-fighter",
+      "name": "Dungeons & Dragons",
+      "type": "character",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "standard-array",
+          "values": [
+            15,
+            14,
+            13,
+            12,
+            10,
+            8
+          ]
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "scope",
+            "name": "Fighter builder",
+            "description": "This authored content supports Fighter advancement, Champion, package B, worn armor, explicit weapon hand allocations, attacks and the declared Archery, Great Weapon Fighting, Two-Weapon Fighting and Defense styles. Features and masteries remain informational reminders; actions and resource expenditure are not executed."
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "strength",
+          "kind": "grant",
+          "target": "srd521:ability:strength"
+        },
+        {
+          "id": "dexterity",
+          "kind": "grant",
+          "target": "srd521:ability:dexterity"
+        },
+        {
+          "id": "constitution",
+          "kind": "grant",
+          "target": "srd521:ability:constitution"
+        },
+        {
+          "id": "intelligence",
+          "kind": "grant",
+          "target": "srd521:ability:intelligence"
+        },
+        {
+          "id": "wisdom",
+          "kind": "grant",
+          "target": "srd521:ability:wisdom"
+        },
+        {
+          "id": "charisma",
+          "kind": "grant",
+          "target": "srd521:ability:charisma"
+        },
+        {
+          "id": "class",
+          "kind": "selection",
+          "options": {
+            "type": "class"
+          }
+        },
+        {
+          "id": "reference-body",
+          "kind": "grant",
+          "target": "srd521:species:human"
+        }
+      ]
+    },
+    {
+      "id": "srd521:ability:strength",
+      "name": "Strength",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "ability": {
+        "prefix": "strength",
+        "modifier": "floor((strength.score - 10) / 2)"
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:ability:dexterity",
+      "name": "Dexterity",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "ability": {
+        "prefix": "dexterity",
+        "modifier": "floor((dexterity.score - 10) / 2)"
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:ability:constitution",
+      "name": "Constitution",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "ability": {
+        "prefix": "constitution",
+        "modifier": "floor((constitution.score - 10) / 2)"
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:ability:intelligence",
+      "name": "Intelligence",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "ability": {
+        "prefix": "intelligence",
+        "modifier": "floor((intelligence.score - 10) / 2)"
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:ability:wisdom",
+      "name": "Wisdom",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "ability": {
+        "prefix": "wisdom",
+        "modifier": "floor((wisdom.score - 10) / 2)"
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:ability:charisma",
+      "name": "Charisma",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "ability": {
+        "prefix": "charisma",
+        "modifier": "floor((charisma.score - 10) / 2)"
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:class:fighter",
+      "name": "Fighter",
+      "type": "class",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": {
+        "progression": {
+          "key": "class-level",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "weaponProficiency": {
+          "categories": [
+            "simple",
+            "martial"
+          ]
+        }
+      },
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "proficiency-bonus"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "strength-save",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "strength.save"
+          },
+          "operation": "increase",
+          "value": "strength.modifier + proficiency-bonus"
+        },
+        {
+          "id": "constitution-save",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.save"
+          },
+          "operation": "increase",
+          "value": "constitution.modifier + proficiency-bonus"
+        },
+        {
+          "id": "proficiency-5",
+          "kind": "grant",
+          "target": "srd521:feature:proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "proficiency-9",
+          "kind": "grant",
+          "target": "srd521:feature:proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 9
+          }
+        },
+        {
+          "id": "proficiency-13",
+          "kind": "grant",
+          "target": "srd521:feature:proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 13
+          }
+        },
+        {
+          "id": "proficiency-17",
+          "kind": "grant",
+          "target": "srd521:feature:proficiency-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 17
+          }
+        },
+        {
+          "id": "skills",
+          "kind": "selection",
+          "count": 2,
+          "options": {
+            "ids": [
+              "srd521:skill:acrobatics",
+              "srd521:skill:animal-handling",
+              "srd521:skill:athletics",
+              "srd521:skill:history",
+              "srd521:skill:insight",
+              "srd521:skill:intimidation",
+              "srd521:skill:persuasion",
+              "srd521:skill:perception",
+              "srd521:skill:survival"
+            ]
+          }
+        },
+        {
+          "id": "weapon-mastery-feature",
+          "kind": "grant",
+          "target": "srd521:feature:weapon-mastery"
+        },
+        {
+          "id": "weapon-masteries",
+          "kind": "selection",
+          "options": {
+            "type": "mastery"
+          },
+          "countByProgression": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "thresholds": [
+              {
+                "atLeast": 1,
+                "count": 3
+              },
+              {
+                "atLeast": 4,
+                "count": 4
+              },
+              {
+                "atLeast": 10,
+                "count": 5
+              },
+              {
+                "atLeast": 16,
+                "count": 6
+              }
+            ]
+          }
+        },
+        {
+          "id": "fighting-style-feature",
+          "kind": "grant",
+          "target": "srd521:feature:fighting-style"
+        },
+        {
+          "id": "fighting-style",
+          "kind": "selection",
+          "options": {
+            "type": "fighting-style"
+          }
+        },
+        {
+          "id": "equipment",
+          "kind": "selection",
+          "options": {
+            "type": "fighter-package"
+          }
+        },
+        {
+          "id": "vitality",
+          "kind": "grant",
+          "target": "srd521:feature:fighter-vitality"
+        },
+        {
+          "id": "second-wind",
+          "kind": "grant",
+          "target": "srd521:feature:second-wind"
+        },
+        {
+          "id": "wind-4",
+          "kind": "grant",
+          "target": "srd521:feature:wind-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 4
+          }
+        },
+        {
+          "id": "wind-10",
+          "kind": "grant",
+          "target": "srd521:feature:wind-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 10
+          }
+        },
+        {
+          "id": "action-surge",
+          "kind": "grant",
+          "target": "srd521:feature:action-surge",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 2
+          }
+        },
+        {
+          "id": "surge-17",
+          "kind": "grant",
+          "target": "srd521:feature:surge-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 17
+          }
+        },
+        {
+          "id": "tactical-mind",
+          "kind": "grant",
+          "target": "srd521:feature:tactical-mind",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 2
+          }
+        },
+        {
+          "id": "subclass",
+          "kind": "selection",
+          "options": {
+            "type": "subclass"
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "feat-4",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 4
+          }
+        },
+        {
+          "id": "feat-6",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 6
+          }
+        },
+        {
+          "id": "feat-8",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 8
+          }
+        },
+        {
+          "id": "feat-12",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 12
+          }
+        },
+        {
+          "id": "feat-14",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 14
+          }
+        },
+        {
+          "id": "feat-16",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 16
+          }
+        },
+        {
+          "id": "feat-19",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "srd521:general-feat:ability-score-improvement",
+              "srd521:epic-boon:combat-prowess"
+            ]
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 19
+          }
+        },
+        {
+          "id": "extra-attack",
+          "kind": "grant",
+          "target": "srd521:feature:extra-attack",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "extra-attack-11",
+          "kind": "grant",
+          "target": "srd521:feature:attack-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 11
+          }
+        },
+        {
+          "id": "extra-attack-20",
+          "kind": "grant",
+          "target": "srd521:feature:attack-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 20
+          }
+        },
+        {
+          "id": "tactical-shift",
+          "kind": "grant",
+          "target": "srd521:feature:tactical-shift",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 5
+          }
+        },
+        {
+          "id": "indomitable",
+          "kind": "grant",
+          "target": "srd521:feature:indomitable",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 9
+          }
+        },
+        {
+          "id": "indomitable-13",
+          "kind": "grant",
+          "target": "srd521:feature:indomitable-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 13
+          }
+        },
+        {
+          "id": "indomitable-17",
+          "kind": "grant",
+          "target": "srd521:feature:indomitable-increase",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 17
+          }
+        },
+        {
+          "id": "tactical-master",
+          "kind": "grant",
+          "target": "srd521:feature:tactical-master",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 9
+          }
+        },
+        {
+          "id": "studied-attacks",
+          "kind": "grant",
+          "target": "srd521:feature:studied-attacks",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 13
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:proficiency-increase",
+      "name": "Proficiency increase",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "bonus",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "proficiency-bonus"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:wind-increase",
+      "name": "Second Wind increase",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "uses",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "second-wind-maximum-uses"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:surge-increase",
+      "name": "Action Surge increase",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "uses",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "action-surge-maximum-uses"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:attack-increase",
+      "name": "Extra Attack increase",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "attacks",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "attack-action-attacks"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:indomitable-increase",
+      "name": "Indomitable increase",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "uses",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "indomitable-maximum-uses"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:general-feat:ability-score-improvement",
+      "name": "Ability Score Improvement",
+      "type": "general-feat",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "general",
+          "repeatability": {
+            "kind": "repeatable"
+          },
+          "prerequisite": {
+            "kind": "character-level",
+            "minimum": 4
+          },
+          "abilityIncrease": {
+            "id": "ability-increase",
+            "maximum": 20,
+            "abilityIds": [
+              "srd521:ability:strength",
+              "srd521:ability:dexterity",
+              "srd521:ability:constitution",
+              "srd521:ability:intelligence",
+              "srd521:ability:wisdom",
+              "srd521:ability:charisma"
+            ],
+            "options": [
+              {
+                "count": 1,
+                "amount": 2
+              },
+              {
+                "count": 2,
+                "amount": 1
+              }
+            ]
+          },
+          "benefitsComplete": true,
+          "effects": []
+        }
+      ],
+      "rules": []
+    },
+    {
+      "id": "srd521:epic-boon:combat-prowess",
+      "name": "Boon of Combat Prowess (unsupported)",
+      "type": "epic-boon",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "epic-boon",
+          "repeatability": {
+            "kind": "once"
+          },
+          "prerequisite": {
+            "kind": "none"
+          },
+          "benefitsComplete": false,
+          "effects": []
+        }
+      ],
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:fighting-style",
+      "name": "Fighting Style",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:weapon-mastery",
+      "name": "Weapon Mastery",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "description": "Choose weapon kinds whose mastery properties you can use. After a Long Rest you may change one chosen kind. The number of kinds increases with Fighter level."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:fighting-style:defense",
+      "name": "Defense",
+      "type": "fighting-style",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Wearing armor grants you a +1 bonus to Armor Class. This feat requires the Fighting Style feature.",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "fighting-style",
+          "repeatability": {
+            "kind": "once"
+          },
+          "prerequisite": {
+            "kind": "feature",
+            "elementId": "srd521:feature:fighting-style"
+          },
+          "benefitsComplete": true,
+          "effects": []
+        }
+      ],
+      "rules": [
+        {
+          "id": "armor",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "armor-class"
+          },
+          "operation": "increase",
+          "value": 1,
+          "requirement": {
+            "subject": "character",
+            "fact": "wearing-armor",
+            "is": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd521:fighter-package:a",
+      "name": "Fighter package A",
+      "type": "fighter-package",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "starting-package",
+          "gold": 4,
+          "items": [
+            {
+              "target": "srd521:item:chain-mail",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:greatsword",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:flail",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:javelin",
+              "quantity": 8
+            },
+            {
+              "target": "srd521:item:dungeoneers-pack",
+              "quantity": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "srd521:fighter-package:b",
+      "name": "Fighter package B",
+      "type": "fighter-package",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Studded Leather Armor, weapons, ammunition, and a Dungeoneer's Pack.",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "starting-package",
+          "gold": 11,
+          "items": [
+            {
+              "target": "srd521:item:studded-leather",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:scimitar",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:shortsword",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:longbow",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:arrows",
+              "quantity": 20
+            },
+            {
+              "target": "srd521:item:quiver",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:dungeoneers-pack",
+              "quantity": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "srd521:fighter-package:c",
+      "name": "Fighter package C — 155 GP",
+      "type": "fighter-package",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "starting-package",
+          "gold": 155,
+          "items": []
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:studded-leather",
+      "name": "Studded Leather Armor",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "armor",
+          "armorClass": 12,
+          "dexterity": "full"
+        },
+        {
+          "kind": "item-role",
+          "role": "worn-armor"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:scimitar",
+      "name": "Scimitar",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Nick",
+          "traits": [
+            "finesse",
+            "light"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength",
+                "dexterity"
+              ],
+              "damage": "1d6",
+              "damageType": "slashing",
+              "hands": 1,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:shortsword",
+      "name": "Shortsword",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Vex",
+          "traits": [
+            "finesse",
+            "light"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength",
+                "dexterity"
+              ],
+              "damage": "1d6",
+              "damageType": "piercing",
+              "hands": 1,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:longbow",
+      "name": "Longbow",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "ranged",
+          "trainingCategory": "martial",
+          "mastery": "Slow",
+          "traits": [
+            "ammunition",
+            "heavy",
+            "two-handed"
+          ],
+          "uses": [
+            {
+              "id": "ranged",
+              "label": "Ranged",
+              "mode": "ranged",
+              "delivery": "ammunition",
+              "abilities": [
+                "dexterity"
+              ],
+              "damage": "1d8",
+              "damageType": "piercing",
+              "hands": 2,
+              "rangeFeet": {
+                "normal": 150,
+                "long": 600
+              },
+              "ammunitionItemId": "srd521:item:arrows"
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:quiver",
+      "name": "Quiver",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:chain-mail",
+      "name": "Chain Mail",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "armor",
+          "armorClass": 16
+        },
+        {
+          "kind": "item-role",
+          "role": "worn-armor"
+        }
+      ],
+      "description": "Heavy armor; base AC 16. Strength below 13 reduces Speed by 10 feet; Stealth checks have Disadvantage. These penalties are reminders, not automated.",
+      "rules": []
+    },
+    {
+      "id": "srd521:item:greatsword",
+      "name": "Greatsword",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Graze",
+          "traits": [
+            "heavy",
+            "two-handed"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee (two hands)",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "2d6",
+              "damageType": "slashing",
+              "hands": 2,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:flail",
+      "name": "Flail",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "martial",
+          "mastery": "Sap",
+          "traits": [],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d8",
+              "damageType": "bludgeoning",
+              "hands": 1,
+              "reachFeet": 5
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:javelin",
+      "name": "Javelin",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "weapon-v2",
+          "classification": "melee",
+          "trainingCategory": "simple",
+          "mastery": "Slow",
+          "traits": [
+            "thrown"
+          ],
+          "uses": [
+            {
+              "id": "melee",
+              "label": "Melee",
+              "mode": "melee",
+              "delivery": "melee",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d6",
+              "damageType": "piercing",
+              "hands": 1,
+              "reachFeet": 5
+            },
+            {
+              "id": "thrown",
+              "label": "Thrown",
+              "mode": "ranged",
+              "delivery": "thrown",
+              "abilities": [
+                "strength"
+              ],
+              "damage": "1d6",
+              "damageType": "piercing",
+              "hands": 1,
+              "rangeFeet": {
+                "normal": 30,
+                "long": 120
+              }
+            }
+          ]
+        },
+        {
+          "kind": "item-role",
+          "role": "weapon"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:spear",
+      "name": "Spear",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:shortbow",
+      "name": "Shortbow",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:greatclub",
+      "name": "Greatclub",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:mace",
+      "name": "Mace",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:greataxe",
+      "name": "Greataxe",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:maul",
+      "name": "Maul",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:item:arrows",
+      "name": "Arrows",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "ammunition"
+        },
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:mastery:greatsword",
+      "name": "Greatsword — Graze",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:greatsword"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Greatsword — Graze",
+            "description": "When your attack misses a creature, you may deal damage of the weapon's type equal to the ability modifier used for the attack. This damage increases only when that modifier increases."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:flail",
+      "name": "Flail — Sap",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:flail"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Flail — Sap",
+            "description": "On a hit, the creature has Disadvantage on its next attack roll before your next turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:javelin",
+      "name": "Javelin — Slow",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:javelin"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Javelin — Slow",
+            "description": "On a damaging hit, reduce the creature's Speed by 10 feet until your next turn; repeated Slow hits do not stack."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:spear",
+      "name": "Spear — Sap",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:spear"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Spear — Sap",
+            "description": "On a hit, the creature has Disadvantage on its next attack roll before your next turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:shortbow",
+      "name": "Shortbow — Vex",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:shortbow"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Shortbow — Vex",
+            "description": "On a damaging hit, gain Advantage on your next attack roll against the creature before the end of your next turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:greatclub",
+      "name": "Greatclub — Push",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:greatclub"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Greatclub — Push",
+            "description": "On a hit, you can push a Large or smaller creature up to 10 feet away."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:mace",
+      "name": "Mace — Sap",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:mace"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Mace — Sap",
+            "description": "On a hit, the creature has Disadvantage on its next attack roll before your next turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:greataxe",
+      "name": "Greataxe — Cleave",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:greataxe"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Greataxe — Cleave",
+            "description": "On a melee hit, once per turn you can attack another creature within your reach and 5 feet of the first; do not add a positive ability modifier to the additional attack's damage."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:mastery:maul",
+      "name": "Maul — Topple",
+      "type": "mastery",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "weapon-mastery",
+          "weapon": "srd521:item:maul"
+        }
+      ],
+      "sheet": {
+        "entries": [
+          {
+            "id": "mastery",
+            "name": "Maul — Topple",
+            "description": "On a hit, you can force a Constitution saving throw (DC 8 + the attack's ability modifier + Proficiency Bonus); on failure the creature is Prone."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:item:dungeoneers-pack",
+      "name": "Dungeoneer's Pack",
+      "type": "item",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "item-role",
+          "role": "inventory-only"
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:fighter-vitality",
+      "name": "Fighter Hit Points",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": {
+        "hitPointGain": {
+          "mechanic": {
+            "id": "DND5E5.hit-point-gain",
+            "version": 1
+          },
+          "scope": {
+            "kind": "per-attained-level",
+            "progression": "class-level",
+            "subject": "current-or-nearest"
+          },
+          "target": "hit-points",
+          "die": 10,
+          "fixed": 6,
+          "modifier": "constitution.modifier",
+          "starting": "maximum-die"
+        }
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:second-wind",
+      "name": "Second Wind",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "second-wind",
+            "description": "Bonus Action: regain 1d10 + Fighter level Hit Points.",
+            "usage": "Regain one use after a Short Rest and all after a Long Rest; maximum uses are shown separately."
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "uses",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "second-wind-maximum-uses"
+          },
+          "operation": "increase",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:action-surge",
+      "name": "Action Surge",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "action-surge",
+            "description": "On your turn, take one additional action other than the Magic action, at most once per turn.",
+            "usage": "Regain uses after a Short or Long Rest; maximum uses are shown separately."
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "uses",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "action-surge-maximum-uses"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:tactical-mind",
+      "name": "Tactical Mind",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "tactical-mind",
+            "description": "After failing an ability check, use Second Wind to roll 1d10 and add it to the check instead of regaining Hit Points. If the check still fails, the use is not expended."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:extra-attack",
+      "name": "Extra Attack",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "extra-attack",
+            "description": "On your turn, the Attack action makes the number of attacks shown separately."
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "attacks",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "attack-action-attacks"
+          },
+          "operation": "increase",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:tactical-shift",
+      "name": "Tactical Shift",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "tactical-shift",
+            "description": "When activating Second Wind with a Bonus Action, move up to half your Speed without provoking Opportunity Attacks."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:indomitable",
+      "name": "Indomitable",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "indomitable",
+            "description": "After failing a saving throw, reroll and add your Fighter level; use the new roll.",
+            "usage": "Regain uses after a Long Rest; maximum uses are shown separately."
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "uses",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "indomitable-maximum-uses"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:tactical-master",
+      "name": "Tactical Master",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "tactical-master",
+            "description": "When attacking with a weapon whose mastery property you can use, replace that property with Push, Sap or Slow for that attack."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:studied-attacks",
+      "name": "Studied Attacks",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "studied-attacks",
+            "description": "After missing a creature, gain Advantage on your next attack against it before the end of your next turn."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:subclass:champion",
+      "name": "Champion",
+      "type": "subclass",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "improved-critical",
+          "kind": "grant",
+          "target": "srd521:feature:improved-critical",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "remarkable-athlete",
+          "kind": "grant",
+          "target": "srd521:feature:remarkable-athlete",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 3
+          }
+        },
+        {
+          "id": "additional-style",
+          "kind": "selection",
+          "options": {
+            "type": "fighting-style"
+          },
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 7
+          }
+        },
+        {
+          "id": "heroic-warrior",
+          "kind": "grant",
+          "target": "srd521:feature:heroic-warrior",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 10
+          }
+        },
+        {
+          "id": "superior-critical",
+          "kind": "grant",
+          "target": "srd521:feature:superior-critical",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 15
+          }
+        },
+        {
+          "id": "survivor",
+          "kind": "grant",
+          "target": "srd521:feature:survivor",
+          "requirement": {
+            "subject": "current-or-nearest",
+            "progression": "class-level",
+            "atLeast": 18
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd521:feature:improved-critical",
+      "name": "Improved Critical",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "improved-critical",
+            "description": "Weapon and Unarmed Strike attack rolls can score a Critical Hit on 19 or 20 on the d20."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:remarkable-athlete",
+      "name": "Remarkable Athlete",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "remarkable-athlete",
+            "description": "Advantage on Initiative rolls and Strength (Athletics) checks. Immediately after a Critical Hit, move up to half your Speed without provoking Opportunity Attacks."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:heroic-warrior",
+      "name": "Heroic Warrior",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "heroic-warrior",
+            "description": "During combat, gain Heroic Inspiration at the start of your turn if you lack it."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:superior-critical",
+      "name": "Superior Critical",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "superior-critical",
+            "description": "Weapon and Unarmed Strike attack rolls can score a Critical Hit on 18–20 on the d20."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:feature:survivor",
+      "name": "Survivor",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "sheet": {
+        "entries": [
+          {
+            "id": "survivor",
+            "description": "Advantage on Death Saving Throws; an 18–20 has the benefit of a 20. At the start of your turn, regain 5 + Constitution modifier Hit Points if Bloodied and you have at least 1 Hit Point."
+          }
+        ]
+      },
+      "rules": []
+    },
+    {
+      "id": "srd521:skill:acrobatics",
+      "name": "Acrobatics",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "acrobatics-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:animal-handling",
+      "name": "Animal Handling",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "animal-handling-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:athletics",
+      "name": "Athletics",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "athletics-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:history",
+      "name": "History",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "history-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:insight",
+      "name": "Insight",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "insight-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:intimidation",
+      "name": "Intimidation",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "intimidation-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:persuasion",
+      "name": "Persuasion",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "persuasion-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:perception",
+      "name": "Perception",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "perception-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:skill:survival",
+      "name": "Survival",
+      "type": "skill",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "proficiency",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "survival-proficiency-contribution"
+          },
+          "operation": "increase",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "id": "srd521:species:human",
+      "name": "Reference Human body",
+      "type": "species",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "properties": [
+        {
+          "kind": "hand-positions",
+          "policy": "reference-human",
+          "positions": [
+            {
+              "id": "left-hand",
+              "label": "Left hand",
+              "uses": [
+                "wield"
+              ]
+            },
+            {
+              "id": "right-hand",
+              "label": "Right hand",
+              "uses": [
+                "wield"
+              ]
+            }
+          ]
+        }
+      ],
+      "rules": []
+    },
+    {
+      "id": "srd521:fighting-style:archery",
+      "name": "Archery",
+      "type": "fighting-style",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "Your ranged weapon attacks receive the declared attack bonus.",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "fighting-style",
+          "repeatability": {
+            "kind": "once"
+          },
+          "prerequisite": {
+            "kind": "feature",
+            "elementId": "srd521:feature:fighting-style"
+          },
+          "benefitsComplete": true,
+          "effects": [
+            {
+              "kind": "ranged-weapon-attack-bonus",
+              "id": "archery",
+              "value": 2
+            }
+          ]
+        }
+      ],
+      "rules": []
+    },
+    {
+      "id": "srd521:fighting-style:great-weapon-fighting",
+      "name": "Great Weapon Fighting",
+      "type": "fighting-style",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "For a qualifying melee attack using a two-handed weapon in both hands, a damage die showing 1 or 2 is treated as 3.",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "fighting-style",
+          "repeatability": {
+            "kind": "once"
+          },
+          "prerequisite": {
+            "kind": "feature",
+            "elementId": "srd521:feature:fighting-style"
+          },
+          "benefitsComplete": true,
+          "effects": [
+            {
+              "kind": "melee-two-hand-damage-die-minimum",
+              "id": "damage-die-minimum",
+              "rolledAtMost": 2,
+              "treatedAs": 3
+            }
+          ]
+        }
+      ],
+      "rules": []
+    },
+    {
+      "id": "srd521:fighting-style:two-weapon-fighting",
+      "name": "Two-Weapon Fighting",
+      "type": "fighting-style",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "description": "When a legal Light-weapon extra attack is made, include the applicable ability modifier in its damage.",
+      "properties": [
+        {
+          "kind": "feat-definition",
+          "category": "fighting-style",
+          "repeatability": {
+            "kind": "once"
+          },
+          "prerequisite": {
+            "kind": "feature",
+            "elementId": "srd521:feature:fighting-style"
+          },
+          "benefitsComplete": true,
+          "effects": [
+            {
+              "kind": "light-weapon-extra-damage-ability-modifier",
+              "id": "light-extra-damage"
+            }
+          ]
+        }
+      ],
+      "rules": []
+    }
+  ]
+}

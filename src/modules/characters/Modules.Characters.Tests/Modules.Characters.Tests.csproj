@@ -5,6 +5,13 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Fixtures\f04-synthetic.json" />
+    <EmbeddedResource Include="Fixtures\capability-numeric.json" LogicalName="Modules.Characters.Tests.Fixtures.capability-numeric.json" />
+    <EmbeddedResource Include="..\..\..\rulesets\Starlights.RuleSets.DND5E5.Tests\Fixtures\us02b-authored.json" LogicalName="Modules.Characters.Tests.Fixtures.us02b-authored.json" />
+    <ProjectReference Include="..\..\rulesets\Modules.Rulesets\Modules.Rulesets.csproj" />
+    <ProjectReference Include="..\..\..\rulesets\Starlights.RuleSets.DND5E5\Starlights.RuleSets.DND5E5.csproj" />
+    <ProjectReference Include="..\..\..\rulesets\Starlights.RuleSets.TEST\Starlights.RuleSets.TEST.csproj" />
+    <ProjectReference Include="..\..\..\apps\Starlights.Application\Starlights.Application.csproj" />
     <ProjectReference Include="..\Modules.Characters.Domain\Modules.Characters.Domain.csproj" />
     <ProjectReference Include="..\..\..\platform\Starlights.Platform\Starlights.Platform.csproj" />
     <ProjectReference Include="..\Modules.Characters\Modules.Characters.csproj" />

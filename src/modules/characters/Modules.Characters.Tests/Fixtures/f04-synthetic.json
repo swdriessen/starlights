@@ -1,0 +1,341 @@
+{
+  "format": "starlights-content/1",
+  "id": "fixture-f04",
+  "version": "1.0.0",
+  "name": "F04 Synthetic Fixture",
+  "licence": "test-only",
+  "attribution": "Original synthetic non-gameplay fixture; not SRD content.",
+  "sources": [
+    { "id": "source:one", "name": "Fixture Source One" },
+    { "id": "source:two", "name": "Fixture Source Two" }
+  ],
+  "elements": [
+    {
+      "id": "fixture:character:root",
+      "name": "Fixture Character",
+      "type": "character",
+      "ruleset": "DND5E5",
+      "source": "source:one",
+      "properties": [
+        { "kind": "standard-array", "values": [15, 14, 13, 12, 10, 8] }
+      ],
+      "characterOptions": [
+        {
+          "id": "general",
+          "name": "General",
+          "offers": [
+            { "id": "extra", "target": "fixture:rule:extra", "defaultEnabled": true },
+            { "id": "default-on", "target": "fixture:rule:default-on" },
+            { "id": "default-off", "target": "fixture:rule:default-off" }
+          ]
+        }
+      ],
+      "rules": [
+        { "id": "a", "kind": "grant", "target": "fixture:ability:a" },
+        { "id": "b", "kind": "grant", "target": "fixture:ability:b" },
+        { "id": "c", "kind": "grant", "target": "fixture:ability:c" },
+        { "id": "d", "kind": "grant", "target": "fixture:ability:d" },
+        { "id": "e", "kind": "grant", "target": "fixture:ability:e" },
+        { "id": "dexterity", "kind": "grant", "target": "fixture:ability:dexterity" },
+        { "id": "required", "kind": "grant", "target": "fixture:feature:required" },
+        {
+          "id": "base",
+          "kind": "statistic",
+          "target": { "subject": "character", "statistic": "probe.points" },
+          "operation": "increase",
+          "value": 0
+        },
+        {
+          "id": "browse",
+          "kind": "selection",
+          "options": {
+            "ids": [
+              "fixture:candidate:silverleaf",
+              "fixture:candidate:silverglass",
+              "fixture:candidate:unmet",
+              "fixture:candidate:unresolved"
+            ]
+          }
+        },
+        {
+          "id": "origin",
+          "kind": "selection",
+          "options": { "ids": ["fixture:origin:alpha", "fixture:origin:beta"] }
+        },
+        {
+          "id": "independent",
+          "kind": "selection",
+          "options": { "ids": ["fixture:switch:grant", "fixture:switch:none"] }
+        }
+      ]
+    },
+    {
+      "id": "fixture:ability:a",
+      "name": "fixture:ability:a",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:one",
+      "ability": { "prefix": "a", "modifier": "floor((a.score - 10) / 2)" },
+      "rules": []
+    },
+    {
+      "id": "fixture:ability:b",
+      "name": "fixture:ability:b",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:one",
+      "ability": { "prefix": "b", "modifier": "floor((b.score - 10) / 2)" },
+      "rules": []
+    },
+    {
+      "id": "fixture:ability:c",
+      "name": "fixture:ability:c",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:one",
+      "ability": { "prefix": "c", "modifier": "floor((c.score - 10) / 2)" },
+      "rules": []
+    },
+    {
+      "id": "fixture:ability:d",
+      "name": "fixture:ability:d",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:one",
+      "ability": { "prefix": "d", "modifier": "floor((d.score - 10) / 2)" },
+      "rules": []
+    },
+    {
+      "id": "fixture:ability:e",
+      "name": "fixture:ability:e",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:one",
+      "ability": { "prefix": "e", "modifier": "floor((e.score - 10) / 2)" },
+      "rules": []
+    },
+    {
+      "id": "fixture:ability:dexterity",
+      "name": "fixture:ability:dexterity",
+      "type": "ability",
+      "ruleset": "DND5E5",
+      "source": "source:one",
+      "ability": { "prefix": "dexterity", "modifier": "floor((dexterity.score - 10) / 2)" },
+      "rules": []
+    },
+    {
+      "id": "fixture:candidate:silverleaf",
+      "name": "Silverleaf",
+      "type": "candidate",
+      "ruleset": "DND5E5",
+      "source": "source:one",
+      "description": "A silver leaf for the fixture.",
+      "requirement": { "subject": "character", "abilityInput": "a", "atLeast": 10 },
+      "rules": [
+        {
+          "id": "points",
+          "kind": "statistic",
+          "target": { "subject": "character", "statistic": "probe.points" },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "fixture:candidate:silverglass",
+      "name": "Silverglass",
+      "type": "candidate",
+      "ruleset": "DND5E5",
+      "source": "source:two",
+      "description": "Silver glass for the fixture.",
+      "requirement": { "subject": "character", "abilityInput": "a", "atLeast": 10 },
+      "rules": [
+        {
+          "id": "points",
+          "kind": "statistic",
+          "target": { "subject": "character", "statistic": "probe.points" },
+          "operation": "increase",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "fixture:candidate:unmet",
+      "name": "Copper",
+      "type": "candidate",
+      "ruleset": "DND5E5",
+      "source": "source:one",
+      "description": "A fixture candidate requiring a higher input.",
+      "requirement": { "subject": "character", "abilityInput": "a", "atLeast": 15 },
+      "rules": [
+        {
+          "id": "points",
+          "kind": "statistic",
+          "target": { "subject": "character", "statistic": "probe.points" },
+          "operation": "increase",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "fixture:candidate:unresolved",
+      "name": "Azure",
+      "type": "candidate",
+      "ruleset": "DND5E5",
+      "source": "source:two",
+      "description": "A fixture candidate requiring another input.",
+      "requirement": { "subject": "character", "abilityInput": "b", "atLeast": 10 },
+      "rules": [
+        {
+          "id": "points",
+          "kind": "statistic",
+          "target": { "subject": "character", "statistic": "probe.points" },
+          "operation": "increase",
+          "value": 8
+        }
+      ]
+    },
+    {
+      "id": "fixture:feature:required",
+      "name": "fixture:feature:required",
+      "type": "feature",
+      "ruleset": "DND5E5",
+      "source": "source:two",
+      "rules": [
+        {
+          "id": "grant-effect",
+          "kind": "statistic",
+          "target": { "subject": "character", "statistic": "probe.points" },
+          "operation": "increase",
+          "value": 7
+        }
+      ]
+    },
+    {
+      "id": "fixture:origin:alpha",
+      "name": "fixture:origin:alpha",
+      "type": "origin",
+      "ruleset": "DND5E5",
+      "source": "source:one",
+      "rules": [
+        {
+          "id": "detail",
+          "kind": "selection",
+          "options": { "ids": ["fixture:answer:alpha"] }
+        }
+      ]
+    },
+    {
+      "id": "fixture:origin:beta",
+      "name": "fixture:origin:beta",
+      "type": "origin",
+      "ruleset": "DND5E5",
+      "source": "source:one",
+      "rules": [
+        {
+          "id": "detail",
+          "kind": "selection",
+          "options": { "ids": ["fixture:answer:beta"] }
+        }
+      ]
+    },
+    {
+      "id": "fixture:answer:alpha",
+      "name": "fixture:answer:alpha",
+      "type": "answer",
+      "ruleset": "DND5E5",
+      "source": "source:one",
+      "rules": [
+        {
+          "id": "points",
+          "kind": "statistic",
+          "target": { "subject": "character", "statistic": "probe.points" },
+          "operation": "increase",
+          "value": 16
+        }
+      ]
+    },
+    {
+      "id": "fixture:answer:beta",
+      "name": "fixture:answer:beta",
+      "type": "answer",
+      "ruleset": "DND5E5",
+      "source": "source:one",
+      "rules": [
+        {
+          "id": "points",
+          "kind": "statistic",
+          "target": { "subject": "character", "statistic": "probe.points" },
+          "operation": "increase",
+          "value": 32
+        }
+      ]
+    },
+    {
+      "id": "fixture:rule:extra",
+      "name": "fixture:rule:extra",
+      "type": "rule",
+      "ruleset": "DND5E5",
+      "source": "source:one",
+      "optionDefault": false,
+      "rules": [
+        {
+          "id": "detail",
+          "kind": "selection",
+          "options": { "ids": ["fixture:answer:extra"] }
+        }
+      ]
+    },
+    {
+      "id": "fixture:answer:extra",
+      "name": "fixture:answer:extra",
+      "type": "answer",
+      "ruleset": "DND5E5",
+      "source": "source:one",
+      "rules": [
+        {
+          "id": "points",
+          "kind": "statistic",
+          "target": { "subject": "character", "statistic": "probe.points" },
+          "operation": "increase",
+          "value": 64
+        }
+      ]
+    },
+    {
+      "id": "fixture:rule:default-on",
+      "name": "fixture:rule:default-on",
+      "type": "rule",
+      "ruleset": "DND5E5",
+      "source": "source:one",
+      "optionDefault": true,
+      "rules": []
+    },
+    {
+      "id": "fixture:rule:default-off",
+      "name": "fixture:rule:default-off",
+      "type": "rule",
+      "ruleset": "DND5E5",
+      "source": "source:one",
+      "rules": []
+    },
+    {
+      "id": "fixture:switch:grant",
+      "name": "fixture:switch:grant",
+      "type": "switch",
+      "ruleset": "DND5E5",
+      "source": "source:one",
+      "rules": [
+        { "id": "extra", "kind": "grant", "target": "fixture:rule:extra" }
+      ]
+    },
+    {
+      "id": "fixture:switch:none",
+      "name": "fixture:switch:none",
+      "type": "switch",
+      "ruleset": "DND5E5",
+      "source": "source:one",
+      "rules": []
+    }
+  ]
+}

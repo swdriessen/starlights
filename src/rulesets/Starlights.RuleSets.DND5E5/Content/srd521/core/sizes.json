@@ -1,0 +1,20 @@
+{
+  "elements": [
+    {
+      "id": "srd521:size:medium",
+      "name": "Medium",
+      "type": "size",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": []
+    },
+    {
+      "id": "srd521:size:small",
+      "name": "Small",
+      "type": "size",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": []
+    }
+  ]
+}

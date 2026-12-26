@@ -1,0 +1,321 @@
+{
+  "elements": [
+    {
+      "id": "srd521:background:soldier",
+      "name": "Soldier",
+      "type": "background",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "ability-increases",
+          "kind": "selection",
+          "options": {
+            "type": "soldier-increases"
+          }
+        },
+        {
+          "id": "athletics",
+          "kind": "grant",
+          "target": "srd521:skill:athletics"
+        },
+        {
+          "id": "intimidation",
+          "kind": "grant",
+          "target": "srd521:skill:intimidation"
+        },
+        {
+          "id": "feat",
+          "kind": "grant",
+          "target": "srd521:origin-feat:savage-attacker"
+        },
+        {
+          "id": "gaming-set",
+          "kind": "selection",
+          "options": {
+            "type": "gaming-set"
+          }
+        },
+        {
+          "id": "equipment",
+          "kind": "selection",
+          "options": {
+            "type": "soldier-package"
+          }
+        }
+      ]
+    },
+    {
+      "id": "srd521:soldier-increases:str-dex",
+      "name": "Strength +2, Dexterity +1",
+      "type": "soldier-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "strength",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "strength.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "dexterity",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "dexterity.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:soldier-increases:str-con",
+      "name": "Strength +2, Constitution +1",
+      "type": "soldier-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "strength",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "strength.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "constitution",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:soldier-increases:dex-str",
+      "name": "Dexterity +2, Strength +1",
+      "type": "soldier-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "dexterity",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "dexterity.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "strength",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "strength.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:soldier-increases:dex-con",
+      "name": "Dexterity +2, Constitution +1",
+      "type": "soldier-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "dexterity",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "dexterity.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "constitution",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:soldier-increases:con-str",
+      "name": "Constitution +2, Strength +1",
+      "type": "soldier-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "constitution",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "strength",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "strength.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:soldier-increases:con-dex",
+      "name": "Constitution +2, Dexterity +1",
+      "type": "soldier-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "constitution",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.score"
+          },
+          "operation": "increase",
+          "value": 2
+        },
+        {
+          "id": "dexterity",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "dexterity.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:soldier-increases:all",
+      "name": "Strength, Dexterity and Constitution +1",
+      "type": "soldier-increases",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [
+        {
+          "id": "strength",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "strength.score"
+          },
+          "operation": "increase",
+          "value": 1
+        },
+        {
+          "id": "dexterity",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "dexterity.score"
+          },
+          "operation": "increase",
+          "value": 1
+        },
+        {
+          "id": "constitution",
+          "kind": "statistic",
+          "target": {
+            "subject": "character",
+            "statistic": "constitution.score"
+          },
+          "operation": "increase",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "srd521:soldier-package:a",
+      "name": "Soldier package A",
+      "type": "soldier-package",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "starting-package",
+          "gold": 14,
+          "items": [
+            {
+              "target": "srd521:item:spear",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:shortbow",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:arrows",
+              "quantity": 20
+            },
+            {
+              "targetSelection": "srd521:character:default/background/srd521:background:soldier/gaming-set",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:healers-kit",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:quiver",
+              "quantity": 1
+            },
+            {
+              "target": "srd521:item:travelers-clothes",
+              "quantity": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "srd521:soldier-package:b",
+      "name": "Soldier package B — 50 GP",
+      "type": "soldier-package",
+      "ruleset": "DND5E5",
+      "source": "source:srd-5.2.1",
+      "rules": [],
+      "properties": [
+        {
+          "kind": "starting-package",
+          "gold": 50,
+          "items": []
+        }
+      ]
+    }
+  ]
+}
