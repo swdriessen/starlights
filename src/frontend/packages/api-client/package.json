@@ -30,7 +30,7 @@
     "openapi-fetch": "0.17.0"
   },
   "devDependencies": {
-    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-query": "^5.108.9",
     "ajv": "8.20.0",
     "ajv-formats": "2.1.1",
     "typescript": "~7.0.2",
