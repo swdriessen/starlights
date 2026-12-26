@@ -60,5 +60,8 @@ jobs:
         working-directory: src/frontend
         run: npm run lint
 
+      - name: Install Playwright Chromium
+        run: pwsh src/tests/e2e/Integration.E2E.Tests/bin/Release/net11.0/playwright.ps1 install --with-deps chromium
+
       - name: Run Unit Tests
         run: dotnet test --configuration Release --no-build
