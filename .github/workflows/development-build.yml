@@ -21,7 +21,7 @@ env:
 jobs:
   build-solution:
     name: Build & Test Solution
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7
@@ -61,7 +61,7 @@ jobs:
         run: npm run lint
 
       - name: Install Playwright Chromium
-        run: pwsh src/tests/e2e/Integration.E2E.Tests/bin/Release/net11.0/playwright.ps1 install --with-deps chromium
+        run: pwsh src/tests/e2e/Integration.E2E.Tests/bin/Release/net11.0/playwright.ps1 install chromium
 
       - name: Run Unit Tests
         run: dotnet test --configuration Release --no-build
