@@ -60,6 +60,45 @@ jobs:
         working-directory: src/frontend
         run: npm run lint
 
+      - name: Check Docker installation
+        shell: pwsh
+        run: |
+          Write-Host "Docker CLI:"
+          Get-Command docker -ErrorAction SilentlyContinue | Format-List Name,Source
+
+          Write-Host "Docker Desktop executable:"
+          $dockerDesktop = "${env:ProgramFiles}\Docker\Docker\Docker Desktop.exe"
+          Write-Host $dockerDesktop
+          Test-Path $dockerDesktop
+
+          Write-Host "Docker info:"
+          docker info
+
+      - name: Start Docker
+        shell: pwsh
+        run: |
+          $dockerDesktop = "${env:ProgramFiles}\Docker\Docker\Docker Desktop.exe"
+
+          if (-not (Test-Path $dockerDesktop)) {
+            throw "Docker Desktop is not installed on this runner"
+          }
+
+          Start-Process $dockerDesktop
+          $deadline = (Get-Date).AddMinutes(5)
+
+          do {
+            docker info *> $null
+            if ($LASTEXITCODE -eq 0) {
+              Write-Host "Docker is ready"
+              exit 0
+            }
+
+            Start-Sleep -Seconds 5
+          } while ((Get-Date) -lt $deadline)
+
+          docker info
+          throw "Docker did not become ready"
+
       - name: Install Playwright Chromium
         run: pwsh src/tests/e2e/Integration.E2E.Tests/bin/Release/net11.0/playwright.ps1 install chromium
 
