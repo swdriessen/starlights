@@ -59,20 +59,25 @@ guidance's applicable structural rules as requested work, not as an inventory-on
 every hand-maintained file in scope against each applicable rule. Do not infer changes beyond the
 guidance or touch compliant files merely to demonstrate activity.
 
-## Work only in the current workspace
+## Work within authorized workspace folders
 
-Use the current agent workspace as the boundary. If it is a Git checkout, resolve its repository root
-(`git rev-parse --show-toplevel`) and stay inside it. If Git metadata is absent, treat the current working
-directory and its subdirectories as the boundary, and use a solution or project named in the request
-inside it; Git is not a prerequisite for a refactor. Resolve prompt-provided relative paths inside that
-boundary.
+By default, use the current agent workspace as the boundary. If it is a Git checkout, resolve its
+repository root (`git rev-parse --show-toplevel`). If Git metadata is absent, use the current working
+directory and its subdirectories, with a solution or project named in the request; Git is not a
+prerequisite for a refactor.
 
-Search and edit only that workspace. Never use filesystem-wide search or select a similarly named clone,
-another worktree, build output, or unrelated temporary directory because a file also exists there. If a
-named path is absent, stop and report the mismatch instead of guessing another workspace. If a tool rejects
-an in-workspace path for a mechanical reason such as path form or unsupported tool root, retry through
-another in-workspace mechanism. If the rejection is a permission or policy denial, report it instead of
-working around it. Never search outside the boundary.
+When the user explicitly requests work in another repository, read `starlights.code-workspace` next to
+the current workspace root if runtime permissions allow. Resolve its listed folder paths relative to
+the workspace file, and include the requested folder only if it is listed and accessible. Resolve the
+requested path and repository root within that folder, and follow its applicable instructions. A workspace
+listing does not grant filesystem access or permission to change files; honor runtime and user restrictions.
+If the file or requested folder is unavailable or not listed, report the limitation rather than guessing.
+
+Search and edit only the requested, authorized folders. Never use filesystem-wide search or select a
+similarly named clone, another worktree, build output, or unrelated temporary directory because a file
+also exists there. If a named path is absent, stop and report the mismatch. If a tool rejects an authorized
+path for a mechanical reason such as path form or unsupported tool root, retry through another authorized
+mechanism. If the rejection is a permission or policy denial, report it instead of working around it.
 
 ## Rename / move by bindings, not text
 
