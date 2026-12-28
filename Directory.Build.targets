@@ -1,4 +1,13 @@
 <Project>
+	<Target Name="ExcludeSkiaSharpNativeDebugSymbols" AfterTargets="ResolvePackageAssets">
+		<ItemGroup>
+			<NativeCopyLocalItems Remove="@(NativeCopyLocalItems)"
+			                     Condition="'%(NativeCopyLocalItems.Filename)%(NativeCopyLocalItems.Extension)' == 'libSkiaSharp.pdb'" />
+			<RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)"
+			                             Condition="'%(RuntimeTargetsCopyLocalItems.Filename)%(RuntimeTargetsCopyLocalItems.Extension)' == 'libSkiaSharp.pdb'" />
+		</ItemGroup>
+	</Target>
+
 	<Target Name="EnforceSpecificVersions" BeforeTargets="Build">
 
 		<!-- look at the git history how to enforce a package on a specific version -->

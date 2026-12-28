@@ -6,6 +6,7 @@
   - [Repeatable browser smoke workflow](#repeatable-browser-smoke-workflow)
   - [Isolated browser E2E experiment](#isolated-browser-e2e-experiment)
 - [Improvement scan](#improvement-scan)
+- [SkiaSharp build outputs](#skiasharp-build-outputs)
 - [Frontend dependencies](#frontend-dependencies)
 - [Running tests](#running-tests)
   - [Using Visual Studio 2026](#using-visual-studio-2026)
@@ -139,6 +140,19 @@ verify persistence. It makes no Element selections and attaches
 
 See the [Starlights CLI improvement scan](../../tools/starlights-cli/README.md#improvement-scan)
 for prerequisites, options and reports.
+
+## SkiaSharp build outputs
+
+[Directory.Build.targets](../../Directory.Build.targets) excludes SkiaSharp's
+native Windows debug symbols from resolved build and publish assets. These
+large symbols would otherwise be copied into every consuming application and
+test output. Native SkiaSharp libraries for all restored platforms remain
+available; image decoding and managed debugging symbols are unchanged.
+
+Debugging inside native SkiaSharp code requires the matching symbols from the
+restored `SkiaSharp.NativeAssets.Win32` package in the NuGet global packages
+folder. Package restore still downloads those symbols; this exclusion reduces
+output copies, not the package cache.
 
 ## Frontend Dependencies
 
