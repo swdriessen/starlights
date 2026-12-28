@@ -41,6 +41,11 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # Ignore specific version 5.13.0 of Microsoft.CodeAnalysis packages due to known issues with this version
+      - dependency-name: "Microsoft.CodeAnalysis.*"
+        versions:
+          - "5.13.0"
 
   # Enable version updates for github actions
   - package-ecosystem: "github-actions"
