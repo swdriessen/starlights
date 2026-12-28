@@ -23,6 +23,10 @@ jobs:
     name: Build & Test Solution
     runs-on: windows-latest
     steps:
+      - name: Report initial disk usage
+        shell: pwsh
+        run: Get-PSDrive -PSProvider FileSystem | Format-Table -AutoSize
+
       - name: Checkout Repository
         uses: actions/checkout@v7
 
@@ -67,6 +71,17 @@ jobs:
     name: Run Aspire E2E Tests
     runs-on: ubuntu-latest
     steps:
+      - name: Report initial disk usage
+        shell: bash
+        run: |
+          df -h
+          df -i
+          for path in "$GITHUB_WORKSPACE" /usr/local/lib/android /opt/hostedtoolcache /usr/share/dotnet /var/lib/docker; do
+            if [ -d "$path" ]; then
+              sudo du -sh "$path"
+            fi
+          done
+
       - name: Checkout Repository
         uses: actions/checkout@v7
 
